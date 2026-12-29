@@ -1,28 +1,29 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件树 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f5f2e9,#201f1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
 --folder:light-dark(#8a6d1b,#e3c268);--hl:light-dark(#e2efe4,#2e4636);--badge:light-dark(#e8e4d6,#39423c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font:600 13px/1.6 ui-monospace,monospace;color:var(--muted);margin:0 0 12px;min-height:1.6em}
 .crumbs b{color:var(--ink);font-weight:600}
 .crumbs .sep{color:var(--rule);padding:0 2px}
-.tree{position:relative;border:1px solid var(--rule);border-radius:10px;padding:6px 4px;overflow:hidden}
+.tree{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:6px 4px;overflow:hidden}
 .hl{position:absolute;top:0;left:4px;right:4px;height:34px;border-radius:8px;background:var(--hl);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .15s;pointer-events:none;opacity:0}
 .node{position:relative;z-index:1}
 .row{display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;width:100%;cursor:pointer;border-radius:8px;white-space:nowrap}
-.row .caret{flex:none;width:16px;text-align:center;color:var(--muted);font-size:11px;transition:transform .25s ease}
+.row .caret{flex:none;width:16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.35;transition:transform .25s ease}
 .row[aria-expanded="true"] .caret{transform:rotate(90deg)}
 .row .icon{flex:none;width:18px;text-align:center;font-size:14px}
 .row .folder{color:var(--folder)}
-.row .badge{flex:none;font:600 9px/1 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:var(--badge);border-radius:4px;padding:3px 4px}
+.row .badge{flex:none;font:600 12px/1.35 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:var(--badge);border-radius:4px;padding:2px 5px}
 .row .name{overflow:hidden;text-overflow:ellipsis}
 .children{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;padding-left:18px}
 .children>.inner{overflow:hidden;min-height:0}
@@ -30,7 +31,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .readout{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;min-height:3.2em}
 .readout .path{font:600 13px/1.6 ui-monospace,monospace;word-break:break-all}
 .readout .sum{color:var(--muted);font-size:13px;margin-top:2px}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted)}
+.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
 /* 浮动选中条按行的位置定位，按压不移动树节点。 */
@@ -48,7 +49,10 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>文件树</h1><p class="muted">项目文件一览无余：展开文件夹、点开文件，路径与摘要即刻读出</p></header>
+<header>
+  <h1>文件树</h1>
+  <p class="muted">展开文件夹，选择文件查看路径和摘要。</p>
+</header>
 <section class="panel">
   <p class="crumbs" id="crumbs" aria-label="当前选中路径"></p>
   <div class="tree" id="tree" role="tree" aria-label="示例项目文件树">

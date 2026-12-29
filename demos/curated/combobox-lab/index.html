@@ -52,13 +52,17 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .combo-box{position:relative}
 .combo-input-row{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .combo-input-row:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-#comboInput{flex:1;min-width:0;border:0;padding:12px 14px;font-size:15px;background:transparent;color:var(--ink)}
+#comboInput{flex:1;min-width:0;border:0;padding:12px 14px;font-size:16px;background:transparent;color:var(--ink);min-height:44px}
 #comboInput:focus{outline:none}
+#comboInput::placeholder{color:var(--muted);opacity:1}
+.combo-input-row:has(#comboInput:enabled:hover){border-color:var(--accent)}
+.combo-input-row:has(#comboInput:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.combo-input-row:has(#comboInput:disabled){border-style:dashed;border-color:var(--muted)}
+#comboInput:disabled{background:var(--panel-2);color:var(--muted);opacity:1;cursor:not-allowed}
 .combo-clear,.combo-toggle{
   border:0;background:transparent;cursor:pointer;color:var(--muted);
   padding:0 12px;font-size:14px;display:flex;align-items:center;
 }
-.combo-clear:hover,.combo-toggle:hover{color:var(--accent)}
 .combo-clear:focus-visible,.combo-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .combo-clear[hidden]{display:none}
 .combo-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
@@ -92,26 +96,45 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .side h2{margin:0 0 12px;font-size:16px}
 .control-group{margin:0 0 16px}
 .control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
-.switch-row{display:flex;flex-wrap:wrap;gap:14px}
-.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}
+.switch-row{display:flex;flex-wrap:wrap;gap:4px 14px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;min-height:44px}
 .switch-row input{width:17px;height:17px;accent-color:var(--accent)}
 .slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
-.slider-row input{flex:1;accent-color:var(--accent)}
+.slider-row input{flex:1;accent-color:var(--accent);min-width:0;min-height:44px}
+.switch-row label:hover input:where(:enabled:not(:focus-visible)),
+.slider-row input:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+.switch-row input:focus-visible,.slider-row input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.switch-row input:disabled,.slider-row input:disabled{opacity:.6;cursor:not-allowed}
 .slider-row output{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px;text-align:right}
 .readouts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .readouts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .readouts li span{color:var(--muted)}
-.readouts li b{font-variant-numeric:tabular-nums;text-align:right}
+.readouts li b{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
 .readouts li b.warn{color:var(--warn)}
 .degrade-note{margin:14px 0 0;padding:12px 14px;background:var(--panel-2);border-radius:12px;font-size:13px;line-height:1.75;color:var(--muted)}
 .degrade-note b{color:var(--ink)}
 footer{margin-top:22px;color:var(--muted);font-size:13px;line-height:1.8}
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){#comboListbox{transition:none}.combo-loading .dots::after{animation:none;content:"…"}}
 body.reduce-motion #comboListbox{transition:none}
 body.reduce-motion .combo-loading .dots::after{animation:none;content:"…"}
+
+/* 输入框内的清除与展开键保持原位，不改变列表锚点。 */
+button{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  button:not(:disabled):hover{color:var(--accent);background:var(--panel-2)}
+}
+button:not(:disabled):active{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px currentColor}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button{min-width:44px;min-height:44px}
+}
+body.reduce-motion button{transition:none!important}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style>
 </head>
 <body>

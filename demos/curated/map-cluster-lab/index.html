@@ -22,9 +22,16 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--mute
 .toolbar .group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-right:10px;border-right:1px solid var(--line)}
 .toolbar .group:last-child{border-right:0;padding-right:0}
 .btn,.tool-select,.tool-input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:7px 11px;min-height:38px}
-.btn:hover:not(:disabled),.tool-select:hover{border-color:#9fb0c3;background:#f7f9fc}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.tool-input{width:170px}.check{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:14px}
-.range{display:inline-flex;gap:7px;align-items:center;color:var(--muted);font-size:14px}.range input{width:104px;accent-color:var(--accent)}
+.tool-select,.tool-input{min-height:44px;font-size:16px}
+.tool-input::placeholder{color:var(--muted);opacity:1}
+.tool-select:enabled:hover,.tool-input:enabled:hover{border-color:var(--accent);background:#f7f9fc}
+.tool-select:disabled,.tool-input:disabled{border:1px dashed var(--muted);background:var(--bg);color:var(--muted);opacity:1;cursor:not-allowed}
+.toolbar input:focus-visible,.toolbar select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tool-input{width:170px}.check{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:14px;min-height:44px;cursor:pointer}
+.range{display:inline-flex;gap:7px;align-items:center;color:var(--muted);font-size:14px}.range input{width:104px;accent-color:var(--accent);min-height:44px}
+.check:hover input:where(:enabled:not(:focus-visible)),.range input:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
+.check input:disabled,.range input:disabled{opacity:.6;cursor:not-allowed}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
 .map-shell{position:relative;height:680px;background:#e8eee9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
 .map{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
@@ -35,12 +42,12 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}.lede{margin:0;color:var(--mute
 .coverage{fill:rgba(23,107,91,.13);stroke:rgba(23,107,91,.75);stroke-width:2;stroke-dasharray:7 6}
 .spider-leg{stroke:#526174;stroke-width:2;stroke-dasharray:5 5}
 .marker-layer{position:absolute;inset:0}
-.marker,.cluster{position:absolute;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;color:#fff;font-weight:750;box-shadow:0 3px 10px rgba(23,32,43,.32);transform:translate(-50%,-50%) scale(var(--inv));transform-origin:center;transition:box-shadow .15s ease,filter .15s ease;padding:0;z-index:3}
+.marker,.cluster{position:absolute;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;color:#fff;font-weight:750;box-shadow:0 3px 10px rgba(23,32,43,.32);transform:translate(-50%,-50%) scale(var(--inv));transform-origin:center;padding:0;z-index:3}
 .marker{width:30px;height:30px;font-size:13px}
 .marker::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:inherit;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg);z-index:-1}
 .cluster{background:#155f50;font-size:15px;z-index:4}
 .cluster.large{background:#955707}.cluster.huge{background:#ac2727}
-.marker:hover,.cluster:hover,.marker.highlight,.cluster.highlight{box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
+.marker.highlight,.cluster.highlight{box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
 .marker.selected,.cluster.selected{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--accent),0 6px 16px rgba(23,32,43,.38);z-index:9}
 .map-hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:11px;padding:6px;z-index:10}
 .map-hud .btn{min-height:34px;padding:5px 10px}.zoom-read{min-width:58px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -56,7 +63,7 @@ aside{display:flex;flex-direction:column;gap:12px;min-width:0}
 .list-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.list-count{color:var(--muted);font-size:13px}
 .store-list{display:flex;flex-direction:column;gap:6px;max-height:430px;overflow:auto;padding-right:2px}
 .store-item{display:grid;grid-template-columns:12px 1fr auto;gap:9px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;color:var(--ink)}
-.store-item:hover,.store-item.highlight{border-color:#8db8ad;background:#f2f8f6}.store-item.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(23,107,91,.18)}
+.store-item.highlight{border-color:#8db8ad;background:#f2f8f6}.store-item.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(23,107,91,.18)}
 .store-dot{width:11px;height:11px;border-radius:50%}.store-name{font-weight:680;line-height:1.3}.store-meta{color:var(--muted);font-size:12px;line-height:1.35}.store-rating{color:#815400;font-weight:700;font-size:13px}
 .empty{color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px;color:var(--muted)}
@@ -73,7 +80,7 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
 .map-hud{padding:8px 10px}
 .map-hud .btn{min-height:38px;min-width:38px}
 .map-hud [aria-disabled=true]{color:#526273;background:#f2f5f7;cursor:default}
-.scale-note{display:flex;align-items:center;text-align:right;padding:4px 10px}
+.scale-note{display:flex;align-items:center;line-height:1.5;text-align:right;padding:4px 10px}
 .marker,.cluster{padding:0;line-height:1}
 .marker:focus-visible,.cluster:focus-visible{outline:3px solid #17202b;outline-offset:2px;z-index:12}
 .store-list{padding:4px}
@@ -84,7 +91,40 @@ footer{color:var(--muted);font-size:13px;margin-top:14px}footer a{color:var(--ac
  .map-hud{padding:7px;gap:4px}
  .map-hud .btn{padding:5px 8px}
  .zoom-read{min-width:47px;font-size:14px}
- .scale-note{font-size:11px;padding:3px 6px}
+ .scale-note{padding:4px 6px}
+}
+
+/* 标记和聚类保留反向缩放和选中外环。操作键按下 120ms，松开 160ms。 */
+.btn{
+  --hover-fill:#eef8f5;--press-fill:#dbefe9;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.marker,.cluster{transition:box-shadow 120ms,filter 120ms,opacity 220ms}
+.store-item{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .btn:not(:disabled):not([aria-disabled="true"]):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .marker:not(:disabled):hover,.cluster:not(:disabled):hover{filter:brightness(.92)}
+  .store-item:not(:disabled):hover{border-color:#8db8ad;background:#f2f8f6}
+  .marker:not(:disabled):not(.selected):hover,.cluster:not(:disabled):not(.selected):hover{box-shadow:0 0 0 5px rgba(23,107,91,.25),0 5px 14px rgba(23,32,43,.35);z-index:8}
+}
+.btn:not(:disabled):not([aria-disabled="true"]):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.marker:not(:disabled):active,.cluster:not(:disabled):active{filter:brightness(.78)}
+.store-item:not(:disabled):active{background:#def1ea;box-shadow:inset 0 0 0 2px var(--accent)}
+.store-item.selected:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--accent),0 0 0 2px rgba(23,107,91,.18)}
+.map-hud [aria-disabled="true"]{transition:opacity 220ms}
+button:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .map-hud .btn,.btn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .btn{transform:none!important}
 }
 </style>
 </head>

@@ -45,6 +45,14 @@ button:active{box-shadow:inset 0 0 0 60px #0002}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #notice:not(:empty){background:var(--soft);color:var(--accent);padding:8px 12px;border-radius:8px}
 @media(max-width:440px){.line>*{width:100%}#errors{padding-left:0}.stack{gap:18px}}
+
+input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0}
+input:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[data-valid]:enabled{border-color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+input[aria-invalid=true]:enabled{border-color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}
+input:disabled{border:1px dashed var(--ink);color:var(--ink);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){input{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style></head><body><main>
 <header>
   <p class="context"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10ZM13 3v7h7M8 15l2 2 5-5"/></svg>资产登记</p>
@@ -73,6 +81,7 @@ function validate(){
  for(const field of fields){
   const text=issue(field), hint=field.id==='contact'?['hint']:[], row=get(field.id+'-error');
   row.textContent=text;row.hidden=!text;
+  field.toggleAttribute('data-valid',!text && !!field.value.trim());
   if(text){field.setAttribute('aria-invalid','true');hint.push(row.id);}
   else field.removeAttribute('aria-invalid');
   if(hint.length)field.setAttribute('aria-describedby',hint.join(' '));else field.removeAttribute('aria-describedby');

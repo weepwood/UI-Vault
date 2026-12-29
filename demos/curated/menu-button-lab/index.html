@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 焦点与强调（蓝）、--warn 拦截提示（橙）、--danger 危险项（红）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右菜单舞台），<900px 单栏；菜单宽 264px、锚定按钮左下方弹出，窄屏不超出视口（max-width: calc(100vw - 32px)）。
+布局阈值：>=900px 双栏（左控制/读数，右菜单舞台），<900px 单栏；菜单宽 264px，右缘对齐按钮。≤560px 按钮独占一行，菜单靠左且不超过可用宽度。
 语义选型：按 W3C APG Menu Button Pattern + Menu Pattern 实现——按钮原生 <button> 带 aria-haspopup="menu"、aria-expanded 随开合、aria-controls 指向菜单；菜单 role="menu" 以 aria-labelledby 反指按钮；菜单项 role="menuitem"，分组用 role="group"（aria-label）加 role="separator" 分隔；禁用项以 aria-disabled="true" 呈现并保留在菜单中。焦点管理取 APG 的 element.focus() 示例路线：菜单项 tabindex 恒为 -1、真实焦点由程序移动，不用 aria-activedescendant。
 核心口径一（开合单入口）：一切开合只经 setOpen(open, opts)——按钮点击切换、Enter/Space/↓/↑ 打开、Esc/Tab/点外/激活后的收起都只调它，统一做布尔校验、同态拦截与开/关计数；打开时按 opts.focus 落首项（first）或末项（last），收起时记录关闭原因（lastCloseReason：toggle/escape/tab/outside/activate），Esc 与激活收起归还焦点、Tab 与点外收起不抢焦点，口径分开呈现。
 核心口径二（激活只记意图）：菜单项激活只经 activateItem(id)——校验开合状态、id 与禁用（禁用拦截计数、菜单保持打开），成功只把意图（序号/项/标签）记入 intents 并经 setOpen 收起，不真执行任何命令；舞台下方的意图记录就是全部「执行结果」。
@@ -41,9 +41,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .record-head b{font-size:15px}
 .menu-wrap{position:relative;display:inline-block}
 button.menu-button{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px}
-button.menu-button .caret{font-size:11px;margin-left:6px}
-.menu{position:absolute;left:0;top:calc(100% + 6px);z-index:20;width:264px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,22,26,.18);padding:6px}
+button.menu-button .caret{font-size:12px;line-height:1.35;margin-left:6px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:264px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,22,26,.18);padding:6px}
 .menu[hidden]{display:none}
+@media(max-width:560px){
+  .menu-wrap{flex:1 0 100%;min-width:0}
+  .menu{left:0;right:auto;max-width:100%}
+}
 .menu .group-label{font-size:12px;color:var(--muted);padding:6px 10px 2px}
 button.mi{display:flex;width:100%;gap:8px;align-items:baseline;border:0;background:transparent;border-radius:8px;padding:8px 10px;font-size:14px;cursor:pointer;text-align:left;color:var(--ink)}
 button.mi .hint{margin-left:auto;font-size:12px;color:var(--muted);flex:none}

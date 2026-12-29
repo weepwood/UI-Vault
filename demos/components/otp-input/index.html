@@ -8,7 +8,9 @@
 :root{
   color-scheme:light dark;
   font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
-  --bg:light-dark(#f3f1ea,#1d211f);
+  --bg:light-dark(#f1eee4,#1b1e1b);
+  --sheet:light-dark(#faf8f0,#222824);
+  --disabled:light-dark(#f3f1ea,#1d211f);
   --surface:light-dark(#fdfcf6,#262c29);
   --ink:light-dark(#242b25,#eef3ee);
   --muted:light-dark(#515e56,#bac8bf);
@@ -27,10 +29,11 @@
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+.tag{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--accent)}
+h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center}
+.panel{background:var(--sheet);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px;text-align:center}
 button{
   min-width:44px;min-height:44px;padding:5px 14px;border:1px solid var(--line);border-radius:8px;
   font:inherit;font-size:13px;font-weight:650;color:var(--ink);background:var(--surface);cursor:pointer;
@@ -40,7 +43,7 @@ button:enabled:hover{background:var(--current);border-color:var(--accent)}
 button.primary{background:var(--accent);color:var(--on);border-color:transparent}
 button.primary:enabled:hover{background:var(--accent-hover)}
 button:enabled:active{transform:translateY(1px)}
-button:disabled{color:var(--muted);background:var(--bg);border-color:var(--rule);opacity:1;cursor:not-allowed}
+button:disabled{color:var(--muted);background:var(--disabled);border-color:var(--rule);opacity:1;cursor:not-allowed}
 button:focus-visible,.otp input:focus{outline:2px solid var(--accent);outline-offset:2px}
 .otp{display:flex;gap:10px;justify-content:center;margin:20px 0 6px}
 .otp input{
@@ -51,6 +54,9 @@ button:focus-visible,.otp input:focus{outline:2px solid var(--accent);outline-of
 }
 .otp input:focus{transform:translateY(-2px)}
 .otp input::selection{background:var(--accent);color:var(--on)}
+.otp:where(:not(.err,.done)) input:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.otp input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.otp input:disabled{border-style:dashed;opacity:1;color:var(--muted);cursor:not-allowed}
 .otp input.filled{border-color:var(--accent)}
 .otp input[aria-current="true"]{background:var(--current);border-color:var(--accent)}
 .otp .sep{align-self:center;width:8px;height:2px;background:var(--muted)}
@@ -82,9 +88,13 @@ button:focus-visible,.otp input:focus{outline:2px solid var(--accent);outline-of
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>验证码输入</h1><p class="muted">分格输入短信验证码：自动跳格、粘贴分发、退格回退</p></header>
+<header>
+  <p class="tag">本地演示 · 不发送短信</p>
+  <h1>验证码输入</h1>
+  <p class="muted">任意 6 位数字都能通过校验。</p>
+</header>
 <section class="panel">
-  <p class="muted" style="margin:0">本地演示，任意 6 位数字均可通过。请勿输入真实验证码。<br>在任意格粘贴完整验证码，或逐位输入后点击「校验」。</p>
+  <p class="muted" style="margin:0">请勿输入真实验证码。<br>逐位输入或在任意格粘贴全部数字，再点「校验」。</p>
   <div class="otp" id="otp" role="group" aria-label="六位验证码">
     <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="验证码第 1 位">
     <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 2 位">

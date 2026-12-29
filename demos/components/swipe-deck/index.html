@@ -34,7 +34,7 @@ h1{font-size:22px;line-height:1.4;margin:0;letter-spacing:-.025em}
 .deck-empty p{margin:0;color:var(--muted);font-size:13.5px}
 .controls{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:36px}
 .cbtn{width:54px;height:54px;border-radius:50%;border:1px solid var(--rule);background:var(--card);font:500 21px/1 system-ui;cursor:pointer;color:var(--ink);display:grid;place-items:center;transition:box-shadow .18s,border-color .18s}
-.cbtn:enabled:hover{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 12%,transparent);border-color:currentColor}
+
 .cbtn.skip{color:var(--danger)}
 .cbtn.keep{border-color:transparent;color:var(--on);background:var(--accent)}
 .cbtn.undo{width:44px;height:44px;font-size:18px}
@@ -45,6 +45,31 @@ kbd{font:inherit;color:var(--ink)}
 @media(max-width:435px){.deck{height:382px}.scard .art{height:165px}.scard .body{padding:14px 16px}.scard h2{font-size:18px}}
 @media(max-width:360px){.deck{height:395px}.scard .art{height:143px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.cbtn{
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+@media (hover: hover){
+  .cbtn:not(:disabled):hover{
+    box-shadow:inset 0 0 0 1px currentColor,0 2px 3px #0002,0 5px 10px #0001;
+    transform:translateY(-1px);
+  }
+  .cbtn.skip:not(:disabled):hover,.cbtn.undo:not(:disabled):hover{border-color:currentColor}
+}
+.cbtn:not(:disabled):active{
+  box-shadow:inset 0 0 0 2px currentColor,inset 0 1px 3px #0003;
+  transform:translateY(1px) scale(var(--press-scale,.97));
+  transition-duration:120ms;
+}
+.cbtn:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .cbtn{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .cbtn{transform:none!important}
+}
 </style></head>
 <body><main>
 <header><h1>卡片滑动牌堆</h1><span class="counter" id="counter" aria-hidden="true"></span></header>

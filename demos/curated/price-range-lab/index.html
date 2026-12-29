@@ -33,17 +33,15 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .band{position:absolute;top:52px;height:6px;border-radius:99px;background:var(--accent);cursor:grab}
 .band:active{cursor:grabbing}
 .thumb{position:absolute;top:55px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--accent);transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
-.thumb:hover{box-shadow:0 0 0 5px var(--accent-soft)}
 .thumb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .thumb .tag{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
 .inputs{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .inputs label{font-size:13.5px;color:var(--muted)}
 .inputs input{width:110px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-variant-numeric:tabular-nums}
-.inputs input[aria-invalid="true"]{border-color:var(--warn);outline:2px solid #f3d3cc}
+.inputs input[aria-invalid="true"]{border-color:var(--warn)}
 .inputs .err{color:var(--warn);font-size:13px;min-height:1.2em}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 14px}
-button:hover{border-color:var(--accent);color:var(--accent)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .samples{margin:16px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
@@ -75,6 +73,46 @@ footer{color:var(--muted);font-size:13px;margin-top:22px}
   .inputs .err:empty{display:none}
   .inputs button{margin-top:4px}
 }
+
+/* 滑块保留中心定位，不移动价格标签。操作键按下 120ms，松开 160ms。 */
+button:not(.thumb){
+  --hover-fill:#edf7f3;--press-fill:#d8ebe4;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+button[aria-pressed="true"]{--hover-fill:#0c5b4f;--press-fill:#094c42}
+.thumb{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  button:not(.thumb):not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .thumb:not(:disabled):hover{box-shadow:0 0 0 5px var(--accent-soft)}
+}
+button:not(.thumb):not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.thumb:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent),0 0 0 5px var(--accent-soft)}
+button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button:not(.thumb){min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  button:not(.thumb){transform:none!important}
+}
+
+:is(.inputs input,.controls select){min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0;border-color:var(--muted)}
+:is(.inputs input,.controls select):hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+:is(.inputs input,.controls select):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+:is(.inputs input,.controls select)[data-valid]:enabled{border-color:#236544;box-shadow:inset 0 -3px #236544}
+:is(.inputs input,.controls select)[aria-invalid=true]:enabled{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+:is(.inputs input,.controls select):disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
+input[type=range]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=range]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=range]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){:is(.inputs input,.controls select){transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -217,7 +255,7 @@ function render(){
   $("gapRange").setAttribute("aria-valuetext",$("gapVal").textContent);
   layoutHandles();
   els.err.textContent="";
-  for(const input of [els.inLow,els.inHigh])input.removeAttribute("aria-invalid");
+  for(const input of [els.inLow,els.inHigh]){input.removeAttribute("aria-invalid");input.removeAttribute("data-valid");}
   /* APG：依赖边界随对方手柄更新。 */
   els.low.setAttribute("aria-valuenow",state.low);
   els.low.setAttribute("aria-valuemax",state.high-effectiveGap());
@@ -332,6 +370,7 @@ function parsePriceInput(input){
 function commitInput(which){
   const input=which==="low"?els.inLow:els.inHigh;
   const v=parsePriceInput(input);
+  input.removeAttribute("data-valid");
   if(v==null){
     input.setAttribute("aria-invalid","true");
     els.err.textContent="请输入 0–1000 的整数价格。";
@@ -342,8 +381,14 @@ function commitInput(which){
   if(which==="low")setRange(v,state.high,"low",true);
   else setRange(state.low,v,"high",true);
   input.value=which==="low"?state.low:state.high;
+  input.setAttribute("data-valid","");
 }
 for(const [which,input] of [["low",els.inLow],["high",els.inHigh]]){
+  input.addEventListener("input",()=>{
+    input.removeAttribute("data-valid");
+    input.removeAttribute("aria-invalid");
+    if(!els.inLow.hasAttribute("aria-invalid")&&!els.inHigh.hasAttribute("aria-invalid"))els.err.textContent="";
+  });
   input.addEventListener("change",()=>commitInput(which));
   input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();commitInput(which);}});
 }

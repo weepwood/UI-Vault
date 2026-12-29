@@ -34,13 +34,13 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px)
 .control{display:grid;gap:7px;color:var(--muted);font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:13.5px}
-.chip:hover{border-color:var(--accent)}
+
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
-.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 9px}
-.check{display:flex;gap:8px;align-items:center;padding-bottom:8px;color:var(--ink);font-size:14px}
+.control select{background:var(--paper-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-height:44px;font-size:16px;max-width:100%;min-width:0}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:44px;cursor:pointer}
 .check input{width:18px;height:18px;accent-color:var(--accent)}
 .start-btn{margin-left:auto;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);padding:11px 24px;font-weight:750;cursor:pointer}
-.start-btn:hover:not(:disabled){filter:brightness(1.07)}
+
 .start-btn:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .layout{display:grid;grid-template-columns:5fr 7fr;gap:16px;margin-top:16px;align-items:start}
@@ -59,17 +59,17 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,54px)
 .stage-art svg{display:block;width:100%;height:auto}
 .session-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .session-btn{border:1px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-weight:650}
-.session-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+
 .session-btn:disabled{opacity:.35;cursor:default}
 .session-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.session-btn.primary:hover:not(:disabled){color:var(--accent-ink);filter:brightness(1.07)}
+
 .session-status{color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
 .library-head{display:flex;align-items:baseline;gap:10px;margin:2px 2px 12px}
 .library-head h2{margin:0;font-size:16px}
 .library-head span{color:var(--muted);font-size:13px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .card{border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:10px;cursor:pointer;text-align:left;color:var(--ink)}
-.card:hover{border-color:var(--accent)}
+@media (hover: hover){.card:hover:where(:not(:disabled)){border-color:var(--accent)}}
 .card[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 .card svg{display:block;width:100%;height:auto;background:var(--paper-2);border-radius:10px}
 .card-name{display:block;margin-top:9px;font-weight:700;font-size:14.5px}
@@ -80,7 +80,7 @@ footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);color:v
 footer a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){
-  .layout{grid-template-columns:1fr}
+  .layout{grid-template-columns:minmax(0,1fr)}
   .stage-panel{position:static}
   .start-btn{margin-left:0}
 }
@@ -88,6 +88,44 @@ footer a{color:var(--accent)}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 @media(max-width:560px){.stage-head>div:first-child{min-width:0}.ring-wrap{flex:none}.stage-title{font-size:24px}}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.chip,.start-btn,.session-btn{
+  --hover-fill:#f7e9d9;--press-fill:#f1dbc4;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.chip[aria-pressed="true"]{--hover-fill:#423c35;--press-fill:#544a41}
+.session-btn.primary,.start-btn{--hover-fill:#92391e;--press-fill:#7c301a}
+button.card{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .chip:not(:disabled):hover,.start-btn:not(:disabled):hover,.session-btn:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  button.card:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+.chip:not(:disabled):active,.start-btn:not(:disabled):active,.session-btn:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+button.card:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;transition-duration:120ms}
+.chip:disabled,.start-btn:disabled,.session-btn:disabled,button.card:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .chip,.start-btn,.session-btn{min-width:44px;min-height:44px;--press-scale:1}
+}
+body:has(#reduce-check:checked) button{transition:none!important}
+body:has(#reduce-check:checked) .chip,body:has(#reduce-check:checked) .start-btn,body:has(#reduce-check:checked) .session-btn{transform:none!important}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .chip,.start-btn,.session-btn{transform:none!important}
+}
+select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select:disabled{border:1px dashed var(--muted);color:var(--muted);background:var(--bg);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
+label:has(input:disabled){cursor:not-allowed}
+label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
+input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input:disabled{opacity:.6;cursor:not-allowed}
 </style>
 </head>
 <body>

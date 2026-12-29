@@ -50,6 +50,17 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (prefers-reduced-motion: reduce){
   button{transform:none!important;transition:none!important}
 }
+
+input:is([type=date],[type=time],[type=number]){min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0}
+input:is([type=date],[type=time],[type=number]):hover:where(:enabled:not([readonly])){border-color:var(--focus);box-shadow:inset 0 -2px var(--focus)}
+input:is([type=date],[type=time],[type=number]):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input:is([type=date],[type=time],[type=number])[data-valid]:enabled{border-color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+input:is([type=date],[type=time],[type=number])[aria-invalid=true]:enabled{border-color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}
+input:is([type=date],[type=time],[type=number]):disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=checkbox]:where(:enabled):hover{outline:1px solid var(--focus);outline-offset:2px}
+input[type=checkbox]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){input:is([type=date],[type=time],[type=number]){transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -80,6 +91,7 @@ function validation(field){
  const v=field.validity;
  const message=v.valid?'':v.badInput?'请输入有效数值。':v.valueMissing?(field.id==='date'?'请选择日期。':field.id==='time'?'请选择时间。':'请输入分钟数。'):v.rangeOverflow||v.rangeUnderflow?'请输入 0–120 之间的分钟数。':v.stepMismatch?'分钟数必须为 5 的倍数。':'请输入有效值。';
  $(field.id+'-error').textContent=message;
+ field.toggleAttribute('data-valid',!message && !!field.value);
  if(message)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');
  return !message;
 }
@@ -87,7 +99,7 @@ function defaults(){
  const now=new Date();
  $('date').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  $('time').value='09:00';$('minutes').value='15';$('enabled').checked=true;
- attempted=false;fields.forEach(f=>{f.removeAttribute('aria-invalid');$(f.id+'-error').textContent=''});
+ attempted=false;fields.forEach(f=>{f.removeAttribute('data-valid');f.removeAttribute('aria-invalid');$(f.id+'-error').textContent=''});
  $('result').textContent='尚未应用设置。';
 }
 function apply(){

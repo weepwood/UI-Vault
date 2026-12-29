@@ -80,6 +80,19 @@ button:disabled{cursor:default;background:var(--base);color:var(--muted);border-
  .check{font-size:13px}
  .output{align-items:flex-start}
 }
+
+input[type=color]{width:44px;height:44px}
+.input{padding-block:2px}
+input[type=text]{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;min-width:0}
+input[type=text]:hover:where(:enabled:not([readonly])){border-color:var(--ring);box-shadow:inset 0 -2px var(--ring)}
+input[type=text]:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+input[type=text][data-valid]:enabled{border-color:var(--pass);box-shadow:inset 0 -3px var(--pass)}
+input[type=text][aria-invalid=true]:enabled{border-color:var(--fail);box-shadow:inset 0 0 0 1px var(--fail)}
+input[type=text]:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=color]:where(:enabled):hover{outline:1px solid var(--ring);outline-offset:2px}
+input[type=color]:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+input[type=color]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){input[type=text]{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -198,7 +211,7 @@ function change(next,remember=true){
   pair=next;
   editing=null;
   $('message').hidden=true;
-  keys.forEach(key=>$(key).removeAttribute('aria-invalid'));
+  keys.forEach(key=>{$(key).removeAttribute('aria-invalid');$(key).removeAttribute('data-valid');});
   render(true);
 }
 for(const swatch of swatches){
@@ -215,7 +228,7 @@ keys.forEach((key,i)=>{
     const next=[...pair]; next[i]=value;
     last=before.join()===next.join()?priorUndo:before;
     pair=next;
-    field.removeAttribute('aria-invalid'); $('message').hidden=true;
+    field.removeAttribute('aria-invalid');field.setAttribute('data-valid',''); $('message').hidden=true;
     render();
   }
   field.addEventListener('focus',()=>{begin();editing=key;});
@@ -223,6 +236,7 @@ keys.forEach((key,i)=>{
     const value=parse(field.value);
     if(value)update(value);
     else {
+      field.removeAttribute('data-valid');
       field.setAttribute('aria-invalid','true');
       $('message').hidden=false;
       $('message').textContent='请输入 3 位或 6 位十六进制色值，例如 #124542。预览保留上次有效值。';

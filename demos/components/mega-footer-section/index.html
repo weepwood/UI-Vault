@@ -1,15 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大型页脚区块 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f6f7f4,#202622);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--accent:light-dark(#245944,#a6d8bd)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(880px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.demo-note{background:var(--surface);border:1px dashed var(--rule);border-radius:14px;padding:clamp(16px,4vw,26px);margin-top:20px}
+.demo-note{margin-top:20px}
 .demo-note h2{font-size:16.5px;margin:0 0 6px}
 .demo-note p{margin:0;font-size:13.5px;color:var(--muted)}
 footer{margin-top:26px;background:light-dark(#20302a,#141a17);color:light-dark(#e8f0e8,#dfe9df);border-radius:18px;padding:clamp(26px,5vw,44px);animation:rise .5s ease backwards}
@@ -29,7 +28,7 @@ footer{margin-top:26px;background:light-dark(#20302a,#141a17);color:light-dark(#
 .f-news{margin-top:30px;border-top:1px solid light-dark(#3d574a,#33443a);padding-top:24px;display:grid;grid-template-columns:1fr 1.2fr;gap:18px;align-items:center}
 .f-news h3{margin:0 0 4px;font-size:15px}
 .f-news p{margin:0;font-size:13px;color:light-dark(#b9cabd,#93a89a)}
-.sub{display:flex;gap:9px}
+.sub{display:flex;min-width:0;gap:9px}
 .sub input{flex:1;min-width:0;border:1px solid light-dark(#3d574a,#33443a);background:light-dark(#26382f,#1b241f);color:inherit;font:inherit;font-size:13.5px;border-radius:10px;padding:10px 13px;outline:none}
 .sub input:focus{border-color:var(--accent)}
 .sub button{flex:none;border:0;background:var(--accent);color:light-dark(#fff,#12291d);font:inherit;font-weight:700;font-size:13.5px;border-radius:10px;padding:10px 18px;cursor:pointer}
@@ -40,7 +39,7 @@ footer{margin-top:26px;background:light-dark(#20302a,#141a17);color:light-dark(#
 .f-bar a:hover{color:var(--accent)}
 .f-bar .sp{flex:1}
 .top-btn{border:1px solid light-dark(#3d574a,#33443a);background:none;color:inherit;font:inherit;font-size:12.5px;border-radius:8px;padding:6px 12px;cursor:pointer}
-@media (max-width:760px){.f-grid{grid-template-columns:1fr 1fr}.f-brand{grid-column:1/-1}.f-news{grid-template-columns:1fr}}
+@media (max-width:760px){.f-grid{grid-template-columns:1fr 1fr}.f-brand{grid-column:1/-1}.f-news{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:430px){.f-grid{grid-template-columns:1fr}.sub{flex-direction:column}.sub button{padding:11px}}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
@@ -71,12 +70,23 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (prefers-reduced-motion: reduce){
   button{transform:none!important;transition:none!important}
 }
+
+.sub input:focus{border-color:#b5d9c2}
+@media(max-width:480px){.sub{flex-wrap:wrap}.sub input{flex-basis:100%}}
+.sub input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;min-width:0}
+.sub input::placeholder{color:#c2d4c8;opacity:1}
+.sub input:hover:where(:enabled:not([readonly])){border-color:#b5d9c2;box-shadow:inset 0 -2px #b5d9c2}
+.sub input:focus-visible{outline:3px solid #b5d9c2;outline-offset:2px}
+.sub input[data-valid]:enabled{border-color:#b7edcd;box-shadow:inset 0 -3px #b7edcd}
+.sub input[aria-invalid=true]:enabled{border-color:#ffb6ac;box-shadow:inset 0 0 0 1px #ffb6ac}
+.sub input:disabled{border:1px dashed #c2d4c8;color:#c2d4c8;-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){.sub input{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style></head>
 <body><main id="top">
-<header><p class="tag">PAGE PATTERNS / 整页模式</p><h1>大型页脚区块</h1><p class="muted">整页模式第四弹：一块可以直接搬走的完整页脚——品牌区、多列链接、订阅表单、社交图标与法律底栏；本页所有链接都落到本页真实锚点，订阅与回到顶部都真的能用</p></header>
+<header><h1>大型页脚区块</h1><p class="muted">试试页内导航、模拟订阅和回到顶部。</p></header>
 <section class="demo-note" id="intro">
-  <h2>这块页脚演示什么</h2>
-  <p>上方是演示说明，下方深色区块就是页脚本体。页脚里的「产品 / 资源 / 公司」链接指向本页的说明区、订阅区与底栏（锚点可解析、不是死链占位）；把整块复制到真实项目时，只需换品牌、列定义与订阅接口三处。品牌「松果」与全部文案均为虚构。</p>
+  <h2>页脚导航</h2>
+  <p>「产品」「资源」「公司」下的链接会跳转到本页的说明、订阅区或底栏。「松果」为虚构品牌。</p>
 </section>
 <footer aria-label="松果工作台页脚">
   <div class="f-grid">
@@ -144,10 +154,13 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <script>
 "use strict";
 const form=document.getElementById('subForm'),email=document.getElementById('email'),msg=document.getElementById('subMsg');
+function validEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());}
+email.addEventListener('blur',()=>email.toggleAttribute('data-valid',validEmail(email.value)));
 function subscribe(e){
   e.preventDefault();
   const v=email.value.trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){
+  email.removeAttribute('data-valid');
+  if(!validEmail(v)){
     msg.textContent='订阅未完成：请先填写一个有效的邮箱地址。';
     email.setAttribute('aria-invalid','true');
     email.focus();
@@ -157,7 +170,7 @@ function subscribe(e){
   msg.textContent='模拟订阅成功 · '+v+'。未保存地址或发送邮件。';
   form.reset();
 }
-email.addEventListener('input',()=>{email.removeAttribute('aria-invalid');msg.textContent='';});
+email.addEventListener('input',()=>{email.removeAttribute('data-valid');email.removeAttribute('aria-invalid');msg.textContent='';});
 form.addEventListener('submit',subscribe);
 form.querySelector('button[type="submit"]').addEventListener('click',subscribe);
 document.getElementById('topBtn').addEventListener('click',()=>{

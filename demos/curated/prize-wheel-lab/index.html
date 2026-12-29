@@ -38,7 +38,6 @@ button:focus-visible,input:focus-visible{outline:3px solid #2e6f8e;outline-offse
 .pity p{margin:6px 0 0;color:var(--muted);font-size:13px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 14px;cursor:pointer}
-button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 label.slider{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
@@ -66,7 +65,6 @@ footer a{color:var(--accent)}
 #wheelRotor{transform-origin:200px 200px}
 .emblem{transform-origin:0 0}
 .hub{padding:0;font-size:clamp(14px,3.7vw,17px);width:clamp(70px,27%,98px);height:auto;aspect-ratio:1}
-.hub:hover:not(:disabled){color:var(--accent-ink);border-color:#fff}
 .hub:focus-visible{outline:3px solid #292118;outline-offset:3px}
 .history:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #nextPool{margin:0 0 10px;color:var(--accent);font-weight:650}
@@ -84,6 +82,34 @@ th:not(:first-child),td{text-align:right;white-space:nowrap}
  .dot{width:9px;height:9px;margin-right:4px}
  label.slider{display:grid;grid-template-columns:auto minmax(60px,1fr) 51px;width:100%}
  label.slider input{width:100%;min-width:0}
+}
+
+/* 转盘中心按钮始终对准圆心，抽取中不响应指针。操作键按下 120ms，松开 160ms。 */
+button:not(.hub){
+  --hover-fill:#fdf1eb;--press-fill:#f9e3d7;
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.hub{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  button:not(.hub):not(:disabled):hover{
+    background-color:var(--hover-fill);border-color:var(--accent);
+    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .hub:not(:disabled):not([aria-disabled="true"]):hover{background:#8c351c;border-color:#fff}
+}
+button:not(.hub):not(:disabled):active{
+  background-color:var(--press-fill);border-color:var(--accent);
+  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.hub:not(:disabled):not([aria-disabled="true"]):active{background:#762a15;box-shadow:inset 0 2px 4px #0004}
+.hub[aria-disabled="true"]{transition:opacity 220ms}
+button:disabled{transition:opacity 220ms}
+@media (any-pointer: coarse){
+  button:not(.hub){min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  button:not(.hub){transform:none!important}
 }
 </style>
 </head>

@@ -116,12 +116,14 @@ test('modal-dialog-lab 空名称保留编辑框，禁用保存并退出 Tab 顺�
   stack(['formDialog']);
   focused('#nameInput');
   assert.equal(get('#nameInput').getAttribute('aria-invalid'), 'true');
+  assert.ok(!get('#nameInput').hasAttribute('data-valid'));
   assert.equal(get('#nameInput').getAttribute('aria-describedby'), 'nameError');
   assert.ok(get('#formSave').disabled);
   get('#formDialog .x').focus();
   assert.ok(key('Tab', {shiftKey:true}));
   focused('#formDialog .btn[data-close]');
   change('#nameInput', '  示例设计师  ');
+  assert.ok(get('#nameInput').hasAttribute('data-valid'));
   assert.ok(!get('#formSave').disabled);
   assert.ok(!get('#nameInput').hasAttribute('aria-invalid'));
   assert.ok(!get('#nameInput').hasAttribute('aria-describedby'));
@@ -131,6 +133,7 @@ test('modal-dialog-lab 空名称保留编辑框，禁用保存并退出 Tab 顺�
   focused('#triggerEdit');
   click('#triggerEdit');
   assert.equal(get('#nameInput').value, '示例设计师');
+  assert.ok(!get('#nameInput').hasAttribute('data-valid'));
   assert.equal(get('#roleSelect').value, '工程');
 });
 

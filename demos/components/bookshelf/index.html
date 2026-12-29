@@ -5,10 +5,10 @@
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+.panel{padding:clamp(20px,4vw,32px);margin-top:12px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 /* 书架：书脊底边对齐站在同一块隔板上，隔板用上下两面做出厚度 */
 .shelf{padding:30px 10px 0;overflow:hidden}
@@ -20,9 +20,9 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
   transition:transform .34s cubic-bezier(.32,.72,0,1),box-shadow .34s cubic-bezier(.32,.72,0,1)}
 .book::before,.book::after{content:"";position:absolute;left:0;right:0;height:5px;background:rgb(255 255 255/.16);box-shadow:0 1px 0 rgb(0 0 0/.15)}
 .book::before{top:12px}.book::after{bottom:12px}
-.book:hover,.book:focus-visible{transform:translateY(-8px)}
+.book:focus-visible{transform:translateY(-8px)}@media (hover: hover){.book:hover:where(:not(:disabled)){transform:translateY(-8px)}}
 .book.lean{transform:rotate(-8deg);transform-origin:bottom left;margin-left:10px}
-.book.lean:hover,.book.lean:focus-visible{transform:rotate(-8deg) translateY(-6px)}
+.book.lean:focus-visible{transform:rotate(-8deg) translateY(-6px)}@media (hover: hover){.book.lean:hover:where(:not(:disabled)){transform:rotate(-8deg) translateY(-6px)}}
 .book[aria-pressed="true"]{transform:translateY(-18px) scale(1.07);z-index:2;color:#fff;box-shadow:inset 0 -3px 0 rgb(0 0 0/.18),0 18px 24px -10px rgb(60 40 15/.5)}
 .book[aria-pressed="true"] .a{opacity:1}
 .book.light[aria-pressed="true"]{color:#181107}
@@ -30,18 +30,32 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .book.lean[aria-pressed="true"]{transform:rotate(0) translateY(-18px) scale(1.07)}
 .spine{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:100%;padding:20px 0 18px;pointer-events:none}
 .spine .t{writing-mode:vertical-rl;font-size:14.5px;font-weight:650;letter-spacing:.14em}
-.spine .a{writing-mode:vertical-rl;font-size:10px;opacity:.75;letter-spacing:.08em}
+.spine .a{writing-mode:vertical-rl;font-size:12px;line-height:1.35;opacity:.75;letter-spacing:.04em}
 .detail{margin-top:26px;border-top:1px dashed var(--rule);padding-top:18px;min-height:118px}
 .detail h2{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
 .detail .meta{color:var(--accent);font-size:12.5px;font-weight:600;margin:0 0 8px}
 .detail p{margin:0;font-size:14px}
 .detail .empty{color:var(--muted)}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:16px}
+.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:16px}
 @media (max-width:560px){.books{gap:4px;padding:0 6px;min-height:188px}.book{width:calc(var(--w)*.74);height:calc(var(--h)*.9)}.spine .t{font-size:12.5px}}
+@media (max-width:410px){.panel{padding-inline:0}.shelf{padding-inline:0}.book{flex-shrink:1;min-width:0}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 保持控件定位与键盘焦点，悬停和按下只在原位反馈。 */
+@media (hover: hover){
+  .book:not(:disabled):hover{filter:drop-shadow(0 1px 2px #0004)}
+}
+.book:not(:disabled):active{filter:drop-shadow(0 0 1px currentColor);transition-duration:120ms}
+.book:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>书架</h1><p class="muted">一排书脊站在隔板上：悬停时书微微探头，点选后整本被抽出立起，下方同步换上这本书的简介；最后一本斜靠着，像随手放回去的样子</p></header>
+<header>
+  <h1>书架</h1>
+  <p class="muted">抽出一本书查看简介，也可以用方向键选书、按回车确认。</p>
+</header>
 <section class="panel">
   <div class="shelf">
     <div class="books" id="books" role="group" aria-label="书架上的书，点选抽出一本">

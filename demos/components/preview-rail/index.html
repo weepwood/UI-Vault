@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>预览轨道 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stage{position:relative;height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--rule)}
 .art{position:absolute;inset:0;opacity:0;transform:translateY(14px) scale(1.02);transition:opacity .45s ease,transform .45s ease;pointer-events:none}
@@ -17,17 +18,17 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .art .cap h2{margin:0;font-size:23px;line-height:1.25;letter-spacing:-.02em}
 .art .cap p{margin:2px 0 0;font-size:13px;opacity:.92;max-width:52ch}
 .railwrap{display:flex;align-items:stretch;gap:8px;margin-top:14px}
-.nav{flex:0 0 auto;width:38px;border:1px solid var(--rule);border-radius:10px;background:transparent;color:var(--ink);font-size:17px;cursor:pointer}
+.nav{flex:0 0 auto;width:38px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font-size:17px;cursor:pointer}
 .rail-window{position:relative;flex:1;min-width:0;--fade-start:0px;--fade-end:0px}
 .rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scroll-behavior:auto;position:relative;scrollbar-width:thin;overflow-anchor:none}
 .rail-window::before,.rail-window::after{content:"";position:absolute;top:0;bottom:12px;z-index:2;pointer-events:none}
-.rail-window::before{left:0;width:var(--fade-start);background:linear-gradient(to right,var(--surface),transparent)}
-.rail-window::after{right:0;width:var(--fade-end);background:linear-gradient(to left,var(--surface),transparent)}
+.rail-window::before{left:0;width:var(--fade-start);background:linear-gradient(to right,var(--bg),transparent)}
+.rail-window::after{right:0;width:var(--fade-end);background:linear-gradient(to left,var(--bg),transparent)}
 .rail-window:focus-within::before,.rail-window:focus-within::after{opacity:.55}
 .thumb:focus-visible{outline-offset:-4px;outline-color:#fff}
 
 .thumb{flex:0 0 86px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;cursor:pointer;position:relative;transition:flex-basis .35s ease,border-color .2s ease,box-shadow 120ms,opacity 220ms;overflow:hidden}
-.thumb span{position:absolute;left:6px;bottom:4px;font-size:11px;color:#fff;background:rgb(0 0 0/.55);box-shadow:0 0 0 2px rgb(0 0 0/.55);border-radius:2px}
+.thumb span{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);font-size:12px;line-height:1.5;color:#fff;background:rgb(0 0 0/.55);box-shadow:0 0 0 2px rgb(0 0 0/.55);border-radius:2px}
 .thumb[aria-pressed="true"]{flex-basis:128px;border-color:var(--accent)}
 .readout{margin-top:12px;font-size:14px;min-height:1.6em;text-align:center}
 @media (max-width:480px){.thumb{flex-basis:70px}.thumb[aria-pressed="true"]{flex-basis:104px}}
@@ -60,7 +61,10 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>预览轨道</h1><p class="muted">横向缩略图轨道，选中项放大并同步切换大图预览</p></header>
+<header>
+  <h1>预览轨道</h1>
+  <p class="muted">点选缩略图切换大图，也可以用两侧的箭头逐张浏览。</p>
+</header>
 <section class="panel">
   <div class="stage" id="stage"></div>
   <div class="railwrap">

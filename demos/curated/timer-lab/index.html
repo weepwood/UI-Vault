@@ -128,8 +128,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 .duration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px;margin-top:12px;align-items:end}
 .duration label,#duration-note{color:var(--muted);font-size:13px}
-.duration .btn{padding-inline:11px;height:40px}
-.duration input{display:block;box-sizing:border-box;width:100%;padding:6px 2px;height:40px;margin-top:4px;text-align:center;background:white;border:1px solid #867c6a;color:var(--ink);border-radius:8px;font:600 16px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.duration .btn{padding-inline:11px;min-height:44px}
+.duration input{display:block;box-sizing:border-box;width:100%;padding:6px 2px;height:44px;margin-top:4px;text-align:center;background:white;border:1px solid #867c6a;color:var(--ink);border-radius:8px;font:600 16px/1.3 system-ui;font-variant-numeric:tabular-nums}
 .duration input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .duration input[aria-invalid]{border-color:var(--danger);background:var(--danger-soft)}
 #duration-note{margin:8px 0 0}
@@ -160,6 +160,15 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 @media (prefers-reduced-motion: reduce){
   .btn,.segmented button{transform:none!important;transition:none!important}
 }
+
+.duration input{max-width:100%;min-width:0}
+.duration input:hover:where(:enabled:not([readonly])){border-color:var(--focus);box-shadow:inset 0 -2px var(--focus)}
+.duration input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.duration input[data-valid]:enabled{border-color:#216740;box-shadow:inset 0 -3px #216740}
+.duration input[aria-invalid=true]:enabled{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+.duration input:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){.duration input{transition:border-color 120ms ease,box-shadow 160ms ease}}
+.reduce-motion .duration input{transition:none}
 </style>
 </head>
 <body>
@@ -586,7 +595,7 @@ function fillDuration(){
   const seconds=Math.floor(state.totalMs/1000);
   const digits=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
   durationFields.forEach((field,i)=>{
-    field.value=pad2(digits[i]);field.removeAttribute('aria-invalid');
+    field.value=pad2(digits[i]);field.removeAttribute('aria-invalid');field.removeAttribute('data-valid');
   });
   durationNote.classList.remove('error');
   durationNote.textContent='当前目标 '+digits.map(pad2).join(' : ')+'。更改时长会重置计时。';
@@ -613,7 +622,13 @@ function applyDuration(){
   }
   if(state.totalMs!==ms){state.totalMs=ms;resetTimer(false)}
   syncPreset();fillDuration();
+  durationFields.forEach(field=>field.setAttribute('data-valid',''));
 }
+durationFields.forEach(input=>input.addEventListener('input',()=>{
+  durationFields.forEach(field=>{field.removeAttribute('data-valid');field.removeAttribute('aria-invalid');});
+  durationNote.classList.remove('error');
+  durationNote.textContent='点应用或按回车更改时长。';
+}));
 durationFields.forEach(input=>input.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&!event.isComposing){event.preventDefault();applyDuration()}
   if(event.key==='Escape')fillDuration();

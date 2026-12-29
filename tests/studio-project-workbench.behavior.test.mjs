@@ -35,6 +35,25 @@ function input(window, element, value) {
   element.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 
+test('任务筛选更新后保持焦点，点击完成标签只切换对应任务', t => {
+  const { window, document, close } = createWorkbench();
+  t.after(close);
+  document.querySelector('[data-view="tasks"]').click();
+  const filter = document.querySelector('#task-filter');
+  filter.focus();
+  filter.value = '进行中';
+  filter.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(document.activeElement, document.querySelector('#task-filter'));
+  assert.equal(document.activeElement.value, '进行中');
+  const toggle = document.querySelector('#task-list .task-toggle');
+  const task = toggle.querySelector('[data-complete]').dataset.complete;
+  const count = document.querySelectorAll('#task-list .task-row').length;
+  toggle.click();
+  assert.equal(document.querySelectorAll('#task-list .task-row').length, count - 1);
+  assert.equal(document.querySelector('[data-complete="' + task + '"]'), null);
+  assert.equal(document.activeElement, document.querySelector('#task-filter'));
+});
+
 test('命令面板提供可访问的活动选项与完整方向键导航', t => {
   const { window, document, close } = createWorkbench();
   t.after(close);

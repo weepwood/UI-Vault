@@ -5,10 +5,11 @@
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(20px,4vw,32px)}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+.panel{padding-block:clamp(20px,4vw,32px);margin-top:8px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted);margin-bottom:18px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -21,10 +22,10 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .nose{text-align:center;color:var(--muted);font-size:11.5px;letter-spacing:.28em;margin-bottom:14px}
 .rowline{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
 .rowline.exit{margin-top:13px}
-.exit-tag{text-align:center;font-size:11px;color:var(--leg);font-weight:650;letter-spacing:.14em;margin:10px 0 4px}
-.aisle{width:30px;text-align:center;font:600 11px/1 ui-monospace,monospace;color:var(--muted)}
-.seat{width:37px;height:37px;border-radius:9px 9px 4px 4px;border:1px solid var(--seat-border);background:var(--seat);color:var(--ink);font:600 11.5px/1 ui-monospace,monospace;cursor:pointer;padding:0;position:relative;transition:background .15s,transform .15s}
-.seat:hover:not(:disabled){transform:translateY(-1px);border-color:var(--accent)}
+.exit-tag{text-align:center;font-size:12px;line-height:1.5;color:var(--leg);font-weight:650;letter-spacing:.08em;margin:10px 0 4px}
+.aisle{width:30px;text-align:center;font:600 12px/1.5 ui-monospace,monospace;color:var(--muted)}
+.seat{width:37px;height:37px;border-radius:9px 9px 4px 4px;border:1px solid var(--seat-border);background:var(--seat);color:var(--ink);font:600 12px/1.4 ui-monospace,monospace;cursor:pointer;padding:0;position:relative;transition:background .15s,transform .15s}
+
 .seat.legroom{box-shadow:inset 0 -4px 0 var(--leg)}
 .seat[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#102132)}
 .seat[aria-pressed="true"]::after{content:"";position:absolute;right:3px;top:2px;width:5px;height:3px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg)}
@@ -36,15 +37,45 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .chip b{color:var(--accent)}
 .total{margin-top:12px;font-size:14px}
 .total b{font-size:17px;color:var(--accent)}
-.clear{margin-left:12px;border:1px solid var(--rule);background:none;color:var(--muted);border-radius:999px;padding:6px 14px;min-height:34px;font-size:13px;cursor:pointer}
-.clear:hover{color:var(--ink);border-color:var(--muted)}
+.clear{margin-left:12px;border:1px solid var(--rule);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 14px;min-height:34px;font-size:13px;cursor:pointer}
+
 .status{color:var(--muted);font-size:13px;margin:10px 0 0;min-height:20px}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
 @media (max-width:560px){.seat{width:32px;height:34px}.aisle{width:24px}.cabin{padding:22px 4px 14px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
+.clear,.chip{
+  --hover-fill:light-dark(#e8f1fa,#2b3946);--press-fill:light-dark(#dbeafa,#354654);
+  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
+}
+.seat{transition:box-shadow 120ms,opacity 220ms}
+@media (hover: hover){
+  .clear:not(:disabled):hover,.chip:not(:disabled):hover{
+    background-color:var(--hover-fill);transform:translateY(-1px);
+    box-shadow:0 2px 3px #0002,0 5px 10px #0001;
+  }
+  .seat:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
+}
+.clear:not(:disabled):active,.chip:not(:disabled):active{
+  background-color:var(--press-fill);transform:translateY(1px) scale(var(--press-scale,.97));
+  box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
+}
+.seat:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;transition-duration:120ms}
+.clear:disabled,.chip:disabled,.seat:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (any-pointer: coarse){
+  .clear,.chip{min-width:44px;min-height:44px;--press-scale:1}
+}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
+  .clear,.chip{transform:none!important}
+}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>航班座位图</h1><p class="muted">单通道客机 10 排座位：前两排是加长空间的优选座位、第 6 排为紧急出口排，灰色是已售出；点选座位后下方实时汇总座位号与选座费，最多选 4 个</p></header>
+<header>
+  <h1>航班座位图</h1>
+  <p class="muted">最多选 4 个座位。前两排和第 6 排有额外腿部空间，选座费随选择更新。</p>
+</header>
 <section class="panel">
   <div class="legend" aria-hidden="true">
     <span><i class="sw"></i>可选</span>

@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>数字计数动画 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px}
+.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -36,18 +37,20 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 
 .embedded body{display:grid;min-height:100dvh;align-items:center}
 .embedded main{padding-block:16px;min-width:0}
-.embedded header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.embedded header{position:absolute;padding:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .embedded .panel{margin-top:0}
-.embedded .spacer,.embedded .panel>p:first-child{display:none}
+.embedded .spacer{display:none}
 .embedded .stat{min-width:0;padding:12px 8px}
 @media (any-pointer: coarse){
   button{--press-scale:1;min-width:44px;min-height:44px}
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>数字计数动画</h1><p class="muted">统计数字进入视口时才开始滚动计数，缓动收尾不跳动</p></header>
+<header>
+  <h1>数字计数动画</h1>
+  <p class="muted">滚动到统计区，数字会从零开始累加。</p>
+</header>
 <section class="panel">
-  <p class="muted">向下滚动页面，数字进入视口后开始计数；也可以直接点「重新播放」。最终值始终写在无障碍文本里，动画只是视觉增强。</p>
   <div class="spacer" aria-hidden="true"></div>
   <div class="grid" id="grid">
     <div class="stat"><b data-count="571" data-suffix="">0</b><span>已收录资产</span></div>

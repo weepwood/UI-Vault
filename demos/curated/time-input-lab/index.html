@@ -32,7 +32,6 @@ button.act.primary{background:var(--accent);border-color:var(--accent);color:#ff
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type=text]{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;font-variant-numeric:tabular-nums}
 input[type=text].wide{width:100%}
-input[type=text].bound{width:170px}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
 legend{font-size:13px;color:var(--muted);padding:0 4px}
 label.radio{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer;font-size:14px}
@@ -45,7 +44,7 @@ label.radio{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer;
 table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
 table.items td.num{text-align:right;font-weight:600}
-.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
+.tag{display:inline-block;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:99px;padding:2px 8px;background:var(--soft);color:var(--muted)}
 .tag.live{background:var(--hl);color:var(--accent)}
 .tag.armed{background:#e6f4ea;color:var(--ok)}
 .tag.bad{background:#fce8e6;color:#a50e0e}
@@ -63,8 +62,9 @@ table.items td.num{text-align:right;font-weight:600}
 .axis .win.cross{border-radius:0}
 .axis .mark{position:absolute;top:0;bottom:0;width:3px;background:var(--accent);transform:translateX(-1px)}
 .axis .base{position:absolute;top:0;bottom:0;width:2px;background:var(--warn);opacity:.65}
-.axis .ticks{position:relative;height:20px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.axis .ticks span{position:absolute;transform:translateX(-50%)}
+.axis .ticks{position:relative;height:24px;margin-top:3px;font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.axis .ticks span:first-child{transform:none}.axis .ticks span:last-child{transform:translateX(-100%)}
 .hist{list-style:none;margin:8px 0 0;padding:0}
 .hist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;margin-bottom:8px;font-size:14px}
 .hist .hhm{font-weight:700;font-variant-numeric:tabular-nums}
@@ -96,6 +96,20 @@ button.act:disabled,.chips button:disabled{opacity:.45;cursor:not-allowed;transi
 @media (prefers-reduced-motion: reduce){
   button.act,.chips button{transform:none!important;transition:none!important}
 }
+
+input[type=text].bound{width:min(100%,192px)}
+label.radio{min-height:44px}
+input[type=text]{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0;border-color:var(--muted)}
+input[type=text]::placeholder{color:var(--muted);opacity:1}
+input[type=text]:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+input[type=text]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text][data-valid]:enabled{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}
+input[type=text][aria-invalid=true]:enabled{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+input[type=text]:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+input[type=radio]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type=radio]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=radio]:disabled{opacity:.65;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){input[type=text]{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style>
 </head>
 <body>
@@ -296,8 +310,21 @@ hooks.render=renderAll;
 function doCommit(){const inp=document.getElementById('time-input');const ok=commitTime(inp.value);markResult(inp,ok);if(ok)inp.value=hhmmOf(state.current);}
 document.getElementById('commit-btn').addEventListener('click',doCommit);
 document.getElementById('time-input').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doCommit();}});
-document.querySelectorAll('input[name="range-mode"]').forEach(function(el){el.addEventListener('change',function(){setRangeMode(el.value);});});
-function markResult(input,ok){
+// 改范围只重新检查已校验的输入，不重复提交、写历史或增加拦截次数。
+function recheckRange(){
+  const input=document.getElementById('time-input');
+  if(!input.matches('[data-valid],[aria-invalid=true]'))return;
+  const result=parseTimeText(input.value);
+  if(!result.ok)return;
+  const ok=inRange(result.minutes);
+  markResult(input,ok);
+  if(!ok)document.getElementById(input.id+'-error').textContent='不在当前范围内：'+rangeLabel()+'。';
+}
+document.querySelectorAll('input[name="range-mode"]').forEach(function(el){
+  el.addEventListener('change',function(){if(setRangeMode(el.value))recheckRange();});
+});
+function markResult(input,ok,checked=true){
+  input.toggleAttribute('data-valid',checked && ok && input.value.trim()!=='');
   const hint=document.getElementById(input.id+'-error');
   input.setAttribute('aria-invalid',String(!ok));
   hint.textContent=ok?'':state.feedback;
@@ -309,18 +336,22 @@ fields.forEach(function(input){
   hint.className='sr';
   input.after(hint);
   input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby')||'')+' '+hint.id).trim());
-  input.addEventListener('input',function(){markResult(input,true);});
+  input.addEventListener('input',function(){markResult(input,true,false);});
 });
 ['start','end'].forEach(function(side){
   const input=document.getElementById('range-'+side);
-  function apply(){markResult(input,setRangeBound(side,input.value));}
+  function apply(){
+    const ok=setRangeBound(side,input.value);
+    markResult(input,ok);
+    if(ok)recheckRange();
+  }
   input.addEventListener('keydown',function(e){
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();apply();}
   });
   document.getElementById('set-'+side).addEventListener('click',apply);
   document.getElementById('clear-'+side).addEventListener('click',function(){input.value='';apply();});
 });
-document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('time-input').value='07:30';fields.forEach(function(input){markResult(input,true);});resetAll();});
+document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('time-input').value='07:30';fields.forEach(function(input){markResult(input,true,false);});resetAll();});
 setFeedback('时间录入就绪：当前时间 07:30（预置，上午），范围口径为「班次窗 06:00–18:00」。试着录入 12:00 AM（换算为 00:00，班次窗外会被 out-of-range 拦截）与 12:30 PM（换算为 12:30），或把窗口设成 22:00–06:00 的跨午夜窗后重判同一时间。','',false);
 renderAll();
 </script>

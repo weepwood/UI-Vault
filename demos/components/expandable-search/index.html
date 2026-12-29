@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>展开搜索框 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+header,.panel{padding-inline:clamp(16px,4vw,28px)}
+h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,4vw,28px);margin-top:20px;overflow:hidden}
+.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -35,8 +36,13 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .search.open{width:min(330px,100%)}
 .search .toggle{flex:none;width:40px;height:40px;min-height:40px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;padding:0}
 .search .toggle svg{width:19px;height:19px;stroke:var(--ink);fill:none;stroke-width:2}
-.search input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;opacity:0;transition:opacity .25s .08s;outline:none}
-.search.open input{opacity:1}
+.search input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;opacity:0;transition:opacity .25s .08s;outline:none;min-height:44px;visibility:hidden}
+.search.open input{opacity:1;visibility:visible}
+.search input::placeholder{color:var(--muted);opacity:1}
+.search:has(input:enabled:hover){border-color:var(--accent)}
+.search:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.search:has(input:disabled){border:1px dashed var(--muted)}
+.search input:disabled{color:var(--muted);cursor:not-allowed}
 .search .clear{flex:none;width:32px;height:32px;min-height:32px;border-radius:50%;border:0;background:transparent;padding:0;display:none}
 .search .clear.show{display:block}
 .results{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -49,7 +55,10 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 }
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>展开搜索框</h1><p class="muted">图标点击展开，清空与收起动效</p></header>
+<header>
+  <h1>展开搜索框</h1>
+  <p class="muted">点放大镜，输入「按钮」筛选演示。按 Esc 清空并收起。</p>
+</header>
 <section class="panel">
   <form class="search" id="searchForm" role="search">
     <button type="button" class="toggle" id="searchToggle" aria-expanded="false" aria-label="展开搜索框">

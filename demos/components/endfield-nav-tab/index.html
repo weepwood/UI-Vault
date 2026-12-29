@@ -105,15 +105,25 @@ button:focus-visible{outline:2px solid #fff100;outline-offset:4px}
 .tab-wrap.is-active .tab-sub{opacity:0}
 
 /* ---------- hover 反白：原站未激活项 hover ---------- */
-.tab-wrap:not(.is-active) .tab-btn:hover{color:#151515}
-.tab-wrap:not(.is-active) .tab-btn:hover .tab-title{
-  text-shadow:var(--halo-1),var(--halo-2),var(--halo-3),var(--halo-4)}
-.tab-wrap:not(.is-active) .tab-btn:hover .tab-sub{color:rgba(21,21,21,.3)}
-.tab-wrap:not(.is-active) .tab-btn:hover .tab-bg{background:#e1e1e0}
-.tab-wrap:not(.is-active) .tab-btn:hover::after{background-color:var(--gold)}
+@media (hover: hover){.tab-wrap:not(.is-active) .tab-btn:not(:disabled):hover{color:#151515}}
+@media (hover: hover){.tab-wrap:not(.is-active) .tab-btn:not(:disabled):hover .tab-title{
+  text-shadow:var(--halo-1),var(--halo-2),var(--halo-3),var(--halo-4)}}
+@media (hover: hover){.tab-wrap:not(.is-active) .tab-btn:not(:disabled):hover .tab-sub{color:rgba(21,21,21,.3)}}
+@media (hover: hover){.tab-wrap:not(.is-active) .tab-btn:not(:disabled):hover .tab-bg{background:#e1e1e0}}
+@media (hover: hover){.tab-wrap:not(.is-active) .tab-btn:not(:disabled):hover::after{background-color:var(--gold)}}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s!important;animation:none!important}
+}
+
+/* 保持控件定位与键盘焦点，悬停和按下只在原位反馈。 */
+@media (hover: hover){
+  .tab-btn:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--gold)}
+}
+.tab-btn:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--gold);transition-duration:120ms}
+.tab-btn:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
+@media (prefers-reduced-motion: reduce){
+  button{transition:none!important}
 }
 </style></head>
 <body>

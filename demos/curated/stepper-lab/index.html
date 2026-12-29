@@ -86,6 +86,14 @@ body:has(#reduced-toggle[aria-pressed="true"]) button.act,body:has(#reduced-togg
 @media (prefers-reduced-motion: reduce){
   button.act,button.step-btn{transform:none!important;transition:none!important}
 }
+
+.qty:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.qty:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.qty[data-valid]:enabled{border-color:#137333;box-shadow:inset 0 -3px #137333}
+.qty[aria-invalid=true]:enabled{border-color:#b3261e;box-shadow:inset 0 0 0 1px #b3261e}
+.qty:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){.qty{transition:border-color 120ms ease,box-shadow 160ms ease}}
+body:has(#reduced-toggle[aria-pressed="true"]) .qty{transition:none}
 </style>
 </head>
 <body>
@@ -308,6 +316,8 @@ function renderAll(){
   $('reduced-toggle').textContent='减少动效：'+(state.reduced?'开':'关');
 }
 function afterChange(r,verb){
+  state.editing=false;
+  qtyEl.removeAttribute('data-valid');qtyEl.removeAttribute('aria-invalid');
   renderAll();
   if(r&&r.clamped)setFeedback(state.lastClamp);
   else if(r&&r.changed){setFeedback(verb+'，当前 '+valueText(state));announce('数量 '+state.value+'，'+formatYuan(totalCents(state)));}
@@ -337,11 +347,19 @@ function bindHold(btn,dir){
 }
 bindHold($('btn-inc'),1);
 bindHold($('btn-dec'),-1);
-qtyEl.addEventListener('focus',()=>{state.editing=true;qtyEl.select();});
+qtyEl.addEventListener('focus',()=>qtyEl.select());
 qtyEl.addEventListener('blur',()=>{
-  if(state.editing){state.editing=false;const r=commitInput(qtyEl.value);qtyEl.setAttribute('aria-invalid',r.ok?'false':'true');renderAll();if(!r.ok)setFeedback(state.lastNote);else if(state.lastClamp)setFeedback(state.lastClamp);}
+  if(!state.editing)return;
+  state.editing=false;
+  const r=commitInput(qtyEl.value);
+  qtyEl.toggleAttribute('data-valid',r.ok);
+  qtyEl.setAttribute('aria-invalid',String(!r.ok));
+  renderAll();
+  if(!r.ok)setFeedback(state.lastNote);
+  else if(state.lastClamp)setFeedback(state.lastClamp);
 });
 qtyEl.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
   let r=null;
   if(e.key==='ArrowUp'){r=stepBy(state.step,'key');e.preventDefault();}
   else if(e.key==='ArrowDown'){r=stepBy(-state.step,'key');e.preventDefault();}
@@ -351,15 +369,23 @@ qtyEl.addEventListener('keydown',e=>{
   else if(e.key==='End'){r=goBoundary('max');e.preventDefault();}
   else if(e.key==='Enter'){qtyEl.blur();e.preventDefault();return;}
   else return;
-  state.editing=false;
-  qtyEl.setAttribute('aria-invalid','false');
   afterChange(r,'键盘步进');
 });
-qtyEl.addEventListener('input',()=>{qtyEl.setAttribute('aria-invalid','false');});
+qtyEl.addEventListener('input',()=>{
+  state.editing=true;
+  qtyEl.removeAttribute('data-valid');
+  qtyEl.removeAttribute('aria-invalid');
+});
 $('step-toggle').addEventListener('click',()=>{setStep(state.step===1?2:1);renderAll();setFeedback('小步步长设为 '+state.step);});
 $('bigstep-toggle').addEventListener('click',()=>{setBigStep(state.bigStep===5?10:5);renderAll();setFeedback('大步步长设为 '+state.bigStep);});
-$('stock-inc').addEventListener('click',()=>{setStock(state.stock+1);renderAll();setFeedback(state.lastNote);announce(state.lastNote);});
-$('stock-dec').addEventListener('click',()=>{setStock(state.stock-1);renderAll();setFeedback(state.lastNote);announce(state.lastNote);});
+function adjustStock(delta){
+  setStock(state.stock+delta);
+  qtyEl.removeAttribute('data-valid');
+  qtyEl.removeAttribute('aria-invalid');
+  renderAll();setFeedback(state.lastNote);announce(state.lastNote);
+}
+$('stock-inc').addEventListener('click',()=>adjustStock(1));
+$('stock-dec').addEventListener('click',()=>adjustStock(-1));
 $('reduced-toggle').addEventListener('click',()=>{
   const next=!state.reduced;setReduced(next);renderAll();
   setFeedback(next?'减少动效已开：长按连发禁用，改点按步进':'减少动效已关：长按连发恢复');

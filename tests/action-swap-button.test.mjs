@@ -135,5 +135,5 @@ test('浅深主题中两态的常规与悬停底色、禁用态、说明文字�
   button.click();
   for (const fill of ['--fill', '--hover-fill']) readable('--accent', fill, '#swapBtn');
   readable('--muted', '--disabled');
-  readable('--muted', '--surface');
+  readable('--muted', '--bg');
 });

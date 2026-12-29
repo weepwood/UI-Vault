@@ -527,6 +527,8 @@ test('第 30 批棋盘、日历、刻度和列表原位反馈不覆盖定位，�
     const buttons = document.querySelectorAll(selector);
     assert.ok(buttons.length, id);
     for (const node of buttons) {
+      // 含「暂不可用」标签的标题初始即锁定。每个标题都依次验证可用和锁定两种状态。
+      if (node.matches('.acc-btn')) node.removeAttribute('aria-disabled');
       const surface = style(node.querySelector('.n') ?? node);
       const position = () => [style(node).transform, style(node).position, style(node).width, style(node).height];
       const signal = () => [surface.boxShadow, surface.filter];

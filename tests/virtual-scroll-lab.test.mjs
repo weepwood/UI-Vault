@@ -251,12 +251,14 @@ test('virtual-scroll-lab 首尾按钮、插入后居中跳行和 Enter 交接焦
   assert.ok(key('Enter', input));
   assert.equal(viewport.scrollTop, 4999 * 44 - (viewport.clientHeight - 44) / 2);
   assert.equal(active(), 'row-log-4950');
+  assert.ok(input.hasAttribute('data-valid'));
   assert.ok(document.activeElement === viewport);
   key('ArrowDown');
   assert.equal(active(), 'row-log-4951');
   const before = viewport.scrollTop;
   for (const value of ['', '1.2', '9007199254740992']) {
     change('#jumpInput', value);
+    assert.ok(!input.hasAttribute('data-valid'));
     assert.equal(get('#jumpError').hidden, true);
     click('#jumpBtn');
     assert.equal(input.getAttribute('aria-invalid'), 'true');
@@ -273,7 +275,10 @@ test('virtual-scroll-lab 首尾按钮、插入后居中跳行和 Enter 交接焦
   change('#jumpInput', 30000);
   click('#jumpBtn');
   assert.equal(input.value, '10050');
+  assert.ok(input.hasAttribute('data-valid'));
   assert.equal(active(), 'row-log-10000');
+  change('#totalCount', 10000, 'change');
+  assert.ok(!input.hasAttribute('data-valid'));
 });
 
 test('virtual-scroll-lab 更改行高保留相对偏移，零缓冲到最大缓冲只渲染对应窗口，重建后清空旧节点', t => {

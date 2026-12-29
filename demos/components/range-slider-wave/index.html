@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>波形滑杆 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef3f0,#192120);--on-ink:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
-.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
+h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
+header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:clamp(20px,4vw,32px);margin-top:20px}
+.panel{background:var(--surface);border-radius:10px;padding:clamp(20px,4vw,32px);margin-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
 .stage{padding:66px 10px 0}
 .hit{position:relative;height:56px;cursor:pointer;touch-action:none}
@@ -18,18 +18,21 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .wave .line{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round}
 .thumb{position:absolute;top:50%;left:45%;width:27px;height:27px;border-radius:50%;background:var(--surface);border:2.5px solid var(--accent);transform:translate(-50%,-50%);cursor:grab;z-index:2}
 .thumb:active{cursor:grabbing}
-.bubble{position:absolute;bottom:calc(100% + 16px);left:45%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;border-radius:9px;padding:4px 10px;white-space:nowrap;pointer-events:none}
+.bubble{position:absolute;bottom:calc(100% + 16px);left:45%;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;border-radius:9px;padding:4px 10px;white-space:nowrap;pointer-events:none}
 .bubble::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
-.ticks{position:relative;height:22px;margin:2px 10px 0}
+.ticks{position:relative;height:28px;margin:2px 10px 0}
 .ticks i{position:absolute;top:0;width:1.5px;height:8px;background:var(--muted);transform:translateX(-50%)}
-.ticks span{position:absolute;top:9px;transform:translateX(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ticks span{position:absolute;top:10px;transform:translateX(-50%);font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
 .readout{margin-top:26px;text-align:center;font-size:15.5px;min-height:1.7em}
 .readout b{font-variant-numeric:tabular-nums;font-size:19px}
-.kbd{font:600 11px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:4px}
+.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:4px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body><main>
-<header><p class="tag">MOTION COMPONENTS / 动效组件</p><h1>波形滑杆</h1><p class="muted">按下拖拽时轨道在拇指处隆起成一道波峰，拖得越快峰越高；数值气泡骑在波峰上随波起伏，松手后波形缓缓落平</p></header>
+<header>
+  <h1>波形滑杆</h1>
+  <p class="muted">拖动滑块调节音量。拖得越快，波峰越高。</p>
+</header>
 <section class="panel">
   <div class="stage">
     <div class="hit" id="hit">
