@@ -6,7 +6,7 @@
 <title>在线放大坞 · 距离衰减与邻域派生</title>
 <style>
 /* TUNING
-   主题：暖纸面 + 深青强调，与 scramble-text-lab / timer-lab 同族；
+   主题：海岸灯塔背景、浅色图标与深青强调；
    --accent 标记当前最近图标与放大态，--focus 是键盘焦点环。
    状态：state 只存事实输入——指针横坐标 pointerX（离开为 null）、
    键盘焦点下标 focusIndex、衰减曲线 curve、最大倍率 maxScale、
@@ -24,33 +24,37 @@
    布局阈值：<=860px 双栏堆叠，<=560px 图标基准缩小；
    减少动效（系统或手动）取消放大过渡、直接呈现目标倍率。
 */
+::selection{background:#bce6e9}
 :root{
-  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
-  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --warn:#9a5b13; --focus:#b45309;
-  --base:48px;
-  color-scheme:light;
+  --bg:#f5f8fa;--panel:#fff;--panel-2:#e7eef2;--ink:#182e3b;
+  --muted:#4e6673;--line:#cedae1;--accent:#12666e;
+  --accent-soft:#d9efec;--warn:#9a5b13;--focus:#b45309;
+  --base:48px;color-scheme:light
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.page{width:min(1080px,calc(100% - 28px));margin:auto;padding:clamp(18px,4vw,40px) 0}
+h1{margin:0;font-size:clamp(23px,3vw,29px);letter-spacing:-.025em}
+.intro{margin:7px 0 18px;color:var(--muted);font-size:14px;line-height:1.65}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(276px,30%);gap:20px;align-items:start}
+.card,.side{min-width:0}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+summary{cursor:pointer;font-size:14px;font-weight:600;padding:12px 0;border-top:1px solid var(--line)}
+summary:focus-visible{outline:2px solid var(--focus)}
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 
-#dockStage{container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#fff 0%,var(--panel-2) 100%);padding:18px 14px 14px}
-.stage-scene{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
-.dock-track{--base:clamp(32px,calc((100cqi - 80px) / 9),48px);position:relative;display:flex;justify-content:center;align-items:flex-end;gap:10px;padding-top:86px}
-.dock-baseline{height:2px;background:var(--line);border-radius:2px;margin:10px 6px 0}
+#dockStage{container-type:inline-size;position:relative;isolation:isolate;border-radius:18px;background:#c8e5ec;padding:18px 18px 16px}
+.coast{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
+.stage-scene{font-size:14px;color:#18394a;font-weight:650;margin:0 0 38px}
+.dock-track:before{position:absolute;content:"";bottom:-8px;left:-8px;right:-8px;height:calc(var(--base) + 16px);border:1px solid #e4ffffa1;background:#d1edef70;backdrop-filter:blur(12px);border-radius:19px;z-index:-1}
+.dock-track{--base:clamp(32px,calc((100cqi - 80px) / 9),48px);position:relative;display:flex;justify-content:center;align-items:flex-end;gap:10px;max-width:516px;margin:auto;padding-top:116px}
+.dock-baseline{height:4px}
 .slot{position:relative;width:var(--base);flex:0 0 auto;display:flex;justify-content:center}
 .dock-icon{
-  width:var(--base);height:var(--base);border:1.5px solid var(--line);
-  border-radius:14px;background:#fff;cursor:pointer;padding:9px;
+  width:var(--base);height:var(--base);border:1px solid #fff;box-shadow:0 3px 7px #062d4440;
+  border-radius:13px;background:linear-gradient(#fff,color-mix(in srgb,var(--tint) 12%,white));background-color:#fff;cursor:pointer;padding:7px;
   transform-origin:50% 100%;
   transition:transform .14s ease-out,border-color .14s ease-out;
   will-change:transform;
@@ -60,11 +64,15 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .dock-icon:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .dock-label{
   position:absolute;left:50%;transform:translateX(-50%);
-  white-space:nowrap;background:var(--ink);color:#fff;
+  z-index:2;white-space:nowrap;background:var(--ink);color:#fff;
   font-size:12px;font-weight:650;border-radius:8px;padding:3px 9px;
   opacity:0;pointer-events:none;transition:opacity .14s ease-out;
 }
-.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.scale-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:20px}
+.scale-head h2{margin:0;font-size:16px}
+.scale-head b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--accent)}
+#liveRegion:empty{display:none}
+.stage-hint{margin:10px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .btn{
   border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
@@ -76,18 +84,18 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .readout{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px;margin:0 0 16px}
 .readout dt{color:var(--muted)}
 .readout dd{margin:0;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
-.scale-list{margin:0 0 16px;display:grid;gap:5px}
-.scale-row{display:grid;grid-template-columns:76px 1fr 52px;align-items:center;gap:10px;font-size:12.5px}
+.scale-list{margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
+.scale-row{display:grid;grid-template-columns:68px 1fr 44px;align-items:center;gap:10px;font-size:12.5px}
 .scale-row .name{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scale-bar{height:8px;border-radius:999px;background:var(--panel-2);overflow:hidden}
 .scale-fill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .14s ease-out}
 .scale-row .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
 .control-group{margin:0 0 14px}
 .control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
-.segmented{display:flex;flex-wrap:wrap;gap:6px}
+.segmented{display:flex;flex-wrap:wrap;gap:6px}.segmented button{flex:1;min-height:38px}
 .segmented button{
   border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
-  padding:6px 13px;font-size:13px;color:var(--ink);
+  padding:6px 8px;font-size:13px;color:var(--ink);
 }
 .segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .counters{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:13px;margin:0 0 16px}
@@ -105,13 +113,15 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   .layout{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:560px){
-  .dock-track{--base:clamp(24px,calc((100cqi - 24px) / 9),38px)}
-  .card{padding:12px}
-  #dockStage{padding-inline:8px}
   .dock-icon{padding:clamp(4px,1.4vw,8px);border-radius:9px}
   .slot:first-child .dock-label{left:0;transform:none}
   .slot:last-child .dock-label{left:auto;right:0;transform:none}
-  .dock-track{gap:3px;padding-top:70px}
+  .dock-track{gap:3px;padding-top:88px}
+  .stage-scene{margin-bottom:26px}
+  .scale-list{grid-template-columns:minmax(0,1fr)}
+  .card{padding:0}
+  #dockStage{padding-inline:16px}
+  .dock-track{--base:clamp(19px,calc((100cqi - 24px) / 9),38px)}
 }
 @media (prefers-reduced-motion:reduce){
   .dock-icon,.dock-label,.scale-fill{transition:none}
@@ -146,36 +156,44 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </head>
 <body>
 <div class="page">
-  <p class="eyebrow">Curated Lab · Dock Magnify</p>
-  <h1>在线放大坞 · 距离衰减与邻域派生</h1>
-  <p class="intro">一排图标，指针靠近时按距离放大、邻居按衰减曲线连带隆起。槽位固定、缩放只走 transform，图标中心永不漂移，距离派生没有反馈环。应用与图标均为虚构原创，不保存。</p>
-
+  <h1>雾港工具坞</h1>
+  <p class="intro">沿图标横向移动，观察相邻图标如何跟随放大。切换曲线，再走一遍相同的路径。</p>
   <div class="layout">
     <section class="card" aria-label="放大坞舞台">
-      <h2 class="card-title">虚构工具坞</h2>
-      <p class="card-sub">把指针沿坞面移动，观察邻域衰减；键盘 Tab 到图标后用方向键移动焦点，聚焦图标即放大中心。点击图标只记录激活，不跳转。</p>
-
       <div id="dockStage">
+        <svg class="coast" viewBox="0 0 700 282" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="beach" x2="0" y2="1"><stop stop-color="#acdcec"/><stop offset=".56" stop-color="#ffefcd"/><stop offset=".57" stop-color="#78b0bc"/><stop offset="1" stop-color="#164466"/></linearGradient></defs>
+          <rect width="700" height="282" fill="url(#beach)"/>
+          <circle fill="#fffbdc" cx="433" cy="105" r="36"/>
+          <path fill="#96bbbd" d="M0 86Q102 127 160 105T277 131L375 151 460 144Q485 118 519 119T700 72V165H0Z"/>
+          <path fill="#538fa0" d="M0 104L113 120 135 130 204 122 306 154 365 159H0ZM497 157L563 129 625 121 700 95V163H470Z"/>
+          <g fill="#fff2d0"><path d="M403 162h61l-31 3zm-23 6h108l-44 3zm20 7h59l-22 2z"/><path d="M301 83q-10-9-17-2 9-3 17 6 9-7 16-5-5-7-16 1" fill="#396379"/></g>
+          <g fill="#163d53"><path d="M0 124l80 10 53 26 40 3 93 27H0zM700 129l-142 26-48 26-70 11h260z"/>
+          <path d="M549 157l8-61h14l9 61zM554 91l10-9 11 9zm-3 6h26v4h-26z"/>
+          <path d="M558 91h12v6h-12z" fill="#ffffc3"/><path d="M557 101h14l6 53h-26z" fill="#ffedc4"/><path d="M555 115h18l2 14h-22z" fill="#ce5b44"/></g>
+        </svg>
         <p class="stage-scene" id="sceneLabel">指针未进入 · 全部基准尺寸</p>
         <div class="dock-track" id="dockTrack" role="toolbar" aria-label="虚构工具坞"></div>
         <div class="dock-baseline" aria-hidden="true"></div>
       </div>
       <p class="stage-hint" aria-live="polite" id="liveRegion"></p>
-      <p class="stage-hint">键盘：←/→ 在图标间移动（首尾环绕），Home/End 跳首末，Enter/空格激活；放大倍率经右侧读数常驻可读，激活经 aria-live 播报，指针移动不播报。</p>
-    </section>
-
-    <aside class="side" aria-label="状态读数与调节">
-      <h2>派生读数</h2>
+      <p class="stage-hint">用 ← → 移动焦点，Home / End 跳至首尾。点击图标或按回车记录一次模拟启动。</p>
+      <div class="scale-head"><h2>实时倍率</h2><b id="readMaxNow">×1.00</b></div>
+      <div class="scale-list" id="scaleList" aria-hidden="true"></div>
+      <details><summary>查看放大中心与操作记录</summary>
       <dl class="readout">
         <dt>放大中心</dt><dd id="readCenter">—</dd>
         <dt>中心来源</dt><dd id="readSource">—</dd>
         <dt>最近图标</dt><dd id="readNearest">—</dd>
-        <dt>当前最大倍率</dt><dd id="readMaxNow">—</dd>
         <dt>放大中图标</dt><dd id="readMagnified">—</dd>
         <dt>衰减曲线</dt><dd id="readCurve">—</dd>
       </dl>
-      <div class="scale-list" id="scaleList" aria-hidden="true"></div>
-
+      <div class="counters" id="counters"></div>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+      </details>
+    </section>
+    <aside class="side" aria-label="状态读数与调节">
+      <h2>放大效果</h2>
       <div class="control-group">
         <span class="control-label" id="labelCurve">衰减曲线</span>
         <div class="segmented" role="group" aria-labelledby="labelCurve" id="curveGroup"></div>
@@ -193,9 +211,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
         <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
       </div>
 
-      <h2>计数</h2>
-      <div class="counters" id="counters"></div>
-      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
     </aside>
   </div>
 
@@ -289,6 +304,7 @@ const liveRegion=document.getElementById('liveRegion');
 const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
 const slotEls=[],iconEls=[],labelEls=[],scaleFills=[],scaleVals=[];
 let rovingIndex=0;
+let previousCounts='';
 
 ICONS.forEach((icon,index)=>{
   const slot=document.createElement('div');
@@ -300,6 +316,7 @@ ICONS.forEach((icon,index)=>{
   const btn=document.createElement('button');
   btn.type='button';
   btn.className='dock-icon';
+  btn.style.setProperty('--tint',icon.hue);
   btn.setAttribute('aria-label',icon.name+'（虚构应用）');
   btn.tabIndex=index===0?0:-1;
   btn.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+icon.svg.split('HUE').join(icon.hue)+'</svg>';
@@ -323,6 +340,7 @@ ICONS.forEach(icon=>{
   const name=document.createElement('span');name.className='name';name.textContent=icon.name;
   const bar=document.createElement('div');bar.className='scale-bar';
   const fill=document.createElement('div');fill.className='scale-fill';
+  fill.style.background=icon.hue;
   bar.appendChild(fill);
   const val=document.createElement('span');val.className='val';val.textContent='×1.00';
   row.append(name,bar,val);
@@ -351,14 +369,12 @@ function render(){
     btn.dataset.nearest=String(view.source!=='none'&&item.index===view.nearestIndex);
     const label=labelEls[item.index];
     label.style.bottom='calc(100% + '+item.labelLift.toFixed(1)+'px)';
-    label.style.opacity=item.labelOpacity.toFixed(3);
+    label.style.opacity=item.index===view.nearestIndex?item.labelOpacity.toFixed(3):'0';
+    slotEls[item.index].style.zIndex=String(Math.round(item.scale*100));
     scaleFills[item.index].style.width=Math.round(((item.scale-1)/(state.maxScale-1))*100)+'%';
     scaleVals[item.index].textContent='×'+item.scale.toFixed(2);
   });
-  sceneLabel.textContent=
-    view.source==='pointer'?'指针在场 · 按距离衰减放大':
-    view.source==='focus'?'键盘焦点作虚拟中心 · 方向键移动放大中心':
-    '指针未进入 · 全部基准尺寸';
+  sceneLabel.textContent=view.nearestIndex<0?'移入下方工具坞':ICONS[view.nearestIndex].name+'  ·  ×'+view.maxScaleNow.toFixed(2);
   document.getElementById('readCenter').textContent=
     view.centerX===null?'无':Math.round(view.centerX)+' px';
   document.getElementById('readSource').textContent=
@@ -375,6 +391,9 @@ function render(){
 }
 
 function renderCounters(){
+  const key=Object.values(counters).join('/');
+  if(key===previousCounts)return;
+  previousCounts=key;
   const labels={
     enterTotal:'进入坞',leaveTotal:'离开坞',
     focusMoveTotal:'键盘移动',activateTotal:'激活图标',

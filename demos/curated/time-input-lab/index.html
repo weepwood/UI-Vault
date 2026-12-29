@@ -6,8 +6,8 @@
 <title>在线时间输入 · 文本解析、校验分级与分钟派生</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台上方为当前时间大字卡与日内时间轴，下方为录入历史。
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（青色）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--soft 聚焦高亮底。
+   布局阈值：760px 以上并列文本输入与时钟，窄屏单栏，时针、分针与班次轴都读取同一日内分钟数。
    基准口径：基准时刻 BASE_MINUTES 固定为 08:00（480 分钟，班次交接点），「距基准差值」以它派生；班次窗固定 06:00–18:00（360–1080 分钟）。
    解析口径：一切录入只经单入口 commitTime(text)——先 normalizeText（全角数字与全角冒号归一、trim），再由 parseTimeText 按格式族拆分：24 小时冒号族 H:MM / HH:MM、12 小时族（冒号或紧凑 + AM/PM 或上午/下午后缀）、紧凑族 HMM / HHMM（3–4 位）。拆分成功后逐项校验，四类拦截分别计数：格式不符 bad-format、小时越界 bad-hour（24 制 >23、12 制不在 1–12）、分钟越界 bad-minute（>59）、超出范围口径 out-of-range。12 小时制换算：12 AM = 0 时、12 PM = 12 时。合法时间归一为 HH:MM 并派生日内分钟数，非法原文保留在输入框供修改。
    范围口径：三档 rangeMode——any 不限、shift-window 班次窗 06:00–18:00、custom 自定义起止；自定义窗用 inWindow 判定，起始晚于结束表示跨午夜窗（如 22:00–06:00），不算倒置错误；边界只经 setRangeBound 设置（解析失败记 bad-bound、原边界不变），设边界会自动切到 custom；改口径只重新判定当前时间与历史的 inRange，不改任何已录入值。
@@ -17,122 +17,108 @@
    减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，解析与派生口径完全不变。
    与 date-input-lab 的区别：对方解析年月日文本（闰年/每月天数校验、ISO 归一），本实验解析日内时间文本（12/24 小时制换算、分钟派生、跨午夜窗），校验维度与派生对象完全不同。与 stepper-lab 的区别：对方解析数值并钳制，本实验解析时间文本且越界只拦截不钳制。与 week-schedule-lab 的区别：对方在周视图里点选排程，本实验只处理文本录入与判定。
    数据边界：班次与时间均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{color-scheme:dark;--ink:#edf3fc;--muted:#b0bed5;--bg:#0c1727;--card:#152339;--line:#31425b;--soft:#233651;--accent:#8fe8e4;--ok:#96e4c4;--warn:#ffb6ae}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:360px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type=text]{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;font-variant-numeric:tabular-nums}
-input[type=text].wide{width:100%}
-fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
-legend{font-size:13px;color:var(--muted);padding:0 4px}
-label.radio{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer;font-size:14px}
-.helper{font-size:13px;color:var(--muted);margin:6px 0 0}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.chips button{border:1px dashed var(--line);background:#fff;border-radius:99px;padding:3px 10px;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
-table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
-table.items td.num{text-align:right;font-weight:600}
-.tag{display:inline-block;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:99px;padding:2px 8px;background:var(--soft);color:var(--muted)}
-.tag.live{background:var(--hl);color:var(--accent)}
-.tag.armed{background:#e6f4ea;color:var(--ok)}
-.tag.bad{background:#fce8e6;color:#a50e0e}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:#137333}
-.feedback.warn{background:#fce8e6;color:#a50e0e}
-.muted{color:var(--muted);font-size:13px}
-.bigtime{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fff;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
-.bigtime .hhmm{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px}
-.bigtime .period{font-size:19px;color:var(--accent);font-weight:600}
-.bigtime .note{color:var(--muted);font-size:13px}
-.axis{border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px 16px 8px}
-.axis .track{position:relative;height:26px;border-radius:8px;background:var(--soft);overflow:hidden}
-.axis .win{position:absolute;top:0;bottom:0;background:#cfe0fd}
-.axis .win.cross{border-radius:0}
-.axis .mark{position:absolute;top:0;bottom:0;width:3px;background:var(--accent);transform:translateX(-1px)}
-.axis .base{position:absolute;top:0;bottom:0;width:2px;background:var(--warn);opacity:.65}
-.axis .ticks{position:relative;height:24px;margin-top:3px;font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
-.axis .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.axis .ticks span:first-child{transform:none}.axis .ticks span:last-child{transform:translateX(-100%)}
-.hist{list-style:none;margin:8px 0 0;padding:0}
-.hist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;margin-bottom:8px;font-size:14px}
-.hist .hhm{font-weight:700;font-variant-numeric:tabular-nums}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-input[aria-invalid="true"]{border-color:var(--warn);box-shadow:inset 0 -2px var(--warn)}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
 
-/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
-button.act,.chips button{
-  --hover-fill:#f2f6ff;--press-fill:#e6efff;
-  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
-}
-button.primary{--hover-fill:#0c4dbf;--press-fill:#093d9a}
-@media (hover: hover){
-  button.act:not(:disabled):hover,.chips button:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);
-    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
-  }
-}
-button.act:not(:disabled):active,.chips button:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);
-  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
-}
-button.act:disabled,.chips button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
-@media (any-pointer: coarse){
-  button.act,.chips button{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,.chips button{transform:none!important;transition:none!important}
-}
+header{margin-bottom:24px}
+header p{margin-top:6px;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1.08fr;align-items:start;gap:clamp(18px,4vw,44px)}
+section{min-width:0}
+.entry{display:flex;align-items:center;gap:8px;margin:8px 0 0}
+input[type=text]{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--card);min-height:44px;font-size:16px;font-variant-numeric:tabular-nums}
+input[type=text]:hover{border-color:var(--accent)}
+input[type=text][data-valid]{border-color:var(--ok);box-shadow:inset 0 -2px var(--ok)}
+input[type=text][aria-invalid=true]{border-color:var(--warn);box-shadow:inset 0 -2px var(--warn)}
+input[type=text]:disabled{opacity:.65;cursor:not-allowed}
+.wide{width:100%;flex:1;font-size:20px!important}
+.bound{flex:1 1 150px}
+button.primary{min-height:50px;color:var(--card);background:var(--accent);font-weight:650;border:none;padding-inline:20px}
+button.primary:hover{filter:brightness(1.09)}
+.helper{font-size:13px;color:var(--muted);margin-top:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 20px}
+.chips button{font-variant-numeric:tabular-nums;font-size:13px;padding:6px 10px}
+.feedback{padding:10px 12px;font-size:13px;line-height:1.65;background:var(--soft);border-radius:8px;margin:14px 0 20px}
+.feedback.warn,.tag.bad{color:var(--warn)}.feedback.ok,.tag.armed{color:var(--ok)}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{color:var(--muted)}
+.radio{display:flex;gap:6px;align-items:center;min-height:42px;cursor:pointer}
+.radio input{width:17px;height:17px;flex:none}
+.row{margin:9px 0}
+.log{margin-top:20px}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{display:flex;gap:8px 14px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.hist li:last-child{border:0}
+.hist li span:first-child{font-weight:650}
+.tag{color:var(--muted);font-size:12px}
+.tag:last-child{margin-left:auto}
+.note{display:block;font-size:13px;color:var(--muted);margin-top:6px}
+#reject-line{margin:12px 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 
-input[type=text].bound{width:min(100%,192px)}
-label.radio{min-height:44px}
-input[type=text]{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0;border-color:var(--muted)}
-input[type=text]::placeholder{color:var(--muted);opacity:1}
-input[type=text]:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
-input[type=text]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-input[type=text][data-valid]:enabled{border-color:var(--ok);box-shadow:inset 0 -3px var(--ok)}
-input[type=text][aria-invalid=true]:enabled{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
-input[type=text]:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
-input[type=radio]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
-input[type=radio]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-input[type=radio]:disabled{opacity:.65;cursor:not-allowed}
-@media(prefers-reduced-motion:no-preference){input[type=text]{transition:border-color 120ms ease,box-shadow 160ms ease}}
+.result{background:var(--card);padding:clamp(16px,3vw,28px);border:1px solid var(--line);border-radius:18px}
+.bigtime{display:flex;gap:clamp(14px,2vw,20px);align-items:center;flex-wrap:wrap}
+.bigtime svg{width:28%;max-width:120px}
+.bigtime>div{flex:1}
+.hhmm{font:600 clamp(32px,5vw,56px)/1.2 ui-monospace,monospace;letter-spacing:-.06em}
+.period{color:var(--accent);font-size:15px}
+.track{position:relative;height:36px;background:#0a1525;border-radius:7px;margin:24px 0 8px}
+.win,.mark,.base{position:absolute;inset-block:0}
+.win{background:#355777}
+.track::after{position:absolute;inset:0;content:"";background:repeating-linear-gradient(90deg,#cde8ff3d 0 1px,transparent 1px calc(100% / 24))}
+.mark,.base{width:3px;background:var(--accent);inset-block:-4px}
+.base{background:#ffc581;inset-block:6px 0}
+.ticks{position:relative;height:24px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ticks span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+#axis-note{margin:6px 0}
+
 </style>
 </head>
 <body>
 <main>
-<h1>在线时间输入 · 文本解析、校验分级与分钟派生</h1>
-<p class="sub">虚构演示（组件实验）：左侧把一段文本录入为「班次交接时间」——解析只经单入口，先按 24 小时冒号 / 12 小时制 / 紧凑三种格式族拆分，再逐项校验小时与分钟，格式不符、小时越界、分钟越界、超出范围口径四类拦截分别计数；合法时间归一为 HH:MM 并派生日内分钟数、时段与距基准时刻（交接点 08:00）的差值。范围口径可调（不限 / 班次窗 06:00–18:00 / 自定义起止，自定义支持跨午夜窗），改口径只重新判定、不改已录入值。状态只在页面内存，不联网。</p>
+<header><h1>班次交接</h1><p>模拟值班记录 · 交接点 08:00，默认班次 06:00–18:00</p></header>
 <div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>录入时间</h2>
+<section aria-label="时间录入">
 <label for="time-input" style="font-size:14px;font-weight:600">班次交接时间</label>
-<div class="row">
-<input type="text" id="time-input" class="wide" style="flex:1;min-width:180px" value="07:30" aria-describedby="fmt-help" autocomplete="off" spellcheck="false">
+<div class="entry">
+<input type="text" id="time-input" class="wide"  value="07:30" aria-describedby="fmt-help" autocomplete="off" spellcheck="false">
 <button class="act primary" type="button" id="commit-btn">录入</button>
 </div>
-<p class="helper" id="fmt-help">格式（helper text 常驻，不只放在 placeholder 里）：24 小时制 H:MM（如 8:05、18:30）、12 小时制 H:MM AM/PM（如 8:05 PM、12:00 AM，AM/PM 大写无句点，也可写上午/下午）、紧凑 HMM/HHMM（如 805、1830）；全角数字与全角冒号会自动归一。回车也可录入。</p>
-<p class="muted" style="margin:10px 0 2px">示例原文（点一下即录入，看四类拦截如何分开计数）：</p>
-<div class="chips" id="chips"></div>
-<h2 style="margin-top:16px">范围口径</h2>
-<fieldset>
+
+<p class="helper" id="fmt-help">可输入 8:05、8:05 PM、8:05 下午 或紧凑数字 805。按回车录入。</p>
+<div class="feedback" id="feedback"></div>
+<h2>用示例录入</h2><div class="chips" id="chips"></div>
+<details><summary>调整时间范围与复位</summary><fieldset>
 <legend>录入时间必须落在</legend>
 <label class="radio"><input type="radio" name="range-mode" value="any"> 不限范围</label>
 <label class="radio"><input type="radio" name="range-mode" value="shift-window" checked> 班次窗内（06:00–18:00）</label>
@@ -152,25 +138,30 @@ input[type=radio]:disabled{opacity:.65;cursor:not-allowed}
 <div class="row">
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<h2 style="margin-top:18px">录入读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="当前时间派生读数"></table>
-<p class="muted" id="reject-line"></p>
-<div class="feedback" id="feedback">正在初始化时间录入…</div>
+</details>
 </section>
-<section aria-label="时间舞台">
-<div class="bigtime">
+<section class="result" aria-label="录入结果"><div class="bigtime">
+<svg viewBox="0 0 104 104" aria-hidden="true">
+<circle cx="52" cy="52" r="47" fill="#0d1b2e" stroke="#536582"/>
+<circle cx="52" cy="52" r="40" fill="none" stroke="#b6c9e0" stroke-width="6" pathLength="120" stroke-dasharray=".75 9.25"/>
+<g stroke-linecap="round"><path id="hours" d="M52 52V32" stroke="#f5f8fd" stroke-width="5"/><path id="minutes" d="M52 52V19" stroke="#8fe8e4" stroke-width="3"/></g>
+<circle cx="52" cy="52" r="3" fill="#ffc581"/>
+</svg>
+<div>
 <span class="hhmm" id="big-hhmm">07:30</span>
 <span class="period" id="big-period">上午</span>
 <span class="note" id="big-note"></span>
 </div>
-<div class="axis" id="axis" aria-hidden="true"></div>
+</div><div class="axis" id="axis" aria-hidden="true"></div>
 <p class="muted" id="axis-note"></p>
-<h2 style="margin-top:18px">录入历史（最近在前，只存归一结果）</h2>
-<ul class="hist" id="history"></ul>
-</section>
-</div>
-<footer>时间输入口径参考 <a href="https://carbondesignsystem.com/components/date-picker/usage/">Carbon Design System · Date picker 用法</a>中的 Time picker 部分（时间选择器由文本字段输入小时与分钟、可配 AM/PM 与时区选择；12 小时制与 24 小时制均可，12 小时制必须配 AM/PM、缩写大写且不加句点；时间格式说明应作为 helper text 常驻、不能只放在 placeholder 里；无效字段应被清晰标记、且只标记真正触发错误的那个因素；具体时刻应注明时区），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；日内分钟换算（12 AM = 0、12 PM = 12）与时段划分为公有领域常识口径独立实现。三种格式族、四类拦截分类、范围三档、跨午夜窗与基准时刻 08:00 为本实验自定口径；本演示不涉及时区换算。班次与时间均为自写虚构。</footer>
+
+<details class="log" open><summary>最近录入</summary><ul class="hist" id="history"></ul></details>
+</section></div>
+<details class="log"><summary>校验统计与时间明细</summary><div class="stats" id="stats"></div>
+<table class="items" id="item-table" aria-label="当前时间派生读数"></table>
+<p class="muted" id="reject-line"></p>
+</details>
+<footer><details><summary>设计参考与使用说明</summary>时间输入口径参考 <a href="https://carbondesignsystem.com/components/date-picker/usage/">Carbon Design System · Date picker 用法</a>中的 Time picker 部分（时间选择器由文本字段输入小时与分钟、可配 AM/PM 与时区选择；12 小时制与 24 小时制均可，12 小时制必须配 AM/PM、缩写大写且不加句点；时间格式说明应作为 helper text 常驻、不能只放在 placeholder 里；无效字段应被清晰标记、且只标记真正触发错误的那个因素；具体时刻应注明时区），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；日内分钟换算（12 AM = 0、12 PM = 12）与时段划分为公有领域常识口径独立实现。三种格式族、四类拦截分类、范围三档、跨午夜窗与基准时刻 08:00 为本实验自定口径；本演示不涉及时区换算。班次与时间均为自写虚构。</details></footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -285,6 +276,9 @@ function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastA
 hooks.announce=announce;
 function pct(min){return (min/1440*100).toFixed(2)+'%';}
 function renderAxis(s){const ro=s.currentReadout;
+const minutes=ro?ro.minutes:0;
+document.getElementById('hours').setAttribute('transform','rotate('+minutes/2+' 52 52)');
+document.getElementById('minutes').setAttribute('transform','rotate('+minutes*6+' 52 52)');
 let winHtml='';
 if(s.rangeMode==='shift-window'){winHtml='<div class="win" style="left:'+pct(SHIFT_START)+';width:'+((SHIFT_END-SHIFT_START)/1440*100).toFixed(2)+'%"></div>';}
 else if(s.rangeMode==='custom'&&(s.rangeStart!=null||s.rangeEnd!=null)){
@@ -295,11 +289,11 @@ else{winHtml='<div class="win" style="left:'+pct(st)+';width:'+((en-st)/1440*100
 const markHtml=ro?'<div class="mark" style="left:'+pct(ro.minutes)+'" title="当前时间"></div>':'';
 const ticks=[0,360,720,1080,1440].map(function(m){return '<span style="left:'+pct(m)+'">'+(m===1440?'24:00':hhmmOf(m))+'</span>';}).join('');
 document.getElementById('axis').innerHTML='<div class="track">'+winHtml+'<div class="base" style="left:'+pct(BASE_MINUTES)+'"></div>'+markHtml+'</div><div class="ticks">'+ticks+'</div>';
-document.getElementById('axis-note').textContent='日内时间轴（由分钟数派生，只呈现不点选）：浅蓝为当前范围口径窗口，红线为基准时刻 08:00，蓝线为当前时间。';}
+document.getElementById('axis-note').textContent='蓝色区间为班次，金线为交接点，青线为录入时间。';}
 function renderAll(){const s=summary();const ro=s.currentReadout;
 document.getElementById('big-hhmm').textContent=s.currentHhmm||'—';
 document.getElementById('big-period').textContent=ro?ro.period:'';
-document.getElementById('big-note').textContent=ro?('录入格式：'+s.currentFormat+' · 日内第 '+ro.minutes+' 分钟 · '+(ro.inRange?'在当前口径内':'在当前口径之外')):'';
+document.getElementById('big-note').textContent=ro?(ro.diffText+' · '+(ro.inRange?'班次内':'班次外')):'';
 renderAxis(s);
 document.getElementById('stats').innerHTML='<div><b>'+(s.currentHhmm||'—')+'</b><span>当前时间（归一 HH:MM）</span></div><div><b>'+(ro?ro.diffText:'—')+'</b><span>距基准时刻 '+s.baseHhmm+'</span></div><div><b>'+s.commits+' 次</b><span>成功录入</span></div><div><b>'+s.rejects+' 次</b><span>拦截总数</span></div>';
 document.getElementById('item-table').innerHTML='<tr><th>派生项</th><th style="text-align:right">读数</th></tr>'+(ro?[
@@ -356,9 +350,8 @@ fields.forEach(function(input){
   document.getElementById('clear-'+side).addEventListener('click',function(){input.value='';apply();});
 });
 document.getElementById('reset-all').addEventListener('click',function(){document.getElementById('range-start').value='';document.getElementById('range-end').value='';document.getElementById('time-input').value='07:30';fields.forEach(function(input){markResult(input,true,false);});resetAll();});
-setFeedback('时间录入就绪：当前时间 07:30（预置，上午），范围口径为「班次窗 06:00–18:00」。试着录入 12:00 AM（换算为 00:00，班次窗外会被 out-of-range 拦截）与 12:30 PM（换算为 12:30），或把窗口设成 22:00–06:00 的跨午夜窗后重判同一时间。','',false);
+setFeedback('试试 8:05 PM，再把班次切换为不限范围。','',false);
 renderAll();
 </script>
-</main>
 </body>
 </html>

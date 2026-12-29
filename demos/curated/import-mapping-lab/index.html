@@ -10,42 +10,66 @@
    主题 Token：--bg / --surface / --ink / --accent / --ok / --warn / --bad
    与圆角 --radius 可调；错误色只用于校验失败，警告色只用于宽松模式下
    可导入的软错误，避免与品牌色混淆。
-   布局阈值：920px 以下映射表与预览上下堆叠，表格横向滚动且首列粘性。
+   布局阈值：1060px 以下报告移到映射表下方，720px 以下映射表保留源列、状态和目标字段。
    交互参数：JS 顶部 PARAMS（autoMapThreshold 自动映射置信阈值、
    previewRowsDefault 预览行数、importStepMs 模拟导入每行间隔）。
    状态模型只有一份 mapping（源列下标 -> 目标字段 id 或空）；冲突、必填
    缺失、逐行校验全部由它派生，改下拉即全量重算，不维护第二份状态。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059db;--accent-soft:#e3eff8;--ok:#0e7c3e;--ok-soft:#e2f2e7;--warn:#9a6200;
---warn-soft:#fdf0d3;--bad:#b3261e;--bad-soft:#fbe7e5;--radius:16px}
+--bg:#f5f6f9;--surface:#fff;--panel:#f4f6fa;--ink:#18253a;--muted:#536278;--line:#dce1ea;
+--accent:#184fc4;--accent-soft:#e6efff;--ok:#096955;--ok-soft:#dcf5eb;--warn:#895000;
+--warn-soft:#fff0cd;--bad:#ab301b;--bad-soft:#fff0ec;--radius:10px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.5}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
-.card h2{font-size:13px;margin:0 0 4px}
-.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 12px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.switch{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;min-height:44px;cursor:pointer}
-.summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;background:var(--panel)}
-.chip.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
-.chip.warn{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
-.chip.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.wrap{max-width:1320px;margin:auto;padding:clamp(16px,3vw,34px) clamp(12px,3vw,36px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:20px}
+header svg{width:38px}
+h1{font-size:23px;line-height:1.3;margin:0}
+.sub{color:var(--muted);margin:4px 0 0;font-size:13px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27%);gap:18px;align-items:start}
+.card{min-width:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h2{font-size:17px;margin:0;letter-spacing:.01em}
+.card .note{color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0 12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar h2{margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px;border-radius:6px;padding:8px 10px;min-height:36px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;min-height:44px;flex:1}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.switch{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;min-height:44px;cursor:pointer;white-space:nowrap;max-width:100%}
+#strict-toggle{margin:0}
+.summary{font-size:13px;line-height:1.6;margin:12px 0;color:var(--muted)}
+.summary strong{display:block;color:var(--ink);font-size:29px;line-height:1.4;font-weight:650;font-variant-numeric:tabular-nums}
+.summary strong small{font-size:14px;color:var(--muted);font-weight:500}
+.meter{display:flex;gap:2px;margin:10px 0;height:10px;border-radius:3px;overflow:hidden}
+.meter i{flex:1;background:#18896f}
+.meter .warn{background:#de950a}.meter .fail{background:#d9573d}
+#report{grid-column:2;grid-row:1/3;position:sticky;top:14px}
+#report h3{font-size:14px;margin:18px 0 9px}
+#report .toolbar{margin-top:12px}
+#issues{display:grid;gap:4px;max-height:34vh;overflow:auto;padding:3px}
+.btn.issue{display:flex;align-items:baseline;gap:10px;text-align:left;border:none;background:var(--bad-soft);color:var(--bad);padding:9px}
+.btn.issue.warn{background:var(--warn-soft);color:var(--warn)}
+.btn.issue strong{flex:none;font-variant-numeric:tabular-nums;font-size:12px}
+.btn.issue span{min-width:0;overflow-wrap:anywhere}
+#preview{grid-column:1}
 .table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-table{border-collapse:collapse;width:100%;min-width:760px}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.table-scroll{overflow:auto;border:1px solid var(--line);border-radius:7px;scroll-padding-inline-start:42px}
+#preview .table-scroll{max-height:56vh}
+#preview .toolbar{margin:0 0 12px}
+#preview td small{display:block;margin-top:3px;white-space:normal;min-width:10em;font-size:12px}
+.table-scroll tbody tr:focus-within td{box-shadow:inset 0 -1px var(--accent)}
+table thead th{position:sticky;top:0;z-index:1}
+table td:first-child,table th:first-child{position:sticky;left:0;background:var(--surface);box-shadow:1px 0 var(--line)}
+table th:first-child{background:var(--panel);z-index:2}
+table td:first-child{z-index:1}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:670px;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 thead th{background:var(--panel);font-size:12px;color:var(--muted);white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 .src-name{font-weight:600;white-space:nowrap}
-.samples{color:var(--muted);font-size:12px;line-height:1.6;min-width:150px}
+.samples{color:var(--muted);font-size:12px;line-height:1.6;min-width:140px;max-width:198px;overflow-wrap:anywhere}
 .type-tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12px;line-height:1.4;color:var(--muted);white-space:nowrap}
 select{max-width:190px;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;font-size:16px}
 .conf{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -58,7 +82,7 @@ tr.row-unmapped td{background:var(--panel)}
 .preview td.cell-warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
 .preview td.cell-empty{color:var(--muted)}
 .preview tr.row-error td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
-.preview tr.flash td{background:var(--accent-soft)}
+.preview tr.flash td:not(.cell-error):not(.cell-warn){background:var(--accent-soft)}
 .req{color:var(--bad);font-weight:700}
 .progress{height:10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);overflow:hidden;margin:10px 0}
 .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .18s linear}
@@ -70,7 +94,26 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.preview td{max-width:150px}select{max-width:150px}}
+@media(max-width:1060px){
+ .workspace{grid-template-columns:minmax(0,1fr)}
+ #report{grid-area:auto;position:static}
+ #issues{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+}
+@media(max-width:720px){
+ .card{padding:12px}
+ .switch{white-space:normal}
+ #preview .switch{white-space:nowrap}
+ .toolbar h2{width:100%}
+ #mapping-table{min-width:0}
+ #mapping-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5),:nth-child(6)){display:none}
+ #mapping-body .src-name{white-space:normal;width:36%;font-size:13px}
+ #mapping-table td{padding:7px}
+ #mapping-table select{min-width:0;max-width:100%;width:100%}
+ #mapping-table{table-layout:fixed}
+ #mapping-table th:first-child{width:36%}
+ #mapping-body .src-name::after{content:attr(data-state);display:block;color:var(--muted);font-size:12px;font-weight:400}
+ #mapping-body .row-conflict .src-name::after{color:var(--bad)}
+}
 @media (prefers-reduced-motion:reduce){.progress i{transition:none}}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
@@ -109,32 +152,44 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <body>
 <div class="wrap">
 <header>
-<h1>导入字段映射 · 列对齐、类型校验与错误行预览</h1>
-<p class="sub">虚构的员工名单 CSV 共 14 行、8 列。先把源列对齐到目标字段，必填未映射或重复映射会拦截导入；逐行类型校验实时标错，可只看错误行，确认后再模拟导入。数据为虚构演示，不会真正导入或保存。</p>
+<svg viewBox="0 0 36 42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" color="#385375"><path d="M4 2h18l10 10v26H4z" fill="#fff"/><path d="M22 2v10h10"/><path stroke="#146b57" d="M10 18h16v13H10zM10 24h16M16 18v13"/></svg>
+<div><h1>员工名单导入</h1>
+<p class="sub">员工名单.csv　·　14 行，8 列　·　虚构数据，仅在本页模拟</p></div>
 </header>
-
+<div class="workspace">
 <section class="card" aria-labelledby="map-title">
-<h2 id="map-title">① 字段映射</h2>
-<p class="note">打开页面已按列名相似度自动预映射并给出置信度；改任意下拉，冲突、必填与校验结果立即重算。把两列映射到同一字段、或把必填字段改成「不导入」，可以看到拦截。</p>
 <div class="toolbar">
+<h2 id="map-title">字段映射</h2>
 <button class="btn" id="auto-btn" type="button">重新自动映射</button>
 <button class="btn" id="clear-btn" type="button">清空映射</button>
-<label class="switch"><input type="checkbox" id="strict-toggle" checked> 严格校验（软错误也算失败行）</label>
 </div>
-<div class="summary" id="summary" role="group" aria-label="映射汇总"></div>
+<p class="note" id="mapping-note"></p>
 <div class="table-scroll" tabindex="0" role="region" aria-labelledby="map-title">
-<table aria-label="源列到目标字段的映射">
-<thead><tr><th scope="col">源列（CSV 表头）</th><th scope="col">样例值</th><th scope="col">推断类型</th><th scope="col">目标字段</th><th scope="col">置信度</th><th scope="col">状态</th></tr></thead>
+<table id="mapping-table" aria-label="源列到目标字段的映射">
+<thead><tr><th scope="col">源列</th><th scope="col">样例值</th><th scope="col">推断类型</th><th scope="col">目标字段</th><th scope="col">置信度</th><th scope="col">状态</th></tr></thead>
 <tbody id="mapping-body"></tbody>
 </table>
 </div>
 </section>
 
-<section class="card" aria-labelledby="preview-title">
-<h2 id="preview-title">② 导入预览与逐行校验</h2>
-<p class="note">预览按当前映射呈现目标字段；红色单元格是硬错误（必填为空、邮箱/日期/数字格式、工号重复），黄色是软错误（部门不在枚举内）。严格校验时软错误行也不导入，宽松时按原文导入并计数警告。</p>
+<aside class="card" id="report" aria-labelledby="import-title">
+<h2 id="import-title">校验报告</h2>
+<div class="summary" id="summary" role="group" aria-label="映射汇总"></div>
+<label class="switch"><input type="checkbox" id="strict-toggle" checked> 严格校验，拦截未知部门</label>
+<p class="note" id="import-note"></p>
 <div class="toolbar">
-<label class="switch"><input type="checkbox" id="errors-only"> 只看错误行</label>
+<button class="btn primary" id="import-btn" type="button">开始模拟导入</button>
+<button class="btn" id="reset-btn" type="button">重置演示</button>
+</div>
+<div class="progress" role="progressbar" aria-label="模拟导入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><i id="progress-bar"></i></div>
+<div class="result" id="result" hidden></div>
+<h3 id="issue-title">需核对的行</h3>
+<div id="issues"></div>
+</aside>
+<section class="card" id="preview" aria-labelledby="preview-title">
+<div class="toolbar">
+<h2 id="preview-title">数据预览</h2>
+<label class="switch"><input type="checkbox" id="errors-only"> 只看问题行</label>
 <label class="switch">预览行数
 <select id="preview-count" aria-label="预览行数">
 <option value="5">前 5 行</option>
@@ -153,17 +208,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <p class="note" id="preview-note" style="margin-top:10px"></p>
 </section>
 
-<section class="card" aria-labelledby="import-title">
-<h2 id="import-title">③ 模拟导入</h2>
-<p class="note" id="import-note"></p>
-<div class="toolbar">
-<button class="btn primary" id="import-btn" type="button">开始模拟导入</button>
-<button class="btn" id="reset-btn" type="button">重置演示</button>
 </div>
-<div class="progress" role="progressbar" aria-label="模拟导入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><i id="progress-bar"></i></div>
-<div class="result" id="result" hidden></div>
-</section>
-
 <footer>
 <p>交互方向参考 <a href="https://github.com/beamworks/react-csv-importer">beamworks/react-csv-importer</a>（MIT 许可证，仓库已归档）的列映射与原始数据预览流程；本页为独立重实现，未复制其源码、未引入依赖，自动匹配、校验与导入模拟均为自写。员工数据为虚构演示数据。</p>
 </footer>
@@ -358,20 +403,37 @@ function renderSummary(validated){
  const ok=outcomes.filter(o=>o==='ok').length;
  const warn=outcomes.filter(o=>o==='warn').length;
  const fail=outcomes.filter(o=>o==='fail').length;
- const chips=[
-  {text:'已映射 '+mappedCount+' / '+SOURCE_COLUMNS.length+' 列',cls:mappedCount?'ok':''},
-  {text:missing.length?'必填缺失：'+missing.map(f=>f.label).join('、'):'必填字段齐全',cls:missing.length?'bad':'ok'},
-  {text:conflicts.size?'重复映射 '+new Set(conflicts.values()).size+' 个字段':'无重复映射',cls:conflicts.size?'bad':'ok'},
-  {text:'可导入 '+ok+' 行',cls:'ok'},
-  {text:'警告行 '+warn,cls:warn?'warn':''},
-  {text:'失败行 '+fail,cls:fail?'bad':''}
- ];
- $('summary').innerHTML=chips.map(c=>'<span class="chip '+c.cls+'">'+c.text+'</span>').join('');
  const blocked=missing.length>0||conflicts.size>0;
+ $('mapping-note').textContent='已匹配 '+mappedCount+' / '+SOURCE_COLUMNS.length+' 列。'+
+  (blocked?'请先解决重复或缺失的必填字段。':'星号标出必填字段，改动后立即重新校验。');
+ $('summary').innerHTML=blocked
+   ? '<strong>待修正</strong>缺少 '+missing.length+' 个必填字段，重复映射 '+conflicts.size+' 列。'
+   : '<strong>'+(ok+warn)+'<small> / '+ROWS.length+' 行通过校验</small></strong>'+
+   '<div class="meter" aria-hidden="true">'+outcomes.map(kind=>'<i class="'+kind+'"></i>').join('')+'</div>'+
+   '通过 '+ok+'　警告 '+warn+'　失败 '+fail;
+ $('prev-error').disabled=$('next-error').disabled=!fail;
+ const issues=$('issues');
+ issues.replaceChildren();
+ validated.forEach((row,index)=>{
+   if(blocked||!row.cells.size)return;
+   const item=document.createElement('button');
+   item.type='button';item.className='btn issue '+outcomes[index];
+   const line=document.createElement('strong'), description=document.createElement('span');
+   line.textContent='第 '+(index+1)+' 行';
+   description.textContent=Array.from(row.cells,([id,p])=>fieldById(id).label+' · '+p.reason).join(' / ');
+   item.append(line,description);
+   item.addEventListener('click',()=>{
+     errorCursor=outcomes.slice(0,index+1).filter(outcome=>outcome==='fail').length-1;
+     revealRow(index,validateRows());
+   });
+   issues.append(item);
+ });
+ $('issue-title').hidden=blocked;
+ $('issue-title').textContent=issues.children.length?'需核对的行 · '+issues.children.length:'无待核对记录';
  $('import-btn').disabled=blocked||importing;
  $('import-note').textContent=blocked
   ?'导入已被拦截：'+[missing.length?'必填字段未映射（'+missing.map(f=>f.label).join('、')+'）':'',conflicts.size?'存在重复映射':''].filter(Boolean).join('；')+'。修正映射后才能开始。'
-  :'映射完整。模拟导入将逐行处理 '+ROWS.length+' 行：成功 '+(ok+warn)+' 行（含警告 '+warn+' 行），失败 '+fail+' 行。';
+  :fail?'模拟导入只处理通过校验的行。点击下方问题可定位原始数据。':'映射完整，可按当前设置模拟导入。';
  return{blocked,ok,warn,fail};
 }
 
@@ -396,6 +458,7 @@ function renderMapping(){
    '<td class="conf">'+(confidence[i]?Math.round(confidence[i]*100)+'%':'手动')+'</td>'+
    '<td class="status '+statusCls+'">'+status+'</td>';
   tr.children[0].textContent=col.header;
+  tr.children[0].dataset.state=status;
   tr.children[1].textContent=samples+' …';
   tr.querySelector('select').addEventListener('change',e=>{
    const focused=document.activeElement===e.target;
@@ -437,8 +500,8 @@ function renderPreview(validated){
    const raw=colOfField.has(field.id)?row[colOfField.get(field.id)]:'';
    const problem=v.cells.get(field.id);
    const cls=problem?(problem.level==='error'?'cell-error':'cell-warn'):(raw?'':'cell-empty');
-   const label=problem?' aria-label="'+field.label+'：'+(raw||'空')+'，'+problem.reason+'" title="'+problem.reason+'"':'';
-   html+='<td class="'+cls+'"'+label+'>'+escapeHtml(raw||'（空）')+(problem?' ⚠':'')+'</td>';
+   const label=problem?' aria-label="'+escapeHtml(field.label+'：'+(raw||'空')+'，'+problem.reason)+'" title="'+escapeHtml(problem.reason)+'"':'';
+   html+='<td class="'+cls+'"'+label+'>'+escapeHtml(raw||'（空）')+(problem?'<small>'+escapeHtml(problem.reason)+'</small>':'')+'</td>';
   }
   const statusText=outcome==='ok'?'<span class="status ok">可导入</span>'
    :outcome==='warn'?'<span class="status warn">警告导入</span>'
@@ -452,7 +515,7 @@ function renderPreview(validated){
  }
  const failRows=validated.map((v,i)=>rowOutcome(v)==='fail'?i+1:null).filter(Boolean);
  $('preview-note').textContent='显示 '+shown+' 行；失败行共 '+failRows.length+' 行'+
-  (failRows.length?'（第 '+failRows.join('、')+' 行）':'')+'。悬停或聚焦红色单元格可读错误原因。';
+  (failRows.length?'（第 '+failRows.join('、')+' 行）':'')+'。';
 }
 
 function escapeHtml(s){
@@ -472,7 +535,9 @@ function goToErrorRow(direction){
  const failIdx=validated.map((v,i)=>rowOutcome(v)==='fail'?i:null).filter(v=>v!==null);
  if(!failIdx.length){announce('当前没有失败行。');return;}
  errorCursor=errorCursor===-1&&direction<0?failIdx.length-1:(errorCursor+direction+failIdx.length)%failIdx.length;
- const rowIndex=failIdx[errorCursor];
+ revealRow(failIdx[errorCursor],validated);
+}
+function revealRow(rowIndex,validated){
  if(!document.querySelector('tr[data-row="'+rowIndex+'"]')){
   /* 目标行不在当前预览时先放宽显示条件，保证能定位到它。 */
   previewCount=ROWS.length;$('preview-count').value=String(ROWS.length);
@@ -481,12 +546,13 @@ function goToErrorRow(direction){
  const tr=document.querySelector('tr[data-row="'+rowIndex+'"]');
  if(!tr)return;
  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- tr.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+ const target=tr.querySelector('.cell-error,.cell-warn')||tr;
+ target.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center',inline:'center'});
  tr.classList.add('flash');
  setTimeout(()=>tr.classList.remove('flash'),1200);
  tr.focus({preventScroll:true});
  const reasons=[...validated[rowIndex].cells.entries()].map(([id,p])=>fieldById(id).label+'：'+p.reason).join('；');
- announce('第 '+(rowIndex+1)+' 行失败，'+reasons+'。');
+ announce('第 '+(rowIndex+1)+' 行'+(rowOutcome(validated[rowIndex])==='fail'?'失败':'警告')+'，'+reasons+'。');
 }
 
 function invalidateImport(){

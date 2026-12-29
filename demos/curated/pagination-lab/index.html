@@ -37,12 +37,15 @@ body{
   margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
   font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);
 }
-main{max-width:1064px;margin:auto;padding:32px 24px;overflow-wrap:anywhere}
-h1{font-size:20px;letter-spacing:-.02em;margin:0;font-weight:650}
+main{max-width:1040px;margin:auto;padding:clamp(14px,4vh,38px) 24px;overflow-wrap:anywhere}
+h1{font-size:clamp(21px,3vw,26px);letter-spacing:-.02em;margin:0;font-weight:650}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .stage-heading,.pagination-bar,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .stage-heading,.pagination-bar{justify-content:space-between;padding:16px 20px;gap:16px}
 .range-line{margin:4px 0 0;font-variant-numeric:tabular-nums}
+.extent{display:flex;gap:3px;height:7px;margin-inline:20px}
+.extent i{background:var(--line);border-radius:2px;min-width:0}
+.extent i.current{background:var(--accent)}
 .muted,.range-line,.feedback,.diagnostics summary,.stats span,footer{color:var(--muted)}
 .segmented{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px}
 button,input{font:inherit;color:inherit;font-variant-numeric:tabular-nums}
@@ -63,7 +66,7 @@ button:disabled{
 .segmented button[aria-pressed="true"]{background:var(--card);border-color:var(--control-line);font-weight:700}
 .segmented button[aria-pressed="true"]:hover{background:var(--accent-soft)}
 .segmented button[aria-pressed="true"]:active{background:var(--pressed)}
-.pagination-bar{border-top:1px solid var(--line);padding-block:20px}
+.pagination-bar{padding-block:18px 10px}
 .pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:min(100%,540px)}
 .page-window{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
 button.pg{position:relative;font-size:16px;font-weight:500;padding:8px 4px}
@@ -97,8 +100,11 @@ li.rec:last-child{border-bottom:0}
 li.rec:hover{background:var(--soft)}
 li.rec .code,li.rec .val{font-variant-numeric:tabular-nums;white-space:nowrap}
 li.rec .code,li.rec .station{color:var(--muted)}
-li.rec .kind{font-weight:500}
-.feedback{margin:12px 0 0;min-height:1.5em;font-variant-numeric:tabular-nums}
+li.rec .kind{font-weight:500;display:flex;align-items:center;gap:8px}
+li.rec .kind::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--metric);flex:none}
+li.rec .val{font-weight:600}
+@media(max-width:520px){li.rec .kind::before{display:none}}
+.feedback{margin:0 20px 14px;font-size:13px;min-height:1.5em;font-variant-numeric:tabular-nums}
 .diagnostics{margin-top:16px;border-top:1px solid var(--line)}
 .diagnostics summary{cursor:pointer;padding:12px 0;font-weight:500;min-height:44px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;padding:16px 0}
@@ -115,6 +121,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:600px){
   main{padding:16px 12px}
   .stage-heading,.pagination-bar{padding:12px;gap:12px}
+  .extent,.feedback{margin-inline:12px}
   .step span{display:none}
   .pager{gap:4px}
   .record-header,li.rec{padding-inline:12px;gap:8px}
@@ -149,6 +156,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="size-50" aria-pressed="false">50</button>
 </div></div>
 </div>
+<div class="extent" id="extent" aria-hidden="true"></div>
 <div class="pagination-bar">
 <nav class="pager" id="pager-stage" aria-label="观测记录分页">
   <button type="button" class="pg step" data-kind="prev" aria-label="上一页" disabled>
@@ -165,10 +173,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <input class="jump" id="jump-input" aria-label="跳至页码" type="text" inputmode="numeric" autocomplete="off" value="1">
 <span class="muted">页</span><button class="act jump-action" type="button" id="jump-button">跳转</button></div>
 </div>
+<div class="feedback" id="feedback">正在初始化…</div>
 <div class="record-header" aria-hidden="true"><span>编号</span><span>指标</span><span>观测站 · 时间</span><span>数值</span></div>
 <div id="list-stage"></div>
 </section>
-<div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics">
 <summary>实验参数与实现说明</summary>
 <div class="diagnostic-body">
@@ -203,6 +211,7 @@ const WINDOW_FULL=7;
 const GAP='gap';
 const KINDS=['气温','湿度','风速','气压','降水量','能见度'];
 const UNITS={'气温':'°C','湿度':'%','风速':'m/s','气压':'hPa','降水量':'mm','能见度':'km'};
+const RANGES={'气温':[-4,32],'湿度':[25,98],'风速':[0,15],'气压':[834,890],'降水量':[0,36],'能见度':[2,30]};
 const STATIONS=['云岭主站','北坡站','湖滨站','山口站','林间站'];
 function mulberry32(seed){
 let a=seed>>>0;
@@ -220,7 +229,8 @@ for(let i=0;i<RECORD_COUNT;i++){
 const kind=KINDS[Math.floor(rng()*KINDS.length)];
 const station=STATIONS[Math.floor(rng()*STATIONS.length)];
 const hour=String(Math.floor(rng()*24)).padStart(2,'0');
-const value=(rng()*36-4).toFixed(1);
+const [low,high]=RANGES[kind];
+const value=(low+rng()*(high-low)).toFixed(1);
 records.push({index:i,code:'OBS-'+String(i+1).padStart(4,'0'),kind,station,time:hour+':00',value:value+' '+UNITS[kind]});
 }
 return records;
@@ -351,12 +361,20 @@ function announce(msg){
 liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+const metricColors={'气温':'#c36432','湿度':'#308399','风速':'#298265','气压':'#9960ad','降水量':'#4277c8','能见度':'#8c7956'};
 function renderList(s){
+const extent=$('extent');
+extent.replaceChildren(...Array.from({length:s.pageCount},(_,i)=>{
+  const part=document.createElement('i');
+  part.style.flex=String(Math.min(s.perPage,s.total-i*s.perPage));
+  part.classList.toggle('current',i+1===s.page);
+  return part;
+}));
 const records=generateRecords(s.seed);
 const slice=pageSlice(records,s.page,s.perPage);
 let html='<ul class="records">';
 for(const r of slice.items){
-html+='<li class="rec"><span class="code">'+escapeHtml(r.code)+'</span><span class="kind">'+escapeHtml(r.kind)+'</span><span class="station">'+escapeHtml(r.station)+' · '+escapeHtml(r.time)+'</span><span class="val">'+escapeHtml(r.value)+'</span></li>';
+html+='<li class="rec"><span class="code">'+escapeHtml(r.code)+'</span><span class="kind" style="--metric:'+metricColors[r.kind]+'">'+escapeHtml(r.kind)+'</span><span class="station">'+escapeHtml(r.station)+' · '+escapeHtml(r.time)+'</span><span class="val">'+escapeHtml(r.value)+'</span></li>';
 }
 html+='</ul>';
 listEl.innerHTML=html;
@@ -457,7 +475,7 @@ $('size-'+n).addEventListener('click',()=>{setPageSize(n,'pointer');afterChange(
 $('seed-button').addEventListener('click',()=>{nextSeed('pointer');afterChange(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-feedbackEl.textContent='聚焦分页后，使用 ← / → 逐页翻页，Home / End 到首页或末页。';
+feedbackEl.textContent='蓝色区段标出当前页。试试 ← / → 翻页，Home / End 到首尾。';
 </script>
 </body>
 </html>

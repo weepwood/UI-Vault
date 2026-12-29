@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前页与链接强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右面包屑舞台），<900px 单栏；面包屑条目最小高度 36px，省略菜单绝对定位于省略按钮下方、最小宽度 220px。
+布局阈值：>680px 并列展示完整目录和气象记录，窄屏目录改成紧凑换行。面包屑条目最小高度 36px，省略菜单绝对定位于省略按钮下方、最小宽度 220px。
 语义选型：按 W3C APG Breadcrumb Pattern 实现——面包屑是按层级顺序列出当前页各级父页的链接列表，整体放在 nav 导航地标内并以 aria-label="面包屑" 命名；用 <ol> 有序列表承载层级顺序；当前页（末级）以 aria-current="page" 标记。APG 原文说当前页若不是链接、aria-current 可选，本实验按规划口径把当前页做成非链接呈现（不可点、点选在逻辑层拦截）并保留 aria-current="page"，让「当前页不可点」成为可断言的口径。分隔符是纯装饰，以 aria-hidden="true" 的 <span> 呈现，不进无障碍树。APG 对面包屑的键盘交互条目是「不适用」——链接与按钮用原生 Tab/Enter 即可，本实验不给面包屑本身加方向键漫游（省略菜单内的 ↑/↓ 移焦是菜单自身的增强，见下）。
 核心口径一（折叠由参数派生，不测宽度）：折叠判定只由层级总数与口径参数同源派生——保留首部 HEAD_COUNT=1 级 + 尾部 tail 级（tail 可调 1–4），被省略级数 hiddenCount = 总级数 − 1 − tail；仅当 hiddenCount >= MIN_HIDDEN（2）时才折叠：只省略 1 级时省略号比直接显示那一级更占位、还多一次展开操作，所以不折叠、全显。折叠与否、各级是链接/被省略/当前页，全部由 foldFor 从同一份路径数据派生，渲染层不另算。宽度驱动折叠（按容器实测宽度逐项累减）是另一套口径，普通资产 animated-breadcrumb 用的正是它，差异与取舍写在 DESIGN。
 核心口径二（导航只记意图）：点任何一级（含省略菜单里选一级）只经单入口 navigateTo(index, source) 记录一条「导航意图」读数并播报，不真的跳转、不截断也不改写当前路径——路径代表「你现在在哪」，意图代表「你想去哪」，两者分开呈现正是本实验要对照的口径（animated-breadcrumb 点一级即截断路径回该层，是即时导航口径）。当前页那一级不可点：navigateTo 以 current-page 拦截并计数、说明原因。
@@ -16,17 +16,37 @@
 减少动效：本页无逻辑时钟，菜单显隐为直接切换；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
 与近邻区别：anchor-nav-lab 是长文档 scrollspy（当前章节由滚动位置派生），本实验当前页由路径末级派生、与滚动无关；tabs-lab 是面板切换（单值激活语义），本实验不切换任何面板；普通资产 animated-breadcrumb 是宽度驱动折叠 + 点级截断的动效成品组件（非 curated），本实验是参数驱动折叠 + 意图口径的语义实验台。
 数据边界：路径与文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#1d3241;--muted:#546573;--accent:#005b86;--warn:#924805;--line:#d5e0e7;--card:#fff;--bg:#f2f6f9;--soft:#ebf2f6}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{max-width:1160px;margin:0 auto;padding:clamp(14px,3vw,36px)}
+h1{font-size:clamp(24px,3.2vw,32px);margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.side{display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px}
+.side .row{margin:0}
+.side .act{padding:7px 11px;min-height:40px}
+.archive{border:1px solid var(--line);background:white;border-radius:12px}
+.archive-body{display:grid;grid-template-columns:235px minmax(0,1fr)}
+.archive-body aside{padding:20px 16px;border-right:1px solid var(--line);background:#fafcfd;border-radius:0 0 0 12px}
+#tree{padding:0;list-style:none;margin:0}
+#tree li{position:relative;font-size:13px;display:flex;gap:8px;align-items:center;padding:9px 6px 9px 13px;margin-left:calc(var(--depth)*6px);border-left:1px solid var(--line)}
+#tree li::before{content:"";height:9px;width:11px;border:1px solid currentColor;border-radius:2px;flex:none}
+#tree .hidden{color:#815110;background:#fff6df;border-left:2px dashed #c69743}
+#tree .current{color:var(--accent);background:#e6f2f8;font-weight:700}
+#tree [data-target]::after{content:"目标";font-size:11px;color:var(--accent);margin-left:auto}
+#tree small{margin-left:auto;font-size:11px;white-space:nowrap}
+#tree [data-target] small{display:none}
+aside .muted{margin:0 0 14px}
+#page-note{font-size:13px;color:var(--muted);margin:0}
+#samples{width:100%;border-collapse:collapse;margin-top:20px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+#samples th,#samples td{border-bottom:1px solid var(--line);padding:10px 3px}
+#samples th{font-size:12px;color:var(--muted)}
+#samples :is(td,th):first-child{text-align:left}
+#samples td:nth-child(2){color:var(--accent);font-weight:600}
+#samples td i{display:inline-block;width:var(--w);height:8px;background:#90bfce;border-radius:2px;margin-right:10px}
+details summary{cursor:pointer;font-weight:600;padding:12px 0}
+@media(max-width:680px){.archive-body{grid-template-columns:minmax(0,1fr)}.archive-body aside{border-right:0;border-bottom:1px solid var(--line);padding:12px}#tree{display:flex;flex-wrap:wrap;gap:3px}#tree li{padding:4px;margin:0}#tree li::before,#tree small{display:none}#samples td i{display:none}.side .act{padding-inline:9px}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink);text-decoration:underline 2px;text-underline-offset:3px}
@@ -36,7 +56,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.crumb-bar{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 14px}
+.crumb-bar{border-bottom:1px solid var(--line);padding:12px 14px;background:#fbfdff;border-radius:12px 12px 0 0}
 ol.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;list-style:none;margin:0;padding:0}
 li.crumb{display:flex;align-items:center;gap:2px;min-height:36px}
 .sep{color:var(--muted);padding:0 4px;user-select:none}
@@ -61,8 +81,8 @@ button.menu-item{display:flex;justify-content:space-between;gap:12px;width:100%;
 button.menu-item:focus-visible{background:var(--soft)}
 button.ellipsis-btn:active,button.menu-item:active,a.crumb-link:active{box-shadow:inset 0 0 0 2px currentColor}
 button.menu-item .lv{color:var(--muted);font-size:12px;flex:none}
-.page-mock{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:16px;background:var(--soft)}
-.page-mock h3{margin:0 0 6px;font-size:17px}
+.page-mock{padding:clamp(14px,3vw,28px);min-width:0}
+.page-mock h3{margin:0 0 4px;font-size:clamp(19px,2.7vw,26px)}
 .intent-line{margin-top:10px;font-size:14px}
 .intent-line b{color:var(--accent)}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
@@ -115,12 +135,10 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 </head>
 <body>
 <main>
-<h1>在线面包屑 · 路径折叠、中间省略与当前页标记</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站资料库的深层分类路径。面包屑的关键不在分隔符样式，而在<strong>路径过长时中间层级的折叠口径</strong>——本实验的折叠只由层级数与口径参数同源派生（保留首部 1 级 + 尾部 N 级，省略不足 2 级不折叠），不测容器宽度；被省略层级收进「…」省略菜单；当前页以 <code>aria-current="page"</code> 标记且不可点；点任何一级只记录一条「导航意图」，不真的跳转。状态只在页面内存，不联网、不保存。</p>
+<h1>面包屑路径折叠</h1>
+<p class="sub">展开「…」查看中间目录。选中上级路径会标出导航目标，保留当前页。</p>
 <div class="grid">
-<div class="stack">
 <div class="card side">
-<h2>面包屑参数</h2>
 <div class="row">
 <span class="muted">路径预设：</span>
 <button class="act" type="button" id="preset-shallow" aria-pressed="false">浅 · 4 级</button>
@@ -137,7 +155,24 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 <div class="row">
 <button class="act" type="button" id="reset-button">恢复默认</button>
 </div>
-<h2 style="margin-top:18px">面包屑读数</h2>
+</div>
+<section class="archive" aria-label="云岭气象资料库">
+<div id="stage"></div>
+<div class="archive-body">
+<aside><h2>完整路径</h2><p class="muted" id="foldInfo"></p><ol id="tree"></ol></aside>
+<div class="page-mock">
+<h3 id="page-title">当前页</h3>
+<p id="page-note"></p>
+<table id="samples" aria-label="虚构气象观测样本">
+<thead><tr><th>日期</th><th>均温 °C</th><th>湿度</th><th>降水 mm</th></tr></thead>
+<tbody id="records"></tbody>
+</table>
+<p class="intent-line" id="intent-line"></p>
+</div>
+</div>
+</section>
+<div class="feedback" id="feedback">正在初始化…</div>
+<details><summary>折叠与操作统计</summary>
 <div class="stats">
 <div><b id="stat-total">—</b><span>总级数</span></div>
 <div><b id="stat-visible">—</b><span>可见级数（含省略段）</span></div>
@@ -146,28 +181,10 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 <div><b id="stat-counts">—</b><span>导航意图 / 菜单展开 / 拦截</span></div>
 <div><b id="stat-switch">—</b><span>预设切换 / 尾部调整</span></div>
 </div>
-<p class="intent-line" id="intent-line">最近导航意图：（无）</p>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">折叠判定：被省略级数 = 总级数 − 首部 1 级 − 尾部保留级数；达到 2 级才折叠，只差 1 级时直接全显（省略号不比一级链接更省地方）。试着切到「浅 · 4 级」再把尾部调到 1：被省略恰好 2 级，刚好越过折叠临界；尾部调回 2 则被省略只剩 1 级、恢复全显。省略菜单：点「…」展开被省略的中间层级，Esc 或点菜单外关闭，选中一级记录导航意图并关闭。当前页（末级）不可点——点它会在逻辑层被拦截并说明原因。点其余层级只更新左侧「最近导航意图」读数，路径本身不变：这是演示口径，生产中链接应真的跳转。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>资料库路径</h2>
-<div id="stage"></div>
-<div class="page-mock">
-<h3 id="page-title">当前页</h3>
-<p class="muted" id="page-note">这里是当前页的占位正文。面包屑只负责呈现「你在哪」；点上方任意一级只会记录导航意图，不会真的离开本页。</p>
-</div>
-<p class="muted">键盘：Tab 到达各级链接与省略按钮 · 回车激活 · 省略菜单打开后 ↑/↓ 在菜单项间移焦、Home/End 到首尾项、Esc 关闭并归还焦点。</p>
-</div>
-</div>
-</div>
+<p class="muted">首级始终可见，至少省略两级才折叠。菜单支持上下键选择、Home / End 移至首尾，Esc 关闭。</p>
+</details></div>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/">W3C APG · Breadcrumb Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的面包屑规范（面包屑放在 nav 导航地标内并以 aria-label 或 aria-labelledby 命名、当前页链接以 aria-current="page" 标记、当前页元素不是链接时 aria-current 可选、键盘交互不适用）；本页为独立重实现，未复制或移植 APG 示例源码。路径文案均为虚构占位。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/">W3C APG · Breadcrumb Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）。独立实现，气象记录为模拟数据。</footer>
 </main>
 <script>
 'use strict';
@@ -348,9 +365,14 @@ $('stat-current').textContent=s.currentLabel;
 $('stat-counts').textContent=s.counts.navigations+' / '+s.counts.menuOpens+' / '+s.counts.blocked;
 $('stat-switch').textContent=s.counts.presetSwitches+' / '+s.counts.tailChanges;
 $('intent-line').innerHTML=s.intent
-?'最近导航意图：<b>第 '+(s.intent.index+1)+' 级「'+escapeHtml(s.intent.label)+'」</b>（演示：未真的跳转）'
-:'最近导航意图：（无）';
-$('page-title').textContent='当前页 · '+s.currentLabel;
+?'导航目标 · <b>第 '+(s.intent.index+1)+' 级「'+escapeHtml(s.intent.label)+'」</b>（演示：未真的跳转）'
+:'尚未选择上级目录';
+$('page-title').textContent=s.currentLabel;
+$('foldInfo').textContent=s.total+' 级目录 · '+(s.hiddenCount?'收起 '+s.hiddenCount+' 级':'全部显示');
+$('tree').innerHTML=s.levels.map(item=>'<li style="--depth:'+item.index+'" class="'+item.role+'"'+(s.intent?.index===item.index?' data-target':'')+'>'+escapeHtml(item.label)+(item.role==='hidden'?'<small>折叠</small>':'')+'</li>').join('');
+const month=s.preset==='deep'?11:1;
+$('page-note').textContent='云岭气象站 · '+month+' 月前五日 · 模拟记录';
+$('records').innerHTML=(month===11?[[10,63,0],[12,72,1.6],[14,51,0],[9,82,3.2],[8,68,0.4]]:[[5,82,1.2],[7,68,0],[4,76,0.8],[2,91,4.2],[6,80,0.2]]).map(([t,h,r],i)=>'<tr><td>'+month+' 月 '+(i+1)+' 日</td><td><i style="--w:'+t*5+'px"></i>'+t.toFixed(1)+'</td><td>'+h+'%</td><td>'+r.toFixed(1)+'</td></tr>').join('');
 for(const id of ['shallow','standard','deep']) $('preset-'+id).setAttribute('aria-pressed',String(s.preset===id));
 for(let n=TAIL_MIN;n<=TAIL_MAX;n++) $('tail-'+n).setAttribute('aria-pressed',String(s.tail===n));
 }
@@ -449,7 +471,7 @@ $('tail-'+n).addEventListener('click',()=>{setTail(n,'pointer');afterChange(stat
 }
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-setFeedback('已就绪：标准路径共 6 级、尾部保留 2 级，中间 3 级被省略进「…」菜单；当前页为末级「2026 年逐日记录」，不可点。');
+setFeedback('切到 4 级路径，再把尾部从 2 级调到 1 级，观察折叠按钮何时出现。');
 </script>
 </body>
 </html>

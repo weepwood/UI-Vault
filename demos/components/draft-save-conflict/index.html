@@ -3,13 +3,35 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>草稿保存与冲突处理 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif;--paper:light-dark(#eef1f5,#20232b);--card:light-dark(#fafcff,#292e3a);--ink:light-dark(#1e2b3c,#f0f3fa);--quiet:light-dark(#4e5c72,#b9c5d9);--line:light-dark(#cbd4e1,#526078);--accent:light-dark(#254e7e,#afcdf5);--on:light-dark(#fff,#172b48);--warn:light-dark(#8a3923,#ffc1ac);--warn-bg:light-dark(#f9ebe4,#483029)}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,58px) 0}
-h1,h2,p,pre{margin:0}h1{font-size:clamp(25px,5vw,40px);line-height:1.16;margin:5px 0;letter-spacing:-.04em}h2{font-size:16px}header{margin-bottom:18px}.kicker{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent)}
-.note,small{color:var(--quiet);font-size:13px}.sheet{display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(13px,4vw,26px)}
-.toolbar,.status-row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}label{font-weight:650}
+:root{color-scheme:light dark;font:15px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif;--paper:light-dark(#f2f5f9,#161d27);--card:light-dark(#fff,#222c38);--ink:light-dark(#1e2b3c,#f0f3fa);--quiet:light-dark(#4e5c72,#b9c5d9);--line:light-dark(#cbd4e1,#526078);--accent:light-dark(#254e7e,#afcdf5);--on:light-dark(#fff,#172b48);--warn:light-dark(#8a3923,#ffc1ac);--warn-bg:light-dark(#f9ebe4,#483029)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}main{width:min(878px,100% - 40px);margin:auto;padding:clamp(20px,5vw,60px) 0}
+h1,h2,p,pre,figure{margin:0}h1{font-size:clamp(22px,3vw,29px);line-height:1.25;letter-spacing:-.03em}h2{font-size:16px}
+header{margin-bottom:18px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.note,small{color:var(--quiet);font-size:13px}
+.sheet{display:grid;grid-template-columns:minmax(188px,30%) minmax(0,1fr);align-items:start;gap:clamp(18px,3vw,32px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3.3vw,30px);box-shadow:0 14px 40px -30px #162b5260}
+.cover svg{display:block;width:100%;border-radius:4px;box-shadow:0 8px 18px -8px #0d2a5280}
+.cover figcaption{margin-top:15px;display:grid;gap:4px}
+.cover strong{font-size:14px}
+.edit{display:grid;min-width:0;gap:12px}
+.toolbar,.status-row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+label{font-weight:650;font-size:17px}
+#revision,#limits{font-variant-numeric:tabular-nums}
+#limits{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#notice::before{content:"";display:inline-block;vertical-align:2px;margin-right:7px;width:7px;height:7px;border-radius:50%;background:currentColor}
+#notice[data-phase=saved]{color:light-dark(#126449,#93dfbd)}
+#notice[data-phase=saving],#notice[data-phase=pending]{color:var(--accent)}
+#save[aria-disabled=true]{border-color:var(--line);background:var(--paper);color:var(--quiet)}
+#remote-text{border-block:1px solid color-mix(in srgb,var(--warn) 25%,transparent)}
+#scenario:not(:empty){margin-top:8px}
+@media(max-width:650px){
+  main{width:calc(100% - 26px)}
+  .sheet{grid-template-columns:minmax(0,1fr);gap:16px;padding:15px}
+  .cover{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:14px}
+  .cover svg{width:72px;flex:none}.cover figcaption{margin:0}
+  header{margin-bottom:14px}header .note{font-size:12px}
+}
 textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px}
-textarea{width:100%;min-height:148px;resize:vertical;padding:10px 12px;line-height:1.65;font-size:16px}
+textarea{width:100%;min-height:140px;resize:vertical;padding:14px 15px;line-height:1.75;font-size:16px;background:color-mix(in srgb,var(--paper) 44%,var(--card))}
 textarea:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 textarea:disabled{border:1px dashed var(--quiet);background:var(--paper);color:var(--quiet);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
@@ -48,27 +70,50 @@ button[aria-disabled=true]{cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header><p class="kicker">可复用交互 / 保存反馈</p><h1>草稿保存与冲突处理</h1><p class="note">编辑一段素材说明，观察保存回执、失败重试与另一端改动。</p></header>
+<header><h1>草稿保存与冲突处理</h1><p class="note">自动保存 · 仅在本页模拟</p></header>
 <section class="sheet" aria-label="素材说明编辑器">
+ <figure class="cover">
+  <svg viewBox="0 0 200 260" role="img" aria-label="海盐蓝色的海岸日落封面">
+   <defs>
+    <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#325e86"/><stop offset=".43" stop-color="#96bfcb"/><stop offset=".69" stop-color="#ffe5cb"/></linearGradient>
+    <linearGradient id="bay" x2="0" y2="1"><stop stop-color="#95c5cb"/><stop offset=".6" stop-color="#387f9c"/><stop offset="1" stop-color="#174668"/></linearGradient>
+   </defs>
+   <path fill="url(#haze)" d="M0 0h200v260H0z"/>
+   <g fill="#fffaf0"><text x="14" y="22" font-family="Georgia,serif" font-size="8" letter-spacing="2">COASTAL JOURNAL</text><text x="11" y="59" font-family="serif" letter-spacing="5" font-size="28">海盐</text></g>
+   <circle fill="#fff8d9" cx="141" cy="124" r="24"/>
+   <path fill="#6595ab" d="M0 126l25-10 24 5 29 18 22 5 16 9H0zm200-19-12 4-8 18-26 16-23 8h69z"/>
+   <path fill="#30618a" d="M0 108l25 26 21 1 34 18H0zm200 15-19 15-4 8-27 7h50z"/>
+   <path fill="url(#bay)" d="M0 153h200v107H0z"/>
+   <g fill="none" stroke="#fff4ce"><path d="M119 157h35m-25 4h16m-9 4h21m-32 6h28m-34 6h28m-4 10h11m-23 6h17m-5 12h14"/><path d="M4 171h30m7-8h20m-6 17h44m57 2h35m-126 19h50m-75 11h30m0 19h51" opacity=".5"/></g>
+   <path fill="#163450" d="M0 173l34 12 10 19 24 8 18 19 41 29H0zm200 21-16 7-6 20-31 9-20 30h73z"/>
+   <path d="M73 93q4-2 7 3 1-4 6-5m8 7q3-1 5 2 1-3 4-3" stroke="#193958" fill="none"/>
+   <g fill="#fff9eb" font-size="8" letter-spacing="1.6"><text x="14" y="245">VOL. 06</text><text x="166" y="245">海岸</text></g>
+  </svg>
+  <figcaption><strong>海盐 · 第六期封面</strong><small>海岸手记 / 封面插画</small></figcaption>
+ </figure>
+ <div class="edit">
  <div class="toolbar"><label for="draft">素材说明</label><small id="revision"></small></div>
  <textarea id="draft" rows="4" maxlength="600" aria-describedby="limits">封面以海盐蓝为主，保留原构图。</textarea>
- <p id="limits" class="note">最多 600 字符。仅在当前页面模拟保存，不发送或持久化。</p>
- <div class="status-row"><p id="notice" role="status"></p><button type="button" id="save">立即保存</button></div>
+ <p id="limits" class="note"><span>停止输入后自动保存</span><span id="length"></span></p>
+ <div class="status-row"><p id="notice" role="status"></p><button type="button" class="primary" id="save">立即保存</button></div>
  <section id="conflict" aria-labelledby="conflict-title" hidden>
   <h2 id="conflict-title">另一端有更新</h2>
   <p class="note">你的草稿仍在上方。先对照另一端的版本，再决定用哪份。</p>
   <pre id="remote-text" aria-label="另一端版本"></pre>
   <div class="toolbar"><button type="button" id="accept">使用另一端版本</button><button type="button" class="primary" id="keep">保存我的草稿</button></div>
  </section>
- <details><summary>模拟网络与版本场景</summary><div class="toolbar">
+ <details><summary>模拟保存失败或另一端更新</summary><div class="toolbar">
   <button type="button" id="fail">让下次保存失败</button><button type="button" id="external">让另一端更新</button>
  </div><p class="note" role="status" id="scenario"></p></details>
+ </div>
 </section>
 </main><script>
 const get=id=>document.getElementById(id);
 const draft=get('draft'),notice=get('notice'),panel=get('conflict'),save=get('save');
 let server={revision:1,text:draft.value}, known=server, requested=null, conflict=null, timer, failOnce=false, composing=false;
+function updateLength(){get('length').textContent=draft.value.length+' / 600';}
 function status(phase,text){
+ updateLength();
  notice.dataset.phase=phase;
  if(notice.textContent!==text)notice.textContent=text;
  save.textContent=phase==='error'?'重试保存':'立即保存';
@@ -103,14 +148,14 @@ function start(){
 }
 function resolve(accept){
  if(!conflict)return;
- if(server.revision!==conflict.revision){showConflict();return;}
+ if(server.revision!==conflict.revision){showConflict();get('scenario').textContent='版本对照已更新，请核对后重新选择。';return;}
  const restoreFocus=panel.contains(document.activeElement);
  known=conflict;conflict=null;panel.hidden=true;
  if(accept)draft.value=known.text;
  if(restoreFocus)draft.focus();
  if(draft.value===known.text)saved();else start();
 }
-draft.addEventListener('input',queue);
+draft.addEventListener('input',()=>{updateLength();queue();});
 draft.addEventListener('compositionstart',()=>{composing=true;clearTimeout(timer);});
 draft.addEventListener('compositionend',()=>{composing=false;queue();});
 save.addEventListener('click',start);
@@ -120,8 +165,8 @@ get('fail').addEventListener('click',()=>{failOnce=true;get('fail').disabled=tru
 get('external').addEventListener('click',()=>{
  const revision=server.revision+1;
  server={revision,text:'另一端已更新这份素材说明（版本 '+revision+'）。'};
- if(conflict)showConflict();
- get('scenario').textContent='另一端已生成版本 '+revision+(conflict?'，已更新版本对照。':'，下一次保存时进行比较。');
+ if(conflict)status('conflict','另一端再次更新，下一次选择只刷新版本对照。');
+ get('scenario').textContent='另一端已生成版本 '+revision+(conflict?'，请重新核对。':'，下一次保存时进行比较。');
 });
 saved();
 </script></body></html>

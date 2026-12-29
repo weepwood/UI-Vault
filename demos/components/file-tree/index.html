@@ -1,37 +1,55 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件树 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f5f2e9,#201f1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);
---folder:light-dark(#8a6d1b,#e3c268);--hl:light-dark(#e2efe4,#2e4636);--badge:light-dark(#e8e4d6,#39423c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
+--bg:light-dark(#e9edf2,#11161c);--surface:light-dark(#fff,#20262f);--ink:light-dark(#242d3b,#edf2fb);
+--muted:light-dark(#566479,#aab9ca);--rule:light-dark(#dde2e8,#3c4857);--accent:light-dark(#1456bd,#96c5ff);
+--folder:light-dark(#4d94de,#70b6fb);--hl:light-dark(#dfedff,#294870);--badge:light-dark(#f7f9fb,#181e27)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font:600 13px/1.6 ui-monospace,monospace;color:var(--muted);margin:0 0 12px;min-height:1.6em}
+main{width:min(880px,100% - 28px);margin:auto;padding:clamp(18px,7vh,70px) 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 5px}
+h1{margin:0;font-size:21px;font-weight:660;line-height:1.35}
+header .muted{margin:0;font-size:13px;color:var(--muted)}
+.panel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:var(--surface);border:1px solid var(--rule);border-radius:15px;overflow:hidden;box-shadow:0 10px 32px #1f385511}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.crumbs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:500 13px/1.6 ui-monospace,monospace;color:var(--muted);padding:14px 20px;min-height:46px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
 .crumbs b{color:var(--ink);font-weight:600}
-.crumbs .sep{color:var(--rule);padding:0 2px}
-.tree{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:6px 4px;overflow:hidden}
+.crumbs .sep{color:var(--muted);padding:0 3px}
+.tree{position:relative;background:var(--badge);border-right:1px solid var(--rule);padding:14px 8px;overflow:hidden}
 .hl{position:absolute;top:0;left:4px;right:4px;height:34px;border-radius:8px;background:var(--hl);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .15s;pointer-events:none;opacity:0}
 .node{position:relative;z-index:1}
-.row{display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;width:100%;cursor:pointer;border-radius:8px;white-space:nowrap}
-.row .caret{flex:none;width:16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.35;transition:transform .25s ease}
+.row{display:flex;align-items:center;gap:7px;height:38px;padding:0 8px;border:0;background:none;color:var(--ink);font:14px system-ui,sans-serif;text-align:left;width:100%;cursor:pointer;border-radius:7px;white-space:nowrap}
+.row[aria-selected=true]{color:var(--accent);font-weight:650}
+.row .caret{display:grid;place-items:center;flex:none;width:14px;color:var(--muted);transition:transform .25s ease}
 .row[aria-expanded="true"] .caret{transform:rotate(90deg)}
-.row .icon{flex:none;width:18px;text-align:center;font-size:14px}
-.row .folder{color:var(--folder)}
-.row .badge{flex:none;font:600 12px/1.35 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:var(--badge);border-radius:4px;padding:2px 5px}
+.icon{flex:none;display:grid;place-items:center;width:19px;color:var(--muted)}
+.icon svg,.caret svg{width:100%;height:auto;display:block}
+.folder{color:var(--folder)}
+[data-kind=html]{color:light-dark(#bf492c,#ffa992)}
+[data-kind=js],[data-kind=json]{color:light-dark(#8c6209,#ffcd74)}
+[data-kind=css]{color:light-dark(#7054b9,#b9a6ff)}
+[data-kind=img]{color:light-dark(#0d7957,#83d1a8)}
+.row .badge{margin-left:auto;font:500 11px/1.35 ui-monospace,monospace;color:var(--muted);padding:2px 5px}
 .row .name{overflow:hidden;text-overflow:ellipsis}
 .children{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;padding-left:18px}
 .children>.inner{overflow:hidden;min-height:0}
 .node.open>.children{grid-template-rows:1fr}
-.readout{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;min-height:3.2em}
-.readout .path{font:600 13px/1.6 ui-monospace,monospace;word-break:break-all}
-.readout .sum{color:var(--muted);font-size:13px;margin-top:2px}
-.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted)}
+.readout{align-self:start;position:sticky;top:0;padding:clamp(18px,3.4vw,32px);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:285px;text-align:center}
+.readout .icon{width:68px;margin:0 0 12px}
+.file-name{font-size:19px;overflow-wrap:anywhere}
+.readout .path{font:500 12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--muted);margin:6px 0}
+.readout .sum{font-size:13px;margin:4px 0;line-height:1.7;overflow-wrap:anywhere}
+.kbd{grid-column:1/-1;border-top:1px solid var(--rule);margin:0;padding:12px 20px;font-size:12px;color:var(--muted);text-wrap:pretty}
+@media(max-width:640px){
+ .panel{grid-template-columns:minmax(0,1fr)}
+ .tree{border:0;border-bottom:1px solid var(--rule)}
+ .readout{display:grid;grid-template-columns:48px minmax(0,1fr);gap:3px 14px;min-height:0;text-align:left}
+ .readout .icon{grid-row:1/4;width:48px;margin:0}
+ .readout .path,.readout .sum{margin:0}
+ header .muted{font-size:12px}
+ .children{padding-left:12px}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
 /* 浮动选中条按行的位置定位，按压不移动树节点。 */
@@ -50,8 +68,8 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 </style></head>
 <body><main>
 <header>
-  <h1>文件树</h1>
-  <p class="muted">展开文件夹，选择文件查看路径和摘要。</p>
+  <h1>项目文件</h1>
+  <p class="muted" id="inventory"></p>
 </header>
 <section class="panel">
   <div class="crumbs" id="crumbs" role="group" aria-label="当前选中路径"></div>
@@ -91,7 +109,20 @@ const DATA=[
  ]},
 ];
 const BADGE={html:'HTML',css:'CSS',js:'JS',md:'MD',json:'JSON',img:'PNG'};
-const ICON={html:'◈',css:'✎',js:'⌘',md:'¶',json:'{ }',img:'▣'};
+function glyph(kind){
+ const shapes={
+   folder:'<path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9l2 2h9.5A1.5 1.5 0 0 1 22 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5Z" fill="currentColor" stroke="none"/><path d="M2 9h20" stroke="#fff" opacity=".7"/>',
+   caret:'<path d="m9 6 6 6-6 6"/>',
+   html:'<path d="m9 12-2 2 2 2m6-4 2 2-2 2m-4 1 2-6"/>',
+   css:'<path d="M8 11h8M8 14h6M8 17h8"/>',
+   js:'<path d="M8 12h8m-8 3h4"/>',
+   json:'<path d="M10 11Q8 11 8 14l-1 1 1 1q0 2 2 2m4-7q2 0 2 3l1 1-1 1q0 2-2 2"/>',
+   md:'<path d="M8 11h8M8 14h8M8 17h4"/>',
+   img:'<path d="m6 18 5-6 3 4 2-2 2 4Z"/>'
+ };
+ const sheet=kind==='folder'||kind==='caret'?'':'<path d="M5 2h9l5 5v15H5zM14 2v5h5"/>';
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+sheet+(shapes[kind]||'')+'</svg>';
+}
 const nodes=[];let selected=null;
 
 function build(items,parent,level,path){
@@ -104,8 +135,9 @@ function build(items,parent,level,path){
     const full=path+'/'+item.name;
     const isFolder=!!item.children;
     if(isFolder){row.setAttribute('aria-expanded','false');}
-    const caret=document.createElement('span');caret.className='caret';caret.textContent=isFolder?'▸':'';
-    const icon=document.createElement('span');icon.className='icon'+(isFolder?' folder':'');icon.textContent=isFolder?'▤':ICON[item.type]||'·';
+    const caret=document.createElement('span');caret.className='caret';if(isFolder)caret.innerHTML=glyph('caret');
+    const icon=document.createElement('span');icon.className='icon'+(isFolder?' folder':'');
+    icon.dataset.kind=isFolder?'folder':item.type;icon.innerHTML=glyph(icon.dataset.kind);
     const name=document.createElement('span');name.className='name';name.textContent=item.name;
     row.append(caret,icon,name);
     if(!isFolder){const b=document.createElement('span');b.className='badge';b.textContent=BADGE[item.type]||'FILE';row.append(b);}
@@ -124,6 +156,8 @@ function build(items,parent,level,path){
   return recs;
 }
 build(DATA,null,1,'ui-vault');
+const folderCount=nodes.filter(n=>n.isFolder).length;
+document.getElementById('inventory').textContent=folderCount+' 个文件夹 · '+(nodes.length-folderCount)+' 份文件';
 
 function visibleNodes(){
   return nodes.filter(n=>{let p=n.parent;while(p){if(!p.open)return false;p=p.parent;}return true;});
@@ -157,17 +191,21 @@ function openFolder(rec,open){
   rec.el.setAttribute('aria-expanded',String(open));
   requestAnimationFrame(moveHl);
 }
+function preview(rec){
+ const title=document.createElement('strong');title.className='file-name';title.textContent=rec.item.name;
+ readout.replaceChildren(rec.el.querySelector('.icon').cloneNode(true),title);
+}
 function showFile(rec){
-  readout.innerHTML='';
+  preview(rec);
   const p=document.createElement('p');p.className='path';p.textContent=rec.full;
   const s=document.createElement('p');s.className='sum';s.textContent=rec.item.summary||'（无摘要）';
   readout.append(p,s);
 }
 function showFolder(rec){
   const n=rec.children.length;
-  readout.innerHTML='';
+  preview(rec);
   const p=document.createElement('p');p.className='path';p.textContent=rec.full+' /';
-  const s=document.createElement('p');s.className='sum';s.textContent=`文件夹，内含 ${n} 项。${rec.open?'已展开。':'已折叠，按 → 展开。'}`;
+  const s=document.createElement('p');s.className='sum';s.textContent=`${n} 项 · ${rec.children.map(child=>child.item.name).join("、")}。${rec.open?'已展开。':'已折叠，按 → 展开。'}`;
   readout.append(p,s);
 }
 function activate(rec){

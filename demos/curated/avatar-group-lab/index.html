@@ -6,8 +6,8 @@
 <title>在线头像组 · 溢出折叠、计数徽章与名单展开</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底、--ok 在线绿；成员色块取自 LOGIC 的 PALETTE（按成员固定分配、不随排序变化）。
-布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；头像 44px、重叠 -12px，徽章与头像同尺寸；名单行最小触达高度 44px。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（深绿）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底、--ok 在线绿；成员色块取自 LOGIC 的 PALETTE（按成员固定分配、不随排序变化）。
+布局阈值：625px 以下控制区分行，410px 以下头像 40px，徽章最小 44px；名单行最小触达高度 44px。
 来源口径：Carbon Design System 主站没有头像组专门组件页；可核实的官方口径来自 Carbon 官方 Svelte 组件库的 UserAvatarGroup 文档（max 限制显示数、其余折入「+N」溢出头像、计数超过 99 显示「99+」、max=0 时全显不折叠、大名单可用 total 给真实总数）。本实验的折叠判定按这一口径落实为纯函数派生；Carbon 未规定的部分（排序口径、名单展开、增删联动）为本实验自定口径，逐项写在 DESIGN。徽章展开语义按 WAI-ARIA APG Disclosure 通用条目落实（button + aria-expanded / aria-controls），不冒充 APG 有头像组专页。
 核心口径一（折叠纯函数派生）：成员名单是唯一数据源，头像排、徽章与完整名单全部由 visibleMembers(present, maxVisible, sortMode) 同源派生——排序后取前 N 位显示、其余计入徽章，徽章数 = 总数 − N、无溢出时不渲染徽章。改最大显示数、切排序、增删成员都不直接改呈现，只改输入，折叠结果自动重新派生。
 核心口径二（排序决定谁被折叠）：sortMode 两档对照——join 按加入顺序（先来者先显示）；online 在线优先（稳定排序，在线者在前、组内保持加入顺序），效果是离线成员先被折进徽章。同一个 12 人名单、同一个 N，两档的可见集合不同，读数区并排呈现被折叠名单便于对照。
@@ -17,154 +17,108 @@
 减少动效：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，名单直接显隐、折叠口径不变。
 与近邻区别：普通资产 avatar-group-motion 是悬停展开整组的动效成品组件（固定 9 人显示 5、悬停/聚焦整组展开、无排序口径与状态机读数，非 curated）；faceted-filter-lab 呈现的是已选筛选条件 chips、checkbox-group-lab 是分组复选名单（勾选语义），均不覆盖「谁被折进徽章」的溢出折叠派生。notification-badge-pop 是单个计数徽章的弹跳动效，不涉及名单。
 数据边界：成员姓名、岗位与在线状态均为本地虚构占位，头像用姓名首字 + 色块、无真实照片，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--ok:#0e7a3d}
+:root{--bg:#eef4f0;--surface:#fff;--ink:#192f27;--muted:#51665e;--line:#ccdcd5;--accent:#175844;--strong:#0a4533;--on:#fff;--hover:#e8f2ed;--warn:#983e23;--ok:#197754;--soft:#f6faf8}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type="range"]{flex:1;min-width:120px;height:44px;margin:0;cursor:pointer;accent-color:var(--accent)}
-input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
-input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.range-val{font-variant-numeric:tabular-nums;min-width:64px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.avatars{display:flex;align-items:center;padding:10px 4px 4px}
-.avatar{position:relative;flex:none;width:44px;height:44px;border-radius:50%;color:#fff;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;border:2px solid #fff;margin-left:-12px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
-.avatar:first-child{margin-left:0}
-.avatar .dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2px solid #fff;background:#9a9da3}
-.avatar .dot.on{background:var(--ok)}
-button.badge{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #fff;margin-left:-12px;background:#e8e9eb;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18)}
-button.badge:hover{background:#dcdde0}
-.roster{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
-.roster[hidden]{display:none}
-ul.roster-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-li.member{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;background:#fff;min-height:44px}
-.chip{position:relative;flex:none;width:30px;height:30px;border-radius:50%;color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center}
-.chip .dot{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;border:2px solid #fff;background:#9a9da3}
-.chip .dot.on{background:var(--ok)}
-li.member .nm{font-weight:600}
-li.member .role{color:var(--muted);font-size:13px}
-li.member .tag{margin-left:auto;font-size:12px;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--muted);flex:none}
-li.member .tag.fold{background:#fdf0e0;color:var(--warn)}
-li.member .rm{flex:none;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-
-/* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
-button.act{
-  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#f3f7ff;--press-fill:#edf3ff;
-  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
-}
-button.act.primary{--hover-fill:#0d53d5;--press-fill:#0a43aa}
-button.act[aria-pressed="true"]{--hover-fill:#30425b;--press-fill:#405a78}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);box-shadow:inset 0 1px 3px #0003;
-  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,button.act:disabled{transition:none}
-  button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
-}
-button.act{--disabled-fill:#fff}
-button.act.primary{--disabled-fill:var(--accent)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--hl)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--ink)}
-button.act:disabled,button.act:disabled:hover,button.act:disabled:active{
-  background:var(--disabled-fill);transform:none;transition:opacity var(--motion-slow)
-}
-button.act{--rest-fill:#fff;--disabled-fill:#fff}
-button.act.primary{--rest-fill:#fff;--disabled-fill:#fff}
-button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
-button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink)}
-@media (any-pointer: coarse){
-  button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
-}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4{line-height:1.35}
+h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em}
+h2{font-size:17px}button,input{font:inherit;color:inherit}button{font-size:14px;cursor:pointer;min-height:40px;padding:7px 13px;border-radius:8px;background:var(--surface);border:1px solid var(--line);transition:background-color 150ms,color 150ms,border-color 150ms,transform 120ms}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:not(:disabled):hover{border-color:var(--accent);background:var(--hover)}
+button:not(:disabled):active{transform:translateY(1px)}
+button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:is([aria-pressed="true"],.primary):not(:disabled):hover{background:var(--strong);color:var(--on)}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus,var(--accent));outline-offset:3px}
+input[type="range"]{height:44px;margin:0;min-width:0;width:100%;accent-color:var(--accent);cursor:pointer}
+input[type="range"]:enabled:hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type="range"]:disabled{opacity:.65;cursor:not-allowed}
+[hidden]{display:none!important}
+.sr,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+summary{cursor:pointer}footer{margin:20px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+footer summary{display:flex;align-items:center;gap:8px;min-height:44px}
+footer summary:before{content:'＋'}
+footer details[open] summary:before{content:'−'}
+footer a{display:inline-flex;min-height:44px;align-items:center;max-width:100%;vertical-align:middle}
+@media(any-pointer:coarse){button,summary{min-height:44px}}
+@media(prefers-reduced-motion:reduce){button,button:disabled{transition:none}button:not(:disabled):active{transform:none}}
+main{width:min(100%,850px);margin:auto;padding:clamp(12px,3vw,30px)}
+header,.row,.sort,.people-top,.legend,.counter{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.people-top,.counter{justify-content:space-between}
+header{margin-bottom:19px;position:relative}
+header p{color:var(--muted);font-size:13px;margin-top:4px}
+.team{border:1px solid var(--line);background:white;border-radius:18px;box-shadow:0 8px 22px #36564006}
+.people-top,.editor{padding:clamp(14px,3vw,26px)}
+.people-top{background:var(--soft);border-radius:18px 18px 0 0;border-bottom:1px solid var(--line)}
+.people-top h2{font-size:18px}
+.legend{font-size:13px;color:var(--muted);margin-top:6px}
+.legend b{font-weight:600;color:var(--ok)}
+.legend b:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#249d74;margin-right:6px}
+.sort{background:#e9f0ec;border-radius:10px;padding:4px;gap:2px}
+.sort button{font-size:13px;border:0;background:transparent;padding:6px 12px}
+.sort button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #2346331e;color:var(--accent)}
+.sort button[aria-pressed=true]:hover{background:white;color:var(--accent);text-decoration:underline}
+#stage{padding:26px clamp(14px,3vw,26px) 0}
+.avatars{display:flex;align-items:center;flex-wrap:wrap;row-gap:7px;margin-bottom:10px;min-height:60px}
+.avatar,.badge,.chip{width:60px;height:60px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;position:relative;color:white;font-size:20px;font-weight:650;border:3px solid white;flex:none}
+.avatars>*+*{margin-left:-11px}
+.badge{background:#e1ede6;color:var(--accent);padding:0;font-size:16px}
+.badge[aria-expanded=true]{background:var(--accent);color:#fff}
+.dot{width:14px;height:14px;border-radius:50%;background:#9facaa;border:2px solid white;position:absolute;bottom:-1px;right:6px}
+.dot.on{background:#19ab76}
+#visibleNames{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#rosterHint{color:var(--accent);margin-top:6px;font-size:13px}
+.roster-list{list-style:none;padding:0;margin:15px 0 0;max-height:300px;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--line)}
+.member{display:grid;grid-template-columns:auto 1fr 1.6fr auto auto;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid #edf1ee;font-size:14px}
+.chip{width:34px;height:34px;border:0;font-size:14px}
+.chip .dot{width:11px;height:11px;right:-1px}
+.role,.tag,.rm{font-size:13px;color:var(--muted)}
+.tag{color:var(--accent);font-weight:600}.tag.fold{color:var(--muted);font-weight:400}
+.rm{border-color:transparent;padding:4px 8px}
+.rm:hover{color:var(--warn);border-color:#ebc8b7;background:#fff7f2}
+.editor{margin-top:20px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:18px 32px;align-items:center}
+.slider{max-width:350px;min-width:0}
+.counter{font-size:14px;font-weight:600}
+#max-range-val{font-variant-numeric:tabular-nums;color:var(--accent)}
+#feedback{padding:13px clamp(14px,3vw,26px);font-size:14px;color:#345848;background:#f0f8f3;border-top:1px solid #deebe4;border-radius:0 0 18px 18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));font-size:13px;gap:14px;margin-top:18px;color:var(--muted)}
+.stats b{display:block;color:var(--ink);font-size:15px}
+@media(max-width:625px){.editor{grid-template-columns:1fr;gap:4px}.slider{max-width:none}.avatar,.badge{width:48px;height:48px;font-size:16px}.avatar .dot{right:1px}.people-top{gap:16px}.member{grid-template-columns:auto 1fr auto auto;gap:4px 9px}.chip{grid-row:span 2}.role{grid-area:2/2/3/4}.rm{grid-area:1/4/3/5}.tag{font-size:12px}.row button{padding-inline:10px}.avatars{min-height:48px}}
+@media(max-width:480px){header h1{padding-right:94px}header p{margin-top:13px}#reset-button{position:absolute;right:0;top:-4px;padding:6px 10px;font-size:13px}}
+@media(max-width:410px){.avatar{width:40px;height:40px;font-size:14px;border-width:2px}.avatars>*+*{margin-left:-14px}.avatar .dot{width:11px;height:11px;right:2px}.badge{font-size:14px;width:44px;height:44px}.tag{display:none}.role{grid-area:2/2/3/3}.member{grid-template-columns:auto 1fr auto}.rm{grid-area:1/3/3/4}.nm{grid-column:2/3}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线头像组 · 溢出折叠、计数徽章与名单展开</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站值班组 12 位成员。头像组的关键不在圆形排版，而在<strong>溢出折叠口径</strong>——总人数超过最大显示数时谁留下、谁被折进「+N」计数徽章，排序口径如何决定被折叠者，增删成员后折叠如何重新派生。本实验把折叠写成纯函数派生：成员名单是唯一数据源，头像排、徽章与完整名单全部同源派生。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>头像组参数</h2>
-<div class="row">
-<label class="muted" for="max-range">最大显示数</label>
-<input type="range" id="max-range" min="3" max="8" step="1" value="5">
-<span class="range-val" id="max-range-val">5 人</span>
-</div>
-<div class="row">
-<button class="act" type="button" id="sort-join" aria-pressed="true">排序：加入顺序</button>
-<button class="act" type="button" id="sort-online" aria-pressed="false">排序：在线优先</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="add-button">添加成员</button>
-<button class="act" type="button" id="remove-last-button">移除最后一位</button>
-<button class="act" type="button" id="reset-button">恢复默认</button>
-</div>
-<h2 style="margin-top:18px">头像组读数</h2>
+<header><div><h1>值班组头像</h1><p>调整人数与排序，观察哪些成员会折叠进徽章。</p></div><button class="act" type="button" id="reset-button">恢复默认</button></header>
+<section class="team" aria-label="云岭观测站头像组">
+ <div class="people-top">
+  <div><h2>云岭观测站 · 值班组</h2><div class="legend"><b id="stat-online">—</b>在线　共 <span id="stat-total">—</span> 位成员</div></div>
+  <div class="sort" role="group" aria-label="成员排序"><button class="act" type="button" id="sort-join" aria-pressed="true">加入顺序</button><button class="act" type="button" id="sort-online" aria-pressed="false">在线优先</button></div>
+ </div>
+ <div id="stage"></div>
+ <div class="editor">
+  <div class="slider"><div class="counter"><label for="max-range">最大显示数</label><span id="max-range-val">5 人</span></div><input type="range" id="max-range" min="3" max="8" step="1" value="5"></div>
+  <div class="row"><button class="act primary" type="button" id="add-button">＋ 添加成员</button><button class="act" type="button" id="remove-last-button">移除最后一位</button></div>
+ </div>
+ <div class="feedback" id="feedback"></div>
+</section>
 <div class="stats">
-<div><b id="stat-total">—</b><span>成员总数</span></div>
-<div><b id="stat-visible">—</b><span>头像排显示</span></div>
-<div><b id="stat-overflow">—</b><span>折叠进徽章</span></div>
-<div><b id="stat-online">—</b><span>在线人数</span></div>
-<div><b id="stat-sort">—</b><span>排序口径</span></div>
-<div><b id="stat-roster">—</b><span>完整名单</span></div>
-<div><b id="stat-changes">—</b><span>添加 / 移除</span></div>
-<div><b id="stat-blocked">—</b><span>展开切换 / 拦截</span></div>
-</div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">折叠派生：排序后取前 N 位进头像排，其余计入「+N」徽章，徽章数 = 总数 − N；总数不超过 N 时没有溢出、徽章不渲染（试着把最大显示数拉满、或移除成员到 5 人以下）。排序对照：加入顺序时先加入者先显示；在线优先时离线成员先被折进徽章——同一名单同一 N，可见集合不同。点徽章展开完整名单：逐人有在线状态点与「显示中 / 已折叠」标记，可逐人移除；Esc 或再点徽章收起。增删成员后折叠自动重新派生：添加从候选池按序补入 4 位虚构成员，池空会被拦截计数。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>值班组头像排</h2>
-<div id="stage"></div>
-<p class="muted">键盘：Tab 到达徽章后 Enter/Space 展开或收起名单 · 名单内 ↑/↓/Home/End 在移除按钮间移焦 · Esc 收起名单并回到徽章。</p>
-</div>
-</div>
+ <div><b id="stat-visible">—</b><span>头像排显示</span></div>
+ <div><b id="stat-overflow">—</b><span>折叠进徽章</span></div>
+ <div><b id="stat-sort">—</b><span>排序方式</span></div>
+ <div><b id="stat-roster">—</b><span>完整名单</span></div>
+ <div><b id="stat-changes">—</b><span>添加 / 移除</span></div>
+ <div><b id="stat-blocked">—</b><span>切换 / 拦截</span></div>
 </div>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 Carbon Design System 官方 Svelte 组件库 <a href="https://svelte.carbondesignsystem.com/components/UserAvatarGroup">UserAvatarGroup</a> 文档的溢出口径（Carbon Design System，Apache-2.0：max 限制显示数、其余成员折入「+N」溢出头像、计数超过 99 显示「99+」、max 为 0 时全显、大名单可用 total 给真实总数）；Carbon 主站没有头像组专门组件页，排序口径、名单展开与增删联动为本实验自定口径，徽章展开按 WAI-ARIA APG Disclosure 通用条目落实（button + aria-expanded / aria-controls）。本页为独立重实现，未复制 Carbon 组件源码。成员姓名、岗位与在线状态均为虚构占位，头像为姓名首字加色块、无真实照片。</footer>
+<footer><details><summary>设计参考与来源</summary>设计参考 Carbon Design System 官方 Svelte 组件库 <a href="https://svelte.carbondesignsystem.com/components/UserAvatarGroup">UserAvatarGroup</a> 文档的溢出口径（Carbon Design System，Apache-2.0：max 限制显示数、其余成员折入「+N」溢出头像、计数超过 99 显示「99+」、max 为 0 时全显、大名单可用 total 给真实总数）；Carbon 主站没有头像组专门组件页，排序口径、名单展开与增删联动为本实验自定口径，徽章展开按 WAI-ARIA APG Disclosure 通用条目落实（button + aria-expanded / aria-controls）。本页为独立重实现，未复制 Carbon 组件源码。成员姓名、岗位与在线状态均为虚构占位，头像为姓名首字加色块、无真实照片。</details></footer>
 </main>
 <script>
 'use strict';
 // === LOGIC START ===
 const MAX_MIN=3,MAX_MAX=8,DEFAULT_MAX=5,BADGE_CAP=99;
-const PALETTE=['#0f62fe','#8a3ffc','#007d79','#b35c00','#6f56cf','#a2191f','#0e6027','#935705','#005d5d','#6929c4','#7a1f3d','#31572c'];
+const PALETTE=['#2e675d','#5c628c','#926342','#864c55','#2d6386','#913f53','#48704c','#705d3c','#216770','#624d8b','#774859','#435c35'];
 const MEMBERS=[
 {id:'lin',name:'林晚晴',role:'站长',online:true},
 {id:'shen',name:'沈亦舟',role:'气象观测',online:true},
@@ -234,6 +188,7 @@ if(v===null)return blocked('bad-value','最大显示数只接受 '+MAX_MIN+'–'
 if(v===state.maxVisible){state.lastNote='最大显示数已是 '+v+' 人，未变化';return{ok:true,changed:false,value:v};}
 state.maxVisible=v;
 const d=derive();
+if(!d.overflow)state.expanded=false;
 state.lastNote='最大显示数已设为 '+v+' 人：头像排显示 '+d.visible.length+' 人、折叠 '+d.overflow+' 人'+(d.overflow?'（徽章 +'+badgeLabelFor(d.overflow)+'）':'（无溢出，徽章不渲染）');
 return{ok:true,changed:true,value:v};
 }
@@ -331,6 +286,9 @@ if(s.badge){
 html+='<button class="badge" type="button" id="badge-button" data-fkey="badge" aria-expanded="'+String(s.expanded)+'" aria-controls="roster-panel" aria-label="完整名单：另有 '+s.overflow+' 位成员未显示，点击'+(s.expanded?'收起':'展开')+'">'+escapeHtml(s.badge)+'</button>';
 }
 html+='</div>';
+const visible=s.per.filter(p=>p.visible).map(p=>p.name);
+html+='<p id="visibleNames">'+(visible.length?escapeHtml(visible.join('、')):'还没有成员，点击「添加成员」开始。')+'</p>';
+if(s.badge)html+='<p id="rosterHint">'+(s.expanded?'↑ ↓ 切换成员，按 Esc 收起名单。':'点击 +'+s.overflow+' 查看完整名单和成员状态。')+'</p>';
 html+='<div class="roster" id="roster-panel"'+(s.expanded?'':' hidden')+'>';
 if(s.expanded){
 html+='<ul class="roster-list" id="roster-list">';
@@ -377,7 +335,7 @@ const s=summary(state);
 renderStage(s);
 $('stat-total').textContent=String(s.total);
 $('stat-visible').textContent=s.visibleCount+' 人';
-$('stat-overflow').textContent=s.overflow?('+' + badgeLabelFor(s.overflow)+'（'+s.overflow+' 人）'):'无';
+$('stat-overflow').textContent=s.overflow?'+'+badgeLabelFor(s.overflow):'无';
 $('stat-online').textContent=s.onlineCount+' 人';
 $('stat-sort').textContent=s.sortMode==='online'?'在线优先':'加入顺序';
 $('stat-roster').textContent=s.expanded?'已展开':'收起';
@@ -417,7 +375,7 @@ if(state.lastNote)setFeedback(state.lastNote);
 }
 });
 renderAll();
-setFeedback('已就绪：12 位成员、最大显示 5 人，头像排显示前 5 位、其余 7 位折进 +7 徽章；切到「在线优先」可对照离线成员先被折叠。');
+setFeedback('切换到「在线优先」，看看哪些在线成员会进入头像排。');
 </script>
 </body>
 </html>

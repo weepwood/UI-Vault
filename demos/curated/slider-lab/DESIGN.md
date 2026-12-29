@@ -11,6 +11,8 @@
 
 ## 状态模型
 
+山景预览在 `renderScene()` 中直接读取当前值。温度映射到天空的暖色覆盖层，湿度控制雾层透明度，曝光改变整幅图的亮度。映射只用于演示滑杆反馈，无法用于气象分析或相机曝光校准。复用时可把这个函数替换成业务预览。
+
 - 值只存一个数：每条滑杆在 `state.values` 里只有一个数值，定义（min / max / step / tickStep / unit）只存 `SLIDERS` 常量；位置百分比 `percentOf`、刻度表 `ticksFor`、格式化 `formatValue` 与可读文本 `valueTextOf` 全部同源派生，不另存。
 - 改值单入口：一切改值只经 `setValue(id, raw, opts)`——指针拖动（轨道 pointerdown/move，ratio 由轨道宽度实测换算，属 DOM 层）、方向键与 PageUp/PageDown（经 `stepValue` 按步数换算）、Home/End（经 `goBoundary`）、点刻度标签（直达该刻度值）全部汇入。入口内顺序固定：查 id（bad-id）→ 查数值（bad-value）→ 按口径吸附 → 钳制 → 与当前值比较。
 - 吸附口径：snap 档下目标值先经 `snapValue` 以 round 派生到最近刻度（min + round((v−min)/step)×step）再钳制，因此落位必在刻度上；free 档下只钳制不吸附，拖动可停任意位置，方向键仍按步长增减、结果保留偏移（`onGrid` 以 (v−min)/step 是否为整数判定并在读数中标「未落刻度」）。切回 snap 时全体当前值经同一 `snapValue` 重新对齐，实际移动的条数计 aligns——改口径不改历史计数、只改值本身，口径写明。

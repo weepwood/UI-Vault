@@ -5,18 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>右键菜单 · 光标原点展开</title>
 <style>
-:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{color-scheme:light dark;--canvas:light-dark(#f4f3ef,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
-main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
-.stage{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.files{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-.file{display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+main{width:min(100%,714px);min-width:0}
+h1{font-size:clamp(22px,3.5vw,28px);letter-spacing:-.035em;margin:0 0 6px}
+.lede,.hint{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.stage{margin-top:22px;padding:clamp(12px,3vw,24px);border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 7px 22px #201c1208}
+.folder{display:flex;gap:9px;align-items:center;font-size:14px;font-weight:650;margin:0 0 18px}
+.folder small{margin-left:auto;color:var(--muted);font-size:12px;font-weight:450}
+.files{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.file{position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:100%;padding:7px 7px 12px;gap:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.file::after{content:"•••";position:absolute;bottom:29px;right:10px;color:var(--muted);letter-spacing:1px;font-size:12px}
 @media (hover: hover){.file:hover:where(:not(:disabled)){background:var(--soft)}}
 .file[data-pinned] .nm::before{content:'已置顶 · ';color:var(--accent)}
 .file.sel{border-color:var(--accent);background:var(--soft)}
-.file svg{width:20px;height:20px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
-.file .nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.file .mt{font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap}
+.file svg{display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:5px;margin-bottom:6px}
+.file .nm{min-width:0;font-weight:650;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 24px 0 4px}
+.file .mt{font-size:12px;line-height:1.5;color:var(--muted);padding-left:4px}
+@media(max-width:610px){
+ .files{grid-template-columns:1fr;gap:8px}
+ .file{grid-template-columns:80px minmax(0,1fr);align-items:center;gap:1px 9px;padding:10px}
+ .file svg{grid-row:1/3;margin:0}
+ .file .nm{align-self:end}
+ .file .mt{align-self:start}
+ .file::after{top:50%;bottom:auto;transform:translateY(-50%)}
+}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hint{margin:14px 2px 0;font-size:12px;color:var(--muted)}
 .ctx{position:fixed;max-height:calc(100dvh - 16px);overflow:auto;z-index:9;width:232px;max-width:calc(100vw - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
@@ -30,7 +43,7 @@ main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;m
 .mi[aria-checked="true"] .tick{visibility:visible}
 .mi.danger{color:var(--danger)}
 .msep{height:1px;margin:5px 4px;background:var(--line)}
-.result{margin:14px 2px 0;font-size:12.5px;color:var(--muted);min-height:1.5em}
+.result{margin:14px 2px 0;font-size:13px;color:var(--accent);min-height:1.6em;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.ctx .hl{transition:none}}
 
 /* 保持控件定位与键盘焦点，悬停和按下只在原位反馈。 */
@@ -48,17 +61,29 @@ button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<h1>右键菜单</h1>
-<p class="lede">在对象上右键（触摸长按，键盘 Shift+F10）唤出的上下文菜单：从光标落点以裁剪形变展开，内容随目标而变。</p>
+<h1>项目文件</h1>
+<p class="lede">点按、右键或长按文件，查看详情、复制名称或置顶。</p>
 <section class="stage" id="stage" aria-label="文件列表演示区">
+<p class="folder"><svg aria-hidden="true" width="21" height="18" viewBox="0 0 21 18"><path fill="#cd861c" d="M0 4Q0 1 3 1H8L11 4H18Q21 4 21 7V15Q21 17 18 17H3Q0 17 0 14Z"/><rect y="6" width="21" height="11" rx="2" fill="#f5be4f"/></svg>季度发布资料 <small>3 个文件</small></p>
 <ul class="files">
-<li><button class="file" type="button" data-name="季度报告.pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span class="nm">季度报告.pdf</span><span class="mt">PDF · 2.4 MB</span></button></li>
-<li><button class="file" type="button" data-name="发布计划.md"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span class="nm">发布计划.md</span><span class="mt">Markdown · 18 KB</span></button></li>
-<li><button class="file" type="button" data-name="界面截图.png"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3-3 3 3"/></svg><span class="nm">界面截图.png</span><span class="mt">PNG · 860 KB</span></button></li>
+<li><button class="file" type="button" data-name="季度报告.pdf"><svg viewBox="0 0 160 100" aria-hidden="true">
+<rect width="160" height="100" fill="#f4e5dc"/><rect x="39" y="12" width="82" height="99" rx="3" fill="#fffdfa"/>
+<path d="M49 26h40" stroke="#483c36" stroke-width="4"/><path d="M49 34h26M49 91h58" stroke="#d6cec6" stroke-width="2"/>
+<path d="M54 80V65M67 80V60M80 80V68M93 80V49M106 80V41" stroke="#ce5c3a" stroke-width="8"/>
+<path d="M48 58l19-9 12 6 24-23" stroke="#633d2d" stroke-width="1.5" fill="none"/></svg><span class="nm">季度报告.pdf</span><span class="mt">PDF · 2.4 MB</span></button></li>
+<li><button class="file" type="button" data-name="发布计划.md"><svg viewBox="0 0 160 100" aria-hidden="true">
+<rect width="160" height="100" fill="#dcebe6"/><rect x="39" y="12" width="82" height="99" rx="3" fill="#fafdfc"/>
+<path d="M48 27h43" stroke="#283e39" stroke-width="4"/><path d="M49 38h58M49 43h39M65 59h44M65 74h31M65 89h41" stroke="#a0b5b2" stroke-width="2"/>
+<path d="M49 58l3 3 5-6M49 73l3 3 5-6" stroke="#1f8266" stroke-width="2.5" fill="none"/><rect x="49" y="85" width="7" height="7" rx="1" fill="none" stroke="#76958e"/></svg><span class="nm">发布计划.md</span><span class="mt">Markdown · 18 KB</span></button></li>
+<li><button class="file" type="button" data-name="界面截图.png"><svg viewBox="0 0 160 100" aria-hidden="true">
+<rect width="160" height="100" fill="#dbe2f6"/><rect x="15" y="17" width="130" height="73" rx="4" fill="#fff"/>
+<path d="M19 17h26v73H19q-4 0-4-4V21q0-4 4-4" fill="#293969"/><path d="M21 28h16m-16 8h13m-13 8h17" stroke="#a1b0d9" stroke-width="2"/>
+<rect x="53" y="25" width="84" height="38" rx="2" fill="#97bef7"/><circle cx="116" cy="35" r="6" fill="#ffebac"/>
+<path d="M53 63V54l21-16 22 18 10-8 14 9 8-6 9 6v6" fill="#4768a4"/><path d="M53 71h41m-41 6h73" stroke="#a5b0bc" stroke-width="3"/></svg><span class="nm">界面截图.png</span><span class="mt">PNG · 860 KB</span></button></li>
 </ul>
-<p class="hint">点按或右键查看文件操作，右键空白处可查看文件夹信息。所有变更只影响本页示例。</p>
+<p class="hint">键盘用 Shift + F10 打开菜单。右键空白处可查看文件夹信息。</p>
 </section>
-<p class="result" id="result" role="status">菜单未打开。</p>
+<p class="result" id="result" role="status">仅在本页调整顺序，原文件不受影响。</p>
 </main>
 <div class="ctx" id="ctx" role="menu" aria-label="上下文菜单" hidden>
 <div class="hl" id="hl" aria-hidden="true"></div>

@@ -1,18 +1,29 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>可搜索下拉选择 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f6ef,#1e221f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2f7,#101620);--surface:light-dark(#fff,#1b2434);--ink:light-dark(#152444,#f4f7ff);--muted:light-dark(#586681,#b4c1db);--rule:light-dark(#ced8e8,#465779);--accent:light-dark(#2151bd,#a9c8ff);--active:light-dark(#e7efff,#253f69)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+main{width:min(820px,100% - 32px);margin:clamp(24px,12vh,110px) auto;display:grid;grid-template-columns:5fr 8fr;background:var(--surface);box-shadow:0 15px 45px #1d365b12;border-radius:18px}
+header{min-width:0;background:#153a94;color:#fff;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;border-radius:18px 0 0 18px;padding:24px}
+.route{position:absolute;inset:0;width:100%;height:100%;opacity:.9}
+.ticket{position:relative;display:flex;justify-content:space-between;align-items:center;color:#d6e2ff;font:600 11px ui-monospace,monospace;letter-spacing:.1em}
+.destination{position:relative;display:grid;gap:4px;padding:54px 0 0}
+.destination b{font:700 clamp(44px,7vw,72px)/1 system-ui;letter-spacing:-.04em}
+#cityName{font-size:17px;color:#f1f6ff;font-weight:600}
+h1{margin:0;font-size:clamp(23px,3vw,28px);font-weight:680;letter-spacing:-.02em;line-height:1.35}
+.muted{color:var(--muted);font-size:13px;margin:6px 0 20px}
+.panel{padding:clamp(20px,4vw,36px);min-width:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .box{position:relative}
-.field{display:flex;align-items:center;border:1px solid var(--rule);border-radius:12px;background:var(--surface);transition:border-color .2s ease}
+.field{display:flex;align-items:center;border:1px solid var(--rule);border-radius:10px;background:var(--surface);transition:border-color .2s ease;padding-left:14px;color:var(--muted)}
+.field svg{flex:none}
+@media(max-width:620px){
+ main{width:min(460px,100% - 24px);margin:16px auto;display:block}
+ header{border-radius:18px 18px 0 0;padding:16px 20px}
+ .destination{padding-top:20px;display:flex;gap:12px;align-items:baseline}
+ .route{width:74%;left:auto}
+}
 .field:focus-within{border-color:var(--accent)}
 .field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;padding:12px 14px;outline:none;min-height:44px;font-size:16px}
 .field input::placeholder{color:var(--muted);opacity:1}
@@ -25,22 +36,22 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .list{position:fixed;left:var(--list-x,0px);top:var(--list-y,0px);width:var(--list-width,280px);max-height:var(--list-height,280px);background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:5px;box-shadow:0 8px 28px rgb(0 0 0/.13);z-index:5;overflow:auto;transform-origin:var(--origin,top);opacity:1;transform:scale(1);transition:opacity 140ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete}
 .list[hidden]{display:none;opacity:0;transform:scale(.97);pointer-events:none}
 @starting-style{.list:not([hidden]){opacity:0;transform:scale(.97)}}
-.opt{display:flex;width:100%;align-items:baseline;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
-.opt .code{font:600 12px/1 ui-monospace,monospace;color:var(--muted);letter-spacing:.04em}
-.opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
+.opt{display:flex;width:100%;min-height:44px;align-items:center;gap:12px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 12px;border-radius:7px;cursor:pointer}
+.opt .code{font:600 13px/1 ui-monospace,monospace;color:var(--muted);letter-spacing:.04em;margin-left:auto}
+.opt .tick{color:var(--accent);font-weight:700;visibility:hidden}
 .opt[aria-selected="true"] .tick{visibility:visible}
-.opt.active{background:light-dark(#e9f1ea,#31453a)}
+.opt.active{background:var(--active);box-shadow:inset 3px 0 var(--accent)}
 .opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
 .empty{padding:16px 10px;color:var(--muted);font-size:13.5px;text-align:center}
 .empty button{margin-top:8px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
-.readout{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
+.readout{margin:8px 0 0;font-size:14px;color:var(--muted)}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
-.status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
-.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+.status{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.kbd{font-size:12px;color:var(--muted);border-top:1px dashed var(--rule);margin:22px 0 0;padding-top:14px;line-height:1.9;text-wrap:pretty}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 .empty button{
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:var(--active);--press-fill:var(--active);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
 .opt{transition:background-color 120ms,box-shadow 120ms,opacity 220ms}
@@ -49,14 +60,14 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
     background-color:var(--hover-fill);border-color:var(--accent);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
   }
-  .opt:not(:disabled):hover{background-color:light-dark(#e8f0e8,#33443b);box-shadow:inset 0 0 0 1px var(--accent)}
+  .opt:not(:disabled):hover{background-color:var(--active);box-shadow:inset 0 0 0 1px var(--accent)}
   .chev:not(:disabled):hover{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 }
 .empty button:not(:disabled):active{
   background-color:var(--press-fill);border-color:var(--accent);
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
-.opt:not(:disabled):active{background-color:light-dark(#d6e6da,#3b5145);box-shadow:inset 0 0 0 2px var(--accent)}
+.opt:not(:disabled):active{background-color:var(--active);box-shadow:inset 0 0 0 2px var(--accent)}
 .chev:not(:disabled):active{color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
@@ -68,21 +79,35 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header>
-  <h1>可搜索下拉选择</h1>
-  <p class="muted">输入「南京」或「NKG」查找城市，按回车选定。</p>
+<header aria-label="目的地预览">
+  <svg class="route" viewBox="0 0 290 296" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" fill="none">
+    <circle cx="265" cy="199" r="152" fill="#2151b2"/>
+    <g stroke="#8eb3ff" opacity=".45">
+      <circle cx="265" cy="199" r="152"/><ellipse cx="265" cy="199" rx="92" ry="152"/>
+      <path d="M115 177Q262 140 410 177M130 128Q264 100 396 128M116 228Q267 191 412 228M265 47V351"/>
+    </g>
+    <path d="M-10 151Q110 50 260 103" stroke="#b1d7ff" stroke-width="2" stroke-dasharray="4 6"/>
+    <circle cx="260" cy="103" r="9" stroke="#fff"/>
+    <circle cx="260" cy="103" r="4" fill="#ffcf65"/>
+    <path d="m120 78-15-20 7-2 25 20 17-2q16 2 3 7l-19 2-18 24-7 1 9-23-17 1-8 8-4 1 3-12-5-11 5-1 8 7Z" fill="white"/>
+  </svg>
+  <div class="ticket"><span>DESTINATION</span><span id="ticketState">待选</span></div>
+  <div class="destination"><b id="cityCode">–––</b><span id="cityName">选择到达城市</span></div>
 </header>
 <section class="panel">
+  <h1>你想飞往哪里？</h1>
+  <p class="muted">从 12 个城市中按名称或三字码查找。</p>
   <div class="box">
     <div class="field" id="field">
-      <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="选择城市，可输入关键词过滤" placeholder="选择城市，输入如「南」过滤…" autocomplete="off">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="选择城市，可输入关键词过滤" placeholder="输入南京或 NKG" autocomplete="off">
       <button class="chev" id="chev" type="button" tabindex="-1" aria-hidden="true">⌄</button>
     </div>
     <div class="list" id="list" role="listbox" aria-label="城市候选" hidden></div>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <p class="readout" id="readout">当前选择：<b>未选择</b></p>
-  <p class="kbd">↑↓ 移动 · Enter 选定 · Esc 收起（再按一次清空输入）· Home / End 跳到首尾</p>
+  <p class="kbd">↑ ↓ 预览 · Enter 选定 · Home / End 首尾跳转<br>Esc 收起，再按一次清空选择</p>
 </section>
 </main>
 <script>
@@ -110,15 +135,17 @@ items.forEach(([name,code],i)=>{
 const o=document.createElement('button');o.type='button';o.tabIndex=-1;o.className='opt'+(i===activeIdx?' active':'');
 o.setAttribute('role','option');o.id='opt-'+i;
 o.setAttribute('aria-selected',value&&value[0]===name?'true':'false');
-const q=input.value.trim();
-if(q&&!(value&&input.value===value[0])){
-const idx=name.toLowerCase().indexOf(q.toLowerCase());
-if(idx>=0){const a=document.createElement('span');a.textContent=name.slice(0,idx);
-const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
-const c=document.createElement('span');c.textContent=name.slice(idx+q.length);o.append(a,mk,c);}
-else o.textContent=name;
-}else o.textContent=name;
-const cd=document.createElement('span');cd.className='code';cd.textContent=code;o.appendChild(cd);
+ const q=value&&input.value===value[0]?'':input.value.trim();
+ for(const [text,kind] of [[name,'name'],[code,'code']]){
+   const label=document.createElement('span');label.className=kind;
+   const idx=q?text.toLowerCase().indexOf(q.toLowerCase()):-1;
+   if(idx<0)label.textContent=text;
+   else{
+     const mark=document.createElement('mark');mark.textContent=text.slice(idx,idx+q.length);
+     label.append(text.slice(0,idx),mark,text.slice(idx+q.length));
+   }
+   o.append(label);
+ }
 const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';o.appendChild(tick);
 o.addEventListener('pointerdown',e=>e.preventDefault());
 o.addEventListener('click',()=>choose([name,code]));
@@ -127,7 +154,14 @@ list.appendChild(o);
 });
 syncActive();
 }
-function syncActive(){const option=open&&activeIdx>=0?list.querySelector('#opt-'+activeIdx):null;if(option)input.setAttribute('aria-activedescendant',option.id);else input.removeAttribute('aria-activedescendant');}
+function preview(){
+  const option=open&&activeIdx>=0?filtered()[activeIdx]:null;
+  const city=option||value;
+  document.getElementById('ticketState').textContent=option&&option[1]!==value?.[1]?'预览':value?'已选定':'待选';
+  document.getElementById('cityCode').textContent=city?.[1]||'–––';
+  document.getElementById('cityName').textContent=city?.[0]||'选择到达城市';
+}
+function syncActive(){preview();const option=open&&activeIdx>=0?list.querySelector('#opt-'+activeIdx):null;if(option)input.setAttribute('aria-activedescendant',option.id);else input.removeAttribute('aria-activedescendant');}
 function paint(){[...list.querySelectorAll('.opt')].forEach((o,i)=>o.classList.toggle('active',i===activeIdx));syncActive();}
 function placeList(){
  if(!open)return;
@@ -143,9 +177,17 @@ function placeList(){
  list.style.setProperty('--list-y',(up?r.top-gap-Math.min(desired,height):r.bottom+gap)+'px');
 }
 function setOpen(v){
+ const wasOpen=open;
  open=v;list.hidden=!v;list.inert=!v;field.classList.toggle('open',v);
  input.setAttribute('aria-expanded',String(v));
- if(v){const items=filtered();activeIdx=items.length?Math.min(Math.max(activeIdx,0),items.length-1):-1;renderList();placeList();}
+ if(v){
+   const items=filtered();
+   if(!wasOpen&&value&&input.value===value[0])activeIdx=items.findIndex(city=>city[1]===value[1]);
+   activeIdx=items.length?Math.min(Math.max(activeIdx,0),items.length-1):-1;
+   renderList();placeList();
+   const target=list.querySelector('.opt.active');
+   if(target)list.scrollTop=Math.max(0,target.offsetTop-list.clientHeight/2);
+ }
  else{activeIdx=-1;syncActive();}
 }
 function restoreSelection(){input.value=value?value[0]:'';}
@@ -175,7 +217,7 @@ else if(e.key==='Enter'){e.preventDefault();if(open&&activeIdx>=0&&items[activeI
 else if(e.key==='Escape'){
 if(open){e.preventDefault();closeUncommitted();}
 else if(value||input.value){
-e.preventDefault();input.value='';value=null;
+e.preventDefault();input.value='';value=null;preview();
 readout.textContent='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);
 status.textContent='已清空选择';
 }

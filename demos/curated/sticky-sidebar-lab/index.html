@@ -13,16 +13,21 @@
    可调交互：停靠偏移 0–120px（setOffset 钳制），滚动单入口 setScrollTop（原生滚动、滑杆、步进按钮、键盘、跳到临界点共用）；两个临界滚动值 stickAtFor / bottomAtFor 由几何派生并在文档内以虚线标记、在量规上以刻度呈现；阶段真正变化时才 aria-live 播报并计入 phaseChanges。
    与 anchor-nav-lab 的区别：对方是滚动派生「当前章节」并高亮（scrollspy），本实验派生的是侧栏自身的停靠阶段与位置；与 frozen-panes-lab 的区别：对方冻结的是表格内的表头/列（局部滚动容器、二维），本实验是整页双列行内的侧栏一维停靠与到底收尾；与 sticky-footer-lab 的区别：对方页脚不是 sticky 元素、研究的是骨架高度分配，本实验研究 sticky 元素的三阶段位置状态机。
    数据边界：页面文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--side:#e8f0fe;--track:#fafaf7}
+:root{--ink:#1c2b45;--muted:#536478;--accent:#29589a;--warn:#9f4b11;--line:#d4dde8;--card:#fff;--bg:#f4f7fa;--soft:#e6eef7;--side:#e5f1fb;--track:#f3f7fb}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{max-width:1200px;margin:auto;padding:22px clamp(10px,3vw,36px)}
+h1{font-size:clamp(24px,3vw,31px);margin:0 0 4px}h2{font-size:16px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:285px minmax(0,1fr)}}
+.side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side button.act{padding:8px 10px;min-height:40px}
+#phases{display:flex;gap:5px;margin-bottom:12px;list-style:none;padding:0;counter-reset:phase}
+#phases li{flex:1 1 0;text-align:center;padding:8px 2px;border-bottom:3px solid #c5cfdc;color:var(--muted);font-size:14px;counter-increment:phase}
+#phases li::before{content:"0" counter(phase) "  ";font-variant-numeric:tabular-nums}
+#phases [aria-current]{border-color:var(--accent);font-weight:700;color:var(--ink)}
+@media(max-width:899px){.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.side h2,.side .row,.side .gauge,.side details{grid-column:1/-1}.side .row{margin:4px 0}.side label{align-self:center}.side h2{display:none}.grid{gap:12px}.side{padding:8px 12px}.side .gauge{margin:22px 12px 6px}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
@@ -67,27 +72,43 @@ button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{o
 input[type="range"]{width:100%;height:44px;margin:0;cursor:pointer;accent-color:var(--accent)}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.viewport{height:480px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}
-.doc{position:relative;height:1260px}
-.doc-intro{position:absolute;left:0;right:0;top:0;height:100px;padding:14px 16px;border-bottom:1px solid var(--line);background:#fbfbf9}
-.doc-intro h3{margin:0 0 2px;font-size:16px}
-.doc-intro p{margin:0;font-size:12.5px;color:var(--muted)}
-.track-bg{position:absolute;top:100px;height:900px;right:0;width:34%;background:var(--track);border-left:1px dashed var(--line)}
-.main-col{position:absolute;left:0;top:100px;width:63%;padding:10px 8px 10px 16px}
-.sec{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:0 0 8px;overflow:hidden;background:#fff}
-.sec h4{margin:0 0 2px;font-size:13.5px}
-.sec p{margin:0;font-size:12.5px;color:var(--muted)}
-.sidebar-box{position:absolute;right:12px;width:calc(34% - 24px);border:1.5px solid var(--accent);border-radius:10px;background:var(--side);padding:10px 12px;overflow:hidden;z-index:2}
-.sidebar-box h4{margin:0 0 6px;font-size:14px}
-.sidebar-box ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted)}
-.sidebar-box .phase-badge{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#fff;background:var(--accent);border-radius:999px;padding:1px 10px}
+.viewport{height:480px;overflow-y:auto;outline:1px solid var(--line);border-radius:10px;background:white;position:relative;overscroll-behavior:contain}
+.doc{position:relative;height:1260px;--rail:34%}
+.doc-intro{position:absolute;inset:0 0 auto;height:100px;padding:20px;color:#fff;background:#182b48;overflow:hidden}
+.doc-intro svg{height:100%;position:absolute;right:0;top:0}
+.doc-intro h3,.doc-intro p{position:relative;margin:0}
+.doc-intro h3{font:700 23px/1.5 "Songti SC",serif}.doc-intro p{font-size:13px;color:#cfdbee}
+.track-bg{position:absolute;top:100px;height:900px;right:0;width:var(--rail);background:var(--track);border-left:1px dashed var(--line)}
+.main-col{position:absolute;left:0;top:100px;width:calc(100% - var(--rail));padding-inline:18px}
+.sec{padding:16px 0;border-bottom:1px solid var(--line)}
+.sec h4{margin:0 0 8px;font-size:16px}
+.sec h4 span{color:var(--accent);margin-right:9px;font-size:12px;letter-spacing:.08em}
+.sec p{margin:0;font-size:14px;color:var(--muted);max-width:38ch;line-height:1.7}
+.sidebar-box{position:absolute;right:10px;width:calc(var(--rail) - 20px);display:flex;flex-direction:column;border:1px solid #99b1ce;border-radius:10px;background:var(--side);padding:15px;z-index:2}
+.sidebar-box h4{margin:0 0 8px;font-size:16px}
+.sidebar-box ul{margin:0;padding:0;list-style:none;font-size:13px}
+.sidebar-box li{padding:6px 0;border-top:1px solid #c3d6e8;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 6px}
+.sidebar-box .phase-badge{align-self:start;margin-top:auto;font-size:12px;font-weight:600;color:white;background:var(--accent);border-radius:5px;padding:5px 10px}
 .sidebar-box .phase-badge.bottomed{background:var(--warn)}
-.sidebar-box .phase-badge.flowing{background:#6f6f6f}
-.mark-line{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:1}
-.mark-line span{position:absolute;left:8px;top:-19px;font-size:12px;line-height:1.4;color:var(--accent);background:#fff;padding:0 4px}
+.sidebar-box .phase-badge.flowing{background:#455a71}
+.mark-line{position:absolute;right:0;width:var(--rail);border-top:2px dashed var(--accent);pointer-events:none;z-index:1}
+.mark-line span{position:absolute;left:8px;top:-21px;font-size:12px;line-height:1.4;color:var(--accent);background:var(--track);padding:0 3px}
 .mark-line.end{border-top-color:var(--warn)}
 .mark-line.end span{color:var(--warn)}
-.doc-foot{position:absolute;left:0;right:0;top:1000px;height:260px;padding:14px 16px;border-top:1px solid var(--line);background:#eceef1;color:var(--muted);font-size:12.5px}
+.doc-foot{position:absolute;left:0;right:0;top:1000px;height:260px;padding:38px 20px;background:#152943;color:#dfe9f7;font-size:14px}
+.doc-foot strong{color:white;display:block;font-size:19px;margin-bottom:12px}
+.sidebar-box .schedule{margin-top:28px;border-top:1px solid #aac1d9;padding-top:18px;font-size:13px}
+#mark-stick span{transform:none;left:-6px}
+#mark-bottom span{transform:none;left:auto;right:-6px}
+details summary{font-size:13px;cursor:pointer;padding:8px 0}
+@media(max-width:640px){
+ .doc{--rail:40%}.main-col{padding-inline:10px}
+ .sec{padding-top:10px}.sec h4{font-size:14px;margin-bottom:4px}.sec p{font-size:12.5px;line-height:1.55}
+ .sidebar-box{right:5px;width:calc(var(--rail) - 10px);padding:9px 7px}.sidebar-box li{font-size:12px;padding:3px 0;line-height:1.4}
+ .sidebar-box h4{font-size:14px}.sidebar-box .phase-badge{padding:4px 6px}
+ .doc-intro{padding-inline:12px}.doc-intro svg{right:-48px;opacity:.6}
+ .mark-line span{font-size:11px;left:3px}
+}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -99,8 +120,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线粘性侧栏 · 停靠三阶段、偏移钳制与到底收尾</h1>
-<p class="sub">虚构演示（布局实验）：右侧舞台是一个 480px 高的视口，里面是一篇长文档——页首 100px、双列行 900px（左侧主列六段、右侧轨道里放侧栏）、行后页脚 260px。侧栏先随文档滚动（flowing），到达停靠偏移后粘住（stuck），主列到底后被包含块底边推走收尾（bottomed）。阶段、侧栏位置与两个临界滚动值全部由同一组几何同源派生。状态只在页面内存，不联网。</p>
+<h1>侧栏何时停靠？</h1>
+<p class="sub">滚动观测站指南，查看侧栏如何贴住视口，再随正文离开。切换高侧栏可比较底部停靠。</p>
 <div class="grid">
 <div class="card side">
 <h2>滚动控制</h2>
@@ -115,34 +136,44 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <label class="muted" for="scroll-slider">滚动位置</label>
 <input type="range" id="scroll-slider" min="0" max="780" step="1" value="0">
-<h2 style="margin-top:18px">停靠参数</h2>
-<label class="muted" for="offset-slider">停靠偏移 <span id="offset-readout">24px</span>（顶对齐时为 top 偏移，底对齐时为 bottom 偏移）</label>
+
+<label class="muted" for="offset-slider">停靠偏移 <span id="offset-readout">24px</span></label>
 <input type="range" id="offset-slider" min="0" max="120" step="1" value="24">
 <div class="row">
-<button class="act" type="button" id="variant-toggle" aria-pressed="false">高侧栏 · 底对齐变体</button>
+<button class="act" type="button" id="variant-toggle" aria-pressed="false">高侧栏 · 底部停靠</button>
 </div>
-<h2 style="margin-top:18px">滚动量规与读数</h2>
+
 <div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-mark" id="mark-stick"><span>停靠</span></div><div class="gauge-mark end" id="mark-bottom"><span>收尾</span></div></div>
-<div class="stats" id="stats"></div>
-<p class="muted">键盘（聚焦右侧视口）：↑/↓ 滚动 40px，PageUp/PageDown 滚动 200px，Home/End 到顶/底。短侧栏（260px）用 top 偏移粘住顶部；高侧栏（640px）高于视口，顶对齐会让下半截永远看不见，因此变体改走底对齐：先随流滚动到自己的底边贴住视口底，再粘住、最后同样被轨道底边推走收尾。</p>
+<details><summary>查看位置读数与快捷键</summary><div class="stats" id="stats"></div>
+<p class="muted">正文后还有 260px 的返程信息，侧栏到达正文底部后，页面仍能继续滚动。</p>
+<p class="muted">聚焦指南后，↑ / ↓ 滚动 40px，PageUp / PageDown 翻页，Home / End 回到顶部或底部。</p></details>
 </div>
 <section class="card" aria-label="粘性侧栏舞台">
-<h2>云岭观测站 · 服务长页（虚构文档）</h2>
+<ol id="phases" aria-label="停靠阶段"><li>随页滚动</li><li>停靠</li><li>收尾</li></ol>
 <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="长文档视口，可滚动">
 <div class="doc" id="doc">
-<div class="doc-intro"><h3>云岭观测站线上服务页</h3><p>页首区 · 100px（虚构）——双列行从文档 100px 处开始。</p></div>
+<div class="doc-intro">
+<svg viewBox="0 0 320 100" aria-hidden="true">
+ <path d="M0 100 85 58 128 77 192 43 230 69 303 31 320 42V100Z" fill="#364f72"/>
+ <circle cx="221" cy="30" r="17" fill="#f0dba7"/>
+ <path d="M64 100 131 76 184 88 252 61 320 87V100Z" fill="#0c1d37"/>
+ <g fill="#fbf9eb"><circle cx="97" cy="18" r="1.8"/><circle cx="145" cy="26" r="1.5"/><circle cx="153" cy="47" r="2"/><circle cx="177" cy="12" r="1.4"/><circle cx="61" cy="41" r="2"/></g>
+ <path d="M61 41 97 18 145 26 177 12M145 26 153 47" fill="none" stroke="#a3bbd9" opacity=".55"/>
+</svg>
+<h3>云岭观测站</h3><p>夜间观星 · 访客指南</p>
+</div>
 <div class="track-bg" aria-hidden="true"></div>
 <div class="main-col" id="main-col"></div>
-<div class="mark-line" id="mark-natural" aria-hidden="true"><span>侧栏自然位置 · 文档 140px</span></div>
-<div class="mark-line end" id="mark-track" aria-hidden="true"><span>主列（轨道）底边 · 文档 1000px</span></div>
+<div class="mark-line" id="mark-natural" aria-hidden="true"><span>起点 140px</span></div>
+<div class="mark-line end" id="mark-track" aria-hidden="true"><span>终点 1000px</span></div>
 <aside class="sidebar-box" id="sidebar-box" aria-label="站点信息侧栏（虚构）"></aside>
-<div class="doc-foot">行后页脚区 · 260px（虚构）：正是因为双列行之后还有内容，页面可以继续向下滚动，侧栏才会在轨道底边处被推走——没有这段页脚时，短侧栏会一直粘到页面末尾、收尾阶段不会出现。</div>
+<div class="doc-foot"><strong>夜间返程</strong>摆渡车每 20 分钟一班，末班车 01:40 发车。请在山门外停车场集合。<p>以上为虚构站点信息，仅演示侧栏停靠。</p></div>
 </div>
 </div>
 <div class="feedback" id="feedback">正在载入长文档…</div>
 </section>
 </div>
-<footer>粘性定位方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/position">MDN Web Docs · CSS position</a> 的 sticky 语义（元素先按正常流定位，越过由 inset 给定的阈值后「粘住」，直到碰到其包含块的对边为止；至少一个 inset 需为非 auto 值，MDN contributors，CC-BY-SA 2.5），本页以逻辑状态机独立复刻该三阶段行为，未复制 MDN 示例代码。页面文案均为自写虚构。</footer>
+<footer>粘性定位方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/position">MDN Web Docs · CSS position</a> （MDN contributors，CC-BY-SA 2.5）。本页独立模拟 sticky 的三个阶段。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -178,7 +209,7 @@ function docTopFor(s){
 function viewportTopFor(s){return docTopFor(s)-s;}
 function phaseFor(s){
   const d=desiredTopFor(s);
-  if(d<=naturalTop())return 'flowing';
+  if(d<naturalTop())return 'flowing';
   if(d>=maxDocTop())return 'bottomed';
   return 'stuck';
 }
@@ -258,26 +289,33 @@ const SECTION_TEXTS=[
   '每晚三场观测，每场 40 分钟；云量超过七成时当晚场次可顺延或改签。',
   '山顶夜间气温常低于谷底 8–10℃，请自备保暖衣物，观测区提供热水。',
   '夜间山路无照明，请结伴而行并沿黄色标线返回营地，勿直射白光手电。',
-  '自驾请停放于山门外停车场，摆渡车每 20 分钟一班，末班 01:40。'
+  '停车场在山门外。入场后沿蓝色路牌前往观测台。'
 ];
-const SIDE_ITEMS=['开放时间 18:00–02:00','票价 全票 60 元','预约 提前 1 天','服务台短号 801','海拔 2140 米'];
+const SIDE_ITEMS=['开放时间 18:00–02:00','票价 全票 60 元','预约 提前 1 天','服务台 801','海拔 2140 米'];
 const $=id=>document.getElementById(id);
 const viewport=$('viewport'),mainCol=$('main-col'),sidebarBox=$('sidebar-box'),feedback=$('feedback'),live=$('live'),stats=$('stats'),slider=$('scroll-slider'),offsetSlider=$('offset-slider'),offsetReadout=$('offset-readout'),gaugeFill=$('gauge-fill'),markStick=$('mark-stick'),markBottom=$('mark-bottom'),markNatural=$('mark-natural'),markTrack=$('mark-track'),variantToggle=$('variant-toggle');
 let lastLive='',lastPhase=summary().phase,syncing=false;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setFeedback(msg){feedback.textContent=msg;}
 function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
-function phaseLabel(p){return p==='flowing'?'随流 flowing':p==='stuck'?'粘住 stuck':'收尾 bottomed';}
+function phaseLabel(p){return p==='flowing'?'随页滚动':p==='stuck'?'停靠中':'收尾';}
 function renderDoc(){
-  let html='';
-  for(let i=0;i<MAIN_SECTIONS.length;i++){
-    html+='<div class="sec" style="height:'+MAIN_SECTIONS[i]+'px"><h4>'+(i+1)+'. '+escapeHtml(SECTION_TITLES[i])+'<span style="color:var(--muted);font-weight:400"> · '+MAIN_SECTIONS[i]+'px</span></h4><p>'+escapeHtml(SECTION_TEXTS[i])+'</p></div>';
-  }
-  mainCol.innerHTML=html;
+  if(!mainCol.childElementCount)mainCol.innerHTML=MAIN_SECTIONS.map((height,i)=>
+    '<div class="sec" style="height:'+height+'px"><h4><span>0'+(i+1)+'</span>'+escapeHtml(SECTION_TITLES[i])+'</h4><p>'+escapeHtml(SECTION_TEXTS[i])+'</p></div>').join('');
   const s=summary();
-  let items='';
-  for(const t of SIDE_ITEMS)items+='<li>'+escapeHtml(t)+'</li>';
-  sidebarBox.innerHTML='<h4>站点信息（虚构）</h4><ul>'+items+'</ul><span class="phase-badge '+s.phase+'">'+phaseLabel(s.phase)+'</span>';
+  if(sidebarBox.dataset.tall!==String(s.tall)){
+    sidebarBox.dataset.tall=String(s.tall);
+    const items=SIDE_ITEMS.map(t=>'<li>'+escapeHtml(t).replace(' ',' <b>')+'</b></li>').join('');
+    const schedule=s.tall?'<div class="schedule"><h4>观测场次</h4><ul><li>19:00　月面</li><li>21:00　星团</li><li>23:00　深空</li></ul><p>每场 40 分钟。请提前到服务台领取设备。</p></div>':'';
+    sidebarBox.innerHTML='<h4>到访信息</h4><ul>'+items+'</ul>'+schedule+'<span class="phase-badge"></span>';
+  }
+  const badge=sidebarBox.querySelector('.phase-badge');
+  badge.className='phase-badge '+s.phase;
+  badge.textContent=phaseLabel(s.phase);
+  Array.from($('phases').children).forEach((step,index)=>{
+    if(phaseIndex(s.phase)===index)step.setAttribute('aria-current','step');
+    else step.removeAttribute('aria-current');
+  });
   sidebarBox.style.top=s.docTop+'px';
   sidebarBox.style.height=s.sideH+'px';
   markNatural.style.top=s.naturalTop+'px';

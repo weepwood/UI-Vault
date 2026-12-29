@@ -6,148 +6,111 @@
 <title>在线进度条 · 任务推进、确定性口径与播报节流</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 进行中（蓝）、--ok 成功（绿）、--warn 失败/拦截提示（红）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为任务卡纵列，进度条轨道高 8px（Carbon 大尺寸口径），标签在条上方、辅助文本在条下方，不把文字塞进条内。
+   主题 Token：--ink 正文、--muted 次级文字、--accent 进行中（蓝）、--ok 成功（绿）、--bad 失败/拦截提示（红）、--line 分隔线、--soft 聚焦高亮底。
+   布局阈值：单列任务队列，530px 以下隐藏任务编号。进度条轨道高 8px，百分比在任务名右侧，用时在条下方。
    状态口径：唯一状态 state（timeMs 逻辑时钟 / started / paused / finished / mode 呈现口径 / throttleMs 播报节流间隔 / reduced + 每条任务 startedAt、settledElapsed、settledStage、announced）。任务顺序执行：同一时刻至多一条进行中，后一条在前一条结算时启动。阶段不单独存，由 stageOf 派生：未启动为 queued 排队中、已启动未结算为 running 进行中、结算后按结果为 done 已完成 / failed 已失败。进度由 percentOf 按已用时与总时长纯函数派生（floor 取整、钳制 0–100），失败任务在 failAt 比例处结算为失败、已用时冻结在该点。
-   口径对照：呈现口径 mode 两档——determinate 确定性（填充宽度随进度、role=progressbar 带 aria-valuenow、辅助文本给出百分比且随进度递增）与 indeterminate 不确定性（条段以恒定速度自左向右循环、不带 aria-valuenow、辅助文本只给一般性说明）；另有任务级约束：totalKnown=false 的任务（总量未知）即使在确定性口径下也只能以不确定性呈现，effectiveMode 统一派生有效口径。Carbon 口径：成功为全宽绿条加完成标记，失败为全宽红条保留可见并在辅助文本写明问题——两种状态在两档口径下同口径落实。
+   口径对照：呈现口径 mode 两档——determinate 确定性（填充宽度随进度、role=progressbar 带 aria-valuenow、任务名右侧给出百分比且随进度递增）与 indeterminate 不确定性（条段以恒定速度自左向右循环、不带 aria-valuenow、辅助文本只给一般性说明）；另有任务级约束：totalKnown=false 的任务（总量未知）即使在确定性口径下也只能以不确定性呈现，effectiveMode 统一派生有效口径。Carbon 口径：成功为全宽绿条加完成标记，失败为全宽红条保留可见并在辅助文本写明问题——两种状态在两档口径下同口径落实。
    时钟口径：一切推进只经 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；暂停时自动时钟停转，「推进 250ms」以 force 手动单步同一状态机；阶段迁移集中在 scanTransitions 结算（完成/失败/启动下一条/队列结束）。
    播报口径：aria-live 只播报四类事件——任务完成（每条只报一次）、任务失败（只报一次）、队列全部结束（只报一次）、拦截原因；进行中播报经节流：仅确定性有效口径的任务、整数百分比变化且距上次播报达到 throttleMs（2000–10000ms 可调）才播报，不逐帧刷屏。
    可调交互：开始处理、暂停/继续、推进 250ms、全部复位、呈现口径两档按钮（aria-pressed）、播报节流滑杆。
    减少动效口径：prefers-reduced-motion 时不确定性条段静止居中、自动时钟不自启，改用「推进 250ms」手动步进同一状态机；派生、结算与播报口径完全不变。
    与 skeleton-load-lab 的区别：对方是内容落位前的占位状态派生（等待/闪烁/落位/超时），进度不可量化；本实验是任务本身的量化进度与两种呈现口径对照。与 count-up-lab 的区别：对方是单个数值的补间呈现（显示值连续变化、无阶段与队列）；本实验是多任务顺序队列的阶段派生与播报节流，数字只作进度的派生读数。与 order-timeline-lab 的区别：对方是离散节点的状态时间线（节点推进与异常注入）；本实验是连续比例进度与确定性/不确定性口径。
    数据边界：任务与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--track:#e3e3de}
+:root{--width:890px;--ink:#21283b;--bg:#edf1f7;--card:white;--line:#d8dfe9;--muted:#576279;--accent:#334cbb;--soft:#ebefff;--ok:#168066;--bad:#bb423d}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act:hover{background:var(--hl)}
-button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
-button.act:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);height:44px;margin:0;cursor:pointer}
-input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
-input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.rval{font-variant-numeric:tabular-nums;min-width:76px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
-table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
-table.items td.num{text-align:right;font-weight:600}
-@media(max-width:420px){
-  main{padding-inline:10px}.card{padding-inline:10px}
-  table.items th,table.items td{padding-inline:2px;overflow-wrap:anywhere}
-}
-.tag{display:inline-block;font-size:12px;line-height:1.4;white-space:nowrap;border-radius:99px;padding:2px 8px;background:var(--soft);color:var(--muted)}
-.tag.live{background:var(--hl);color:var(--accent)}
-.tag.armed{background:#e6f4ea;color:var(--ok)}
-.tag.bad{background:#fce8e6;color:#a50e0e}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:#137333}
-.feedback.warn{background:#fce8e6;color:#a50e0e}
-.muted{color:var(--muted);font-size:13px}
-.stage{display:flex;flex-direction:column;gap:14px}
-.task{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
-.task .thead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-.task .tname{font-size:15px;font-weight:600}
-.track{position:relative;height:8px;background:var(--track);border-radius:99px;overflow:hidden}
-.fill{position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-radius:99px}
-.fill.ok{background:var(--ok)}
-.fill.bad{background:var(--warn)}
-.seg{position:absolute;top:0;bottom:0;width:32%;background:var(--accent);border-radius:99px}
-.helper{font-size:13px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
-.helper.bad{color:#a50e0e}
-.helper.ok{color:var(--ok)}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
 
-/* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
-button.act{
-  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#f3f7ff;--press-fill:#edf3ff;
-  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
-}
-button.act.primary{--hover-fill:#0d53d5;--press-fill:#0a43aa}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);box-shadow:inset 0 1px 3px #0003;
-  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,button.act:disabled{transition:none}
-  button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
-}
-button.act{--disabled-fill:#fff}
-button.act.primary{--disabled-fill:var(--accent)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--hl)}
-button.act:disabled,button.act:disabled:hover,button.act:disabled:active{
-  background:var(--disabled-fill);transform:none;transition:opacity var(--motion-slow)
-}
-button.act{--rest-fill:#fff;--disabled-fill:#fff}
-button.act.primary{--rest-fill:#fff;--disabled-fill:#fff}
-button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
-@media (any-pointer: coarse){
-  button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
-}
+header,.toolbar,.thead,.queue-state{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:18px}
+header p{margin-top:4px}
+.mode{background:#dfe5ef;border-radius:10px;padding:4px;gap:2px}
+.mode button{background:none;border:0;color:var(--muted)}
+.mode button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #22395b20}
+.queue{background:white;box-shadow:0 10px 22px -18px #28395333;border-radius:18px;overflow:hidden}
+.queue-state{background:#202e50;color:#f9fcff;padding:16px clamp(16px,3.5vw,30px)}
+#stage-title{font-weight:500}
+#state-line{font-size:14px;color:#d5dcfa}
+.stage{counter-reset:step}
+.task{position:relative;padding:16px 28px 16px 78px;border-bottom:1px solid #e7ecf3;counter-increment:step}
+.task::before{position:absolute;left:24px;top:17px;content:counter(step,decimal-leading-zero);background:var(--bg);border-radius:10px;display:grid;place-items:center;width:36px;height:36px;color:var(--muted);font:600 14px ui-monospace,monospace}
+.task:has(.live){background:#f7f9ff}
+.task:has(.live)::before{background:var(--accent);color:white}
+.task:has(.armed)::before{background:#e3f5ee;color:var(--ok)}
+.task:has(.bad)::before{background:#feeeec;color:var(--bad)}
+.tname{font-weight:600}
+.tag,.helper,.feedback{font-size:13px;color:var(--muted)}
+.track{position:relative;border-radius:6px;background:#e9edf4;height:8px;overflow:hidden;margin:10px 0 6px}
+.fill,.seg{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:inherit}
+.seg{width:32%}.fill.bad{background:var(--bad)}.fill.ok{background:var(--ok)}
+.tag.live{color:var(--accent);font-weight:650}
+.tag.bad,.helper.bad,.feedback.warn{color:var(--bad)}.tag.armed,.helper.ok{color:var(--ok)}
+.toolbar{padding:14px 24px;border-bottom:1px solid var(--line)}
+#start-queue:enabled,#toggle-pause:enabled{background:var(--accent);color:#fff;border-color:transparent}
+#start-queue:enabled:hover,#toggle-pause:enabled:hover{background:#253995}
+#start-queue:disabled,#toggle-pause:disabled:not([data-manual]){display:none}
+.feedback{padding:14px 24px}
+details{margin-top:16px}
+#throttle-slider{min-height:36px}
+.scroller{overflow:auto}
+.items{min-width:570px}
+@media(max-width:530px){.task{padding:14px}.task::before{display:none}.toolbar{padding:16px 14px}.feedback{padding:14px}.thead{gap:4px}}
+
 </style>
 </head>
 <body>
 <main>
-<h1>在线进度条 · 任务推进、确定性口径与播报节流</h1>
-<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的四条虚构处理任务，顺序执行、由同一逻辑时钟推进，进度由已用时与总时长纯函数派生。呈现口径可切换对照：确定性口径给出百分比与 aria-valuenow，不确定性口径只呈现自左向右循环的条段、不带 valuenow；「历史数据归档」总量未知，在两种口径下都只能不确定性呈现。「光谱定标处理」会在 65% 处失败，进度条按错误状态全宽标红并保留。进行中播报经节流，完成与失败只播报一次。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>呈现口径</h2>
-<div class="row">
-<button class="act" type="button" id="mode-determinate" aria-pressed="true">确定性</button>
+<header>
+<div><h1>观测数据处理</h1><p class="muted">云岭观测站 · 模拟任务队列</p></div>
+<div class="row mode" role="group" aria-label="进度显示方式"><button class="act" type="button" id="mode-determinate" aria-pressed="true">确定性</button>
 <button class="act" type="button" id="mode-indeterminate" aria-pressed="false">不确定性</button>
-</div>
-<p class="muted">同一批任务、同一状态机，只切换呈现：确定性给出确切百分比，不确定性只表明正在处理、不给时长信息。总量未知的任务在两档下都是不确定性。</p>
-<h2 style="margin-top:14px">播报节流</h2>
-<div class="row">
-<input type="range" id="throttle-slider" min="2000" max="10000" step="1000" value="4000" aria-label="进行中播报节流间隔（毫秒）">
-<span class="rval" id="throttle-val">4000ms</span>
-</div>
-<p class="muted">进行中进度播报的最小间隔。完成、失败与队列结束不受节流、立即播报且只报一次。</p>
-<div class="row">
-<button class="act" type="button" id="start-queue">开始处理</button>
+</div></header>
+<section class="queue" aria-label="进度条任务队列">
+<div class="queue-state"><h2 id="stage-title">正在准备</h2><span id="state-line"></span></div>
+<div class="toolbar"><div class="row"><button class="act" type="button" id="start-queue">开始处理</button>
 <button class="act" type="button" id="toggle-pause">暂停</button>
 <button class="act" type="button" id="advance-time">推进 250ms</button>
-<button class="act" type="button" id="reset-all">全部复位</button>
-</div>
-<p class="muted">任务顺序执行，前一条结算后下一条自动启动；「推进 250ms」在暂停或减少动效时手动单步同一状态机；「全部复位」时钟归零、任务回到排队，口径与节流参数保留。</p>
-<h2 style="margin-top:18px">状态读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各任务进度读数"></table>
-<div class="feedback" id="feedback">正在初始化任务队列…</div>
-</section>
-<section class="card" aria-label="进度条任务队列">
-<h2 id="stage-title">任务队列 · 云岭观测站数据处理（进度条实验台）</h2>
+</div><button class="act" type="button" id="reset-all">全部复位</button></div>
 <div class="stage" id="stage" role="group" aria-label="四条任务的进度条"></div>
-<p class="muted">试法：启动后观察第一条的百分比递增与播报节流（读数里的播报次数增长慢于百分比变化）；切到不确定性口径，同一进度只剩循环条段、读数中 valuenow 变为「无」；第二条会在 65% 失败并全宽标红；第三条总量未知，两种口径下都不给百分比。</p>
+<div class="feedback" id="feedback"></div>
 </section>
-</div>
-<footer>确定性/不确定性与状态口径参考 <a href="https://carbondesignsystem.com/components/progress-bar/usage/">Carbon Design System · Progress bar</a>（进度条分确定性与不确定性两式：确定性给出确切量化进度、百分比随进度递增；不确定性在进度未知时使用、条段以恒定速度自左向右重复移动且不给百分比，信息足够时可转确定性；标签在加载中不变、辅助文本在确定性时给百分比或分数、失败时必须写明问题；状态分进行中/成功/失败，成功为全宽绿条加完成标记，失败条全宽标红并保留可见），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；任务时序、顺序队列、失败点、节流间隔与阶段派生口径为本实验自定。任务与数值均为自写虚构。</footer>
+<details><summary>播报间隔与进度明细</summary>
+<label class="row">进度播报间隔<input type="range" id="throttle-slider" min="2000" max="10000" step="1000" value="4000" aria-label="进行中播报节流间隔（毫秒）">
+<span class="rval" id="throttle-val">4000ms</span>
+</label>
+<p class="muted">完成和失败立即播报。历史数据总量未知，始终使用不确定进度。</p>
+<div class="stats" id="stats"></div>
+<div class="scroller" tabindex="0" role="region" aria-label="各任务进度明细"><table class="items" id="item-table" aria-label="各任务进度读数"></table></div>
+</details>
+<footer><details><summary>设计参考与使用说明</summary>确定性/不确定性与状态口径参考 <a href="https://carbondesignsystem.com/components/progress-bar/usage/">Carbon Design System · Progress bar</a>（进度条分确定性与不确定性两式：确定性给出确切量化进度、百分比随进度递增；不确定性在进度未知时使用、条段以恒定速度自左向右重复移动且不给百分比，信息足够时可转确定性；标签在加载中不变、辅助文本在确定性时给百分比或分数、失败时必须写明问题；状态分进行中/成功/失败，成功为全宽绿条加完成标记，失败条全宽标红并保留可见），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；任务时序、顺序队列、失败点、节流间隔与阶段派生口径为本实验自定。任务与数值均为自写虚构。</details></footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -254,7 +217,7 @@ track.innerHTML='<div class="fill" style="width:0%"></div><div class="seg" style
 const fill=track.children[0];const seg=track.children[1];const bar=track.children[2];
 bar.setAttribute('aria-label',d.name);
 bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
-const helper=document.createElement('div');helper.className='helper';helper.textContent='排队中，等待前一条任务结算。';
+const helper=document.createElement('div');helper.className='helper';helper.textContent='等待处理';
 wrap.appendChild(head);wrap.appendChild(track);wrap.appendChild(helper);
 stageEl.appendChild(wrap);taskEls[d.id]={tag:tag,bar:bar,fill:fill,seg:seg,helper:helper};});
 let rafId=0,lastTs=0;
@@ -338,7 +301,7 @@ function renderAll(){
     const cls='tag'+(running?' live':done?' armed':failed?' bad':'');
     const row=cells[index];
     if(tag.className!==cls)tag.className=cls;
-    text(tag,o.label+(running?' · '+mode:''));
+    text(tag,running&&state.paused?'已暂停'+(o.percent==null?'':' · '+o.percent+'%'):running&&o.percent!=null?o.percent+'%':o.label);
     if(seg.hidden===indeterminate){seg.hidden=!indeterminate;fill.hidden=indeterminate;}
     if(indeterminate){
       const phase=state.reduced?0.5:(state.timeMs%INDET_MS)/INDET_MS;
@@ -359,9 +322,9 @@ function renderAll(){
     const remaining=done||failed||o.percent==null?'—':fmtSec(o.remaining);
     if(done)text(helper,'✓ 已完成 · 用时 '+fmtSec(o.elapsed));
     else if(failed)text(helper,'处理失败 · 模拟校验未通过'+(o.percent==null?'':'，中断于 '+progress));
-    else if(!running)text(helper,'排队中，等待前一条任务结算。');
+    else if(!running)text(helper,'等待处理');
     else if(indeterminate)text(helper,'处理中…（'+(o.totalKnown?'当前口径为不确定性':'总量未知')+'，不提供百分比与预计时长）');
-    else text(helper,progress+' · 已用 '+fmtSec(o.elapsed)+' · 剩余约 '+remaining);
+    else text(helper,'已用 '+fmtSec(o.elapsed)+' · 剩余约 '+remaining);
     if(row[1].className!==cls)row[1].className=cls;
     text(row[1],o.label);text(row[2],mode+(o.totalKnown?'':'（总量未知）'));
     text(row[3],progress);text(row[4],o.valuenow==null?'无':String(o.valuenow));
@@ -381,7 +344,11 @@ function renderAll(){
   const start=document.getElementById('start-queue');
   if(start.disabled!==state.started)start.disabled=state.started;
   const pause=document.getElementById('toggle-pause');
-  pause.disabled=state.reduced;
+  pause.toggleAttribute('data-manual',state.reduced&&state.started&&!state.finished);
+  pause.disabled=state.reduced||!state.started||state.finished;
+  document.getElementById('advance-time').disabled=!state.started||state.finished;
+  text(document.getElementById('stage-title'),state.finished?'队列已结束':!state.started?'准备处理':state.reduced?'手动推进':state.paused?'队列已暂停':'正在处理');
+  text(document.getElementById('state-line'),'完成 '+s.done+' / '+TASKS.length+'　失败 '+s.failed);
   text(pause,state.reduced?'手动推进中':state.paused&&!state.finished?'继续':'暂停');
   const fb=document.getElementById('feedback');text(fb,state.feedback);
   const cls='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');
@@ -404,9 +371,8 @@ document.getElementById('reset-all').addEventListener('click',function(){pending
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：不确定性条段静止呈现且不自动启动，请点「开始处理」后用「推进 250ms」手动步进同一状态机。','',false);}
 else{startQueue();kick();
-setFeedback('队列已自动启动：「巡天影像拼接」进行中，百分比递增、播报经 '+state.throttleMs+'ms 节流；第二条将在 65% 处失败，第三条总量未知。','',false);}
+setFeedback('模拟第二项校验失败后，队列会继续处理下一项。','',false);}
 renderAll();
 </script>
-</main>
 </body>
 </html>

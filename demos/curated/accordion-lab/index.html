@@ -6,8 +6,8 @@
 <title>在线手风琴 · 展开折叠、单开互斥与键盘导航</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 展开强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局：单一 FAQ 表面，标题整行可点、最小高度 56px；实验读数折叠；系统浅深色。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 展开强调（绿）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局：导览插画与问答并排，739px 以下改成小图与标题紧凑布局，标题整行可点、最小高度 56px；实验读数折叠；系统浅深色。
 语义选型：按 W3C APG Accordion Pattern 实现——每节标题是原生 <button> 包在 <h3> 标题元素内（button 是标题内唯一元素），button 以 aria-expanded 标记展开态、aria-controls 指向其面板；面板 role="region" 并以 aria-labelledby 反指标题 button，成对关联。本实验共 6 节、其中 1 节禁用，同时可展开的面板至多 5 个，未超过 APG「同时可展开面板超过约 6 个时避免 region 泛滥」的注记范围，故保留 region 口径。禁用标题与「不可收起」的展开标题都用 aria-disabled 呈现（两种来源在读数与播报中分开说明），不用原生 disabled，以便点选仍能被拦截并说明原因。
 核心口径一（单入口）：一切展开/收起只经 setExpanded(id, open, source) 改变——点选、键盘 Enter/Space（原生 button 的 click）、口径切换时的收敛都只调它，统一做 id 校验、禁用拦截（计数并播报原因）、同值拦截与「收起最后一节」拦截；toggleSection 只是它的取反包装，不存在第二条改展开集合的路径。
 核心口径二（展开口径对照）：展开模式 mode 两档——single 单开互斥（展开一节自动收起其余，自动收起不单独计数、写进同一条播报）与 multi 允许多开（各节独立）。allowAllClosed 只约束 single 模式：不允许全部收起时，唯一展开的那节被 isCollapseLocked 锁定——其标题按 APG 条目置 aria-disabled="true"，收起它被 setExpanded 拦截并播报；multi 模式下该口径不生效（各节可自由收起至全关）。切到 single 且当前展开超过一节时，保留文档顺序最靠前的一节、收起其余；把 allowAllClosed 关掉且当前零展开时，自动展开第一节可用节以满足「至少一节展开」的不变量。
@@ -17,16 +17,28 @@
 与近邻区别：email-thread-lab 是披露模式展开邮件线程（对象是邮件内容、展开服务于阅读线程），本实验是通用手风琴控件的展开集合状态机；tabs-lab 是单值选中语义（恒一激活、面板互斥呈现），本实验单开互斥是展开集合口径而非选中值、多开时可多节并存；普通资产 bouncy-accordion 是弹性展开动画的成品组件（非 curated、无口径对照与状态机读数）。
 数据边界：问答均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
 /* Independent, product-facing FAQ surface. */
-:root{color-scheme:light dark;--ink:#242a2d;--muted:#626d70;--accent:#286b60;--warn:#92510b;--line:#dce4e1;--card:#fff;--bg:#f5f7f6;--soft:#eef4f1}
+:root{color-scheme:light dark;--ink:#242a2d;--muted:#626d70;--accent:#286b60;--warn:#92510b;--line:#dce4e1;--card:#fff;--bg:#f6f6ee;--soft:#eef4f1}
 @media(prefers-color-scheme:dark){:root{--ink:#e1e9e6;--muted:#aabbb5;--accent:#a2dcc9;--warn:#ffc68b;--line:#35443f;--card:#202b28;--bg:#18221f;--soft:#2b3b35}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:950px;margin:auto;padding:40px clamp(16px,5vw,48px)}
-h1{font-size:28px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
-.eyebrow{font-size:12px;line-height:1.5;letter-spacing:.08em;color:var(--muted);margin:0 0 5px}
-.sub{color:var(--muted);margin:5px 0 24px}
-.card{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
-.stage-heading{padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+main{width:min(1030px,94%);margin:auto;padding:clamp(16px,5vh,56px) 0}
+.guide{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);gap:clamp(20px,4vw,44px)}
+h1{font:650 clamp(28px,3.6vw,38px)/1.3 "Songti SC",STSong,serif;margin:8px 0 16px}
+h2{font-size:15px;margin:0;font-weight:600}
+.kicker{color:var(--accent);font-size:14px;font-weight:600}
+.guide header svg{display:block;width:100%;border-radius:4px}
+.guide header p{margin:14px 0 0;color:var(--muted);line-height:1.8}
+.card{border-block:1px solid var(--line);background:var(--card)}
+@media(max-width:739px){
+  .guide{grid-template-columns:100%;gap:12px}
+  .guide header{display:grid;grid-template-columns:1fr 96px;align-items:center;column-gap:10px}
+  .guide header svg{grid-column:2;grid-row:1/3}
+  .guide header h1{margin:2px 0 0;font-size:24px}
+  .guide header p{grid-column:1/-1;margin-top:8px}
+  .guide button.acc-btn,.guide .stage-heading{padding-inline:12px}
+  .guide .acc-panel p{padding-inline:12px}
+}
+.stage-heading{padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .segmented{display:inline-flex;gap:2px;padding:3px;background:var(--soft);border-radius:8px}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -37,6 +49,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outli
 .acc-item+.acc-item{border-top:1px solid var(--line)}
 .acc-head{margin:0}
 button.acc-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;border:0;background:transparent;padding:15px 22px;text-align:left;font-size:15px;line-height:1.5;font-weight:500}
+.acc-item:has([aria-expanded=true]){background:var(--soft);box-shadow:inset 3px 0 var(--accent)}
 button.acc-btn[aria-expanded=true]{color:var(--accent);font-weight:650}
 button.acc-btn[aria-disabled=true]:not(.locked){color:var(--muted);cursor:not-allowed}
 button.acc-btn.locked{cursor:default}
@@ -48,7 +61,7 @@ button.acc-btn[aria-expanded=true] .chev{transform:rotate(180deg)}
 .acc-panel[hidden]{display:none;grid-template-rows:0fr}
 @starting-style{.acc-panel:not([hidden]){grid-template-rows:0fr}}
 .acc-panel>div{overflow:hidden;min-height:0}
-.acc-panel p{max-width:70ch;margin:0;padding:0 22px 19px;color:var(--muted);line-height:1.8}
+.acc-panel p{margin:0;padding:0 22px 19px;color:var(--ink);line-height:1.85}
 .feedback{min-height:22px;margin:10px 2px 0;font-size:12px;color:var(--muted)}
 .diagnostics{margin-top:22px;border-top:1px solid var(--line)}
 .diagnostics summary{cursor:pointer;padding:12px 0;color:var(--muted)}
@@ -97,16 +110,38 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<p class="eyebrow">ACCORDION / 组件实验</p>
-<h1>访客常见问题</h1>
-<p class="sub">云岭观测站 · 开放时间、预约与参观须知</p>
+<div class="guide">
+<header>
+  <span class="kicker">云岭观测站</span>
+  <h1>访客指南</h1>
+  <svg viewBox="0 0 280 233" aria-hidden="true">
+    <rect width="280" height="233" fill="#b8d9d1"/>
+    <circle cx="199" cy="63" r="34" fill="#fff7db"/>
+    <path fill="#f8f5dd" d="m0 71 68-2 43 4L0 76zm280 16-92 4 39 3 53-1Z"/>
+    <path fill="#729d94" d="M0 121 38 96l23 9 52-45 43 34 16-3 56 40 52-34v136H0Z"/>
+    <path fill="#f8f5dd" d="m78 90 35-30 43 34-28-11 5 8-17-11-11 6 5-9Z"/>
+    <path fill="#3e7067" d="m0 102 48 14 77 41 60-8 95-43v127H0Z"/>
+    <g transform="translate(144 88)">
+      <path fill="#eee5c2" d="M0 89V35a35 35 0 0 1 70 0v54Z"/>
+      <path fill="#fff6d9" d="M0 35A35 35 0 0 1 35 0q-19 5-19 35Z"/>
+      <path fill="#a3b9a4" d="M35 0a35 35 0 0 1 35 35v50H50V35Q50 11 35 0Z"/>
+      <path fill="#173f39" d="M-4 34h78v5H-4zm16 17h10v16H12zm19 0h10v16H31zm21 0h10v16H52z"/>
+      <path d="M28 30 6 5M2 10 12 0" fill="none" stroke="#173f39" stroke-width="8"/>
+    </g>
+    <path fill="#163d35" d="m0 175 55-16 14 7 63-7 25 5 63-2 60-26v97H0Z"/>
+    <path fill="#d6be7e" d="M171 163q-88 19-53 29t-2 41H55q79-27 48-35t-10-18l69-17Z"/>
+    <path fill="#163d35" d="M19 179 36 103l18 76Zm34-4 11-54 12 54ZM238 160l17-86 17 86Z"/>
+  </svg>
+  <p>海拔约 2,100 米。日间分四个时段入场，夜间观测需单独预约。</p>
+</header>
 <section class="card" aria-label="访客常见问题">
-<div class="stage-heading"><h2>参观指南</h2><div class="row"><span class="muted" id="mode-label">展开方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
+<div class="stage-heading"><h2>常见问题</h2><div class="row"><span class="muted" id="mode-label">展开方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
 <button class="act" type="button" id="mode-single" aria-pressed="true">单开互斥</button>
 <button class="act" type="button" id="mode-multi" aria-pressed="false">允许多开</button>
 </div></div></div>
 <div id="stage"></div>
 </section>
+</div>
 <div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics"><summary>实验参数与实现说明</summary>
 <div class="row"><span class="muted" id="close-label">全部收起（仅单开）</span><div class="segmented" role="group" aria-labelledby="close-label">
@@ -122,7 +157,7 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <p class="muted">单开互斥下至多展开一节，多开下各节独立。至少保留一节仅约束单开模式。Tab 逐个到达标题，Enter / Space 切换展开，↑ / ↓ 循环移焦并跳过禁用项，Home / End 到首尾可用标题。数据为本地虚构问答。</p>
 </details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/accordion/">W3C APG · Accordion Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的手风琴规范（标题 button 包在标题元素内、aria-expanded 标记展开态、aria-controls 指向面板、面板 role="region" 以 aria-labelledby 反指标题、面板不可收起时标题 aria-disabled、Enter/Space 切换、↑/↓/Home/End 为示例可选移焦条目）；本页为独立重实现，未复制或移植 APG 示例源码。问答文案均为虚构占位。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/accordion/">W3C APG · Accordion Pattern</a>（W3C Software and Document License）。独立实现，站点和问答均为虚构。</footer>
 </main>
 <script>
 'use strict';

@@ -17,15 +17,16 @@
 减少动效：手动计时模式可停转逻辑时钟，改用「推进 250ms」按钮；系统减少动画不影响延迟经 advanceTime 手动步进同一 stepFrame——延迟、取消、关闭口径完全不变，只关过渡动画与自动计时。状态机口径与动效无关。
 与近邻区别：notification-center-lab 是常驻通知列表（信息持久存在、可操作）；本实验的提示是瞬时的、不可交互的补充说明，气泡内不放任何按钮/链接（需要交互的是 popover/toggletip，不是 tooltip）；rich-text-toolbar-lab 的按钮有文字标签，不靠提示解释。普通资产 animated-tooltip-people 是人物卡片悬停提示的动效成品组件（非 curated、无延迟口径与读数）。
 数据边界：仪表盘与说明文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--tip:#24272b}
+:root{color-scheme:light dark;--ink:#16273a;--muted:#526479;--accent:#105b9b;--warn:#9a5206;--line:#d6e0e9;--card:#fff;--bg:#f2f6f9;--soft:#edf4fa;--tip:#182b41}
 @media(prefers-color-scheme:dark){:root{--ink:#e4e8ef;--muted:#abb7c6;--accent:#a5bfff;--warn:#ffc184;--line:#3b4554;--card:#222b36;--bg:#19212b;--soft:#303b49;--tip:#10151c}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:980px;margin:0 auto;padding:36px 24px 40px}
+main{max-width:814px;margin:auto;padding:clamp(24px,7vh,72px) clamp(14px,3vw,26px)}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
 
+btn.setAttribute('aria-label',[t.name,reading,note].join('，'));
 .stack{display:grid;gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
 .side{position:sticky;top:16px}
@@ -41,12 +42,27 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{font-size:13px;line-height:1.6;min-height:2em;margin-top:16px;color:var(--muted)}
 .muted{color:var(--muted);font-size:13px}
-.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:28px 14px;padding-top:34px}
-.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
-button.trigger{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer;font-size:15px}
-.cell .cap{font-size:13px;color:var(--muted)}
+.station{border-block:1px solid var(--line);padding:18px 0}
+.station-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:16px}
+.station-head h2{margin:0}
+.station-head span{font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.station-head span::before{content:"";display:inline-block;width:8px;height:8px;background:light-dark(#158569,#79deb9);margin-right:8px;border-radius:50%}
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cell{min-width:0}
+button.trigger{width:100%;position:relative;min-height:114px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px;padding:16px 18px 12px;cursor:help;text-align:left;font-size:13px;line-height:1.4}
+button.trigger::after{content:"i";position:absolute;right:14px;top:15px;text-align:center;width:16px;border:1px solid currentColor;border-radius:50%;color:var(--muted);font:600 12px/16px Georgia,serif}
+.cell:has(.tip:not([hidden])) .trigger{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cell .metric{display:block;font-size:clamp(17px,2.8vw,23px);font-weight:650;letter-spacing:-.02em;margin-top:9px;font-variant-numeric:tabular-nums}
+.cell .cap{display:block;font-size:12px;line-height:1.5;color:var(--muted);margin-top:2px}
+.cell .meter{display:block;background:var(--line);height:4px;border-radius:6px;margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;background:light-dark(#148368,#75d7c6)}
+@media(max-width:580px){
+ .dash{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ button.trigger{padding:12px 10px}
+ button.trigger::after{right:9px;top:12px}
+}
 .tip{position:fixed;left:var(--tip-x,0px);top:var(--tip-y,0px);width:max-content;max-width:min(240px,calc(100vw - 20px));background:var(--tip);color:#fff;border-radius:7px;padding:8px 12px;font-size:13px;line-height:1.5;z-index:5;box-shadow:0 4px 16px #0002;opacity:1;transition:opacity 120ms ease,display 120ms allow-discrete}
 .tip[hidden]{display:none;opacity:0;pointer-events:none}
 @starting-style{.tip:not([hidden]){opacity:0}}
@@ -54,8 +70,7 @@ button.trigger{min-width:44px;min-height:44px;border:1px solid var(--line);backg
 .tip[data-side="below"]::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--tip)}
 .diagnostics{margin-top:16px;border-top:1px solid var(--line)}
 .diagnostics summary{cursor:pointer;color:var(--muted);padding:12px 0}
-.dash{padding-top:12px;gap:20px 12px}
-button.trigger{min-width:110px}
+.diagnostics summary{min-height:44px}
 ul.per{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 li.per{display:flex;gap:10px;align-items:baseline;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;background:var(--card)}
 li.per .nm{font-weight:600;flex:none}
@@ -100,13 +115,12 @@ button.act:disabled,button.trigger:disabled{opacity:.45;cursor:not-allowed;trans
 </head>
 <body>
 <main>
-<h1>观测站工具提示</h1>
-<p class="sub">悬停或键盘聚焦查看补充说明，按 Esc 关闭。</p>
-<div class="card">
-<h2>观测站仪表盘</h2>
+<h1>观测站设备概况</h1>
+<p class="sub">指向、轻触或用 Tab 聚焦一项读数查看说明。按 Esc 收起。</p>
+<section class="station">
+<div class="station-head"><h2>云岭主站</h2><span>模拟遥测数据</span></div>
 <div class="dash" id="dash-stage"></div>
-<p class="muted">Tab 聚焦立即显示 · 悬停延迟显示 · Esc 关闭</p>
-</div>
+</section>
 <div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics"><summary>实验参数与状态读数</summary>
 <div class="grid">
@@ -155,7 +169,7 @@ button.act:disabled,button.trigger:disabled{opacity:.45;cursor:not-allowed;trans
 </div>
 </details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://carbondesignsystem.com/components/tooltip/usage/">Carbon Design System · Tooltip</a> 用法（IBM，Apache-2.0：悬停或聚焦时给出简短补充信息、不放完成任务所必需的信息、气泡内不放可交互元素、指针停留在触发器或气泡上时保持、移开消失、Tab 聚焦显示、Esc 关闭、焦点移开消失）；<code>role="tooltip"</code> 与 <code>aria-describedby</code> 按 WAI-ARIA 通用条目落实（APG 没有 tooltip 独立模式页，此处不冒充规范原文）。本页为独立重实现，未复制 Carbon 组件源码。仪表盘与说明文案均为虚构占位。</footer>
+<footer>交互参考 <a href="https://carbondesignsystem.com/components/tooltip/usage/">Carbon Design System · Tooltip</a>（IBM，Apache-2.0）。本页仅演示说明气泡，不发起真实刷新或下载。</footer>
 </main>
 <script>
 'use strict';
@@ -395,6 +409,10 @@ lastAnnounce=now;liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 // 触发器与气泡只构建一次，显隐原位更新，避免计时推进时重建打断指针/焦点。
+const metrics={
+  refresh:['近 1 小时','刷新范围'],export:['CSV','4 个数据列'],altitude:['1,842 m','主站海拔'],
+  battery:['76%','预计续航 9 小时',76],signal:['良好','往返时延 120 ms'],storage:['61%','原始采样保留 90 天',61]
+};
 for(const t of TRIGGERS){
 const cell=document.createElement('div');
 cell.className='cell';
@@ -406,8 +424,17 @@ const tip=document.createElement('div');
 tip.className='tip';tip.id='tip-'+t.id;tip.setAttribute('role','tooltip');tip.hidden=true;
 tip.textContent=t.tip;
 const cap=document.createElement('span');
-cap.className='cap';cap.textContent='悬停或聚焦查看说明';
-cell.appendChild(tip);cell.appendChild(btn);cell.appendChild(cap);
+const [reading,note,percent]=metrics[t.id];
+const metric=document.createElement('span');
+metric.className='metric';metric.textContent=reading;
+cap.className='cap';cap.textContent=note;
+btn.append(metric,cap);
+if(percent){
+  const meter=document.createElement('span'),value=document.createElement('i');
+  meter.className='meter';meter.setAttribute('aria-hidden','true');
+  value.style.width=percent+'%';meter.append(value);btn.append(meter);
+}
+cell.append(tip,btn);
 dashEl.appendChild(cell);
 btn.addEventListener('pointerenter',()=>{hoverEnter(t.id,'pointer');renderAll();});
 btn.addEventListener('pointerleave',()=>{hoverLeave(t.id,'pointer');renderAll();if(state.lastNote)setFeedback(state.lastNote);});
@@ -486,7 +513,7 @@ requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 renderAll();
-setFeedback('已就绪：把指针停在触发器上满 '+DEFAULT_SHOW_DELAY+' ms 才显示提示，Tab 聚焦则立即显示，按 Esc 可关闭且本次停留内不重显。');
+setFeedback('悬停 '+DEFAULT_SHOW_DELAY+' 毫秒后显示说明，键盘聚焦时立即显示。');
 </script>
 </body>
 </html>

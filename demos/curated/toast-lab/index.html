@@ -19,7 +19,7 @@
 :root{
   color-scheme:light;
   --ink:#1c1e21;--muted:#565f6b;--accent:#094dbd;--ok:#137333;--warn:#99400c;--err:#b62420;
-  --line:#c9ccd1;--card:#ffffff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--pressed:#dce8ff;
+  --line:#d6deeb;--card:#ffffff;--bg:#f4f6fa;--soft:#eaeff7;--hl:#e8f0fe;--pressed:#dce8ff;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
 }
 @media (prefers-color-scheme:dark){
@@ -34,13 +34,22 @@ body{
   margin:0;font:14px/1.5 -apple-system,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
   color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;
 }
-main{width:min(480px,calc(100% - 32px));margin:auto;padding:32px 0;overflow-wrap:anywhere}
+main{width:min(724px,calc(100% - 32px));margin:auto;padding:clamp(18px,5vh,46px) 0;overflow-wrap:anywhere}
+.nightshift{position:relative;isolation:isolate;border-radius:14px;overflow:hidden;background:#172848;color:#fafcff;min-height:132px;padding:26px;margin-bottom:17px}
+.nightshift svg{position:absolute;height:100%;right:0;bottom:0;z-index:-1}
+.nightshift h1{font-size:clamp(22px,3vw,27px);letter-spacing:-.025em}
+.nightshift p{font-size:13px;color:#dce8ff;margin:8px 0 0;max-width:65%;line-height:1.6}
+@media(max-width:550px){.nightshift{padding:18px;min-height:158px}.nightshift svg{height:74%;right:-18px}.nightshift p{max-width:57%}}
 h1{font-size:22px;margin:0;font-weight:650}
 h2{font-size:16px;margin:0}
 .sub{margin:4px 0 16px}
 .sub,.feedback,.muted,.stats span,summary,footer{color:var(--muted)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.triggers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.triggers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.triggers button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;justify-content:start;text-align:left;padding:14px;font-size:13px;color:var(--kind);border-radius:11px}
+.triggers button:hover{border-color:var(--kind)}
+.triggers .next-event{grid-column:1/-1;font-weight:650;font-size:15px;color:var(--ink)}
+@media(max-width:620px){.triggers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 button,summary{cursor:pointer;min-height:44px}
 button{
   min-width:44px;display:inline-flex;gap:8px;align-items:center;justify-content:center;
@@ -95,7 +104,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,#stage-title:focus-vi
 .toast.paused [data-state]{color:var(--kind);font-weight:600}
 .t-bar{height:4px;border-radius:4px;background:var(--soft);margin-top:8px;overflow:hidden}
 .t-bar i{display:block;height:100%;background:var(--kind);transform-origin:left}
-.empty{color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:24px;text-align:center}
+.empty{color:var(--muted);border:1px dashed var(--line);background:var(--card);border-radius:10px;padding:26px 14px;text-align:center;line-height:1.6}
 .queue,.diagnostics{margin-top:16px;border-top:1px solid var(--line)}
 .queue{padding-top:16px}
 .queue ol{padding-left:24px;margin:8px 0}
@@ -117,7 +126,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:420px){
   main{padding:16px 0;width:calc(100% - 24px)}
-  .triggers button{flex-direction:column;gap:4px;padding:8px 4px}
+  .triggers button{gap:4px;padding:10px 12px}
   .toast{padding:12px}
   .t-close{margin-right:-4px}
   .stage-head{flex-wrap:wrap}
@@ -134,8 +143,22 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>云岭观测站通知</h1>
-<p class="sub">选择事件发送通知。悬停或聚焦关闭按钮可暂停倒计时。</p>
+<header class="nightshift">
+<svg viewBox="0 0 340 152" aria-hidden="true">
+<path d="m8 151 81-23 55-32 32 11 22-10 39 11 56-42 47 17v69z" fill="#263e65"/>
+<circle cx="260" cy="41" r="21" fill="#f4e3b2"/><circle cx="251" cy="33" r="19" fill="#172848"/>
+<path d="M96 47h8m-4-4v8M295 21h10m-5-5v10M189 22h6m-3-3v6M156 68h6m-3-3v6" stroke="#9dbade" stroke-width="1.7"/>
+<path d="M45 152 160 115l45 5 55-15 80-13v60z" fill="#3d5584"/>
+<path d="M191 128V98a42 42 0 0 1 84 0v30z" fill="#dbe5f0"/>
+<path d="M222 61q28 11 28 39v31h25v-32q0-47-53-38" fill="#94b2d8"/>
+<path d="M197 76l23-18 11 12-25 20z" fill="#263e65"/>
+<path d="M212 83l-33-36" stroke="#adc8e1" stroke-width="12"/><path d="M188 58l-12-14" stroke="#f5e8c1" stroke-width="17"/>
+<path d="M188 100h90m-90 10h90" stroke="#4e6283" stroke-width="4"/>
+<path d="M0 152q119-30 185-27l93-1 62-11v39z" fill="#0f1e39"/>
+</svg>
+<h1>云岭观测站 · 值班通知</h1>
+<p>点按事件模拟通知。连续触发四次，观察队列如何补位。</p>
+</header>
 <div class="triggers" role="group" aria-label="发送通知">
 <button class="act" type="button" data-push="info">信息</button>
 <button class="act" type="button" data-push="success">成功</button>
@@ -339,7 +362,13 @@ function icon(kind){
   return '<svg class="kind-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" '+
     'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">'+symbols[kind]+'</svg>';
 }
-document.querySelectorAll('[data-push]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.push)));
+const triggers=[...document.querySelectorAll('[data-push]')];
+triggers.forEach(button=>{
+  button.insertAdjacentHTML('afterbegin',icon(button.dataset.push));
+  const label=document.createElement('span');
+  label.className='next-event';
+  button.append(label);
+});
 
 // 连续操作合为一句，优先保留错误的处理动作。时钟和自动消退不写入播报区。
 let pending=null;
@@ -427,7 +456,7 @@ function buildStack(){
   if(!vis.length){
     const empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='暂无通知。选择上方任一事件开始演示。';
+    empty.textContent='暂无通知。悬停通知或聚焦关闭按钮，可暂停倒计时。';
     stackEl.appendChild(empty);
   }
   const wait=waitingToasts();
@@ -488,6 +517,12 @@ function updateTimes(){
   }
 }
 function renderReadouts(){
+for(const button of triggers){
+  const kind=button.dataset.push, events=TEMPLATES[kind];
+  const upcoming=events[state.templateIndex[kind]%events.length][0];
+  const label=button.querySelector('.next-event');
+  if(label.textContent!==upcoming)label.textContent=upcoming;
+}
 const sm=summary();
 document.getElementById('stats').innerHTML='<div><b>'+sm.pushed+' 条</b><span>累计弹出（关闭 '+sm.manualClosed+' 手动 · '+sm.timeoutClosed+' 超时）</span></div><div><b>'+sm.visible+' / '+sm.waiting+'</b><span>可见 / 等待</span></div><div><b>'+sm.promotions+' 次</b><span>队列补位（暂停 '+sm.pauses+' 次）</span></div><div><b>'+sm.rejects+' 次</b><span>拦截（坏类型 '+sm.badKind+' · 坏 id '+sm.badId+' · 坏值 '+sm.badValue+'）</span></div>';
 renderTable();

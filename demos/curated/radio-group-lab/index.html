@@ -17,28 +17,34 @@
    布局阈值：<=860px 双栏堆叠；减少动效时关闭描边与圆点过渡。
 */
 :root{
-  --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --ink:#21312f;
-  --muted:#505f5b; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
+  --bg:#f5f4f0; --panel:#fff; --panel-2:#f4f5f1; --ink:#21312f;
+  --muted:#505f5b; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ebf6f1;
   --accent-ink:#ffffff; --focus:#2563eb; --warn:#9a5b13;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:850px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-#radioGroupStage{display:grid;gap:9px}
-.option{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:13px 15px;cursor:pointer}
+.page{width:min(1010px,94%);margin:auto;padding:clamp(12px,4vh,40px) 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(324px,1fr);align-items:start;gap:clamp(16px,4vw,46px)}
+.card-title{margin:0 0 6px;font-size:clamp(23px,3vw,30px)}
+.card-sub{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.6}
+.side{background:var(--panel);border-radius:12px;border:1px solid var(--line);padding:clamp(14px,2vw,24px)}
+.product{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:18px}
+.product svg{width:80px;flex-shrink:0;border-radius:8px}
+.product h2{font-size:17px;margin:0 0 6px}
+.product span,.bill{font-size:14px;color:var(--muted)}
+.bill{margin:18px 0;display:grid;grid-template-columns:1fr auto;gap:12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.bill dd{margin:0;text-align:right;color:var(--ink)}
+.bill #total{font-size:24px;font-weight:650}
+.controls{padding-top:14px;margin-top:16px;border-top:1px solid var(--line)}
+summary{min-height:44px;padding:12px 0;font-size:14px;cursor:pointer}
+#radioGroupStage{display:grid;gap:8px}
+.option{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:12px 14px;cursor:pointer;color:var(--ink)}
 .option:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .option[data-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.option[data-focused="true"]{box-shadow:inset 0 0 0 1px var(--focus)}
-.option[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.option[data-pending="true"]{box-shadow:inset 0 0 0 1px var(--focus)}
+.option[aria-disabled="true"]{color:var(--muted);background:var(--panel-2);border-style:dashed;cursor:not-allowed}
 .radio-dot{flex:none;width:21px;height:21px;border:2px solid #9fb3aa;border-radius:50%;display:grid;place-items:center;transition:border-color .15s ease}
 .radio-dot::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .15s ease}
 .option[data-checked="true"] .radio-dot{border-color:var(--accent)}
@@ -52,16 +58,17 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .pending-tag{display:none;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--focus);color:#fff;font-size:12px;font-weight:700;vertical-align:2px}
 .option[data-pending="true"] .pending-tag{display:inline-block}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
-.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:8px;min-height:44px;padding:9px 12px;cursor:pointer;font-size:14px}
 .btn:focus-visible,.chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
-.btn-primary[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.btn-primary{flex:1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn-primary[aria-disabled="true"]{background:var(--panel-2);border-color:var(--line);color:var(--muted);cursor:not-allowed}
 .summary{margin:12px 0 0;color:var(--muted);font-size:13.5px;line-height:1.7;min-height:1.7em}
-.summary strong{color:var(--accent)}
+.summary[data-confirmed="true"]{color:var(--accent);font-weight:600}
+.inline-total{display:none}
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 .controls{display:grid;gap:18px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
-.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:7px;min-height:40px;padding:7px 9px;cursor:pointer;font-size:13.5px}
 .chip[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
 .readout{margin:0;display:grid;gap:8px;font-size:13.5px}
 .readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
@@ -73,7 +80,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
-@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.option[data-checked="true"] .inline-total{display:block;color:var(--accent);font-weight:650}.option{padding:10px;gap:10px}}
 @media (prefers-reduced-motion:reduce){.option,.radio-dot,.radio-dot::after{transition:none}}
 
 /* 保持单选项与焦点环原位。操作键按下 120ms，松开 160ms。 */
@@ -109,29 +116,46 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main class="page">
-  <p class="eyebrow">Curated Lab · Radio Group</p>
-  <h1>在线单选组 · 漫游焦点与禁用跳过</h1>
-  <p class="intro">学 Ark UI 一类 RadioGroup 的状态模型：<strong>一个 selectedValue 是唯一事实源</strong>，漫游焦点位置与选中值刻意分离。切到「方向键只移动」口径试试——焦点可以停在未选中的选项上（带「待确认」标记），按空格才真正选中；方向键首尾环绕，禁用项会被自动跳过。</p>
-
   <div class="layout">
     <section class="card" aria-labelledby="groupTitle">
-      <h2 class="card-title" id="groupTitle">虚构订单 · 配送方式</h2>
-      <p class="card-sub">本地虚构演示：选项与价格均为占位，不联网、不下单。Tab 进入单选组后用方向键移动，Home / End 跳到首尾可用项。</p>
+      <h1 class="card-title" id="groupTitle">选择配送方式</h1>
+      <p class="card-sub">运费和预计送达时间随选择更新。此处只预览，不会下单。</p>
       <div id="radioGroupStage" role="radiogroup" aria-label="配送方式"></div>
+    </section>
+    <aside class="side">
+      <div class="product">
+        <svg viewBox="0 0 96 106" aria-hidden="true">
+          <rect width="96" height="106" fill="#f6eada"/>
+          <path fill="#e8c9a6" d="M15 92 65 78 95 86 69 98Z"/>
+          <path fill="#903f26" d="M25 13h44l5 74-9 5-46-4Z"/>
+          <path fill="#b54c2b" d="M25 13h44l-4 79-46-4Z"/>
+          <path stroke="#e9aa76" stroke-width="1.5" d="M27 17h39M23 83l39 4"/>
+          <g transform="rotate(4 47 55)">
+            <path fill="#fff2d4" d="M26 27h36v43H26Z"/>
+            <circle cx="47" cy="44" r="9" fill="#ed9656"/>
+            <path fill="#244a3c" d="m26 58 12-16 11 13 7-7 6 8v14H26Z"/>
+            <path stroke="#fff2d4" d="M33 62h19m-19 3h10"/>
+          </g>
+        </svg>
+        <div><h2>山谷拼配咖啡豆</h2><span>中度烘焙　250 g × 1</span></div>
+      </div>
+      <dl class="bill">
+        <dt>商品小计</dt><dd id="subtotal"></dd>
+        <dt>运费</dt><dd id="shipping"></dd>
+        <dt>预计合计</dt><dd id="total"></dd>
+      </dl>
+      <p class="summary" id="summary" aria-live="polite"></p>
       <div class="actions">
         <button class="btn btn-primary" type="button" id="submitBtn" aria-disabled="true">确认配送方式</button>
         <button class="btn" type="button" id="clearBtn">清空选择</button>
       </div>
-      <p class="summary" id="summary" aria-live="polite"></p>
-    </section>
 
-    <aside class="side">
       <div class="controls">
         <div>
-          <p class="group-label">键盘口径</p>
+          <p class="group-label">键盘选择方式</p>
           <div class="chips" id="modeChips" role="group" aria-label="键盘口径"></div>
         </div>
-        <dl class="readout" id="readout"></dl>
+        <details><summary>焦点、选中与操作记录</summary><dl class="readout" id="readout"></dl></details>
       </div>
       <p class="log" id="log" aria-live="polite"></p>
     </aside>
@@ -148,14 +172,16 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
    focusIndex 是漫游焦点位置，与选中值分离；selectionMode 是键盘口径；
    counters 只做审计。选中态、tabindex、表单读数、提交可用性
    全部由 deriveRadioState 派生。 */
+const subtotal = 98;
 const OPTIONS = [
-  { value: 'standard', name: '标准快递', desc: '虚构承运商陆运，工作日派送', eta: '3–5 天', price: '免运费' },
-  { value: 'next-day', name: '次日达', desc: '今晚截单，明日送达', eta: '次日', price: '+¥12' },
-  { value: 'same-day', name: '当日达', desc: '同城仓直发，晚间送达', eta: '当日', price: '+¥28' },
-  { value: 'flash', name: '同城闪送', desc: '骑手即时取送', eta: '约 1 小时', price: '+¥35', disabled: true, disabledReason: '暂未开通' },
-  { value: 'pickup', name: '门店自提', desc: '到虚构门店柜台凭码领取', eta: '到店通知', price: '免运费' },
-  { value: 'cold-chain', name: '冷链专送', desc: '全程冷藏箱运输', eta: '预约时段', price: '+¥45', disabled: true, disabledReason: '需提前预约' }
+  { value: 'standard', name: '标准快递', desc: '陆路配送，工作日派送', eta: '3–5 天', fee: 0 },
+  { value: 'next-day', name: '次日达', desc: '今晚截单，明日送达', eta: '次日', fee: 12 },
+  { value: 'same-day', name: '当日达', desc: '同城仓直发，晚间送达', eta: '当日', fee: 28 },
+  { value: 'flash', name: '同城闪送', desc: '骑手即时取送', eta: '约 1 小时', fee: 35, disabled: true, disabledReason: '暂未开通' },
+  { value: 'pickup', name: '门店自提', desc: '到门店柜台凭码领取', eta: '到店通知', fee: 0 },
+  { value: 'cold-chain', name: '冷链专送', desc: '全程冷藏箱运输', eta: '预约时段', fee: 45, disabled: true, disabledReason: '需提前预约' }
 ];
+function feeLabel(option) { return option.fee ? '+¥' + option.fee : '免运费'; }
 const MODES = [
   { id: 'follow', label: '方向键即选中' },
   { id: 'manual', label: '方向键只移动 · 空格确认' }
@@ -241,8 +267,11 @@ function buildOptions() {
     const meta = document.createElement('span');
     meta.className = 'option-meta';
     const price = document.createElement('strong');
-    price.textContent = option.price;
-    meta.append(price, document.createTextNode(option.eta));
+    price.textContent = feeLabel(option);
+    const quote = document.createElement('span');
+    quote.className = 'inline-total';
+    quote.textContent = '合计 ¥' + (subtotal + option.fee);
+    meta.append(price, document.createTextNode(option.eta), quote);
 
     button.append(dot, main, meta);
     button.addEventListener('click', () => {
@@ -314,12 +343,14 @@ function render(message) {
     return row;
   }));
 
-  if (derived.submittedCurrent) {
-    summary.innerHTML = `已确认（虚构）：<strong>${derived.selected.name}</strong>，${derived.selected.eta}，${derived.selected.price}。改选后需重新确认。`;
-  } else if (derived.selected) {
-    summary.innerHTML = `当前选择：<strong>${derived.selected.name}</strong>，${derived.selected.eta}，${derived.selected.price}。`;
+  summary.dataset.confirmed = String(derived.submittedCurrent);
+  document.getElementById('subtotal').textContent = '¥' + subtotal;
+  document.getElementById('shipping').textContent = derived.selected ? feeLabel(derived.selected) : '待选择';
+  document.getElementById('total').textContent = derived.selected ? '¥' + (subtotal + derived.selected.fee) : '—';
+  if (derived.selected) {
+    summary.textContent = (derived.submittedCurrent ? '已确认 · ' : '已选择 · ') + derived.selected.name + ' · ' + derived.selected.eta;
   } else {
-    summary.textContent = '尚未选择配送方式，确认按钮不可用。';
+    summary.textContent = '选择配送方式后即可确认。';
   }
   if (message) logEl.textContent = message;
 }
@@ -438,7 +469,7 @@ document.getElementById('clearBtn').addEventListener('click', () => {
 
 buildOptions();
 buildModeChips();
-render('初始为未选状态：Tab 进入单选组，方向键移动并选中，禁用项会被跳过。');
+render('Tab 进入后，方向键自动跳过不可用项。');
 </script>
 </body>
 </html>

@@ -8,26 +8,35 @@
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --mixed（半选色）与圆角 --radius、行高 --row 可调。
-   布局阈值：900px 以下控制栏移到舞台下方；560px 以下已选标签换行、搜索框占满。
+   布局阈值：730px 以下控制栏移到舞台下方；560px 以下已选标签换行、搜索框占满。
    交互参数：JS 顶部 PARAMS（cascade 级联开关、expandDepth 默认展开深度、typeAheadMs 首字母定位窗口）；
    级联传播在 toggleNode / setSubtreeChecked，向上汇总在 syncAncestors，键盘导航在 onTreeKeydown，
    搜索保留祖先链在 applySearch。半选态用 aria-checked="mixed"，不用 aria-selected，避免双状态。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059c9;--accent-soft:#e3eff8;--mixed:#8c5200;--mixed-soft:#fdf0dc;--ok:#137333;
---radius:16px;--row:44px;--indent:24px}
+--bg:#f4f5f9;--surface:#fff;--panel:#fbfbfe;--ink:#202638;--muted:#58617a;--line:#dce1eb;
+--accent:#3549ae;--accent-soft:#e9eeff;--mixed:#9f5307;--mixed-soft:#fff0d7;--ok:#137333;
+--radius:13px;--row:44px;--indent:20px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.search{flex:1 1 220px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--ink);background:var(--surface);min-width:0}
+.wrap{max-width:1020px;margin:auto;padding:clamp(18px,4vh,42px) clamp(12px,3vw,28px) 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(23px,3vw,28px);margin:0;letter-spacing:-.02em}.sub{color:var(--muted);margin:5px 0 0;line-height:1.6;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr);gap:16px;align-items:start}
+.stage,.controls{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(14px,2vw,20px)}
+.stage h2,.controls h2{font-size:16px;margin:0 0 10px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:10px 0 0}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.toolbar .btn{padding-inline:10px}
+#selectAllBtn{margin-left:auto;color:var(--accent);font-weight:600}
+.search{flex:1 1 100%;border:1px solid var(--line);border-radius:9px;padding:8px 12px;color:var(--ink);background:var(--panel);min-width:0;margin-bottom:5px}
+.coverage{display:grid;gap:10px;margin:14px 0 18px}
+.coverage div{display:grid;grid-template-columns:auto minmax(0,1fr) 36px;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.coverage b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.coverage i{height:6px;background:linear-gradient(to right,var(--accent) var(--share),#e9ecf4 var(--share));border-radius:3px}
+.controls .settings{border-top:1px solid var(--line);padding-top:16px}
+.controls .settings h2{margin:0}
+#treeRoot [role=group]{margin-left:var(--indent);border-left:1px solid var(--line);padding-left:4px}
 .search,.ctl select{min-height:44px;font-size:16px}
 .search::placeholder{color:var(--muted);opacity:1}
 .search:enabled:hover,.ctl select:enabled:hover{border-color:var(--accent)}
@@ -35,26 +44,31 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .search:disabled,.ctl select:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;cursor:not-allowed}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.tree{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px;max-height:560px;overflow:auto}
-[role="group"]{margin-left:var(--indent);border-left:1px dashed var(--line);padding-left:4px}
+.tree{border-top:1px solid var(--line);padding:8px 2px;max-height:min(480px,60vh);overflow:auto;scroll-padding:6px;overscroll-behavior:contain}
+.row[aria-level="1"] .label{font-weight:650}
+.row[aria-checked=true] .meta{color:var(--accent)}
+.row[aria-checked=mixed] .meta{background:var(--mixed-soft);color:var(--mixed)}
 [role="group"][hidden]{display:none}
-.row{display:flex;align-items:center;gap:8px;min-height:var(--row);padding:4px 8px;border-radius:9px;cursor:pointer;user-select:none}
+.row{display:flex;align-items:center;gap:7px;min-height:var(--row);padding:4px 8px;border-radius:9px;cursor:pointer;user-select:none}
 .row:hover{background:var(--accent-soft)}
 .row.is-focused{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .row.is-hidden{display:none}
-.chev{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center}
+.chev{flex:none;width:32px;height:34px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center}
 .chev svg{width:14px;height:14px}
 .row[aria-expanded="true"]>.chev{transform:rotate(90deg)}
 .chev.is-leaf{visibility:hidden}
 .box{flex:none;width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px;background:var(--surface);display:grid;place-items:center;color:#fff;font-size:12px;line-height:1}
 .row[aria-checked="true"]>.box{background:var(--accent);border-color:var(--accent)}
 .row[aria-checked="mixed"]>.box{background:var(--mixed);border-color:var(--mixed)}
-.label{flex:1;min-width:0}.label mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
-.meta{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.summary{margin-top:12px;border:1px dashed var(--line);border-radius:14px;padding:12px 14px}
-.summary p{margin:0 0 8px;color:var(--muted);font-size:12px}.summary strong{color:var(--ink)}
+.label{flex:1;min-width:0;overflow-wrap:anywhere}.label mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
+.meta{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;padding:3px 7px;background:#f2f4f9;border-radius:5px}
+.meta:empty{display:none}
+.summary{margin-bottom:18px}
+.summary p{margin:0 0 8px;color:var(--muted);font-size:13px}.summary strong{color:var(--accent);font-size:24px}
+#chipBox{max-height:176px;overflow:auto;padding:3px}
+#chipBox:focus-within{scroll-padding:5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--line);border-radius:7px;padding:4px 6px 4px 10px;font-size:12px}
 .chip button{border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;line-height:1}
 .empty{color:var(--muted);font-size:12px}
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
@@ -66,15 +80,24 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .switch:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
 .switch input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .switch input:disabled{opacity:.6;cursor:not-allowed}.switch input{accent-color:var(--accent);width:16px;height:16px}
-.readout{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
+.readout{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;color:var(--muted);font-size:12px;line-height:1.9;font-variant-numeric:tabular-nums}
 .readout strong{color:var(--ink)}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.toolbar .btn{flex:1}.meta{display:none}}
+@media(max-width:730px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .tree{max-height:42vh}
+}
+@media(max-width:560px){
+ .toolbar .btn{flex:1 1 auto;padding:7px 5px;font-size:12px}
+ .row{gap:5px;padding-inline:3px}
+ .tree{--indent:12px}
+ .meta{font-size:11px}
+}
+@media(any-pointer:coarse){.chev{min-width:36px;min-height:40px}.chip button{width:40px;height:40px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* 展开箭头保留旋转，移除键原位反馈。操作键按下 120ms，松开 160ms。 */
@@ -112,17 +135,15 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <div class="wrap">
 <header>
   <div>
-    <h1>级联多选树 · 父子勾选、半选态与键盘展开</h1>
-    <p class="sub">三层虚构类目树：勾父节点级联子孙，子节点变化向上汇总半选态。方向键走树、空格勾选、搜索保留祖先链。数据全部虚构，不真提交。</p>
+    <h1>选择工作区类目</h1>
+    <p class="sub">勾选整组，或展开后逐项选择。模拟目录中的变更只在本页生效。</p>
   </div>
-  <span class="source">手工精选 · draft</span>
 </header>
 <div class="layout">
 <section class="stage" aria-label="级联多选树实验舞台">
-  <h2>类目树（焦点与勾选互相独立）</h2>
-  <p class="note">点行勾选、点箭头展开；键盘：↑↓ 移动、→ 展开或进子级、← 收起或回父级、空格勾选、Home/End 首尾、* 展开同级、输入字母首字定位。</p>
+  <h2>类目目录</h2>
   <div class="toolbar">
-    <input class="search" id="searchInput" type="search" placeholder="搜索类目（保留祖先链）" aria-label="搜索类目">
+    <input class="search" id="searchInput" type="search" placeholder="搜索类目，例如「审核」" aria-label="搜索类目">
     <button type="button" class="btn" id="expandAllBtn">全部展开</button>
     <button type="button" class="btn" id="collapseAllBtn">全部收起</button>
     <button type="button" class="btn" id="selectAllBtn">全选</button>
@@ -130,15 +151,18 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
   </div>
   <div class="tree" id="treeRoot" role="tree" aria-multiselectable="true" aria-label="虚构类目多选树"></div>
   <p id="treeEmpty" class="tree note" hidden>没有匹配的类目，请更换关键词或清空搜索。</p>
+  <p class="status" id="statusLine"></p>
+  <p class="note">↑ ↓ 浏览 · → 展开 · ← 返回上级 · 空格勾选 · * 展开同级</p>
+</section>
+<aside class="controls" aria-label="已选类目和参数">
+  <h2>已选类目</h2>
   <div class="summary" role="group" aria-label="已选汇总">
     <p id="summaryLine">已选 <strong>0</strong> 个叶子类目。</p>
+    <div class="coverage" id="coverage"></div>
     <div class="chips" id="chipBox"><span class="empty">还没有已选项，勾选任意节点试试。</span></div>
   </div>
-  <p class="status" id="statusLine">级联开启：父选带子孙，子变汇总半选。</p>
-</section>
-<aside class="controls" aria-label="实验参数">
-  <h2>参数</h2>
-  <p class="note">关掉级联可对照父子独立勾选；改默认深度后点「应用深度」重置展开。</p>
+  <div class="settings">
+  <h2>选择方式</h2>
   <label class="switch"><input type="checkbox" id="cascadeToggle" checked> 级联勾选（父子联动）</label>
   <div class="ctl">
     <label for="depthSelect">默认展开深度</label>
@@ -150,6 +174,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
   </div>
   <button type="button" class="btn primary" id="applyDepthBtn" style="width:100%">应用深度</button>
   <div class="readout" id="readout"></div>
+  </div>
 </aside>
 </div>
 <footer>
@@ -277,7 +302,7 @@ function buildTree(){
       const label=document.createElement("span");label.className="label";
       const meta=document.createElement("span");meta.className="meta";
       row.append(chev,box,label,meta);
-      row.addEventListener("click",()=>{focusNode(node.id,false);toggleNode(node.id,"click");});
+      row.addEventListener("click",()=>{focusNode(node.id);toggleNode(node.id,"click");});
       container.appendChild(row);
       if(node.children){
         const group=document.createElement("div");
@@ -312,10 +337,19 @@ function render(source){
     row.querySelector(".meta").textContent=node.children?hit+" / "+ls.length:"";
   });
   const selectedLeaves=leaves.filter(id=>checked.has(id));
-  summaryLine.innerHTML="已选 <strong>"+selectedLeaves.length+"</strong> / "+leaves.length+" 个叶子类目。";
+  summaryLine.innerHTML="<strong>"+selectedLeaves.length+"</strong> / "+leaves.length+" 个末级类目";
+  document.getElementById('coverage').replaceChildren(...DATA.map(group=>{
+    const ids=leafDescendants(group.id);
+    const count=ids.filter(id=>checked.has(id)).length;
+    const row=document.createElement('div'),bar=document.createElement('i'),value=document.createElement('b');
+    bar.style.setProperty('--share',count/ids.length*100+'%');
+    value.textContent=count+' / '+ids.length;
+    row.append(group.label,bar,value);
+    return row;
+  }));
   chipBox.textContent="";
   if(!selectedLeaves.length){
-    const s=document.createElement("span");s.className="empty";s.textContent="还没有已选项，勾选任意节点试试。";chipBox.appendChild(s);
+    const s=document.createElement("span");s.className="empty";s.textContent="选中末级类目后，可在这里逐个移除。";chipBox.appendChild(s);
   }else selectedLeaves.forEach((id,index)=>{
     const chip=document.createElement("span");chip.className="chip";
     chip.append(document.createTextNode(nodes.get(id).label));
@@ -331,10 +365,8 @@ function render(source){
     chip.appendChild(x);chipBox.appendChild(chip);
   });
   const mixed=order.filter(id=>nodeState(id)==="mixed").length;
-  readout.innerHTML="叶子类目 <strong>"+leaves.length+"</strong> 个<br>已选叶子 <strong>"+selectedLeaves.length+"</strong> 个<br>半选节点 <strong>"+mixed+"</strong> 个<br>当前可见行 <strong>"+visibleIds().length+"</strong> 行";
-  statusLine.innerHTML=PARAMS.cascade
-    ?"级联开启：父选带子孙，子变汇总半选。当前已选 <strong>"+selectedLeaves.length+"</strong> 个叶子类目。"
-    :"级联关闭：每个节点独立勾选，父节点不再汇总半选。当前已选 <strong>"+selectedLeaves.length+"</strong> 个叶子类目。";
+  readout.innerHTML="已选节点 <strong>"+checked.size+"</strong> · 半选 <strong>"+mixed+"</strong> · 可见 <strong>"+visible.length+"</strong>";
+  statusLine.innerHTML=(PARAMS.cascade?"父子联动":"独立勾选")+" · 已选 <strong>"+selectedLeaves.length+"</strong> / "+leaves.length+" 个末级类目 · 半选 <strong>"+mixed+"</strong>";
   if(query)statusLine.append(" 搜索期间自动展开匹配路径，清空搜索后可调整层级。");
   if(source)treeRoot.dataset.lastSource=source;
 }

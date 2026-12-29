@@ -38,14 +38,14 @@ button,.check,.check input,input[type=range],summary{cursor:pointer}
 :focus-visible,.editor:focus{outline:3px solid var(--accent);outline-offset:2px}
 .wrap{max-width:1000px;margin:auto;padding:20px clamp(10px,3vw,28px) 28px;overflow-wrap:anywhere}
 header,.feedback,.params,.ctl label,.check{display:flex;align-items:center;justify-content:space-between;gap:8px}
-header,.feedback,.params{flex-wrap:wrap}
+header,.feedback,.params{flex-wrap:wrap}header{margin-bottom:14px}header h1{display:flex;align-items:center;gap:10px;font-size:16px}header svg{color:var(--accent)}#wordCount{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
 h1{font-size:20px;line-height:1.4;margin:0}
 .source,.sub,.note,.status,.controls,.readout,footer{color:var(--muted)}
 .source,.note,.status,.readout,footer{font-size:12px}
 .sub{font-size:13px;margin:5px 0 14px}
 .stage{background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .toolbar,.tool-group{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
-.toolbar{padding:12px;background:var(--panel);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0;gap:12px}
+.toolbar{padding:8px 12px;background:var(--panel);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line);border-radius:12px 12px 0 0;gap:12px}
 .tool-group+.tool-group{border-left:1px solid var(--line);padding-left:12px}
 .tool-group:last-child{margin-left:auto}
 .tbtn,.btn{
@@ -53,9 +53,12 @@ h1{font-size:20px;line-height:1.4;margin:0}
  min-width:44px;min-height:44px;border-radius:7px;padding:5px 9px;font-size:13px;
  transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,transform var(--motion-base) var(--ease-out);
 }
-.tbtn{position:relative;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:56px;padding-inline:6px;line-height:1.2}
-.glyph{font-size:14px;line-height:18px}
-.tbtn .kbd{color:var(--kbd);font-size:12px;font-weight:550;line-height:17px;white-space:nowrap}
+.tbtn{position:relative;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:48px;padding-inline:6px;line-height:1.2}
+.glyph{font-size:16px;line-height:20px;display:inline-flex}
+.glyph svg{pointer-events:none}
+.editor ::selection{background:var(--pressed);color:var(--pressed-ink)}
+
+.tbtn .kbd{color:var(--kbd);font-size:11px;font-weight:500;line-height:14px;white-space:nowrap}
 .tbtn:hover,.btn:hover{border-color:var(--edge);background:var(--hover)}
 .tbtn:active,.btn:active{background:var(--active);transform:translateY(1px)}
 .tbtn[aria-pressed="true"]{background:var(--pressed);color:var(--pressed-ink);font-weight:700}
@@ -68,15 +71,15 @@ h1{font-size:20px;line-height:1.4;margin:0}
 }
 .tbtn[aria-pressed="true"]::after{transform:scaleX(1);transition:transform var(--motion-slow) var(--ease-out)}
 .tbtn:disabled{
- color:var(--muted);background:var(--panel);border:1px dashed var(--edge);cursor:not-allowed;transform:none;
+ color:var(--muted);background:var(--panel);border:1px solid transparent;opacity:.6;cursor:not-allowed;transform:none;
 }
 .tbtn:disabled .kbd{color:var(--muted)}
-.editor{padding:20px 24px;min-height:300px;line-height:1.85;font-size:15px;background:var(--surface);overflow-wrap:anywhere}
+.editor{padding:clamp(26px,4vw,48px) clamp(28px,9vw,112px);min-height:360px;line-height:1.95;scroll-margin-top:130px;font-size:15px;background:var(--surface);overflow-wrap:anywhere}
 .editor:focus{outline-offset:-3px}
 .editor>*:first-child{margin-top:0}.editor>*:last-child{margin-bottom:0}
-.editor h2{font-size:20px;line-height:1.4;margin:18px 0 8px}
+.editor h2{font-size:clamp(23px,3.2vw,32px);font-family:"Songti SC","Noto Serif SC",serif;line-height:1.45;margin:22px 0 20px;letter-spacing:.015em}
 .editor p{margin:0 0 12px}
-.editor blockquote{margin:0 0 12px;padding:6px 14px;border-left:3px solid var(--accent);color:var(--muted);background:var(--panel);border-radius:0 8px 8px 0}
+.editor blockquote{margin:22px 0;padding:6px 0 6px 20px;border-left:2px solid var(--accent);color:var(--ink);font-size:1.15em;font-family:"Songti SC","Noto Serif SC",serif}
 .editor ul{margin:0 0 12px;padding-left:24px}
 .editor code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.92em}
 .editor a,footer a{color:var(--accent);text-underline-offset:3px}
@@ -115,7 +118,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 @media (max-width:500px){
  .wrap{padding-top:14px}
  .toolbar,.params{display:grid;grid-template-columns:minmax(0,1fr)}
- .toolbar{padding:8px}
+ .toolbar{padding:8px;position:static}
  .tool-group+.tool-group{border-left:0;border-top:1px solid var(--line);padding:8px 0 0;margin-left:0}
  .tbtn{flex:1;min-height:52px;padding:4px 2px}
  .editor{padding:14px}
@@ -129,15 +132,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 <body>
 <main class="wrap">
 <header>
- <h1>富文本工具栏</h1>
- <span class="source">手工精选 · draft</span>
+ <h1><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h10l5 5v15H5zM14 2v6h6M9 12h7M9 16h4"/></svg>编辑手记 <span class="source">/　仅本页</span></h1>
+ <span id="wordCount"></span>
 </header>
-<p class="sub">选中文字修改格式，或先点加粗再输入。文档仅供练习，刷新后恢复原文。</p>
 <section class="stage" aria-label="文档编辑">
  <div class="toolbar" id="toolbar" role="toolbar" aria-label="文本格式化工具栏" aria-describedby="keys"></div>
  <div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="虚构文档编辑区" aria-describedby="keys" aria-keyshortcuts="Alt+F10" spellcheck="false"></div>
  <div class="feedback">
-  <p class="status" id="statusLine">尚未编辑。</p>
+  <p class="status" id="statusLine">选中文字调整格式，或先设置格式再输入。</p>
   <button type="button" class="btn" id="resetBtn">重置文档</button>
  </div>
 </section>
@@ -165,13 +167,13 @@ const statusLine=document.getElementById('statusLine');
 const readout=document.getElementById('readout');
 const live=document.getElementById('live');
 const INITIAL_HTML=
- '<h2>季度复盘：把工具做小，把状态做对</h2>'+
- '<p>这一季我们只做了一件事：让每一次<strong>选中文字</strong>之后，工具栏都能如实回答「现在是什么格式」。听起来简单，做错的人却很多——按钮按下态和选区脱节，用户就会反复点、反复猜。</p>'+
- '<p>试试选中这句话里的<em>任意片段</em>，或者把光标放进下面的引用，再用 <code>Alt+F10</code> 跳进工具栏。</p>'+
- '<blockquote>好的编辑器不替用户做决定，它只是把当前状态说清楚。</blockquote>'+
- '<p>本季完成的三件事：</p>'+
- '<ul><li>选区变化时同步 aria-pressed，而不是点击时才更新</li><li>撤销栈记录选区偏移，撤销后光标回到原处</li><li>工具栏只有一个 Tab 停靠点，方向键在按钮间移动</li></ul>'+
- '<p>下一季计划把同样的状态纪律带到表格与图片插入上。以上内容全部虚构，仅供交互演示。</p>';
+ '<h2>海边的最后一家冲印店</h2>'+
+ '<p>在码头和车站之间，有一扇朝北的小窗。每天早上八点，林师傅都会把一张新洗好的<strong>黑白照片</strong>夹在玻璃上，旁边只写日期。</p>'+
+ '<p>我去的那天，窗上是一只落在渔网上的白鹭。照片右下角露出半只手，正要把网从水里提起来。</p>'+
+ '<blockquote>“在海边拍照，等潮水比等光更要紧。”</blockquote>'+
+ '<p><em>下次走访</em>，记得带上这三件东西。</p>'+
+ '<ul><li>一卷感光度为 <code>ISO 400</code> 的胶片</li><li>老码头拆除前的街区地图</li><li>两张写好回邮地址的信封</li></ul>';
+const glyphPaths={"link":"M9 15l6-6M10 6l2-2a6 6 0 0 1 8 8l-2 2M14 18l-2 2a6 6 0 0 1-8-8l2-2","quote":"M4 9h6v6H4V9l4-5M14 9h6v6h-6V9l4-5","list":"M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4","clear":"M5 4h14M12 4l-5 15M4 19h6M16 14l6 6M22 14l-6 6","undo":"M9 4l-6 6 6 6M3 10h11q7 0 7 8","redo":"M15 4l6 6-6 6M21 10H10q-7 0-7 8"};
 const INLINE_MARKS=[
  {id:'bold',tag:'strong',label:'加粗',glyph:'B',style:'font-weight:700',kbd:'⌘B'},
  {id:'italic',tag:'em',label:'斜体',glyph:'I',style:'font-style:italic',kbd:'⌘I'},
@@ -213,7 +215,12 @@ function buildToolbar(){
    if(item.tag)btn.setAttribute('aria-pressed','false');
    btn.tabIndex=item.id===rovingId?0:-1;
    const span=document.createElement('span');
-   span.className='glyph';span.textContent=item.glyph;
+   span.className='glyph';
+   if(glyphPaths[item.id]){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [attr,value] of Object.entries({width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(attr,value);
+    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',glyphPaths[item.id]);svg.append(path);span.append(svg);
+   }else span.textContent=item.glyph;
    if(item.style)span.setAttribute('style',item.style);
    btn.appendChild(span);
    if(item.kbd){
@@ -640,6 +647,7 @@ editor.addEventListener('keydown',event=>{
 function updateReadout(range=selectionInEditor()||lastRange,block=range?currentBlock(range.startContainer):null){
  const text=editor.textContent.replace(/\s+/g,'');
  const selLen=range?range.toString().length:0;
+ document.getElementById('wordCount').textContent=text.length+' 字'+(selLen?'　选中 '+selLen+' 字':'');
  const blockName=block?({H2:'标题',P:'段落',BLOCKQUOTE:'引用',UL:'列表'}[block.tagName]||block.tagName):'—';
  readout.innerHTML=
   '全文 <strong>'+text.length+'</strong> 字 · 选中 <strong>'+selLen+'</strong> 字<br>'+

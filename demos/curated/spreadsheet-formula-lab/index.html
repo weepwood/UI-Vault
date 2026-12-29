@@ -15,23 +15,31 @@
    重算、循环检测与错误码都在这里；引用解析只有一个入口 parseRefs()：
    公式栏高亮、网格描边、F4 切换与依赖统计共用，避免各写一份正则。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1055bf;--accent-soft:#e3eff8;--bad:#b42516;--bad-soft:#fef3f2;--radius:16px;
+--bg:#eef1f0;--surface:#fff;--panel:#f3f6f4;--ink:#1b292c;--muted:#526568;--line:#d8e0de;
+--accent:#08644e;--accent-soft:#def2e8;--bad:#b42516;--bad-soft:#fef3f2;--radius:8px;
 --ref-0:#0f62fe;--ref-1:#b54708;--ref-2:#067647;--ref-3:#7a5af8;--ref-4:#c11574;--ref-5:#0e7490}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:80ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
-.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.fxbar{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
-.addr-box{border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:56px;
-text-align:center;font-weight:600;background:var(--panel);font-variant-numeric:tabular-nums;display:grid;place-items:center}
-.fx-wrap{position:relative;flex:1;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.wrap{max-width:1360px;margin:auto;padding:clamp(12px,3vw,32px)}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+header svg{width:38px;flex:none}
+h1{font-size:22px;margin:0;line-height:1.3}
+.sub{color:var(--muted);margin:4px 0 0;line-height:1.5;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:14px;align-items:start}
+.stage-card,.rail{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stage-card h2,.rail h2{font-size:15px;margin:0}
+.rail h2{margin:2px 0 10px}
+.note{font-size:13px;line-height:1.6;color:var(--muted);margin:8px 0 0}
+details.note summary{cursor:pointer;padding:7px 0}
+.toolstrip{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin-bottom:12px}
+.toolstrip .controls{min-width:0}
+.toolstrip .row{display:flex;flex-wrap:wrap;gap:4px}
+.toolstrip button[data-fn]{font:600 13px ui-monospace,monospace;background:#f3f6f4;min-height:34px;padding:7px 9px;border:1px solid transparent}
+.fxbar{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.addr-box{padding:5px 9px;min-width:54px;border-radius:5px;
+text-align:center;font:600 15px ui-monospace,monospace;color:#fff;background:#13644f;display:grid;place-items:center}
+.fx-wrap{position:relative;flex:1;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
 .fx-wrap:has(.fx-input:enabled):hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 .fx-wrap:focus-within{border-color:var(--accent);outline:3px solid var(--accent);outline-offset:2px}
 .fx-wrap:has(.fx-input:disabled){border:1px dashed var(--muted);background:var(--panel)}
@@ -45,18 +53,24 @@ caret-color:var(--ink);outline:none}
 .fx-input::selection{background:rgba(15,98,254,.25)}
 .fx-backdrop .ref{font-weight:700;border-radius:3px}
 .fx-result{align-self:center;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.fx-result b{color:var(--ink)}
+.fx-result b{color:var(--accent);font:650 20px ui-monospace,monospace}
 .fx-result .err{color:var(--bad);font-weight:700}
-.grid-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-table.grid{border-collapse:collapse;width:100%;table-layout:fixed}
-table.grid th,table.grid td{border:1px solid var(--line);padding:0;height:32px}
+.grid-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:5px}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;min-width:726px;table-layout:fixed}
+table.grid.formulas{min-width:1180px}
+table.grid th,table.grid td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;height:34px}
+table.grid tbody tr:first-child td{font-weight:650;background:#f0f4f2}
+table.grid tbody tr:nth-child(8) td{font-weight:650;background:#edf6f1;border-top:1px solid #91b5a5}
+table.grid tbody tr:has(.selected) .rowhead,table.grid thead th.current{background:#cdeadd;color:#135641}
+table.grid td.refhl{background:#edf4ff}
+table.grid td.selected{background:#e3f5ee}
 table.grid thead th,table.grid th.rowhead{background:var(--panel);color:var(--muted);
 font-weight:600;font-size:12px;text-align:center;min-width:34px}
 table.grid th.rowhead{position:sticky;left:0;z-index:1}
 table.grid td{min-width:0;position:relative;background:var(--surface)}
 table.grid td .cell{display:block;width:100%;height:100%;padding:6px 8px;text-align:right;
 font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-background:none;border:0;color:inherit;text-align:right;cursor:cell}
+background:none;border:0;color:inherit;cursor:cell}
 table.grid td.text .cell{text-align:left}
 table.grid td.formula .cell{color:#1849a9}
 table.grid td.selected{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -64,13 +78,22 @@ table.grid td.editing{box-shadow:inset 0 0 0 2px var(--accent);background:var(--
 table.grid td.error .cell{color:var(--bad);font-weight:700;background:var(--bad-soft)}
 table.grid td.refhl{box-shadow:inset 0 0 0 2px var(--refc)}
 table.grid td.refhl.selected{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 4px var(--refc)}
-table.grid td .cell:focus-visible{outline:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:24px}
 .chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);
 border-radius:999px;padding:2px 10px;font-size:12px;background:var(--surface)}
 .chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .chip button{border:0;background:none;padding:0;color:var(--accent);font-size:12px}
-.controls{display:grid;gap:12px}
+.controls{display:grid;gap:14px}
+.rail .controls>div,.rail .controls>label{border-top:1px solid var(--line);padding-top:13px}
+#series{margin:2px 0 16px}
+.month{display:grid;grid-template-columns:35px 1fr auto;align-items:center;gap:8px;font-size:12px;line-height:2.1;font-variant-numeric:tabular-nums}
+.month i{height:8px;border-radius:2px;background:#399b7a;max-width:100%}
+.month b{text-align:right;max-width:80px;overflow:hidden;text-overflow:ellipsis}
+#readout span{display:grid;gap:2px}
+#readout b{font:550 14px/1.4 ui-monospace,monospace}
+#readout span:nth-child(2) b{font-size:21px;color:var(--accent)}
+.rail .controls label{grid-template-columns:1fr auto;align-items:center}
+.rail .controls button{border-radius:6px;font-size:13px;padding:8px 10px}
 .controls label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
 .controls .row{display:flex;gap:8px;flex-wrap:wrap}
 .controls button,.controls select{border:1px solid var(--line);background:var(--surface);
@@ -79,7 +102,7 @@ border-radius:10px;padding:6px 12px;color:var(--ink)}
 .controls select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 .controls select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .controls select:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
-.controls button[aria-pressed="true"]{text-decoration:underline 2px;text-underline-offset:3px;background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+ .controls button[aria-pressed="true"]{font-weight:650;background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .readout{display:grid;gap:6px;font-size:12px;color:var(--muted);line-height:1.6}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
 .errlist{display:grid;gap:6px}
@@ -128,7 +151,7 @@ table.grid td .cell:focus-visible{outline:2px solid var(--ink);outline-offset:-4
 .cell:not(:disabled):active{box-shadow:inset 0 -3px currentColor}
 table.grid td .cell:disabled,button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .controls button,.errlist button{min-width:44px;min-height:44px;--press-scale:1}
+  .toolstrip button[data-fn],.controls button,.errlist button{min-width:44px;min-height:44px;--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -139,17 +162,20 @@ table.grid td .cell:disabled,button:disabled{opacity:.45;cursor:not-allowed;tran
 <body>
 <div class="wrap">
 <header>
-<h1>表格公式 · 引用高亮、范围拖选与重算</h1>
-<p class="sub">虚构销售表（单位：万元）。双击或按 F2 编辑单元格，公式以 = 开头，支持
-SUM / AVERAGE / COUNT / MAX / MIN 与四则运算；编辑公式时在网格上拖选即可插入范围引用，
-F4 切换相对 / 绝对引用，引用在公式栏与网格中同色高亮。改任意数值，依赖链自动重算；
-循环引用会报错并可定位。数据为虚构演示，不保存。</p>
+<svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="8" fill="#13644f"/><path d="M9 10h20v18H9zM9 16h20M9 22h20M16 10v18M23 16v12" fill="none" stroke="#e5f5ef" stroke-width="1.6"/><path fill="#e5f5ef" d="M9 10h20v6H9z"/></svg>
+<div><h1>一季度销售明细</h1><p class="sub">产品销售表　/　单位为万元　·　示例数据，不保存更改</p></div>
 </header>
 <div class="layout">
-<section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">销售表</h2>
-<p class="note">方向键移动，Enter 向下，编辑时 Tab 向右确认、Shift+Tab 向左。浏览时 Tab 离开表格，Esc 取消编辑，Delete 清空，
-Ctrl/⌘+Z 撤销。编辑公式时点击或拖选网格插入引用。</p>
+<section class="stage-card" aria-label="公式编辑与销售明细">
+<div class="toolstrip">
+<h2 id="stage-title">插入函数</h2>
+<div class="controls"><div class="row" role="group" aria-labelledby="stage-title">
+<button type="button" data-fn="SUM">SUM</button>
+<button type="button" data-fn="AVERAGE">AVERAGE</button>
+<button type="button" data-fn="COUNT">COUNT</button>
+<button type="button" data-fn="MAX">MAX</button>
+<button type="button" data-fn="MIN">MIN</button>
+</div></div></div>
 <div class="fxbar">
 <div class="addr-box" id="addrBox" aria-hidden="true">A1</div>
 <div class="fx-wrap">
@@ -163,19 +189,14 @@ aria-label="公式栏：当前单元格内容，编辑时拖选网格插入引�
 <table class="grid" id="grid" role="grid" aria-label="虚构销售表，可编辑公式"></table>
 </div>
 <div class="legend" id="legend" role="group" aria-label="当前公式引用图例"></div>
+<p class="note">双击或按 F2 编辑。点函数后拖选表格内的数值，按 Enter 确认并重算。</p>
+<details class="note"><summary>键盘与公式帮助</summary>方向键移动，Enter 向下，编辑时 Tab 向右确认、Shift + Tab 向左，Esc 取消编辑。Delete 清空，Ctrl / ⌘ + Z 撤销。公式以 = 开头，F4 切换相对与绝对引用。「制造循环引用」会让 H2、H3 互相引用，点「修复循环」恢复。</details>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
-<h2 id="rail-title">控制与读数</h2>
-<p class="note">函数按钮把函数插入公式栏；「制造循环引用」写入 H2/H3 互相引用，
-用来看报错与定位，再点「修复」恢复。</p>
+<h2>各月合计 · 万元</h2><div id="series"></div>
+<h2 id="rail-title">单元格检查</h2>
 <div class="controls">
-<div class="row" role="group" aria-label="插入函数">
-<button type="button" data-fn="SUM">SUM</button>
-<button type="button" data-fn="AVERAGE">AVERAGE</button>
-<button type="button" data-fn="COUNT">COUNT</button>
-<button type="button" data-fn="MAX">MAX</button>
-<button type="button" data-fn="MIN">MIN</button>
-</div>
+<div class="readout" id="readout"></div>
 <label>小数位
 <select id="decimals"><option value="0">0 位</option><option value="1">1 位</option>
 <option value="2" selected>2 位</option></select>
@@ -189,7 +210,6 @@ aria-label="公式栏：当前单元格内容，编辑时拖选网格插入引�
 <button type="button" id="fixCycle">修复循环</button>
 <button type="button" id="resetSheet">重置表格</button>
 </div>
-<div class="readout" id="readout"></div>
 <div>
 <h2>错误单元格</h2>
 <div class="errlist" id="errList"></div>
@@ -418,6 +438,8 @@ function renderGrid(){
   const hl=new Map();
   for(const ref of refs)for(const a of refCells(ref))if(!hl.has(a))hl.set(a,ref.color);
   const current=addrOf(state.sel.col,state.sel.row);
+  gridEl.classList.toggle('formulas',state.showFormulas);
+  gridEl.querySelectorAll('thead th').forEach((th,index)=>th.classList.toggle('current',index===state.sel.col+1));
   for(const [addr,{td,button}] of gridCells){
     const raw=state.cells[addr]||'',comp=state.computed[addr]||{value:null};
     const isFormula=raw.trim().startsWith('=');
@@ -472,6 +494,13 @@ function previewDraft(){
   return evaluateAll(cells).computed[state.editing.addr];
 }
 function renderReadout(){
+  const months=['B','C','D'].map(col=>state.computed[col+'8']?.value);
+  const peak=Math.max(1,...months.filter(Number.isFinite));
+  $('series').innerHTML=months.map((value,index)=>{
+    const label=Number.isFinite(value)?formatValue(value):'—';
+    const width=Number.isFinite(value)?Math.max(0,value/peak*100):0;
+    return '<div class="month"><span>'+(index+1)+' 月</span><i style="width:'+width+'%"></i><b>'+escapeHtml(label)+'</b></div>';
+  }).join('');
   const addr=addrOf(state.sel.col,state.sel.row);
   const raw=state.cells[addr]||'';
   const comp=state.computed[addr]||{value:null};
@@ -479,7 +508,7 @@ function renderReadout(){
   const deps=[...new Set(refs.flatMap(refCells))];
   const dependents=dependentsOf(addr);
   $('readout').innerHTML=
-    '<span>选中 <b>'+addr+'</b>，内容 <b>'+escapeHtml(raw||'（空）')+'</b></span>'
+    '<span>'+addr+' · 已提交内容<b>'+escapeHtml(raw||'（空）')+'</b></span>'
     +'<span>计算值 <b>'+escapeHtml(comp.error||formatValue(comp.value)||'（空）')+'</b></span>'
     +'<span>依赖 <b>'+(deps.length?deps.join('、'):'无')+'</b></span>'
     +'<span>被引用 <b>'+(dependents.length?dependents.join('、'):'无')+'</b></span>';
@@ -489,7 +518,7 @@ function renderReadout(){
   $('errList').innerHTML=errors.length?errors.map(([a,e])=>
     '<button type="button" data-goto="'+a+'">'+a+' · '+escapeHtml(e)
     +(e==='#CIRC!'?'（循环引用）':'')+'</button>').join('')
-    :'<span class="empty">没有错误。试试「制造循环引用」。</span>';
+    :'<span class="empty">未发现公式错误</span>';
 }
 function renderAll(){
   $('makeCycle').disabled=!!state.cycleBackup;
@@ -698,7 +727,7 @@ document.querySelectorAll('[data-fn]').forEach(btn=>{
 $('decimals').addEventListener('change',e=>{state.decimals=Number(e.target.value);renderAll();});
 $('toggleFormulas').addEventListener('click',e=>{
   state.showFormulas=!state.showFormulas;
-  e.currentTarget.setAttribute('aria-pressed',String(state.showFormulas));renderAll();});
+  e.currentTarget.setAttribute('aria-pressed',String(state.showFormulas));renderAll();revealColumn();});
 $('toggleHighlight').addEventListener('click',e=>{
   state.highlight=!state.highlight;
   e.currentTarget.setAttribute('aria-pressed',String(state.highlight));renderAll();});

@@ -6,8 +6,8 @@
 <title>在线轮播 · 自动轮播、暂停口径与指示器导航</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前指示与主按钮（蓝）、--warn 暂停原因提示（橙）、--line 分隔线、--soft 弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右轮播舞台），<900px 单栏；舞台幻灯片高 300px，六张幻灯片文案与色相由 SLIDES 数据固定，渲染按同一数据生成内嵌 SVG 场景。
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前指示与主按钮（松绿）、--warn 暂停原因提示（橙）、--line 分隔线、--soft 弱底。
+   布局阈值：>=900px 左轮播、右设置，窄屏舞台优先。按下标用 slideSvg 为六幅手记与缩略图配同一季节色。
    轮播口径（按 W3C APG Carousel Pattern 复刻为逻辑状态机）：容器 role=region + aria-roledescription="carousel"，每张 role=group + aria-roledescription="slide" 并以「标题（第 n 张，共 m 张）」命名；旋转控制（播放/暂停）排在轮播内 Tab 顺序第一位，其文字标签随将执行的动作变化（轮播意图开启时写「停止自动轮播」），不使用 aria-pressed；指示器按 APG Grouped 口径成组，当前张按钮 aria-disabled="true" 而非 disabled 属性，仍留在 Tab 顺序里。
    暂停分层（pauseReasons 同源派生，读数实时呈现）：显式暂停（播放开关关闭）/ 指针悬停（离开即恢复）/ 键盘聚焦（聚焦进入即闩锁停止，按 APG 口径不随失焦自动恢复、只能按「开始自动轮播」显式恢复）/ 手动切换后暂停（恢复延迟 resumeDelayMs 内不推进，到期自动恢复）/ 已播完（循环关闭且自动推进到末张后停住）。canAuto 汇总全部原因，任一成立即不推进。
    时钟口径：自动轮播以逻辑时钟 stepFrame 推进（单步 dt 钳制 100ms），acc 累计达到 intervalMs 才推进一张；手动切换（setIndex 的 manual 来源）清零 acc 并起算手动暂停；自动推进不经 aria-live 播报，幻灯片包裹层 aria-live 随是否正在轮转在 off / polite 间切换（APG 口径），只有手动切换与播放状态变化才播报。
@@ -16,16 +16,18 @@
    减少动效：prefers-reduced-motion 时不启动 rAF 时钟（自动轮播默认关闭），改用「推进一拍」按钮经 advanceTime 手动步进同一 stepFrame；幻灯片位移过渡同时关停、切换直接落位。
    与 podcast-queue-lab 的区别：对方是音频队列的播放顺序与进度推进（列表型、单向消费），本实验是同一时刻只显示一张的轮播索引状态机，核心在自动轮播的暂停分层与恢复口径；与普通资产 cylinder-carousel 的区别：对方是 3D 圆柱旋转的视觉成品组件（拖拽旋转、无自动轮播暂停口径与读数），本实验是平面轮播的计时/暂停状态机实验台。
    数据边界：幻灯片文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#17322d;--muted:#536560;--accent:#175649;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{max-width:1260px;margin:0 auto;padding:28px clamp(12px,3vw,40px) 40px}
+h1{font:700 clamp(24px,3.3vw,35px)/1.3 "Songti SC",serif;margin:0 0 8px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 260px}}
+.side{padding:12px 4px;border-top:2px solid var(--ink)}
+.side label{display:flex;justify-content:space-between;align-items:center}
+.side label span{color:var(--ink);font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,button.nav,button.dot{
@@ -69,23 +71,29 @@ input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid va
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .progress{height:10px;border:1px solid var(--line);border-radius:5px;background:#fff;overflow:hidden;margin:6px 0 2px}
 .progress-fill{height:100%;background:var(--accent);width:0}
-.stage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#101418}
+.stage{position:relative;min-width:0}
+.viewport-slides{border-radius:10px;background:#192e29}
 .viewport-slides{overflow:hidden}
 .track{display:flex;transition:transform .5s ease}
-.slide{min-width:100%;height:300px;position:relative;color:#fff}
+.slide{min-width:100%;height:clamp(355px,42vw,480px);position:relative;color:#fff}
 .slide svg{position:absolute;inset:0;width:100%;height:100%}
-.slide-text{position:absolute;left:20px;bottom:18px;right:20px;text-shadow:0 1px 8px rgba(0,0,0,.45)}
-.slide-text h3{margin:0 0 4px;font-size:22px}
-.slide-text p{margin:0;font-size:14px;max-width:520px}
+.slide-text{position:absolute;inset:auto 0 0;padding:92px clamp(18px,3vw,40px) 30px;background:linear-gradient(transparent,#081917aa 42%,#081917f2)}
+.slide-text h3{margin:0 0 9px;font:700 clamp(23px,3vw,36px)/1.35 "Songti SC",serif}
+.slide-text p{margin:0;font-size:14px;max-width:490px;color:#f1f6f4}
 #interval-readout,.slide-count{font-variant-numeric:tabular-nums}
 #resume-readout{display:inline-block;min-width:2.5em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .slide-count{position:absolute;top:12px;right:16px;font-size:12px;background:rgba(0,0,0,.45);border-radius:999px;padding:1px 10px}
-.controls-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
-.controls-group{display:flex;gap:8px;align-items:center}
-button.nav{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-.dots{display:flex;gap:8px;align-items:center}
-button.dot{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums}
-button.dot[aria-disabled="true"]{background:var(--accent);border-color:var(--accent);color:#fff;cursor:default}
+.controls-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:14px}
+.controls-group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button.nav{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:42px}
+button.nav.primary{background:var(--accent);color:white;border-color:var(--accent);--hover-fill:#103d34;--press-fill:#0e332a}
+.dots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;flex:1 0 min(100%,330px)}
+button.dot{position:relative;overflow:hidden;min-width:0;height:52px;padding:0;border-radius:6px;border:2px solid transparent;cursor:pointer;font-size:12px;color:white;background:#223530}
+.dot svg{display:block;width:100%;height:100%;pointer-events:none}
+.dot span{position:absolute;bottom:2px;right:3px;background:#091715b0;padding:1px 5px;border-radius:4px;pointer-events:none}
+button.dot[aria-disabled="true"]{outline:2px solid var(--accent);border-color:white;cursor:default}
+button.dot:focus-visible{outline:3px solid #ae521a;outline-offset:3px}
+@media(max-width:500px){button.nav{font-size:13px;padding-inline:8px}.controls-group{width:100%;justify-content:space-between}.slide{height:325px}.slide-text{padding-bottom:18px}.dots{gap:5px}button.dot{height:44px}}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -97,14 +105,27 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线轮播 · 自动轮播、暂停口径与指示器导航</h1>
-<p class="sub">虚构演示（组件实验）：六张「云岭观测站四季手记」幻灯片，同一时刻只显示一张。自动轮播由逻辑时钟推进，暂停分五层——显式暂停、指针悬停、键盘聚焦（按 APG 口径闩锁停止、只能显式恢复）、手动切换后暂停一段、循环关闭播完停住——暂停原因实时列在左侧读数里。状态只在页面内存，不联网。</p>
+<h1>云岭观测站 · 四季手记</h1>
+<p class="sub">六幅山间风景自动轮播。悬停暂停，也可以点缩略图选一幅。</p>
 <div class="grid">
+<section class="card" aria-label="轮播舞台">
+<div class="stage" id="stage" role="region" aria-roledescription="carousel" aria-label="四季手记">
+<div class="viewport-slides" id="slides-wrap" aria-live="off"><div class="track" id="track"></div></div>
+<div class="controls-bar">
+<div class="controls-group">
+<button class="nav primary" type="button" id="play-btn">停止自动轮播</button>
+<button class="nav" type="button" id="prev-btn">← 上一张</button>
+<button class="nav" type="button" id="next-btn">下一张 →</button>
+</div>
+<div class="dots" role="group" aria-label="选择要显示的幻灯片" id="dots"></div>
+</div>
+</div>
+</section>
 <div class="card side">
 <h2>轮播参数</h2>
 <label class="muted" for="interval-slider">自动轮播间隔 <span id="interval-readout">4.0 秒</span></label>
 <input type="range" id="interval-slider" min="2000" max="8000" step="500" value="4000">
-<label class="muted" for="resume-slider">手动切换后暂停 <span id="resume-readout">5 秒</span>（恢复延迟）</label>
+<label class="muted" for="resume-slider">手动切换后暂停 <span id="resume-readout">5 秒</span></label>
 <input type="range" id="resume-slider" min="0" max="10000" step="1000" value="5000">
 <div class="row">
 <button class="act" type="button" id="loop-toggle" aria-pressed="true">循环：开</button>
@@ -117,26 +138,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="muted" style="margin-bottom:0">当前暂停原因：</p>
 <ul class="reasons none" id="reasons"><li>无</li></ul>
 <div class="feedback" id="feedback">正在载入轮播…</div>
-<p class="muted">键盘（聚焦舞台或任一轮播按钮后）：←/→ 切换上一张/下一张，Home/End 跳到第一张/最后一张。键盘聚焦一旦进入轮播，自动轮播按 APG 口径立即停止且不会随失焦自动恢复，需要按舞台下方的「开始自动轮播」。减少动效时自动轮播默认关闭，用左侧「推进一拍」手动步进同一状态机。</p>
-</div>
-<section class="card" aria-label="轮播舞台">
-<h2>云岭观测站 · 四季手记（虚构幻灯片）</h2>
-<div class="stage" id="stage" role="region" aria-roledescription="carousel" aria-label="四季手记">
-<div class="viewport-slides" id="slides-wrap" aria-live="off">
-<div class="track" id="track"></div>
-</div>
-<div class="controls-bar">
-<div class="controls-group">
-<button class="nav primary" type="button" id="play-btn">停止自动轮播</button>
-<button class="nav" type="button" id="prev-btn">← 上一张</button>
-<button class="nav" type="button" id="next-btn">下一张 →</button>
-</div>
-<div class="dots" role="group" aria-label="选择要显示的幻灯片" id="dots"></div>
-</div>
-</div>
-</section>
-</div>
-<footer>轮播规范参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/carousel/">W3C APG · Carousel Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C，W3C Software and Document License）：旋转控制须可停止/重启自动轮播且排在轮播内 Tab 顺序第一位、键盘聚焦进入即停止且不自动恢复、指针悬停时停止、自动轮转时播报区关闭而非自动时礼貌播报、每张幻灯片以 roledescription 呈现并命名。本页按模式页的规范条目独立重实现，未复制或移植 APG 示例源码。幻灯片文案与图形均为自写虚构。</footer>
+<p class="muted">← / → 切换，Home / End 跳至首尾。键盘进入后需手动恢复播放。减少动效时可逐秒推进。</p>
+</div></div>
+<footer>轮播规范参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/carousel/">W3C APG · Carousel Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C，W3C Software and Document License）。独立实现，文案与插图为虚构场景。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -308,15 +312,44 @@ const advanceBtn=document.getElementById('advance-btn');
 function escapeHtml(text){
   return String(text).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});
 }
-function slideSvg(slide,i){
-  const h=slide.hue;
-  return '<svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
-    +'<rect width="640" height="300" fill="hsl('+h+',45%,'+(26+i*3)+'%)"/>'
-    +'<circle cx="'+(120+i*80)+'" cy="70" r="30" fill="hsl('+((h+40)%360)+',80%,78%)" opacity="0.9"/>'
-    +'<polygon points="0,300 180,'+(150+i*6)+' 360,300" fill="hsl('+h+',40%,20%)"/>'
-    +'<polygon points="220,300 430,'+(120+i*8)+' 640,300" fill="hsl('+h+',42%,15%)"/>'
-    +'<polygon points="0,300 90,'+(210+i*4)+' 240,300" fill="hsl('+h+',38%,11%)"/>'
-    +'</svg>';
+function slideSvg(slide,i,thumbnail=false){
+  const [sky,horizon,far,near,ink,sun]=[
+    ['#76b2b5','#f5e8c5','#88aba1','#437a71','#163d3b','#fff7ce'],
+    ['#10162d','#544a80','#504367','#262d50','#101a32','#f6efdf'],
+    ['#99c4cd','#ffd69e','#c79565','#ad4f31','#522729','#fff5cf'],
+    ['#92b7d6','#fafafa','#9cb6cd','#6488a8','#263e58','#f9feff'],
+    ['#b693a0','#ffde9b','#c48c72','#9d695d','#412e3a','#fff6bb'],
+    ['#5b547c','#ffb79d','#986977','#684565','#372747','#ffedcd']
+  ][i];
+  const id='sky'+(thumbnail?'mini':'full')+i;
+  const trees=(count,y,size,fill)=>Array.from({length:count},(_,n)=>{
+    const x=n*800/(count-1),height=size*(.45+((n*17+i*7)%29)/38);
+    const base=y+Math.sin(n*.23+i)*15;
+    return `<path transform="translate(${x} ${base}) scale(${height/80})" d="M0 -80 -13 -47 -6 -50 -20 -22 -11 -26 -26 0H26L11 -26 21 -22 7 -50 13 -47Z" fill="${fill}"/>`;
+  }).join('');
+  const night=i===1||i===5;
+  const stars=night?Array.from({length:86},(_,n)=>'<circle cx="'+((n*67)%800)+'" cy="'+((n*n*7+37)%174)+'" r="'+(.5+n%4*.34)+'" fill="#fffde0"/>').join(''):'';
+  const mist=(i===0||i===4)?'<path d="M-20 266Q45 212 180 256T510 244 850 247V294H0Z" fill="#fff9e8" opacity=".56"/>':'';
+  const peak=i===3?'#f8fcff':horizon;
+  return `<svg viewBox="0 0 800 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   <defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset=".57" stop-color="${horizon}"/></linearGradient></defs>
+   <rect width="800" height="460" fill="url(#${id})"/>${stars}
+   <circle cx="${[278,332,555,300,372,485][i]}" cy="${i===4?165:91}" r="${night?23:41}" fill="${sun}"/>
+   <path d="M0 206 88 122 126 149 204 110 302 202 405 126 458 151 568 68 678 176 724 148 800 200V460H0Z" fill="${far}"/>
+   <path d="M503 117 568 68 629 128 574 100 563 119 556 91ZM171 126 204 110 246 149 203 126 195 137 189 124Z" fill="${peak}" opacity=".87"/>
+   <path d="M0 161 110 206 159 198 268 256 334 237 442 216 567 164 642 202 800 122V460H0Z" fill="${near}"/>
+   ${mist}${trees(74,319,88,near)}
+   <path d="M0 252Q170 364 348 301L546 257 800 221V460H0Z" fill="${ink}"/>
+   <g transform="translate(483 205)">
+    <path d="M-8 52V25H19V-1A37 37 0 0 1 93 -1V52Z" fill="${i===3?'#e2ebed':'#f5e7c9'}" stroke="${ink}" stroke-width="3"/>
+    <path d="M56-38Q36-24 39 0H52Q50-25 62-37M72 0Q77-26 56-38M20 0H93M20 6H93M20 6V52" fill="${ink}" stroke="${ink}" stroke-width="3"/>
+    <path d="M33 19h11v11H33ZM55 19h11v11H55ZM77 19h10v11H77Z" fill="${night?'#f4b639':ink}"/>
+    <path d="M-29 54H121" stroke="${ink}" stroke-width="7"/>
+   </g>
+   ${trees(35,390,116,ink)}
+   <path d="M0 371Q245 332 481 378T800 296V460H0Z" fill="${ink}"/>
+   <path d="M0 330 49 219 42 253 94 292 140 344V460H0ZM800 175Q716 245 674 304L800 355Z" fill="${ink}"/>
+   </svg>`;
 }
 function renderSlides(){
   track.innerHTML=SLIDES.map(function(slide,i){
@@ -327,14 +360,24 @@ function renderSlides(){
       +'</div>';
   }).join('');
   dotsBox.innerHTML=SLIDES.map(function(slide,i){
-    return '<button class="dot" type="button" data-dot="'+i+'" aria-label="'+escapeHtml(slide.title)+'">'+(i+1)+'</button>';
+    return '<button class="dot" type="button" data-dot="'+i+'" aria-label="'+escapeHtml(slide.title)+'">'+slideSvg(slide,i,true)+'<span>'+(i+1)+'</span></button>';
   }).join('');
 }
 function setFeedback(text){ feedback.textContent=text; }
 function announce(text){ live.textContent=''; requestAnimationFrame(function(){ live.textContent=text; }); }
+function renderProgress(percent){
+  const value=String(percent);
+  if(progressBox.getAttribute('aria-valuenow')===value&&progressFill.style.width)return;
+  progressBox.setAttribute('aria-valuenow',value);
+  progressFill.style.width=value+'%';
+}
 function renderAll(){
   const s=summary(state,state.clock);
-  track.style.transform='translateX('+(-state.index*100)+'%)';
+  if(track.dataset.current!==String(state.index)){
+    track.dataset.current=String(state.index);
+    track.style.transform='translateX('+(-state.index*100)+'%)';
+    Array.from(track.children).forEach((node,i)=>node.setAttribute('aria-hidden',String(i!==state.index)));
+  }
   wrap.setAttribute('aria-live',s.rotating?'off':'polite');
   const enabled=state.playing&&!state.focusStop;
   playBtn.textContent=state.reduced?(enabled?'暂停手动推进':'继续手动推进'):(enabled?'停止自动轮播':'开始自动轮播');
@@ -355,8 +398,7 @@ function renderAll(){
     reasonsBox.classList.add('none');
     reasonsBox.innerHTML=state.reduced?'<li>减少动态，等待手动推进</li>':'<li>无（正在自动轮播）</li>';
   }
-  progressBox.setAttribute('aria-valuenow',String(s.progressPct));
-  progressFill.style.width=s.progressPct+'%';
+  renderProgress(s.progressPct);
   intervalReadout.textContent=(state.intervalMs/1000).toFixed(1)+' 秒';
   resumeReadout.textContent=(state.resumeDelayMs/1000)+' 秒';
   loopToggle.setAttribute('aria-pressed',String(state.loop));
@@ -401,7 +443,7 @@ stage.addEventListener('focusin',function(){
     setFocusStop(true);
     renderAll();
     if(state.reduced) setFeedback('键盘聚焦已暂停计时，点「继续手动推进」后可推进一拍。');
-    else if(state.playing) setFeedback('键盘聚焦进入轮播，自动轮播已按 APG 口径停止；失焦不会自动恢复，需要按「开始自动轮播」。');
+    else if(state.playing) setFeedback('聚焦后自动轮播暂停。按「开始自动轮播」恢复。');
   }
 });
 intervalSlider.addEventListener('input',function(){
@@ -425,8 +467,12 @@ function rafLoop(ts){
   if(state.reduced){ lastTs=0; return; }
   if(lastTs){
     const wasEnded=state.ended;
+    const previous=state.index;
+    const remaining=()=>Math.max(0,Math.ceil((state.holdUntil-state.clock)/1000));
+    const seconds=remaining();
     stepFrame(ts-lastTs);
-    renderAll();
+    if(previous!==state.index||wasEnded!==state.ended||seconds!==remaining())renderAll();
+    else renderProgress(progressPct(state));
     if(state.ended&&!wasEnded) setFeedback('已播完一轮（循环关闭），自动轮播停止；按「开始自动轮播」从第一张重新开始。');
   }
   lastTs=ts;
@@ -445,7 +491,7 @@ motion.addEventListener('change',event=>{
 });
 renderSlides();
 renderAll();
-setFeedback(state.reduced?'减少动效已开启：自动轮播默认关闭，用「推进一拍」手动步进。':'自动轮播进行中：每 '+(state.intervalMs/1000).toFixed(1)+' 秒推进一张，悬停、聚焦或手动切换都会暂停（口径见左侧读数）。');
+setFeedback(state.reduced?'减少动效已开启：自动轮播默认关闭，用「推进一拍」手动步进。':'自动轮播进行中：每 '+(state.intervalMs/1000).toFixed(1)+' 秒推进一张，悬停、聚焦或手动切换都会暂停。');
 if(!state.reduced)frameId=requestAnimationFrame(rafLoop);
 </script>
 </main>

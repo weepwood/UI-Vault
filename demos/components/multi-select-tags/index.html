@@ -1,23 +1,39 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>多选标签输入 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--chip:light-dark(#e6efe7,#33413a)}
+:root{
+ color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
+ --bg:light-dark(#f1f1f8,#151622);--surface:light-dark(#fff,#222333);--ink:light-dark(#22233a,#f0f1ff);
+ --muted:light-dark(#62647c,#b8bbd7);--rule:light-dark(#d8dbe9,#474861);--accent:light-dark(#5846af,#c0b4ff);
+ --chip:light-dark(#eeebff,#383353);--hover:light-dark(#e2defe,#484467)
+}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+body,h1,h2,p{margin:0}
+body{background:var(--bg);color:var(--ink)}
+main{width:min(710px,100% - 28px);margin:auto;padding:clamp(22px,7vh,70px) 0}
+.panel{background:var(--surface);padding:clamp(18px,4vw,34px);border-radius:20px;border:1px solid var(--rule);box-shadow:0 12px 36px -22px #1c185532}
+header{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--rule);padding-bottom:20px}
+header svg{width:58px;height:58px;border-radius:50%;flex:none}
+header h1{font-size:clamp(20px,3vw,24px);letter-spacing:-.02em}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.skills{display:flex;justify-content:space-between;align-items:center;margin:24px 0 12px;flex-wrap:wrap;gap:8px}
+h2,label{font-size:15px;font-weight:650}
+#used{display:flex;gap:5px}
+#used i{width:16px;height:6px;border-radius:5px;background:var(--rule)}
+#used i.on{background:var(--accent)}
+#suggest{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#suggest button{min-height:40px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px;font-weight:550;border:1px solid var(--rule);background:transparent;border-radius:20px;padding:6px 13px}
+#suggest button[aria-pressed=true]{color:var(--accent);background:var(--chip);border-color:transparent}
+#suggest button:enabled:hover{border-color:var(--accent)}
+#suggest button:enabled:active{background:var(--hover)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .box{position:relative}
-.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:9px 10px;background:var(--surface);cursor:text;transition:border-color .2s ease}
+.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:8px;background:var(--surface);cursor:text;transition:border-color .2s ease}
 .field:focus-within{border-color:var(--accent)}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:99px;padding:4px 6px 4px 12px;font-size:13.5px;font-weight:600}
+.chip{color:var(--accent);display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:99px;padding:4px 6px 4px 12px;font-size:13.5px;font-weight:600}
 .chip.enter{animation:pop .28s cubic-bezier(.34,1.6,.4,1)}
 .chip.out{animation:shrink .18s ease forwards}
-.chip button{border:0;background:none;color:var(--muted);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
+.chip button{border:0;background:none;color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
 .more{font-size:13px;color:var(--muted);font-weight:600;padding:4px 2px}
 @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 @keyframes shrink{to{opacity:0;transform:scale(.7)}}
@@ -27,32 +43,32 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .field:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .field:has(input:disabled){border:1px dashed var(--muted);cursor:not-allowed}
 .field input:disabled{color:var(--muted);opacity:1;cursor:not-allowed}
-.list{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 14px 34px rgb(0 0 0/.16);z-index:5;max-height:264px;overflow:auto}
+.list{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:6px;box-shadow:0 14px 34px rgb(0 0 0/.16);z-index:5;max-height:min(264px,45vh);overflow:auto}
 .list[hidden]{display:none}
 .opt{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
 .opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
 .opt[aria-selected="true"] .tick{visibility:visible}
 .opt[aria-disabled=true]{cursor:not-allowed;color:var(--muted)}
-.opt.active{background:light-dark(#e9f1ea,#31453a)}
+.opt.active{background:var(--chip)}
 .opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
 .empty{padding:14px 10px;color:var(--muted);font-size:13.5px;text-align:center}
-.readout{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
+.readout{margin-top:24px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
 .readout b{color:var(--ink)}
 .readout b,.more{font-variant-numeric:tabular-nums}
-.status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
-.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+.status{min-height:1.6em;color:var(--accent);font-weight:500;margin:8px 0 18px;font-size:13px}
+.kbd{color:var(--muted);font-size:12px;margin-top:8px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 .opt,.chip button{transition:background-color 120ms,box-shadow 120ms,opacity 220ms}
 @media (hover: hover){
-  .opt:not(:disabled):not([aria-disabled=true]):hover{background-color:light-dark(#e8f0e8,#33443b);box-shadow:inset 0 0 0 1px var(--accent)}
-  .chip button:not(:disabled):hover{color:var(--ink);background:light-dark(#d3ded4,#46564d)}
+  .opt:not(:disabled):not([aria-disabled=true]):hover{background-color:var(--chip);box-shadow:inset 0 0 0 1px var(--accent)}
+  .chip button:not(:disabled):hover{color:var(--ink);background:var(--hover)}
 }
-.opt:not(:disabled):not([aria-disabled=true]):active{background-color:light-dark(#d6e6da,#3b5145);box-shadow:inset 0 0 0 2px var(--accent)}
-.chip button:not(:disabled):active{color:var(--ink);background:light-dark(#c2d8c8,#51675a);box-shadow:inset 0 0 0 2px var(--accent)}
+.opt:not(:disabled):not([aria-disabled=true]):active{background-color:var(--hover);box-shadow:inset 0 0 0 2px var(--accent)}
+.chip button:not(:disabled):active{color:var(--ink);background:var(--hover);box-shadow:inset 0 0 0 2px var(--accent)}
 button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .opt{min-width:44px;min-height:44px}
+  .opt,#suggest button{min-width:44px;min-height:44px}
   .chip button{width:28px;height:28px;position:relative}
   .chip button::before{content:"";position:absolute;inset:-8px}
 }
@@ -61,20 +77,30 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header>
-  <h1>多选标签输入</h1>
-  <p class="muted">最多选 5 项技能。再次点选同一项即可取消。</p>
-</header>
 <section class="panel">
+<header>
+  <svg aria-hidden="true" viewBox="0 0 64 64">
+    <rect width="64" height="64" fill="#f7cd98"/>
+    <path fill="#5646ac" d="M1 66Q4 43 28 42L39 41Q61 44 64 66Z"/>
+    <path fill="#ffdfc3" d="M24 35V48Q32 56 39 46V34Z"/>
+    <path fill="#302644" d="M12 33Q6 11 26 7Q44 1 50 22Q57 43 43 43H17Z"/>
+    <path fill="#ffdfc3" d="M18 26Q25 24 28 15Q34 23 45 23V32Q44 44 32 45Q18 44 18 26Z"/>
+    <path stroke="#302644" fill="none" stroke-width="2" stroke-linecap="round" d="M26 28v2M38 28v2M30 37q3 3 6-1"/>
+  </svg>
+  <div><h1>林夏的技能名片</h1><p class="muted">产品设计师 · 个人资料预览</p></div>
+</header>
+<div class="skills"><label for="input">擅长领域 <span class="muted">（最多 5 项）</span></label><span id="used" aria-hidden="true"></span></div>
   <div class="box">
     <div class="field" id="field">
       <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="输入关键词过滤技能标签" placeholder="输入关键词，如「设计」…" autocomplete="off">
     </div>
+    <p class="status" id="status" role="status" aria-live="polite">可再选 3 项。搜索全部 12 项技能，或从下方快速添加。</p>
     <div class="list" id="list" role="listbox" aria-label="候选标签" aria-multiselectable="true" hidden></div>
   </div>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <h2>常用设计技能</h2>
+  <div id="suggest" role="group" aria-label="常用设计技能"></div>
   <p class="readout" id="readout"></p>
-  <p class="kbd">↑↓ 移动 · Enter 选中/取消 · Backspace（空输入时）删最后一个标签 · Esc 收起</p>
+  <p class="kbd">方向键浏览候选，回车切换选择。空输入时按退格删末项，Esc 收起。</p>
 </section>
 </main>
 <script>
@@ -88,7 +114,24 @@ let knownChips=new Set();
 const pendingRemoval=new Map();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function announce(msg){status.textContent=msg;}
+const used=document.getElementById('used'),suggest=document.getElementById('suggest');
+const quickPicks=ALL.slice(0,6).map(name=>{
+ const button=document.createElement('button');
+ button.type='button';
+ button.addEventListener('click',()=>toggle(name));
+ suggest.append(button);
+ return {name,button};
+});
+for(let i=0;i<MAX;i++)used.append(document.createElement('i'));
 function renderField(){
+[...used.children].forEach((slot,i)=>slot.classList.toggle('on',i<selected.length));
+quickPicks.forEach(({name,button})=>{
+ button.setAttribute('aria-label',name);
+ const picked=selected.includes(name);
+ button.textContent=(picked?'✓ ':'＋ ')+name;
+ button.setAttribute('aria-pressed',String(picked));
+ button.disabled=!picked&&selected.length>=MAX;
+});
 field.querySelectorAll('.chip,.more').forEach(n=>n.remove());
 const visible=selected.slice(0,SHOW), rest=selected.length-visible.length;
 for(const name of visible){
@@ -135,7 +178,7 @@ if(q){const idx=name.toLowerCase().indexOf(q.toLowerCase());
 const a=document.createElement('span');a.textContent=name.slice(0,idx);
 const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
 const c=document.createElement('span');c.textContent=name.slice(idx+q.length);
-o.append(a,mk,c);}
+const label=document.createElement('span');label.append(a,mk,c);o.append(label);}
 else o.textContent=name;
 const tick=document.createElement('span');tick.className='tick';tick.setAttribute('aria-hidden','true');tick.textContent='✓';o.appendChild(tick);
 o.addEventListener('pointerdown',e=>e.preventDefault());

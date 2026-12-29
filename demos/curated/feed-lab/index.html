@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 阅读强调（蓝）、--ok 落位/成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 正在读高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台信息流纵向排列，条目整块可聚焦（tabindex=-1，焦点由页面按 APG 契约移动）。
+   布局阈值：日志与工具栏单列，590px 以下两行操作；舞台信息流纵向排列，条目整块可聚焦（tabindex=-1，焦点由页面按 APG 契约移动）。
    阅读口径：唯一阅读状态 state（order 已加载条目序 / pool 未加载池序 / readingId 正在读条目 id / readIds 已读集合）。阅读位置只存 id 不存下标——追加与删除只改 order，readingId 不动，条目的 posinset 由 indexOf 现算，同一条目在增删前后的下标漂移由读数直接呈现。
    导航口径：一切阅读位置移动只经单入口 setReading（点选、PageDown/PageUp 经 stepReading、首/末按钮经 goBoundary 全部汇入），bad-id / at-first / at-last / same-item 分别拦截计数；Ctrl+End / Ctrl+Home 不是 feed 内导航，而是按 APG 把焦点移出 feed（落到 feed 之后/之前的第一个可聚焦元素），落点由 jumpOut 记录并以读数呈现，readingId 不变。
    追加口径：追加只经 appendItems 从池首按序补入 APPEND_BATCH 条（池中不足则补入余数），池空以 pool-empty 拦截；追加不改 readingId 与已读集合，只改 setsize（本实验取 APG 允许的「已加载总数」口径），追加结论经 aria-live 播报。
@@ -16,140 +16,117 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关条目过渡；键盘全流程、拦截计数与读数完整保留。
    与 virtual-scroll-lab 的区别：对方是窗口化渲染（只渲染可视行、按下标定位、滚动驱动），本实验全量渲染已加载条目、按 id 锚定阅读位置，处理的是 feed 结构契约而非渲染窗口。与 email-thread-lab 的区别：对方是披露展开的邮件线程（展开/收起状态机），本实验条目无展开态、只有阅读位置与增删。与 notification-center-lab 的区别：对方是通知列表的未读管理与批量操作，本实验不做已读管理、已读只是「曾成为阅读条目」的派生记录。与普通资产 animated-list-feed 的区别：对方是新项从顶部滑入的入场动效成品（最多 6 条、旧项移出），本实验把 feed/article 语义、条目导航键与增删锚定摊开为可调可读数的实验台。
    数据边界：动态均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--bg:#f3f5f9;--ink:#182544;--muted:#53637c;--surface:#fff;--line:#d5dfec;--accent:#2556b6;--strong:#163a84;--on:#fff;--hover:#f0f6ff;--hl:#edf4ff;--ok:#156843;--warn:#953826}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
-button:focus-visible,.art:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
-table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
-table.items td.num{text-align:right;font-weight:600}
-.tag{display:inline-block;font-size:12px;line-height:1.4;border-radius:99px;padding:2px 8px;white-space:nowrap;background:var(--soft);color:var(--muted)}
-@media(max-width:420px){table.items th,table.items td{padding-inline:2px}.tag{padding-inline:5px}}
-.tag.live{background:var(--hl);color:var(--accent)}
-.tag.armed{background:#e6f4ea;color:var(--ok)}
-.tag.warn{background:#fce8e6;color:var(--warn)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:#137333}
-.feedback.warn{background:#fce8e6;color:#a50e0e}
-.muted{color:var(--muted);font-size:13px}
-.stagebox{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff}
-.anchor-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
-.feed{display:flex;flex-direction:column;gap:10px}
-.art{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;cursor:pointer}
-.art.reading{border-color:var(--accent);background:var(--hl)}
-.art h3{font-size:15px;margin:0 0 2px}
-.art .meta{font-size:12px;color:var(--muted);margin:0 0 4px}
-.art .body{font-size:14px;margin:0}
-.art .ops{margin-top:8px}
-.empty{border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.art{transition:border-color .15s ease,background .15s ease}
-
-/* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
-button.act{
-  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#f3f7ff;--press-fill:#edf3ff;
-  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
-}
-button.act.primary{--hover-fill:#0d53d5;--press-fill:#0a43aa}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);box-shadow:inset 0 1px 3px #0003;
-  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,button.act:disabled{transition:none}
-  button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
-}
-button.act{--disabled-fill:#fff}
-button.act.primary{--disabled-fill:var(--accent)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--hl)}
-button.act:disabled,button.act:disabled:hover,button.act:disabled:active{
-  background:var(--disabled-fill);transform:none;transition:opacity var(--motion-slow)
-}
-button.act{--rest-fill:#fff;--disabled-fill:#fff}
-button.act.primary{--rest-fill:#fff;--disabled-fill:#fff}
-button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
-@media (any-pointer: coarse){
-  button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
-}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4{line-height:1.35}
+h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em}
+h2{font-size:17px}button,input{font:inherit;color:inherit}button{font-size:14px;cursor:pointer;min-height:40px;padding:7px 13px;border-radius:8px;background:var(--surface);border:1px solid var(--line);transition:background-color 150ms,color 150ms,border-color 150ms,transform 120ms}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:not(:disabled):hover{border-color:var(--accent);background:var(--hover)}
+button:not(:disabled):active{transform:translateY(1px)}
+button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:is([aria-pressed="true"],.primary):not(:disabled):hover{background:var(--strong);color:var(--on)}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus,var(--accent));outline-offset:3px}
+input[type="range"]{height:44px;margin:0;min-width:0;width:100%;accent-color:var(--accent);cursor:pointer}
+input[type="range"]:enabled:hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type="range"]:disabled{opacity:.65;cursor:not-allowed}
+[hidden]{display:none!important}
+.sr,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+summary{cursor:pointer}footer{margin:20px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+footer summary{display:flex;align-items:center;gap:8px;min-height:44px}
+footer summary:before{content:'＋'}
+footer details[open] summary:before{content:'−'}
+footer a{display:inline-flex;min-height:44px;align-items:center;max-width:100%;vertical-align:middle}
+@media(any-pointer:coarse){button,summary{min-height:44px}}
+@media(prefers-reduced-motion:reduce){button,button:disabled{transition:none}button:not(:disabled):active{transform:none}}
+main{width:min(100%,940px);margin:auto;padding:clamp(10px,2.8vw,28px)}
+header{isolation:isolate;position:relative;overflow:hidden;background:linear-gradient(110deg,#101d40 48%,#30487d);color:#fff;border-radius:14px 14px 0 0;padding:23px clamp(16px,3vw,28px);line-height:1.5}
+header svg{position:absolute;right:0;bottom:0;height:100%;width:45%;max-width:345px;z-index:-1}
+header p{margin-top:4px;color:#c1d2f2;font-size:13px}
+.ledger{background:white;border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;overflow:hidden}
+.bar,.row,.anchor-row,.counter{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.bar,.counter{padding:14px clamp(12px,3vw,26px)}
+.counter{padding-bottom:0;color:var(--muted);font-size:13px}
+.counter b{font-variant-numeric:tabular-nums;color:var(--ink);font-size:16px}
+progress{display:block;width:100%;height:5px;margin-top:6px;appearance:none;border:0;background:#e2ebf5;accent-color:var(--accent)}
+progress::-webkit-progress-bar{background:#e2ebf5}progress::-webkit-progress-value{background:var(--accent)}
+.row{justify-content:flex-start}
+.row button{font-size:13px;padding:6px 10px}
+#nav-prev,#nav-next{font-weight:650}
+#remove-btn{color:#983d39}
+.anchor-row{border-block:1px solid var(--line);padding:0 clamp(12px,3vw,26px);background:#f7f9fc;font-size:12px;color:var(--muted)}
+.anchor-row button{border-color:transparent;background:transparent;font-size:13px;color:var(--accent);padding-inline:4px}
+.feed{max-height:clamp(290px,50vh,620px);overflow:auto;scrollbar-width:thin;scrollbar-color:#acbccf #f8fafc}
+.art{position:relative;padding:18px clamp(12px,3vw,27px) 17px 40px;cursor:pointer;border-block-end:1px solid #e3e9f2}
+.art:before{content:"";position:absolute;left:17px;top:25px;width:7px;height:7px;border-radius:50%;background:#a7b4c7}
+.art:last-child{border-bottom:0}
+.art:hover{background:#f6f9fd}
+.art.reading{background:var(--hl);box-shadow:inset 4px 0 #396bcc}
+.art.reading:before{background:var(--accent);box-shadow:0 0 0 4px #d2e2ff}
+.art:focus-visible{outline-offset:-3px}
+.art h3{font-size:17px;margin-right:54px}
+.art.reading h3{color:#1a448e}
+.meta{font-size:12px;color:var(--muted);margin:4px 0 7px;font-variant-numeric:tabular-nums}
+.body{font-size:14px;max-width:72ch}
+.ops{position:absolute;top:10px;right:11px}
+.ops button{background:transparent;border-color:transparent;padding:5px 8px;color:var(--muted);font-size:13px}
+.ops button:hover{color:var(--warn);border-color:#efc2b6;background:#ffefeb}
+.empty{padding:24px}
+.feedback{padding:12px 2px;color:var(--muted);font-size:14px}
+.feedback.ok{color:var(--ok)}.feedback.warn{color:var(--warn)}
+details{font-size:13px;color:var(--muted)}
+summary{min-height:44px;line-height:44px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;padding:14px 0}
+.stats b{display:block;color:var(--ink)}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px;overflow-wrap:anywhere}
+th,td{padding:6px;border-bottom:1px solid var(--line)}
+.num{text-align:right}.tag.live{color:var(--accent);font-weight:700}
+footer{margin-top:0}
+@media(max-width:590px){.bar{gap:9px}.row{width:100%;gap:5px}.row button{flex:1;padding-inline:5px;white-space:nowrap}.art{padding-left:25px}.art:before{left:10px;width:5px;height:5px}.art h3{font-size:16px}.counter span{font-size:12px}.anchor-row{gap:2px}.anchor-row span{display:none}.anchor-row button{min-height:44px}header svg{width:36%}header p{font-size:12px}header h1{font-size:22px}}
+@media(max-width:350px){header svg{opacity:.55}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线信息流 · 条目导航、加载追加与阅读位置</h1>
-<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的动态流，条目按 APG Feed 结构呈现（feed / article 与 posinset / setsize）——阅读位置只存条目 id，PageDown / PageUp 在条目间移动，Ctrl+End / Ctrl+Home 把焦点移出信息流；追加从虚构池补入、删除正在读条目有明确落点口径，增删都不打乱正在读的条目身份，下标漂移由读数呈现。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>阅读与加载</h2>
-<div class="row" role="group" aria-label="条目导航">
-<button class="act" type="button" id="nav-prev">上一条（PageUp）</button>
-<button class="act" type="button" id="nav-next">下一条（PageDown）</button>
-<button class="act" type="button" id="nav-first">首条</button>
-<button class="act" type="button" id="nav-last">末条</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="append-btn">加载更多（+3）</button>
-<button class="act" type="button" id="remove-btn">删除正在读条目</button>
-<button class="act" type="button" id="reset-all">全部复位</button>
-</div>
-<p class="muted">导航键要在焦点位于信息流内时才生效（先点任意条目）。追加只从池首按序补入，池空会被拦截；删掉正在读条目之前的条目，正在读条目的序号会自动前移，但读的还是同一条——这就是按 id 锚定的效果。</p>
-<details><summary style="cursor:pointer;margin-top:14px">条目位置与导航统计</summary>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各条目位置读数"></table>
-</details><div class="feedback" id="feedback">正在初始化信息流…</div>
+<header>
+  <svg viewBox="0 0 340 110" aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
+    <path d="m30 73 56-23 34 10 44-36 22 22 47-35 23 10" fill="none" stroke="#b9dffa" stroke-opacity=".35"/>
+    <g fill="#cbebff"><circle cx="30" cy="73" r="2"/><circle cx="86" cy="50" r="3"/><circle cx="120" cy="60" r="2"/><circle cx="164" cy="24" r="3.5"/><circle cx="186" cy="46" r="2"/><circle cx="233" cy="11" r="2"/><circle cx="256" cy="21" r="2"/><circle cx="300" cy="40" r="1"/><circle cx="95" cy="15" r="1"/><circle cx="160" cy="70" r="1"/></g>
+    <path d="M36 110 143 75 174 84 235 58 311 80 340 64V110" fill="#5268a3"/>
+    <path d="M0 110 105 92 146 100 244 79 300 93 340 82V110" fill="#1b2849"/>
+    <g transform="translate(233,32)"><path d="M0 53V30a30 30 0 0 1 60 0v23Z" fill="#a6bfdb"/><path d="M0 28h60v5H0zm33 5v20h10V33zm-13 0v20H10V33z" fill="#2c4165"/><path d="M6 12 18 2l16 19-9 7z" fill="#243456"/><path d="m-1-5 26 25" stroke="#e5edff" stroke-width="6"/></g>
+  </svg>
+  <h1 id="feed-title">云岭观测站</h1><p>冬季观测日志 · 模拟信息流</p>
+</header>
+<section class="ledger" aria-label="观测动态与阅读位置">
+ <div class="counter"><b id="position"></b><span id="readTotal"></span><progress id="readTrack" aria-label="当前阅读位置"></progress></div>
+ <div class="bar">
+  <div class="row" role="group" aria-label="条目导航">
+   <button class="act" type="button" id="nav-first">首条</button><button class="act" type="button" id="nav-prev" title="PageUp">上一条</button>
+   <button class="act primary" type="button" id="nav-next" title="PageDown">下一条</button><button class="act" type="button" id="nav-last">末条</button>
+  </div>
+  <div class="row"><button class="act" type="button" id="append-btn">加载更多 +3</button>
+   <button class="act" type="button" id="remove-btn">删除当前</button><button class="act" type="button" id="reset-all">全部复位</button></div>
+ </div>
+ <div class="anchor-row"><button class="act" type="button" id="before-feed">继续阅读</button><span>聚焦条目后用 PageUp / PageDown 翻阅</span></div>
+ <div class="feed" id="feed" role="feed" aria-labelledby="feed-title" aria-busy="false"></div>
+ <div class="anchor-row"><button class="act" type="button" id="after-feed">继续阅读</button><span>Ctrl + Home / End 移出日志，阅读位置保留</span></div>
 </section>
-<section class="card" aria-label="信息流舞台">
-<h2 id="feed-title">舞台 · 云岭观测站动态流</h2>
-<div class="stagebox">
-<div class="anchor-row">
-<button class="act" type="button" id="before-feed">流外锚点（前）：Ctrl+Home 落点 · 继续阅读</button>
-<span class="muted">Ctrl+Home 把焦点移到信息流之前的第一个可聚焦元素，就是这个按钮。</span>
-</div>
-<div class="feed" id="feed" role="feed" aria-labelledby="feed-title" aria-busy="false"></div>
-<div class="anchor-row">
-<button class="act" type="button" id="after-feed">流外锚点（后）：Ctrl+End 落点 · 继续阅读</button>
-<span class="muted">Ctrl+End 把焦点移到信息流之后的第一个可聚焦元素，就是这个按钮。</span>
-</div>
-</div>
-<p class="muted">试法：读到中间某条后点「加载更多」，看它的序号不变、setsize 变大；再删掉它前面的任意一条，看序号前移而高亮仍是同一条；删掉正在读的条目，看阅读位置落到下一条；在首条按 PageUp、末条按 PageDown 会被分别拦截计数。</p>
-</section>
-</div>
-<footer>条目流结构与键盘口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/feed/">W3C APG · Feed Pattern</a>（容器 role=feed 并以 aria-labelledby 命名；条目 role=article，各带 aria-labelledby / aria-describedby 与 aria-posinset / aria-setsize；更新期间容器 aria-busy；焦点在流内时 PageDown / PageUp 移到下一 / 上一条，Ctrl+End 移到流之后第一个可聚焦元素、Ctrl+Home 移到流之前第一个可聚焦元素），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。动态均为自写虚构。</footer>
+<div class="feedback" id="feedback"></div>
+<details><summary>查看条目序号与导航记录</summary>
+ <div class="stats" id="stats"></div><table class="items" id="item-table" aria-label="各条目位置读数"></table>
+</details>
 <p class="sr" aria-live="polite" id="live"></p>
+<footer><details><summary>设计参考与来源</summary>条目流结构与键盘口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/feed/">W3C APG · Feed Pattern</a>（容器 role=feed 并以 aria-labelledby 命名；条目 role=article，各带 aria-labelledby / aria-describedby 与 aria-posinset / aria-setsize；更新期间容器 aria-busy；焦点在流内时 PageDown / PageUp 移到下一 / 上一条，Ctrl+End 移到流之后第一个可聚焦元素、Ctrl+Home 移到流之前第一个可聚焦元素），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。独立重实现，未复制 APG 示例源码，未引入依赖。动态均为自写虚构。</details></footer>
 </main>
 <script>
 'use strict';
 // === LOGIC START ===
 const INITIAL_COUNT=12,APPEND_BATCH=3;
 const ITEMS=[
-{id:'pinned-note',title:'置顶 · 观测季开启',body:'本观测季自 12 月 7 日起开启，动态流记录每夜观测、设备与天气要点，置顶条目长期保留在流首。',time:'12 月 7 日 08:00',pinned:true},
+{id:'pinned-note',title:'置顶 · 观测季开启',body:'本观测季自 12 月 7 日起开启，动态流记录每夜观测、设备与天气要点，可用翻页键逐条阅读，删除前一条时仍保留当前日志。',time:'12 月 7 日 08:00',pinned:true},
 {id:'aurora',title:'极光指数回升',body:'昨夜极光指数升至 5 级，北向窗口 22:40 出现短暂弧光，已归档三帧长曝光原片。',time:'12 月 7 日 07:12'},
 {id:'meteor',title:'双子座流星雨预报',body:'极大期预计在 14 日凌晨，预报每小时天顶流量约 110，观测组已排三组轮值。',time:'12 月 6 日 23:48'},
 {id:'temp-drop',title:'夜间降温提醒',body:'今夜山顶气温将降至零下 9 度，露天值守请按冬季装备清单着装，热水房全夜开放。',time:'12 月 6 日 21:05'},
@@ -279,7 +256,7 @@ art.setAttribute('aria-posinset',String(idx+1));
 art.setAttribute('aria-setsize',String(state.order.length));
 art.setAttribute('aria-labelledby','t-'+id);
 art.setAttribute('aria-describedby','b-'+id);
-art.innerHTML='<h3 id="t-'+id+'">'+escapeHtml(it.title)+'</h3><p class="meta">'+escapeHtml(it.time)+(it.pinned?' · 置顶':'')+' · 第 '+(idx+1)+' / '+state.order.length+' 条</p><p class="body" id="b-'+id+'">'+escapeHtml(it.body)+'</p><div class="ops"><button class="act" type="button" data-remove="'+id+'">删除此条</button></div>';
+art.innerHTML='<h3 id="t-'+id+'">'+escapeHtml(it.title)+'</h3><p class="meta">'+escapeHtml(it.time)+' · 第 '+(idx+1)+' / '+state.order.length+' 条</p><p class="body" id="b-'+id+'">'+escapeHtml(it.body)+'</p><div class="ops"><button class="act" type="button" data-remove="'+id+'">删除</button></div>';
 art.addEventListener('click',function(ev){if(ev.target&&ev.target.dataset&&ev.target.dataset.remove)return;
 if(setReading(id))focusReading();});
 const removeButton=art.querySelector('[data-remove]');
@@ -289,10 +266,16 @@ feedEl.appendChild(art);articleEls[id]=art;});
 feedEl.setAttribute('aria-busy','false');}
 let builtSig='';
 function renderAll(){const s=summary();
+document.getElementById('position').textContent=s.total?'第 '+s.readingIndex+' / '+s.total+' 条':'日志为空';
+document.getElementById('readTotal').textContent='读过 '+s.readCount+' 条 · 可追加 '+s.poolLeft+' 条';
+const progress=document.getElementById('readTrack');
+progress.max=Math.max(1,s.total);progress.value=s.readingIndex;
+document.getElementById('append-btn').textContent=s.poolLeft?'加载更多 +'+Math.min(s.poolLeft,APPEND_BATCH):'已加载全部';
+
 document.getElementById('remove-btn').disabled=!state.readingId;
 for(const id of ['before-feed','after-feed']){
- const label=id==='before-feed'?'流外锚点（前）：Ctrl+Home':'流外锚点（后）：Ctrl+End';
- document.getElementById(id).textContent=label+' 落点 · '+(state.readingId?'继续阅读':state.pool.length?'前往加载更多':'前往复位');
+ const label=id==='before-feed'?'Ctrl + Home':'Ctrl + End';
+ document.getElementById(id).textContent=label+' · '+(state.readingId?'继续阅读':state.pool.length?'前往加载更多':'前往复位');
 }
 const sig=state.order.join(',');
 if(sig!==builtSig){builtSig=sig;buildArticles();}
@@ -325,7 +308,7 @@ if(ev.key==='PageDown'){ev.preventDefault();if(stepReading(1))focusReading();}
 else if(ev.key==='PageUp'){ev.preventDefault();if(stepReading(-1))focusReading();}
 else if(ev.key==='End'&&ev.ctrlKey){ev.preventDefault();if(jumpOut('after'))document.getElementById('after-feed').focus();}
 else if(ev.key==='Home'&&ev.ctrlKey){ev.preventDefault();if(jumpOut('before'))document.getElementById('before-feed').focus();}});
-setFeedback('信息流就绪：已加载 '+state.order.length+' 条、池中 '+state.pool.length+' 条，正在读首条。点任意条目后用 PageDown / PageUp 逐条移动，Ctrl+End / Ctrl+Home 跳出信息流。','',false);
+setFeedback('选中第二条，再删除第一条。序号会向前移动，选中的日志保持不变。','',false);
 renderAll();
 </script>
 </main>

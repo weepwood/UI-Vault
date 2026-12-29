@@ -6,7 +6,7 @@
 <title>在线导航菜单 · 方向感知滑动与视口形变</title>
 <style>
 /* TUNING
-   主题：暖纸面 + 深青强调，与 field-lab / hover-card-lab 同族；
+   主题：植物园暖白纸面、叶绿强调与高山花卉插图；
    --accent 标记当前入口与焦点环，--warn 标记待打开/待关闭的
    期限读数，--focus 是键盘焦点环。
    状态：state.openValue 是「哪个面板打开」的唯一事实源（null 为
@@ -31,31 +31,30 @@
    随焦点即时切换；↓ 打开并进入面板首个链接；面板内 ↑/↓ 环绕
    移动、Home/End 首末、←/→ 切换入口并聚焦新面板首个链接；
    Tab 关闭且不拦截焦点。
-   布局阈值：<=860px 双栏堆叠、顶栏入口换行；减少动效（系统或
+   布局阈值：<=860px 双栏堆叠，导航容器 <=490px 时入口另起一行；减少动效（系统或
    手动）取消视口形变、滑动与淡入过渡，延迟口径保留。
 */
 :root{
-  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
-  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --warn:#9a5b13; --warn-soft:#fdf0dc;
+  --bg:#f4f4eb; --panel:#fffef8; --panel-2:#eff1df; --ink:#1d3427;
+  --muted:#536348; --line:#d4dacc; --accent:#25563e;
+  --accent-soft:#e3edd4; --warn:#9a5b13; --warn-soft:#fdf0dc;
   --focus:#b45309;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
-/* 舞台：虚构站点顶栏 + 下方占位区，共享视口悬浮其上 */
+.page{width:min(1140px,calc(100% - 28px));margin:auto;padding:24px 0}
+h1{margin:0;font-size:clamp(23px,3vw,28px);letter-spacing:-.03em}
+.intro{margin:6px 0 18px;color:var(--muted);line-height:1.6;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(272px,29%);gap:18px;align-items:start}
+.card,.side{min-width:0}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.side summary{padding:12px 0;cursor:pointer;font-size:14px;font-weight:600;border-top:1px solid var(--line)}
+.side summary:focus-visible{outline:2px solid var(--focus)}
+/* 舞台：虚构站点顶栏 + 目的地内容区，共享视口悬浮其上 */
 #navigationMenuStage{border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:visible}
-.nav-wrap{position:relative;padding-bottom:10px}
+.nav-wrap{position:relative;z-index:2;container-type:inline-size}
 .topbar{
   display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   padding:10px 14px;border-bottom:1px solid var(--line);
@@ -78,7 +77,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .nav-trigger[data-open="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
 .nav-trigger[data-pending="true"]{background:var(--warn-soft)}
 .nav-trigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.nav-trigger .caret{font-size:12px;line-height:1.35;transition:transform .18s ease}
+.nav-trigger .caret{display:block;width:13px;height:13px;flex:none;transition:transform .18s ease}
 .nav-trigger[data-open="true"] .caret{transform:rotate(180deg)}
 .nav-plain{
   display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;
@@ -89,20 +88,30 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .nav-plain:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 .viewport{
-  position:absolute;top:calc(100% - 2px);left:0;z-index:5;
-  background:#fff;border:1.5px solid var(--line);border-radius:16px;
+  position:absolute;top:100%;left:0;z-index:5;
+  background:#fff;border:1px solid var(--line);border-radius:16px;
   box-shadow:0 18px 44px rgba(38,36,29,.16);
   overflow:hidden;opacity:0;pointer-events:none;
   transform:translateY(-6px);
   transition:width .28s ease,height .28s ease,left .28s ease,opacity .16s ease,transform .16s ease;
 }
 .viewport.is-open{opacity:1;pointer-events:auto;transform:translateY(0)}
+.nav-panel{max-height:min(54vh,430px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@container (max-width:490px){
+ .topbar{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:9px}
+ .brand{grid-column:1/4}
+ .nav-plain{grid-row:1;grid-column:4;min-height:36px}
+ .nav-trigger{justify-content:center;gap:4px;padding:8px 2px;min-height:40px}
+ .nav-panel .panel-inner{padding:10px}
+ .nav-panel .panel-grid{grid-template-columns:1fr}
+}
+
 .nav-panel{position:absolute;top:0;left:0;visibility:hidden}
 .nav-panel.is-active{visibility:visible}
-.nav-panel.w-wide{width:560px;max-width:calc(100vw - 96px)}
-.nav-panel.w-mid{width:440px;max-width:calc(100vw - 96px)}
-.nav-panel.w-narrow{width:300px;max-width:calc(100vw - 96px)}
-.nav-panel.w-small{width:330px;max-width:calc(100vw - 96px)}
+.nav-panel.w-wide{width:560px;max-width:calc(100cqi - 2px)}
+.nav-panel.w-mid{width:440px;max-width:calc(100cqi - 2px)}
+.nav-panel.w-narrow{width:300px;max-width:calc(100cqi - 2px)}
+.nav-panel.w-small{width:330px;max-width:calc(100cqi - 2px)}
 @keyframes slide-from-right{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:translateX(0)}}
 @keyframes slide-from-left{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:translateX(0)}}
 .nav-panel.enter-from-right{animation:slide-from-right .24s ease}
@@ -130,9 +139,11 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .panel-link:focus-visible{outline:3px solid var(--focus);outline-offset:-1px}
 .panel-note{margin:10px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.65}
 
-.stage-hero{padding:26px 22px 30px;min-height:300px}
-.stage-hero h3{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:24px;font-weight:650}
-.stage-hero p{margin:0;max-width:520px;color:var(--muted);line-height:1.8;font-size:14px}
+.stage-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:0 0 14px 14px;min-height:390px;padding:clamp(18px,4vw,38px);background:#e5ecd7}
+.stage-hero svg{position:absolute;bottom:0;left:0;width:100%;height:240px;z-index:-1}
+.stage-hero h3{margin:4px 0 9px;font:650 clamp(26px,4vw,40px)/1.3 Georgia,"Songti SC",serif}
+.stage-hero p{margin:0;max-width:460px;color:#334c37;line-height:1.7;font-size:15px}
+#gardenPath{font-size:13px;letter-spacing:.13em;color:#436448;font-weight:650}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 
 .side h2{margin:0 0 12px;font-size:16px}
@@ -165,9 +176,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:860px){
-  .layout{grid-template-columns:1fr}
-  .panel-grid{grid-template-columns:1fr}
-  .stage-hero{min-height:260px}
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .stage-hero{min-height:352px}.stage-hero svg{height:194px}
 }
 @media (prefers-reduced-motion:reduce){
   .viewport,.nav-trigger,.nav-trigger .caret{transition:none}
@@ -204,36 +214,48 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </head>
 <body>
 <div class="page">
-  <p class="eyebrow">Curated Lab · Navigation Menu</p>
-  <h1>在线导航菜单 · 方向感知滑动与视口形变</h1>
-  <p class="intro">顶栏多入口共用一个下拉视口：<code>openValue</code> 是唯一事实源，面板内容、视口尺寸形变、内容滑入方向全部派生。悬停先走意图延迟，入口间移动即时切换，离开整组延时关闭。下方是虚构的「岚山植物园」站点，链接只计数、不跳转。</p>
 
+  <h1>导航菜单 · 岚山植物园</h1>
+  <p class="intro">在「参观」「展览」之间来回移动，看菜单如何变宽和转向。选中一项即可在下方查看模拟内容。</p>
   <div class="layout">
     <section class="card" aria-label="导航菜单舞台">
-      <h2 class="card-title">虚构站点顶栏</h2>
-      <p class="card-sub">把指针依次划过「参观 → 展览 → 学术 → 关于」，看视口形变与滑入方向；快速划过则不会打开。</p>
-
       <div id="navigationMenuStage">
         <div class="nav-wrap" id="navWrap">
           <nav class="topbar" aria-label="主导航（虚构演示）" id="topbar"></nav>
           <div class="viewport" id="viewport"></div>
         </div>
         <div class="stage-hero">
-          <h3>雾起岚山，花开有期</h3>
-          <p>这是占位正文区，用来观察下拉视口悬浮在内容之上时的形变与方向。面板链接为虚构演示，点击只记录去向并关闭菜单，不会真的跳转。</p>
+          <span id="gardenPath">岚山 · 春季特展</span>
+          <h3 id="gardenTitle">雾起岚山，花开有期</h3>
+          <p id="gardenDetail">沿山径穿过雾林，在高山温室看一场春天的花展。周五夜间开放至 21:00。</p>
+          <svg aria-hidden="true" viewBox="0 0 720 240" preserveAspectRatio="xMidYMax slice">
+            <defs>
+              <g id="leaf"><path fill="currentColor" d="M0 0Q-42-67 12-126Q43-64 0 0Z"/><path d="M0 0L11-114" stroke="#fffac6" opacity=".42" fill="none"/></g>
+              <g id="flower"><path fill="#ffe1ab" d="M0 0C-65 32-65-18-8-10C-53-45-7-66 0-17C10-72 57-30 14-8C69-25 52 33 7 3C26 60-37 47 0 0Z"/><circle r="8" cy="-5" fill="#de7a3f"/></g>
+            </defs>
+            <circle cx="483" cy="98" r="65" fill="#fff5c9"/>
+            <path fill="#b5c8a7" d="M0 70Q80 45 207 126T406 122Q518 54 578 85T720 54V240H0Z"/>
+            <path fill="#86aa89" d="M0 102Q146 86 244 157T471 154Q620 65 720 74V240H0Z"/>
+            <path fill="#5f8460" d="M0 179Q183 137 310 175T505 161Q610 84 720 99V240H0Z"/>
+            <path fill="#396553" d="M0 196Q109 139 231 180T481 170Q628 109 720 159V240H0Z"/>
+            <path fill="#c5d49b" d="M287 240Q540 204 414 187T421 161Q348 176 426 185T378 240Z"/>
+            <g color="#1e5444"><use href="#leaf" transform="translate(621 240) rotate(18) scale(1.55)"/><use href="#leaf" transform="translate(600 240) rotate(-31) scale(1.2)"/><use href="#leaf" transform="translate(81 262) rotate(-22) scale(1.5)"/><use href="#leaf" transform="translate(101 255) rotate(28) scale(1.15)"/></g>
+            <g color="#658d5b"><use href="#leaf" transform="translate(579 251) rotate(-59)"/><use href="#leaf" transform="translate(86 254) rotate(69) scale(1.3)"/></g>
+            <use href="#flower" transform="translate(581 142) scale(.88)"/><use href="#flower" transform="translate(638 178) scale(.57)"/><use href="#flower" transform="translate(133 198) scale(.63)"/>
+          </svg>
         </div>
       </div>
       <p class="stage-hint">键盘：Tab 到入口后 ←/→ 移动（打开时跟随切换），↓ 进入面板，面板内 ↑/↓ 移动、←/→ 换入口，Esc 关闭并回入口。</p>
     </section>
 
     <aside class="side" aria-label="状态读数与调节">
-      <h2>派生读数</h2>
+      <h2>菜单动态</h2>
       <dl class="readout">
         <dt>阶段</dt><dd id="readPhase">—</dd>
-        <dt>openValue</dt><dd id="readOpen">—</dd>
+        <dt>当前入口</dt><dd id="readOpen">—</dd>
         <dt>滑入方向</dt><dd id="readDirection">—</dd>
         <dt>视口尺寸</dt><dd id="readViewport">—</dd>
-        <dt>期限剩余</dt><dd id="readDeadline">—</dd>
+        <dt>倒计时</dt><dd id="readDeadline">—</dd>
         <dt>最近去向</dt><dd id="readDestination">—</dd>
       </dl>
 
@@ -258,9 +280,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
         <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
       </div>
 
-      <h2>计数</h2>
+      <details><summary>交互记录</summary>
       <div class="counters" id="counters"></div>
-      <button class="btn" id="resetBtn" type="button">重置计数</button>
+      <button class="btn" id="resetBtn" type="button">重置计数与内容</button></details>
     </aside>
   </div>
 
@@ -366,7 +388,7 @@ for(const entry of ENTRIES){
   btn.id='nav-trigger-'+entry.value;
   btn.setAttribute('aria-expanded','false');
   btn.setAttribute('aria-controls','nav-panel-'+entry.value);
-  btn.innerHTML=entry.label+'<span class="caret" aria-hidden="true">▾</span>';
+  btn.innerHTML=entry.label+'<svg class="caret" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';
   topbar.appendChild(btn);
   triggerEls.set(entry.value,btn);
 
@@ -498,9 +520,10 @@ function render(animatePanel){
     const triggerRect=trigger.getBoundingClientRect();
     const w=panel.offsetWidth,h=panel.offsetHeight;
     const center=triggerRect.left-wrapRect.left+triggerRect.width/2;
-    const left=Math.max(0,Math.min(center-w/2,wrapRect.width-w));
-    viewport.style.width=w+'px';
-    viewport.style.height=h+'px';
+    const left=Math.max(0,Math.min(center-(w+2)/2,wrapRect.width-w-2));
+    if(lastRenderedOpen!==state.openValue)panel.scrollTop=0;
+    viewport.style.width=(w+2)+'px';
+    viewport.style.height=(h+2)+'px';
     viewport.style.left=left+'px';
     viewport.classList.add('is-open');
   }else{
@@ -519,7 +542,7 @@ function renderReadout(){
   phaseEl.className=(d.phase==='pendingOpen'||d.phase==='pendingClose')?'is-pending':'';
   document.getElementById('readOpen').textContent=state.openValue
     ?state.openValue+'（'+labelOfValue(state.openValue)+'）'
-    :(d.pendingValue?'null，待打开 '+d.pendingValue:'null');
+    :(d.pendingValue?'即将打开 '+labelOfValue(d.pendingValue):'—');
   document.getElementById('readDirection').textContent=d.directionLabel;
   document.getElementById('readViewport').textContent=state.openValue
     ?viewport.style.width+' × '+viewport.style.height
@@ -588,14 +611,43 @@ navWrap.addEventListener('focusout',e=>{
   if(state.openValue)commitClose('focusOut');
 });
 
-/* 链接点选：记录去向、计数、关闭，不跳转 */
+// 本地模拟内容，保持导航实例与键盘焦点，避免离开演示。
+const gardenNotes={
+ '开放时间':'每日 8:30 开园，17:30 闭园。周五温室和花径开放至 21:00。',
+ '门票与预约':'春季夜游按入园时段分组。模拟场次为周五 18:00 与 19:30，本站不收集预约信息。',
+ '园区地图':'南门入园，沿左侧花径前往高山温室，出温室可沿水岸步道返回。',
+ '无障碍参观':'从东门进入平缓环线，途经标本馆与温室。服务台设轮椅借用点。',
+ '交通指南':'虚构路线示例。乘雾港线到岚山站，由南门步行入园。',
+ '常见问题':'大件行李可寄存在服务台。雨天温室照常开放，山顶步道可能临时关闭。',
+ '当前展览':'雾林温室展出高山花卉，标本馆陈列春季植物志，水岸展区展示湿地生态。',
+ '即将开幕':'夏季主题为「水岸花事」，沿池畔栈道设置荷花、睡莲与水生蕨类展区。',
+ '常设展厅':'温室按生境布展。标本馆按采集地点与季节展示植物切片。',
+ '导览预约':'周末 10:00 和 14:00 在温室入口集合，每场约 40 分钟。仅作时段展示。',
+ '植物名录':'示例索引按生境分组。雾林区收录杜鹃与苔藓，水岸区收录睡莲与菖蒲。',
+ '标本馆':'馆藏按采集年份与地区编目。工作日 9:00 至 16:00 开放阅览。',
+ '研究动态':'春季物候记录正在更新。研究小组按周记录不同海拔的初花日期。',
+ '学术活动':'周六 14:00 在温室讲堂举办植物绘图工作坊，主题为叶脉与形态。',
+ '合作交流':'访学项目分为高山植物繁育和野外物候观察两组，展厅提供往期研究记录。',
+ '园区简介':'岚山植物园是一座虚构的山地植物园，包含高山温室、标本馆和水岸花园。',
+ '组织架构':'园艺组维护温室，研究组管理标本，教育组负责导览与公众活动。',
+ '加入我们':'志愿者岗位包括温室导览、标本整理与花期记录。此处仅展示岗位信息。',
+ '票务':'日间参观、周五夜游与团体导览分时入园。本页为虚构演示，不提供购票服务。'
+};
+function showGarden(section,title){
+ document.getElementById('gardenPath').textContent='岚山 · '+section;
+ document.getElementById('gardenTitle').textContent=title;
+ document.getElementById('gardenDetail').textContent=gardenNotes[title];
+}
+const initialGarden=['gardenPath','gardenTitle','gardenDetail'].map(id=>document.getElementById(id).textContent);
+
 viewport.addEventListener('click',e=>{
   const a=e.target.closest('.panel-link');
   if(!a)return;
   e.preventDefault();
   state.lastDestination=a.dataset.destination;
+  showGarden(...a.dataset.destination.split(' / '));
   state.counters.linkTotal++;
-  announce('已选择'+a.dataset.destination+'（虚构演示，不跳转）');
+  announce('已选择'+a.dataset.destination+'，园区介绍已更新');
   const trigger=triggerEls.get(state.openValue);
   commitClose('link');
   trigger?.focus({preventScroll:true});
@@ -603,8 +655,9 @@ viewport.addEventListener('click',e=>{
 plain.addEventListener('click',e=>{
   e.preventDefault();
   state.lastDestination=plain.dataset.destination;
+  showGarden('参观','票务');
   state.counters.linkTotal++;
-  announce('已选择票务（虚构演示，不跳转）');
+  announce('已选择票务，已显示票务信息');
   if(state.openValue)commitClose('link');else render();
 });
 
@@ -696,6 +749,7 @@ segmented('reduceGroup',[['关闭',false],['开启',true]],
 document.getElementById('resetBtn').addEventListener('click',()=>{
   for(const key of Object.keys(state.counters))state.counters[key]=0;
   state.lastDestination=null;
+  ['gardenPath','gardenTitle','gardenDetail'].forEach((id,i)=>{document.getElementById(id).textContent=initialGarden[i];});
   announce('计数已重置');
   render();
 });

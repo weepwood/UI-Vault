@@ -9,40 +9,46 @@
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --added（新增授权色）/ --removed（移除授权色）/
    --mixed（半选色）与圆角 --radius、行高 --row 可调。
-   布局阈值：960px 以下控制栏移到舞台下方；矩阵始终横向滚动且首列粘性，不压缩角色列。
+   布局阈值：900px 以下复核栏移到底部，540px 以下收紧角色列，表头与行名固定。
    交互参数：JS 顶部 PARAMS（dependencyLink 依赖联动开关、saveDelayMs 模拟保存延迟、
    startCollapsed 分组默认折叠）。依赖传播在 applyGrant / applyRevoke（补齐前置、级联取消依赖者），
    行列汇总在 syncHeaders，变更对比在 computeChanges，键盘网格导航在 onGridKeydown。
    网格遵循 APG Grid Pattern：整个矩阵只有一个 Tab 停靠点（roving tabindex），方向键在单元格间移动。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--bg:#f3f5f9;--surface:#fff;--panel:#f6f8fb;--ink:#162840;--muted:#53657d;--line:#dce3eb;
 --accent:#1059cf;--accent-soft:#e3eff8;--added:#137333;--added-soft:#e2f2e6;
 --removed:#b3261e;--removed-soft:#fbe7e5;--mixed:#894e00;--mixed-soft:#fdf0dc;
---radius:16px;--row:50px}
+--radius:12px;--row:54px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.wrap{max-width:1256px;margin:0 auto;padding:clamp(16px,3vw,36px)}
+header{display:flex;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap}
+h1{font-size:25px;letter-spacing:-.025em;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:20px;align-items:start}
+.stage,.controls{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.controls{padding:20px}
+.stage h2,.controls h2{font-size:15px;margin:0}
+.toolbar,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar{padding:10px 16px;border-bottom:1px solid var(--line)}
+.toolbar h2{margin-right:auto}
+.toolbar button{padding:6px 10px;border-color:transparent;color:var(--accent)}
+.toolbar .switch{color:var(--muted)}
+.switch input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .dirty{font-size:12px;color:var(--mixed);font-weight:650}
-.matrix-scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-height:560px}
-table.matrix{border-collapse:separate;border-spacing:0;width:100%;min-width:640px}
+.matrix-scroll{overflow:auto;background:var(--surface);max-height:min(650px,max(360px,100dvh - 235px));border-radius:0 0 var(--radius) var(--radius)}
+table.matrix{border-collapse:separate;border-spacing:0;width:100%;min-width:532px;table-layout:fixed}
+.matrix tbody tr:not(.group-row):hover td:not(.is-added,.is-removed,.is-locked){background:#eff6ff}
 .matrix th,.matrix td{padding:0 10px;height:var(--row);border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;background:var(--surface)}
 .matrix thead th{position:sticky;top:0;z-index:3;background:var(--panel);font-size:13px}
-.matrix th.rowhead,.matrix td.rowhead{position:sticky;left:0;z-index:2;text-align:left;min-width:196px;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+.matrix th.rowhead,.matrix td.rowhead{position:sticky;left:0;z-index:2;text-align:left;width:32%;min-width:0;background:var(--surface);box-shadow:1px 0 0 var(--line)}
 .matrix thead th.rowhead{z-index:4;background:var(--panel)}
-.role-name{font-weight:650}.role-meta{display:block;font-size:12px;line-height:1.45;color:var(--muted);font-weight:400;margin-top:2px}
-.perm-name{font-weight:560}.perm-dep{display:block;font-size:13px;line-height:1.45;color:var(--muted);margin-top:2px}
+.role-name{font-weight:680;font-size:14px}.role-meta{display:block;font-size:12px;line-height:1.45;color:var(--muted);font-weight:400;margin-top:2px}
+.perm-name{font-weight:600}.perm-dep{display:block;font-size:12px;line-height:1.45;color:var(--muted);margin-top:2px}
 tr.group-row td{background:var(--panel);text-align:left;font-weight:650;font-size:12px;letter-spacing:.02em}
-tr.group-row td.rowhead{background:var(--panel)}
+tr.group-row td.rowhead{background:#edf1f7;height:38px;color:#334966}
 .group-toggle{border:0;background:none;color:var(--ink);font:inherit;font-weight:650;padding:4px 2px;display:inline-flex;gap:6px;align-items:center}
 .group-toggle .chev{display:inline-block;transition:transform .18s ease}
 .group-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
@@ -60,46 +66,68 @@ input:disabled{opacity:.6;cursor:not-allowed}
 td.is-added{background:var(--added-soft)}td.is-removed{background:var(--removed-soft)}
 td.is-added .cellbox{accent-color:var(--added)}td.is-removed .cellbox{accent-color:var(--removed)}
 td.is-locked{color:var(--muted);background:var(--panel)}
-.lock-tag{display:block;font-size:12px;line-height:1.4;color:var(--muted)}
+td .lock-tag{display:none}.lock-tag{display:block;font-size:12px;line-height:1.4;color:var(--muted)}
 td.is-broken{box-shadow:inset 0 0 0 2px var(--removed)}
 .head-check{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0}
 .rowhead-inner{display:flex;align-items:center;gap:9px;padding:4px 0}
-.summary{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}
-.summary h3{font-size:13px;margin:0 0 6px}
-.summary p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}
+.summary{padding:0 0 18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.summary p,.note{margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.65}
+.summary:has(.warn) p{color:var(--removed)}
+.change-list:empty{display:none}
 .change-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:12px;max-height:180px;overflow:auto}
 .change-list li{display:flex;gap:8px;align-items:baseline;line-height:1.5}
 .tag{flex:none;font-size:12px;font-weight:650;border-radius:999px;padding:1px 8px}
 .tag.add{color:var(--added);background:var(--added-soft)}
 .tag.del{color:var(--removed);background:var(--removed-soft)}
 .tag.warn{color:var(--removed);background:var(--removed-soft)}
-.controls .field{margin-bottom:14px}
-.controls label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
+.controls .field{margin-top:12px}
+.controls label:not(.switch){display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
 .controls .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:4px 0 0}
 .controls input[type="range"]{width:100%;min-height:44px;margin-inline:0}
 .controls input{accent-color:var(--accent)}
 .switch{display:flex;min-height:44px;align-items:center;gap:8px;font-size:13px;cursor:pointer}
-.readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
-.readout div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
-.readout b{display:block;font-size:16px}.readout span{font-size:12px;line-height:1.5;color:var(--muted)}
+.readout{display:grid;gap:7px;margin:14px 0;font-variant-numeric:tabular-nums}
+.readout div{display:flex;justify-content:space-between;align-items:baseline;flex-direction:row-reverse;font-size:13px;color:var(--muted)}
+.readout b{color:var(--ink);font-size:15px}
+#ro-added{color:var(--added)}#ro-removed{color:var(--removed)}
+details{margin-top:16px;font-size:13px;color:var(--muted)}
+summary{cursor:pointer;padding-block:6px}
 footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.7}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:960px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:18px}.summary{border:0;margin:0;padding:0}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 .matrix-scroll{scroll-padding:84px 8px 8px 206px}
-.matrix .cellbox{width:21px;height:21px;flex:none}
+.matrix .cellbox{width:18px;height:18px;flex:none}
 @media(max-width:540px){
-  table.matrix{table-layout:fixed;min-width:512px}
-  .matrix th.rowhead,.matrix td.rowhead{width:126px;min-width:126px}
+  .wrap{padding:12px}header{margin:6px 2px 14px}
+  .controls{display:block}.summary{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:16px}
+  .toolbar{padding:6px 10px;gap:4px}.toolbar h2{display:none}.toolbar .switch{margin-right:auto}
+  .role-meta{display:none}
+  table.matrix{min-width:328px}
+  .matrix th.rowhead,.matrix td.rowhead{width:122px;min-width:122px}
+  .matrix .role-name{font-size:12px}
+  .matrix .rowhead .cellbox{margin:0}
+  .matrix .perm-name{font-size:13px}
+  .matrix .perm-dep{font-size:12px}
+  .matrix th:not(.rowhead),.matrix td:not(.rowhead){padding:2px}
+  .matrix .cell-target{width:100%}
+  .matrix-scroll{scroll-padding-top:90px}
   .matrix th,.matrix td{padding:6px}
   .matrix-scroll{scroll-padding-left:134px}
   .rowhead-inner{gap:5px;padding:0}
-  .group-count{display:block;margin:2px 0 0 2px}
+  .group-count{margin-left:6px}
+}
+@media(max-width:359px){
+  table.matrix{min-width:292px}
+  .matrix th.rowhead,.matrix td.rowhead{width:112px;min-width:112px}
+  .matrix th:not(.rowhead),.matrix td:not(.rowhead){padding:0}
+  .matrix-scroll{scroll-padding-left:118px}
+  .toolbar .btn{padding:6px}
 }
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
@@ -135,55 +163,54 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <div class="wrap">
   <header>
     <div>
-      <h1>权限矩阵 · 角色列批量授权、依赖联动与变更摘要</h1>
-      <p class="sub">虚构的后台权限矩阵：行是分组权限、列是角色。勾选「发布内容」会自动补齐它依赖的「编辑 / 查看」，取消「查看」会级联取消依赖它的权限；管理员列锁定。所有改动先与已保存快照对比出变更摘要，保存只是模拟，不会真的写入。</p>
+      <h1>角色权限</h1>
+      <p class="sub">勾选行首或列首可批量授权。管理员权限固定，变更仅在本页模拟保存。</p>
     </div>
-    <span class="source">手工精选 · draft</span>
+    <div class="actions">
+      <span class="dirty" id="dirty-flag" hidden>有未保存变更</span>
+      <button class="btn" id="undo-btn" type="button" disabled>撤销全部</button>
+      <button class="btn primary" id="save-btn" type="button" disabled>保存变更</button>
+    </div>
   </header>
-
   <div class="layout">
     <section class="stage" aria-labelledby="stage-title">
-      <h2 id="stage-title">角色 × 权限</h2>
-      <p class="note">键盘：Tab 进入矩阵后用方向键在单元格间移动（整个矩阵只有一个 Tab 停靠点），空格勾选，Home / End 到行首行尾，Ctrl+Home / Ctrl+End 到左上 / 右下，PageUp / PageDown 跳 5 行。行首与列首的复选框是整行 / 整列全选，半选态表示部分授权。</p>
       <div class="toolbar">
-        <button class="btn primary" id="save-btn" type="button" disabled>保存变更（模拟）</button>
-        <button class="btn" id="undo-btn" type="button" disabled>撤销全部变更</button>
-        <button class="btn" id="expand-btn" type="button">展开全部分组</button>
-        <button class="btn" id="collapse-btn" type="button">折叠全部分组</button>
-        <span class="dirty" id="dirty-flag" hidden>有未保存变更</span>
+        <h2 id="stage-title">权限矩阵</h2>
+        <label class="switch"><input type="checkbox" id="only-changed">只看变更</label>
+        <button class="btn" id="expand-btn" type="button">全部展开</button>
+        <button class="btn" id="collapse-btn" type="button">全部折叠</button>
       </div>
       <div class="matrix-scroll">
         <table class="matrix" id="matrix" role="grid" aria-label="角色权限矩阵" aria-rowcount="15" aria-colcount="5"></table>
       </div>
-      <div class="summary" role="group" aria-labelledby="summary-title">
-        <h3 id="summary-title">变更摘要（与已保存快照对比）</h3>
-        <p id="summary-text">暂无变更。勾选或取消任意单元格后，这里会列出新增与移除的授权。</p>
-        <ul class="change-list" id="change-list"></ul>
-      </div>
     </section>
-
-    <aside class="controls" aria-labelledby="controls-title">
-      <h2 id="controls-title">调节</h2>
-      <p class="note">关掉依赖联动可以对照「只改一格」时会出现多少依赖不一致——真实后台通常不允许保存这种状态。</p>
-      <div class="field">
-        <label class="switch"><input type="checkbox" id="dep-link" checked> 依赖联动（自动补齐 / 级联取消）</label>
-        <p class="hint">开：授权时补齐全部前置权限，取消时级联取消依赖者。关：每格独立，摘要区会标出依赖不一致。</p>
-      </div>
-      <div class="field">
-        <label for="save-delay">模拟保存延迟 <span id="save-delay-val">600ms</span></label>
-        <input type="range" id="save-delay" min="0" max="2000" step="100" value="600">
-        <p class="hint">模拟保存只记录按下按钮时的内容。等待时仍可调整矩阵，后续修改会保留为未保存变更。</p>
-      </div>
-      <div class="field">
-        <label class="switch"><input type="checkbox" id="only-changed"> 只看有变更的行</label>
-        <p class="hint">隐藏与已保存快照一致的权限行，方便保存前复核。</p>
-      </div>
-      <div class="readout" role="group" aria-label="矩阵读数">
-        <div><b id="ro-granted">0</b><span>当前授权格（不含管理员）</span></div>
-        <div><b id="ro-changed">0</b><span>未保存变更</span></div>
-        <div><b id="ro-added">0</b><span>新增授权</span></div>
-        <div><b id="ro-removed">0</b><span>移除授权</span></div>
-      </div>
+    <aside class="controls" aria-label="授权复核">
+      <section class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">变更摘要</h2>
+        <div class="readout" role="group" aria-label="矩阵读数">
+          <div><b id="ro-granted">0</b><span>授权总数（不含管理员）</span></div>
+          <div><b id="ro-changed">0</b><span>待保存</span></div>
+          <div><b id="ro-added">0</b><span>新增</span></div>
+          <div><b id="ro-removed">0</b><span>移除</span></div>
+        </div>
+        <p id="summary-text"></p>
+        <ul class="change-list" id="change-list"></ul>
+      </section>
+      <section aria-labelledby="controls-title">
+        <h2 id="controls-title">授权规则</h2>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="dep-link" checked>依赖联动</label>
+          <p class="hint">开启后，授予「发布内容」会补齐编辑和查看权限。撤销查看也会撤销相关授权。</p>
+        </div>
+        <div class="field">
+          <label for="save-delay">模拟保存延迟 <span id="save-delay-val">600ms</span></label>
+          <input type="range" id="save-delay" min="0" max="2000" step="100" value="600">
+          <p class="hint">保存期间可继续编辑，新改动留待下次保存。</p>
+        </div>
+        <details><summary>键盘操作</summary>
+          <p class="note">Tab 进入矩阵，方向键移动，空格勾选。Home / End 到行首尾，配合 Ctrl 到矩阵首尾。PageUp / PageDown 跳 5 行。</p>
+        </details>
+      </section>
     </aside>
   </div>
 
@@ -201,7 +228,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 const PARAMS={dependencyLink:true,saveDelayMs:600,onlyChanged:false};
 
 const ROLES=[
-  {id:'admin',name:'管理员',locked:true,meta:'全部权限 · 锁定'},
+  {id:'admin',name:'管理员',locked:true,meta:'全部权限'},
   {id:'editor',name:'编辑者',meta:'内容生产'},
   {id:'reviewer',name:'审核者',meta:'内容把关'},
   {id:'viewer',name:'访客',meta:'只读'}
@@ -235,7 +262,7 @@ const INITIAL=new Set([
   key('content.view','editor'),key('content.create','editor'),key('content.edit','editor'),
   key('member.view','editor'),
   key('content.view','reviewer'),key('content.edit','reviewer'),key('content.publish','reviewer'),
-  key('member.view','reviewer'),key('system.audit','reviewer'),
+  key('member.view','reviewer'),key('system.view','reviewer'),key('system.audit','reviewer'),
   key('content.view','viewer')
 ]);
 let grants=new Set(INITIAL);      /* 当前编辑态 */
@@ -425,6 +452,10 @@ function render(){
       html+='</tr>';
     }
   }
+  if(PARAMS.onlyChanged&&!shown.size){
+    rowIndex++;
+    html+='<tr role="row" aria-rowindex="'+rowIndex+'"><td role="gridcell" colspan="5">暂无变更，取消「只看变更」即可查看全部权限。</td></tr>';
+  }
   html+='</tbody>';
   matrixEl.innerHTML=html;
   matrixEl.setAttribute('aria-rowcount',String(rowIndex));
@@ -516,11 +547,13 @@ function renderSummary(added,removed){
   $('ro-added').textContent=String(added.length);
   $('ro-removed').textContent=String(removed.length);
   $('dirty-flag').hidden=total===0;
+  $('dirty-flag').textContent=broken.length?'请修复 '+broken.length+' 处依赖冲突':total+' 项待保存';
+  $('dirty-flag').style.color=broken.length?'var(--removed)':'var(--mixed)';
   $('save-btn').disabled=total===0||saving||broken.length>0;
   $('undo-btn').disabled=total===0||saving;
   const list=$('change-list');
   if(!total&&!broken.length){
-    $('summary-text').textContent='暂无变更。勾选或取消任意单元格后，这里会列出新增与移除的授权。';
+    $('summary-text').textContent='当前权限与已保存版本一致。';
     list.innerHTML='';return;
   }
   $('summary-text').textContent=changeSummaryText()
@@ -545,7 +578,7 @@ function saveChanges(){
   announce('正在模拟保存 '+(added.length+removed.length)+' 项变更。');
   setTimeout(()=>{
     saved=pending;saving=false;
-    $('save-btn').textContent='保存变更（模拟）';
+    $('save-btn').textContent='保存变更';
     announce('已模拟保存提交时的矩阵。'+changeSummaryText());
     render();
   },PARAMS.saveDelayMs);

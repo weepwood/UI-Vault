@@ -18,7 +18,7 @@
    布局阈值：<=860px 双栏堆叠；减少动效时关闭按钮与进度过渡。
 */
 :root{
-  --bg:#edf1f5; --panel:#fffdf8; --panel-2:#eef3f7; --ink:#1d2a38;
+  --bg:#f5f7fb; --panel:#fff; --panel-2:#f1f5fb; --ink:#1d2a38;
   --muted:#546174; --line:#d5dee7; --accent:#2457c5; --accent-soft:#dbeafe;
   --success:#087f5b; --success-soft:#d3f9e5; --warn:#9a5b13; --warn-soft:#fff3d6;
   --focus:#7c3aed; color-scheme:light;
@@ -26,28 +26,34 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:860px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-#clipboardStage{display:grid;gap:11px}
-.copy-row{border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fff;transition:border-color .16s ease,background .16s ease}
+.page{width:min(948px,calc(100% - 32px));margin:auto;padding:clamp(20px,6vh,60px) 0 30px}
+.workspace{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.workspace svg{flex:none;width:50px}
+h1{margin:0;font-size:clamp(21px,3vw,28px);font-weight:700;line-height:1.32;letter-spacing:-.035em}
+.intro{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 274px;gap:clamp(18px,3vw,34px);align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 16px #22457808;border-radius:14px;overflow:hidden}
+.side{padding:12px 0}
+.card-title{margin:0 0 4px;font-size:18px}
+.card-sub{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.6}
+#clipboardStage{display:grid;grid-template-columns:minmax(0,1fr)}
+.copy-row{border-left:3px solid transparent;padding:15px 18px;transition:border-color .16s ease,background .16s ease}
+.copy-row+.copy-row{border-top:1px solid var(--line)}
+.copy-row[data-state="idle"] :is(.progress,.feedback-line){display:none}
 .copy-row[data-state="copied"]{border-color:var(--success);background:var(--success-soft)}
 .copy-row[data-state="fallback"]{border-color:var(--warn);background:var(--warn-soft)}
 .copy-row[data-state="pending"]{border-color:var(--accent);background:var(--accent-soft)}
-.row-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:9px}
-.row-name{font-weight:750}
+.row-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}
+.row-name{display:flex;align-items:center;gap:9px;font-weight:650;font-size:14px}
+.row-name::before{content:attr(data-symbol);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font:700 13px/1 ui-monospace,monospace}
+.copy-row[data-value="#2457C5"] .row-name::before{background:#2457c5;color:white}
 .row-kind{color:var(--muted);font-size:12.5px}
 .value-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
-.value-input{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);color:var(--ink);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;min-height:44px;cursor:text}
+.value-input{min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);color:var(--ink);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;min-height:44px;cursor:text}
 .value-input:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 .value-input:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .value-input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.copy-btn{min-width:112px;border:1px solid var(--accent);border-radius:11px;background:var(--accent);color:#fff;padding:10px 14px;cursor:pointer;font-weight:700}
+.copy-btn{min-width:104px;font-size:14px;min-height:44px;border:1px solid var(--accent);border-radius:7px;background:var(--accent);color:#fff;padding:10px 14px;cursor:pointer;font-weight:700}
 .copy-btn:focus-visible,.chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .copy-row[data-state="copied"] .copy-btn{background:var(--success);border-color:var(--success)}
 .copy-row[data-state="fallback"] .copy-btn{background:#fff;color:var(--warn);border-color:var(--warn)}
@@ -57,7 +63,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .copy-row[data-state="fallback"] .feedback-line strong{color:var(--warn)}
 .progress{height:4px;margin-top:7px;border-radius:999px;background:rgba(29,42,56,.1);overflow:hidden}
 .progress-bar{height:100%;width:0;background:var(--success);transition:width .12s linear}
-.notice{margin:16px 0 0;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.7;background:var(--panel-2)}
+.notice{margin:0;padding:14px 20px;color:var(--muted);font-size:13px;line-height:1.6;background:var(--panel-2)}
+details summary{cursor:pointer;font-size:14px;font-weight:650;min-height:44px;padding-block:12px;border-top:1px solid var(--line)}
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 .controls{display:grid;gap:19px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -67,13 +74,14 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .readout dt{color:var(--muted)}
 .readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right;overflow-wrap:anywhere}
-.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+.log{margin:14px 0 0;padding:10px 14px;background:#e5edfc;border-left:3px solid var(--accent);color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
 footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--focus);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
-@media (max-width:860px){.layout{grid-template-columns:1fr}.value-line{grid-template-columns:1fr}.copy-btn{width:100%}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.side{padding:0}.controls{grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr))}.controls details{grid-column:1/-1}}
+@media(max-width:460px){.copy-row{padding:13px 11px}.copy-btn{min-width:0;padding:9px 10px}.value-line{gap:6px}.value-input{padding:8px}.workspace{gap:10px}.workspace svg{width:38px}.row-kind{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.copy-row,.copy-btn,.progress-bar{transition:none}}
 
 /* 复制中保留等待光标，成功与重试保留各自配色。按下 120ms，松开 160ms。 */
@@ -107,36 +115,37 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main class="page">
-  <p class="eyebrow">Curated Lab · Clipboard</p>
-  <h1>在线剪贴板 · 复制反馈与回退口径</h1>
-  <p class="intro">学 Ark UI 一类 Clipboard 的反馈状态机：<strong>单个 copiedValue 与回退期限是事实源</strong>。重复复制会重置计时，复制另一个值时旧反馈立即让位；真实写入失败则选中文本请你手动复制，绝不把失败显示成“已复制”。</p>
-
+  <header class="workspace">
+    <svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="13" fill="#2457c5"/><path d="M11 14h8l7 16 7-16h8L30 39h-8z" fill="#fff"/><path d="M26 14h7l-7 16-3.5-8z" fill="#92cfff"/></svg>
+    <div><h1 id="clipboardTitle">Vault 团队共享</h1>
+    <p class="intro">复制下方示例值到剪贴板。页面不保存你的复制历史。</p></div>
+  </header>
   <div class="layout">
     <section class="card" aria-labelledby="clipboardTitle">
-      <h2 class="card-title" id="clipboardTitle">虚构分享面板</h2>
-      <p class="card-sub">以下邀请码、链接、色值与命令均为本地虚构占位。点击会真实调用浏览器剪贴板；页面本身不保存复制历史，刷新即清空计数。</p>
       <div id="clipboardStage"></div>
-      <p class="notice" id="fallbackNotice">回退口径：权限拒绝、非安全上下文或浏览器不支持 Clipboard API 时，页面会选中对应文本并提示按 Ctrl/⌘+C；这只是一次手动选择，不代表已经复制。</p>
+      <p class="notice" id="fallbackNotice">浏览器拒绝写入时，文字会自动选中。按 Ctrl / ⌘ + C 手动复制。</p>
     </section>
 
     <aside class="side">
+      <h2 class="card-title">复制反馈</h2>
+      <p class="card-sub">再次复制会重新计时。选择另一项时，确认标记随之移动。</p>
       <div class="controls">
         <div>
           <p class="group-label">反馈停留时间</p>
           <div class="chips" id="durationChips" role="group" aria-label="反馈停留时间"></div>
         </div>
         <div>
-          <p class="group-label">失败路径演示</p>
+          <p class="group-label">权限不足时</p>
           <button class="toggle" type="button" id="forceFallbackBtn" aria-pressed="false">模拟剪贴板拒绝</button>
         </div>
-        <dl class="readout" id="readout"></dl>
+        <details><summary>剪贴板状态与次数</summary><dl class="readout" id="readout"></dl></details>
       </div>
       <p class="log" id="log" aria-live="polite"></p>
     </aside>
   </div>
 
   <footer>
-    灵感来自 Ark UI 的 Clipboard 组件方向（<a href="https://ark-ui.com/docs/components/clipboard" rel="noreferrer">ark-ui.com</a>，<a href="https://github.com/chakra-ui/ark" rel="noreferrer">chakra-ui/ark</a>，MIT 许可证，Chakra Systems Inc.）。本实验为独立重实现，未复制其源码；copiedValue / resetAt 状态模型、回退与计数口径、虚构文本均为原创。页面不联网、不保存复制历史；真实剪贴板内容由浏览器管理。
+    交互参考 <a href="https://ark-ui.com/docs/components/clipboard" rel="noreferrer">Ark UI Clipboard</a> · <a href="https://github.com/chakra-ui/ark" rel="noreferrer">Chakra Systems Inc.</a> · MIT。示例数据均为虚构，复制会写入系统剪贴板。
   </footer>
 </main>
 
@@ -146,10 +155,10 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
    pendingValue 与 fallbackValue 不等于成功；按钮、剩余时间、读数
    全部由 deriveClipboardState 派生。counters 只做审计。 */
 const ITEMS = [
-  { id: 'invite', name: '团队邀请码', kind: '虚构邀请码', value: 'VAULT-DEMO-7K2P' },
-  { id: 'share', name: '分享链接', kind: '虚构链接', value: 'https://example.invalid/vault/share/demo-042' },
-  { id: 'color', name: '品牌色值', kind: '虚构色值', value: '#2457C5' },
-  { id: 'command', name: '安装命令', kind: '虚构命令', value: 'npm install @example/vault-demo' }
+  { id: 'invite', name: '团队邀请码', kind: '团队邀请', value: 'VAULT-DEMO-7K2P' },
+  { id: 'share', name: '分享链接', kind: '只读预览', value: 'https://example.invalid/vault/share/demo-042' },
+  { id: 'color', name: '品牌色值', kind: 'HEX', value: '#2457C5' },
+  { id: 'command', name: '安装命令', kind: 'npm 示例', value: 'npm install @example/vault-demo' }
 ];
 const DURATIONS = [1200, 2000, 3500];
 const state = {
@@ -221,6 +230,7 @@ function buildRows() {
     const name = document.createElement('span');
     name.className = 'row-name';
     name.textContent = item.name;
+    name.dataset.symbol = {invite:'#', share:'↗', color:'', command:'>_'}[item.id];
     const kind = document.createElement('span');
     kind.className = 'row-kind';
     kind.textContent = item.kind;

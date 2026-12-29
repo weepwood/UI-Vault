@@ -14,10 +14,10 @@
    步进：按钮/键盘/滚轮/长按加速共用 stepBy 唯一入口；已在边界
    再推为拒绝并计数，部分越界钳到边界并计数。
    步长派生：有效步长 = 10^-小数位 × 步长倍率，不单独存储。
-   布局阈值：<=860px 双栏堆叠；减少动效时关过渡与拒绝抖动。
+   布局阈值：<=720px 双栏堆叠；减少动效时关过渡与拒绝抖动。
 */
 :root{
-  --bg:#f3efe7; --panel:#fffdf8; --panel-2:#f7f2e7; --ink:#2b2620;
+  --bg:#f1efe9; --panel:#fffefa; --panel-2:#f5f2eb; --ink:#252421;
   --muted:#655e52; --line:#e2d9c8; --accent:#96461d; --accent-ink:#fff7ee;
   --focus:#2d6cb4; --ok:#3d7a4a; --warn:#b45f2d; --bad:#b03a2e;
   color-scheme:light;
@@ -25,15 +25,23 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:840px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.7}
-.stepper{display:flex;align-items:stretch;gap:0;max-width:460px}
+.page{width:min(896px,94%);margin:auto;padding:clamp(12px,4vh,42px) 0}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+header span{color:var(--muted);font-size:14px}
+h1{font-size:clamp(23px,3vw,30px);margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(284px,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card,.side{padding:clamp(14px,2.5vw,26px);min-width:0}
+.card{border-right:1px solid var(--line)}
+.card-title{margin:0 0 14px;font-size:16px}
+.proof{margin-top:12px;padding:18px;background:#283535;color:#fffdf2;border-radius:8px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 14px;font-size:13px}
+.proof strong{font:550 clamp(20px,3.6vw,32px)/1.3 ui-monospace,monospace;text-align:right;overflow-wrap:anywhere}
+.proof span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#scale{grid-column:1/-1;display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:8px 0}
+#scale i{height:clamp(12px,2.2vw,22px);background:#53605d}
+#scale i::before{content:"";display:block;height:100%;width:var(--fill);background:#ffbd6d}
+details{margin-top:12px}
+summary{cursor:pointer;min-height:44px;font-size:14px;padding:12px 0}
+.stepper{display:flex;align-items:stretch;gap:0;width:100%}
 .step-btn{flex:none;width:clamp(40px,11vw,56px);border:1.5px solid var(--line);background:var(--panel-2);color:var(--ink);font-size:24px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
 .step-btn:first-child{border-radius:14px 0 0 14px}
 .step-btn:last-child{border-radius:0 14px 14px 0}
@@ -49,16 +57,16 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .field input:disabled{color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .stepper.shake{animation:shake .22s ease}
-.range-track{max-width:460px;height:6px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line);margin-top:14px;overflow:hidden}
+.range-track{width:100%;height:4px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line);margin-top:14px;overflow:hidden}
 .range-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .15s ease}
-.hint{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.7;min-height:1.7em}
+.hint{margin:12px 0 0;overflow-wrap:anywhere;color:var(--muted);font-size:13px;line-height:1.7;min-height:1.7em}
 .hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
+.btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:7px;min-height:40px;padding:9px 10px;cursor:pointer;font-size:14px}
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 .controls{display:grid;gap:16px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
-.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13.5px}
+.chip{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:7px;min-height:40px;padding:7px 12px;cursor:pointer;font-size:13.5px}
 .chip[aria-pressed="true"]{--hover-fill:#40362b;--press-fill:#1b1713;background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
 .readout{margin:0;display:grid;gap:8px;font-size:13.5px}
 .readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
@@ -71,7 +79,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.field input{font-size:25px}}
+@media (max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}.card{border:0;border-bottom:1px solid var(--line)}.field input{font-size:clamp(18px,5vw,25px)}.controls{display:flex;flex-wrap:wrap;gap:12px 24px}.proof{padding:13px}.actions{gap:6px}}
 @media (prefers-reduced-motion:reduce){.range-fill{transition:none}.stepper.shake{animation:none}}
 button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -99,14 +107,10 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
 </head>
 <body>
 <main class="page">
-  <p class="eyebrow">Curated Lab · Number Input</p>
-  <h1>在线数字输入 · 步进钳制与格式化派生</h1>
-  <p class="intro">学 Ark UI 一类 NumberInput 的状态模型：<strong>一个数值是唯一事实源</strong>，千分位、小数位、单位拼出的显示文本全部现算派生，绝不回存。试着长按加号加速、滚轮微调，或者直接打字输入——编辑时是草稿，失焦才解析提交，非法输入会回滚并计数。</p>
-
+  <header><h1>订购额度试算</h1><span>上限 1,000 · 仅本页模拟</span></header>
   <div class="layout">
     <section class="card" aria-labelledby="cardTitle">
-      <h2 class="card-title" id="cardTitle">虚构订购数量</h2>
-      <p class="card-sub">本地演示：范围 0 – 1,000，不联网、不保存、不产生真实订单。聚焦输入框进入草稿态（显示原始数字），失焦或回车提交，Esc 取消。</p>
+      <h2 class="card-title" id="cardTitle">本次订购</h2>
       <div class="stepper" id="numberInputStage">
         <button class="step-btn" id="decBtn" type="button" aria-label="减少">−</button>
         <div class="field" id="fieldBox">
@@ -118,6 +122,11 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
       </div>
       <div class="range-track" aria-hidden="true"><div class="range-fill" id="rangeFill"></div></div>
       <p class="hint" id="stateHint">展示态：显示文本由数值派生。点输入框开始编辑草稿。</p>
+      <div class="proof">
+        <span>已用额度</span><strong id="quantity"></strong>
+        <div id="scale" aria-hidden="true"></div>
+        <span id="utilized"></span><span id="remaining"></span>
+      </div>
       <div class="actions">
         <button class="btn" id="toMinBtn" type="button">到下限 0</button>
         <button class="btn" id="toMaxBtn" type="button">到上限 1,000</button>
@@ -139,10 +148,12 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
           <p class="group-label">单位</p>
           <div class="chips" id="unitChips"></div>
         </div>
-        <div>
-          <p class="group-label">派生读数</p>
+      </div>
+      <p class="log" id="eventLog" aria-live="polite"></p>
+      <details>
+        <summary>数值与操作记录</summary>
           <dl class="readout">
-            <div><dt>value（唯一状态源）</dt><dd id="roValue">128</dd></div>
+            <div><dt>已提交数值</dt><dd id="roValue">128</dd></div>
             <div><dt>显示文本（派生）</dt><dd id="roDisplay">128 件</dd></div>
             <div><dt>有效步长（派生）</dt><dd id="roStep">1</dd></div>
             <div><dt>区间位置</dt><dd id="roPos">12.8%</dd></div>
@@ -151,9 +162,7 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
             <div><dt>钳制到边界</dt><dd id="roClamped">0 次</dd></div>
             <div><dt>非法草稿回滚</dt><dd id="roInvalid">0 次</dd></div>
           </dl>
-          <p class="log" id="eventLog" aria-live="polite"></p>
-        </div>
-      </div>
+      </details>
     </aside>
   </div>
 
@@ -397,19 +406,19 @@ const syncDecimalChips = buildChips("decimalChips", DECIMALS, () => state.decima
   if (state.draft !== null) commitDraft("切换小数位前先提交草稿");
   state.decimals = n;
   const outcome = commitValue(state.value); // 按新精度重舍入，仍走唯一入口
-  applyOutcome(outcome, "小数位切到 " + n + " 位：value 按新精度重舍入，显示与有效步长重新派生。");
+  applyOutcome(outcome, "保留 " + n + " 位小数，已按新精度舍入。");
 }, (n) => n + " 位");
 
 const syncStepChips = buildChips("stepChips", STEP_MULTS, () => state.stepMult, (n) => {
   state.stepMult = n;
   render();
-  log("步长倍率 ×" + n + "：有效步长派生为 " + deriveNumberState(state).step + "，value 本身不变。");
+  log("倍率 ×" + n + "，每次增减 " + deriveNumberState(state).step + "。");
 }, (n) => "×" + n);
 
 const syncUnitChips = buildChips("unitChips", UNITS, () => state.unit, (u) => {
   state.unit = u;
   render();
-  log(u ? "单位切到「" + u + "」：只改派生显示文本，value 不变。" : "单位已去掉：只改派生显示文本，value 不变。");
+  log(u ? "单位已切换为「" + u + "」，数值保持不变。" : "已隐藏单位。");
 }, (u) => u || "无单位");
 
 document.getElementById("toMinBtn").addEventListener("click", () =>
@@ -419,8 +428,24 @@ document.getElementById("toMaxBtn").addEventListener("click", () =>
 document.getElementById("resetBtn").addEventListener("click", () =>
   applyOutcome(commitValue(INITIAL), "已重置为 128（计数不清零，保留处置记录）。"));
 
+const marks = Array.from({length:20}, () => document.createElement('i'));
+document.getElementById('scale').append(...marks);
+
+function renderProof(d) {
+  const balance = deriveNumberState({...state, value: MAX - state.value});
+  document.getElementById('quantity').textContent = d.display;
+  document.getElementById('utilized').textContent = (d.position * 100).toFixed(1) + '%';
+  document.getElementById('remaining').textContent = '剩余 ' + balance.display;
+  marks.forEach((mark, i) => {
+    const fill = Math.max(0, Math.min(1, d.position * marks.length - i));
+    mark.style.setProperty('--fill', fill * 100 + '%');
+  });
+}
+
 function render() {
+
   const d = deriveNumberState(state);
+  renderProof(d);
   if (document.activeElement !== field || state.draft === null) {
     field.value = d.editing ? state.draft : d.display;
   }
@@ -431,9 +456,9 @@ function render() {
   incBtn.classList.toggle("at-bound", d.atMax);
   document.getElementById("rangeFill").style.width = (d.position * 100).toFixed(1) + "%";
   if (d.editing) {
-    hintEl.textContent = "编辑态：草稿「" + (state.draft || "（空）") + "」尚未提交，value 仍是 " + d.display + "。";
+    hintEl.textContent = "草稿尚未生效，回车或失焦更新额度，Esc 撤销。";
   } else {
-    hintEl.textContent = "展示态：显示文本由数值派生。点输入框开始编辑草稿，长按 ± 加速，聚焦后滚轮可微调。";
+    hintEl.textContent = "每步 " + d.step + "。长按加减键加速，聚焦后可用滚轮微调。";
   }
   document.getElementById("roValue").textContent = String(state.value);
   document.getElementById("roDisplay").textContent = d.display;
@@ -447,7 +472,7 @@ function render() {
 }
 
 render();
-log("就绪：步进、长按加速、滚轮微调、直接打字都可以；到边界再推会被拒绝并计数。");
+log("改单位只更新显示。小数位和倍率共同决定每一步的大小。");
 </script>
 </body>
 </html>

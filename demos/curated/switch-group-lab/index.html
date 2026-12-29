@@ -6,8 +6,8 @@
 <title>在线开关组 · 即时生效、从属联动与状态播报</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 待生效/拦截提示（橙）、--line 分隔线、--soft 弱底、--track-off 关闭轨道。
-布局：单层设置列表，轨道右对齐 46×26、滑块 20px，诊断默认折叠。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（绿）、--warn 待生效/拦截提示（橙）、--line 分隔线、--soft 弱底、--track-off 关闭轨道。
+布局：800px 起设备与提醒并排，窄屏纵排，轨道右对齐 46×26、滑块 20px，诊断默认折叠。
 语义选型：按 W3C APG Switch Pattern 实现——每个开关 role="switch" + aria-checked="true"/"false"（只认已生效值）；开关的可访问名由 aria-labelledby 指向固定标签文本，APG 明确要求「开关的标签不得随状态变化而改变」，故开/关状态另置状态文本呈现、不并入名称；逻辑分组用 role="group" + aria-labelledby 指向组标题。键盘按 APG 原文：聚焦时 Space 改变状态；Enter 在 APG 中为可选，本页有意不绑定（避免与页面内按钮的 Enter 激活语义混淆，理由写在 DESIGN）。
 核心口径一（即时生效）：开关与复选框的根本语义差异是生效时机——复选随表单提交才生效，开关拨动即改变所控状态。本页把这一口径显式建模：一切拨动汇入单入口 setSwitch(id, on, source) 统一校验与计数（未知 id、非法值、停用拦截、同值拦截），普通开关改值成功即追加一条带序号的生效记录（state.log），读数区与日志同源呈现「第 n 条 · 某开关 关→开 · 即时生效」。
 核心口径二（从属联动）：从属开关以 dependsOn 指向主开关（总电源）；主开关关闭时从属开关停用——aria-disabled、tabindex=-1、点击被拦截并播报原因，但其值保留在 state.values 里不被改写，主开关重开后从属开关按原值恢复可用。停用是「不可调」而非「被关掉」，两者在读数上分开呈现（已开启数只数已生效的开，停用项单独标注保留值）。
@@ -20,16 +20,25 @@
 @media(prefers-color-scheme:dark){:root{--ink:#e2eae6;--muted:#a9b9b2;--accent:#80cfaa;--warn:#ffc17c;--line:#394740;--card:#232e29;--bg:#19221e;--soft:#2e3c35;--track-off:#65746d}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:900px;margin:0 auto;padding:36px 24px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-
+main{width:min(1020px,94%);margin:auto;padding:clamp(12px,4vh,42px) 0}
+h1{font-size:clamp(21px,2.7vw,28px);margin:0 0 6px}
+h2{font-size:16px;margin:0 0 10px}
 .stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.station{padding:0;overflow:hidden}
+.station header{padding:clamp(16px,2.5vw,26px);background:#153a35;color:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.station header p{margin:0;color:#c1ddd3;font-size:13px}
+.load{flex:0 1 340px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px;font-size:14px}
+.load strong{font-size:26px;line-height:1.25;font-variant-numeric:tabular-nums;color:#abebc4}
+.meter{grid-column:1/-1;display:flex;height:10px;background:#40645d;overflow:hidden;border-radius:3px}
+.meter i{background:#a2deb7;box-shadow:inset -1px 0 #153a35}
+.meter i:nth-child(2){background:#85cdee}
+.meter i:last-child{background:#ffd58e}
+#stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:799px){#stage{grid-template-columns:100%}.station .group+.group{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:465px){.station .sw{gap:8px}.sw .st{max-width:76px}.station .group{padding:14px}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{color:var(--ink);min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{text-decoration:underline 2px;text-underline-offset:3px;background:var(--soft);color:var(--accent);border-color:var(--accent)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
@@ -58,10 +67,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sw[aria-disabled="true"] .st{color:var(--muted)}
 .sw.pending .track{background:var(--warn)}
 .sw.pending .st{color:var(--warn);font-weight:600}
-.group{border-top:1px solid var(--line);padding:18px 0 4px;margin-top:10px}
+.group{padding:clamp(16px,2.4vw,24px)}
+.group+.group{border-left:1px solid var(--line)}
 .sw+.sw{border-top:1px solid var(--line)}
-.group:first-of-type{border-top:0;margin-top:4px}
-.group h2{font-size:14px;margin:2px 0 6px;color:var(--muted)}
+.group h2{font-size:15px;margin:0 0 6px;color:var(--accent)}
+.sw.pending{background:var(--soft)}
 .log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
 .log li{border-bottom:1px solid var(--line);padding:8px 0}
 .log .seq{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -81,9 +91,15 @@ body.reduced .sw .track,body.reduced .sw .knob{transition:none!important}
 </head>
 <body>
 <main>
-<h1>观测站设置</h1>
-<p class="sub">设备控制与自动化 · 开关即时生效，待生效项目可取消。</p>
-<section class="card" aria-label="观测站设置"><div id="stage"></div></section>
+<section class="card station" aria-label="观测站设置">
+<header>
+  <div><h1>云岭站 · 控制室</h1><p id="power-note"></p></div>
+  <div class="load"><span>模拟设备功率</span><strong id="watts"></strong>
+    <div class="meter" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+</header>
+<div id="stage"></div>
+</section>
 <div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics"><summary>实验参数、读数与生效日志</summary>
 <div class="stack">
@@ -121,14 +137,14 @@ body.reduced .sw .track,body.reduced .sw .knob{transition:none!important}
 </div>
 </details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">W3C APG · Switch Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的开关规范（role=switch 与 aria-checked 表示开/关二值状态、标签不得随状态变化而改变、逻辑分组用 group + 可见标签、聚焦时 Space 改变状态）；本页为独立重实现，未复制或移植 APG 示例源码。设备与提醒设置均为虚构占位，不控制任何真实设备。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">W3C APG · Switch Pattern</a>（W3C Software and Document License）。独立实现，功率为虚构示例，不控制真实设备。</footer>
 </main>
 <script>
 'use strict';
 // === LOGIC START ===
 const GROUPS=[
 {id:'device',label:'设备控制',items:[
-{id:'mainPower',label:'总电源',on:true,desc:'全站供电总开关；关闭后从属设备停用，但保留各自的开/关值'},
+{id:'mainPower',label:'总电源',on:true,desc:'断电后保留设备设置'},
 {id:'heater',label:'取暖器',on:true,dependsOn:'mainPower',desc:'从属总电源'},
 {id:'dehumidifier',label:'除湿机',on:false,dependsOn:'mainPower',desc:'从属总电源'},
 {id:'nightLight',label:'夜灯',on:true,dependsOn:'mainPower',desc:'从属总电源'}
@@ -137,7 +153,7 @@ const GROUPS=[
 {id:'rainAlert',label:'降雨提醒',on:true,desc:'降水开始前推送提醒'},
 {id:'astroAlert',label:'天文事件提醒',on:false,desc:'日出、月相与流星雨提醒'},
 {id:'quietHours',label:'夜间免打扰',on:false,desc:'22:00–06:00 静默非紧急提醒'},
-{id:'autoReport',label:'自动生成日报',on:false,delayed:true,desc:'延迟生效演示：拨动后倒计时结束才真正生效'}
+{id:'autoReport',label:'自动生成日报',on:false,delayed:true,desc:'倒计时内再点一次可取消'}
 ]}
 ];
 const DELAY_DEFAULT=3000,DELAY_MIN=1000,DELAY_MAX=10000,MAX_DT=100;
@@ -283,6 +299,21 @@ if(entry.pending)return'待生效 · 还剩 '+Math.ceil(state.pending.remainingM
 if(entry.disabled)return'已停用（保留：'+(entry.on?'开':'关')+'）';
 return entry.on?'已开启':'已关闭';
 }
+// 电源只切断设备供电，保留各通道的开关选择。
+const circuits=[{id:'heater',watts:600},{id:'dehumidifier',watts:240},{id:'nightLight',watts:12}];
+function renderPower(){
+  const total=circuits.reduce((sum,c)=>sum+c.watts,0);
+  const bars=document.querySelectorAll('.meter i');
+  let power=0,running=0;
+  circuits.forEach(({id,watts},index)=>{
+    const on=state.values.mainPower&&state.values[id];
+    if(on){power+=watts;running++;}
+    bars[index].style.width=on?(100*watts/total)+'%':'0';
+    stageEl.querySelector('[data-id="'+id+'"] .desc').textContent='额定 '+watts+' W';
+  });
+  $('watts').textContent=power+' W';
+  $('power-note').textContent=state.values.mainPower?'供电正常 · '+running+' 台设备运行中':'电源已断开 · 保留设备设置';
+}
 function renderAll(){
 const s=summary(state);
 if(!stageEl.firstElementChild){
@@ -306,6 +337,7 @@ const status=el.querySelector('.st');
 status.textContent=statusText(entry);
 if(entry.pending)status.id='pend-status';else status.removeAttribute('id');
 }
+renderPower();
 $('stat-on').textContent=s.onCount+' / '+s.total;
 $('stat-pending').textContent=s.pending?('「'+itemById(s.pending.id).item.label+'」还剩 '+Math.ceil(s.pending.remainingMs/1000)+' 秒'):'无';
 $('stat-counts').textContent=s.counts.changes+' / '+s.counts.delayedApplied+' / '+s.counts.cancels+' / '+s.counts.blocked;
@@ -398,7 +430,7 @@ requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 renderAll();
-setFeedback('已就绪：拨动普通开关立即生效并记入日志；「自动生成日报」延迟生效。');
+setFeedback('切换设备查看功率变化。自动生成日报在倒计时结束后生效。');
 
 </script>
 </body>

@@ -1,14 +1,32 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拖拽排序列表 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+/* TUNING · 左栏按把手中心位移预排，右栏按相同模块名重排预览。680px 起双栏。 */
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f1f3f5,#171f25);--surface:light-dark(#ffffff,#242f37);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#205963,#9cddd8);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
+main{width:min(900px,94%);margin:auto;padding:clamp(16px,4vh,42px) 0}
+header{margin-bottom:16px}
+header p{margin:6px 0}
+.layout{display:grid;grid-template-columns:1.1fr minmax(270px,1fr);gap:clamp(16px,3.6vw,36px);align-items:start}
+@media(max-width:679px){.layout{grid-template-columns:100%}}
+#preview{display:flex;flex-direction:column;gap:14px;padding:18px;background:var(--surface);border:1px solid var(--rule);border-radius:14px}
+#preview>*{margin:0}
+#preview svg{display:block;width:100%;border-radius:6px}
+#preview h2{font:650 22px/1.4 "Songti SC",STSong,serif}
+#preview b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--accent)}
+#preview small{margin-left:12px;font:400 13px system-ui;color:var(--muted)}
+#preview blockquote{padding-left:12px;border-left:2px solid var(--rule);font-size:14px;color:var(--muted)}
+#preview .primary{--hover-fill:light-dark(#19494f,#bbede8);--press-fill:light-dark(#12383c,#b1d5d3)}
+.sample{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px;color:var(--muted);font-size:13px}
+.sample strong{color:var(--ink);font-size:15px}
+#live{margin:12px 0 6px;font-size:14px;color:var(--accent)}
+#orderText{font-size:13px;color:var(--muted)}
+.module{display:flex;flex-direction:column;gap:2px;font-size:15px;font-weight:600;min-width:0}
+.module small{color:var(--muted);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
 .muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+.panel{position:relative;min-width:0}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -31,13 +49,14 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
-.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.sort-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid transparent;border-bottom-color:var(--rule);border-radius:7px;padding:10px 12px;font-size:14px;transition:transform 180ms cubic-bezier(.2,.75,.25,1),box-shadow .18s}
+.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sort-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:10px 12px;font-size:14px;transition:transform 180ms cubic-bezier(.2,.75,.25,1),box-shadow .18s}
+@media(max-width:440px){.sort-item{gap:6px;padding:9px 8px}.module{font-size:14px}}
 .sort-item.dragging{transition:none;box-shadow:0 14px 28px rgb(0 0 0/.2);border-color:var(--accent);position:relative;z-index:5}
-.grip{cursor:grab;touch-action:none;background:none;border:0;min-height:36px;width:32px;padding:0;color:var(--muted);font-size:16px;letter-spacing:2px}
+.grip{flex:none;cursor:grab;touch-action:none;background:none;border:0;min-height:36px;width:32px;padding:0;color:var(--muted);font-size:16px;letter-spacing:2px}
 .grip:not(:disabled):active{cursor:grabbing;transform:none;color:var(--ink);box-shadow:inset 0 2px 3px rgb(0 0 0/.16)}
 @media (hover: hover){.sort-item:hover{background:var(--soft)}.grip:not(:disabled):hover{color:var(--ink)}}
-.sort-item .mv{margin-left:auto;display:flex;gap:4px}
+.sort-item .mv{flex:none;margin-left:auto;display:flex;gap:4px}
 .sort-item .mv button{min-height:32px;width:32px;padding:0;border-radius:6px}
 .rank{font:700 12px ui-monospace,monospace;color:var(--accent);width:18px;text-align:center}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -50,21 +69,67 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </style></head>
 <body><main>
 <header>
-  <h1>拖拽排序列表</h1>
+  <h1>商品页排版</h1>
+  <p class="muted">拖动左侧把手或用 ↑ ↓ 调整顺序，Esc 取消拖动。</p>
 </header>
-<section class="panel">
-  <p class="muted" style="margin-top:0">拖动每行左侧的把手排序：被拖行跟随指针，其余行平滑让位；也可以用 ↑ ↓ 按钮或聚焦把手后按方向键逐位移动，拖拽时 Esc 取消。当前顺序：<b id="orderText"></b></p>
+<div class="layout">
+<section class="panel" aria-label="模块排序">
+  <p class="sample"><strong>页面模块</strong><span>5 项</span></p>
   <ul class="sort-list" id="sortList"></ul>
-  <p class="sr-only" id="live" role="status"></p>
+  <p id="live" role="status">移动任一模块查看排版变化。</p>
+  <p id="orderText"></p>
 </section>
+<section aria-label="商品页预览">
+  <p class="sample"><strong>实时预览</strong><span>仅模拟，不下单</span></p>
+  <div id="preview">
+    <svg data-part="封面图" role="img" aria-label="潮间带手册，封面绘有一只橘红色长嘴水鸟" viewBox="0 0 350 160">
+      <rect width="350" height="160" fill="#bcded8"/>
+      <circle cx="82" cy="45" r="28" fill="#ffdd99"/>
+      <path d="M0 101Q60 60 199 90T350 55V160H0" fill="#79b3b0"/>
+      <path d="M0 124Q100 87 173 113T350 95V160H0" fill="#397877"/>
+      <path stroke="#d0ebe0" stroke-width="2" d="M0 109h60m-35 14h77m154-24h94m-44 8h22"/>
+      <path fill="#163c42" opacity=".55" d="m99 139 115-15 64 13-89 22Z"/>
+      <g transform="rotate(-9 168 80)">
+        <rect x="112" y="14" width="102" height="128" rx="3" fill="#364c43"/>
+        <path fill="#dfad69" d="M118 15h94v124h-94Z"/>
+        <path fill="#fff1c8" d="M124 15h86v122h-86Z"/>
+        <path fill="#153e43" d="M125 105q18-11 45-1t40-7v40h-85Z"/>
+        <path fill="#dd5c36" d="M123 59q14-17 44-13 16-2 20-10l11 11-14 8q-2 37-61 4"/>
+        <path fill="#153e43" d="m191 41 19 8-14-1Zm-17 14q-8 29-42 3Z"/>
+        <path d="M156 74v33m12-34 1 33" stroke="#153e43" stroke-width="2"/>
+        <path d="M134 118h54m-54 7h34" stroke="#fce4ae" stroke-width="3"/>
+      </g>
+    </svg>
+    <h2 data-part="标题文案">潮间带自然观察手册</h2>
+    <p data-part="价格模块"><b>¥ 68</b><small>精装 · 128 页</small></p>
+    <blockquote data-part="用户评价">“退潮时带着它，在礁石缝里认出了三种螃蟹。”</blockquote>
+    <button data-part="购买按钮" type="button" class="primary" id="basket" aria-pressed="false">加入购物袋</button>
+  </div>
+</section>
+</div>
 
 </main>
 <script>
 const list=document.getElementById('sortList'),live=document.getElementById('live'),orderText=document.getElementById('orderText');
 const NAMES=['封面图','标题文案','价格模块','用户评价','购买按钮'];
+const details=['潮间带插画','手册书名','价格与规格','读者短评','加入购物袋'];
+const preview=document.getElementById('preview'),basket=document.getElementById('basket');
+const parts=new Map([...preview.children].map(el=>[el.getAttribute('data-part'),el]));
+basket.addEventListener('click',()=>{
+  const added=basket.getAttribute('aria-pressed')!=='true';
+  basket.setAttribute('aria-pressed',String(added));
+  basket.textContent=added?'已加入购物袋 · 点击移除':'加入购物袋';
+});
+function project(names){
+  names.forEach((name,index)=>{
+    const el=parts.get(name);
+    if(preview.children[index]!==el)preview.insertBefore(el,preview.children[index]||null);
+  });
+}
 let drag=null;
 function announce(){
   const names=[...list.children].map(li=>li.dataset.name);
+  project(names);
   orderText.textContent=names.join(' → ');
   [...list.children].forEach((li,i)=>{li.querySelector('.rank').textContent=String(i+1);const [up,down]=li.querySelectorAll('.mv button');up.disabled=i===0;down.disabled=i===list.children.length-1;});
 }
@@ -72,7 +137,8 @@ function makeItem(name){
   const li=document.createElement('li');li.className='sort-item';li.dataset.name=name;
   const grip=document.createElement('button');grip.type='button';grip.className='grip';grip.textContent='⠿';grip.setAttribute('aria-label',`拖动${name}排序`);
   const rank=document.createElement('span');rank.className='rank';
-  const label=document.createElement('span');label.textContent=name;
+  const label=document.createElement('span');label.className='module';label.textContent=name;
+  const detail=document.createElement('small');detail.textContent=details[NAMES.indexOf(name)];label.appendChild(detail);
   const mv=document.createElement('span');mv.className='mv';
   const up=document.createElement('button');up.type='button';up.textContent='↑';up.setAttribute('aria-label',`上移${name}`);
   const down=document.createElement('button');down.type='button';down.textContent='↓';down.setAttribute('aria-label',`下移${name}`);
@@ -108,9 +174,17 @@ function startDrag(e,li,grip){
     if(ev.pointerId!==pointer)return;
     const dy=ev.clientY-startY+window.scrollY-startScroll;
     const mid=base.top+base.height/2+dy;
+    const oldTarget=target;
     target=startIndex;
     for(let i=startIndex+1;i<items.length;i++){if(mid>rects[i].top+rects[i].height/2)target=i;}
     for(let i=startIndex-1;i>=0;i--){if(mid<rects[i].top+rects[i].height/2)target=i;}
+    if(target!==oldTarget){
+      const draft=items.map(item=>item.dataset.name);
+      draft.splice(target,0,draft.splice(startIndex,1)[0]);
+      project(draft);
+      live.textContent=li.dataset.name+' 预排到第 '+(target+1)+' 位，松手确认。';
+      orderText.textContent=draft.join(' → ');
+    }
     const gap=parseFloat(getComputedStyle(list).rowGap)||0;
     items.forEach((item,i)=>{
       const shift=startIndex<target&&i>startIndex&&i<=target?-(base.height+gap):startIndex>target&&i<startIndex&&i>=target?base.height+gap:0;

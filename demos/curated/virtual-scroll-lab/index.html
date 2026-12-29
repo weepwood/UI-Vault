@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#f4f6f6" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#19212b" media="(prefers-color-scheme:dark)">
 <title>虚拟滚动长列表实验 · 手工精调 · UI Vault</title>
 <style>
 /* TUNING
-   --bg / --surface 冷灰底与白色列表，--ink / --muted 区分正文和元数据，深色跟随系统。
+   --bg / --surface 雾灰工作区与浅色控件，日志区统一深色，--ink / --muted 区分正文和元数据，深色跟随系统。
    --hover / --selected / --selected-hover 为行底色，
    --accent 用于定位、焦点环和滚动刻度，--ok / --warn / --danger 保留级别含义。
    列表最大容器 1120px，视口高 480px；≤900px 高 420px，参数单列；≤560px 高 380px，
@@ -18,9 +18,9 @@
    120ms 控件与行底色、160ms 边框与行号、220ms 选中条。减少动效时全部即时，滚动和窗口位移始终无过渡。 */
 :root{
   color-scheme:light;
-  --bg:#eef1f4;--surface:#ffffff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#4c606e;--line:#d8e0e6;--control-line:#778693;
+  --bg:#f4f6f6;--surface:#ffffff;--panel:#f7f9fa;--ink:#152723;--muted:#485f5b;--line:#d3dddc;--control-line:#879d99;
   --hover:#f0f5fa;--selected:#e3effc;--selected-hover:#d6e7fc;
-  --accent:#1059cf;--on-accent:#ffffff;--accent-hover:#0c4db7;--accent-soft:#e3eff8;
+  --accent:#07675c;--on-accent:#ffffff;--accent-hover:#034f48;--accent-soft:#e3eff8;
   --ok:#137333;--ok-soft:#e6f4ea;--warn:#8a5a00;--warn-soft:#fdf3e0;--danger:#b3261e;--danger-soft:#fdecea;
   --row-height:44px;--mono:ui-monospace,Consolas,"Liberation Mono",monospace;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
@@ -30,7 +30,7 @@
     color-scheme:dark;
     --bg:#19212b;--surface:#222b36;--panel:#1d2530;--ink:#e5eaf0;--muted:#b8c5d6;--line:#3b4655;--control-line:#8796a8;
     --hover:#293747;--selected:#2c4161;--selected-hover:#344c6e;
-    --accent:#abc6ff;--on-accent:#19212b;--accent-hover:#c1d5ff;--accent-soft:#314566;
+    --accent:#83e6cf;--on-accent:#19212b;--accent-hover:#c1f5e5;--accent-soft:#314566;
     --ok:#9bdbb3;--ok-soft:#263d31;--warn:#ffd092;--warn-soft:#493b27;--danger:#ffaaa4;--danger-soft:#4a2e30;
   }
 }
@@ -46,11 +46,19 @@ button,input,select,output,.row,.seq,.time,.log-id,.position,.status,.readout{fo
 .wrap{max-width:1120px;margin:auto;padding:20px clamp(10px,3vw,28px) 28px;overflow-wrap:anywhere}
 header,.toolbar,.position,.meta{display:flex;align-items:center;gap:8px}
 header,.meta{justify-content:space-between;flex-wrap:wrap}
-h1{font-size:20px;margin:0}
+h1{font-size:clamp(21px,3vw,26px);margin:0;display:flex;gap:10px;align-items:center}
+h1 svg{color:var(--accent)}
+header{margin-bottom:16px}
+.head-count{color:var(--muted);font:13px var(--mono)}
+.head-count strong{font-size:18px;color:var(--accent)}
+
 .source,.sub,.toolbar label,.position,.meta,.controls,footer{color:var(--muted)}
 .source,.meta,footer{font-size:12px}
-.sub{font-size:13px;margin:4px 0 14px}
-.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px 0}
+.anchor{display:flex;gap:0 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:4px}
+.anchor .switch{font-weight:600;color:var(--ink)}
+#first-id{font:600 13px var(--mono);color:var(--accent)}
+#change{margin-right:auto}
 .toolbar{flex-wrap:wrap}
 .toolbar label{display:flex;gap:6px;align-items:center;font-size:13px}
 .toolbar input,.ctl select,.btn{
@@ -68,49 +76,60 @@ h1{font-size:20px;margin:0}
 .btn.primary:hover{background:var(--accent-hover)}
 .btn:active{background:var(--selected-hover)}
 .btn.primary:active{background:var(--ink)}
-.btn:hover,summary:hover,.row:hover .msg{text-decoration:underline;text-underline-offset:2px}
+.btn:hover,summary:hover{text-decoration:underline;text-underline-offset:2px}
 
-.position{margin:12px 0 10px;font-size:13px;white-space:nowrap}
+.position{margin:4px 0 12px;font-size:13px;white-space:nowrap}
 .position>span:first-child{min-width:15em}
 .position strong,.status strong,.readout strong,.ctl output{color:var(--ink);font-weight:650}
 .track{flex:1;height:4px;border-radius:2px;background:var(--line)}
 #progress{display:block;height:100%;background:var(--accent);border-radius:inherit;transform:scaleX(0);transform-origin:left}
 #percent{min-width:7ch;text-align:right;color:var(--accent);font-weight:650}
-.viewport{
-  position:relative;height:480px;overflow:auto;background:var(--panel);border-block:1px solid var(--line);
-  overscroll-behavior:contain;overflow-anchor:none;
+.console{
+  color-scheme:dark;background:#111a20;color:#ecf3f7;overflow:hidden;
+  margin-inline:-16px;border-radius:0 0 11px 11px;--muted:#a1b5bc;--accent:#80e8ca;
+  --hover:#1a2c34;--selected:#163438;--selected-hover:#204046;--line:#26353c;
+  --ok:#82dfba;--warn:#ffcf80;--danger:#ff9690;
+  --columns:160px 80px 120px minmax(0,1fr) 85px;
 }
+.viewport{
+  position:relative;height:480px;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;
+}
+.viewport:focus-visible{outline-offset:-3px}
 .spacer{position:relative;width:100%}
 .window{position:absolute;top:0;left:0;right:0;will-change:transform}
-.row{
-  position:relative;display:grid;grid-template-columns:72px 58px 100px minmax(0,1fr) 68px;gap:10px;
-  align-items:center;height:var(--row-height);padding:0 12px;border-bottom:1px solid var(--line);
-  cursor:pointer;white-space:nowrap;overflow:hidden;background:var(--surface);
-  transition:background-color var(--motion-fast) ease;
+.row,.fields{
+  position:relative;display:grid;grid-template-columns:var(--columns);gap:10px;
+  align-items:center;padding:0 18px;border-bottom:1px solid var(--line);
 }
-.seq,.svc,.log-id{font-family:var(--mono);font-size:12px;color:var(--muted)}
-.seq{display:flex;flex-direction:column;line-height:14px;font-weight:600;transition:color var(--motion-base) ease}
+.fields{height:36px;background:#202e36;color:#bed0d6;font-size:12px}
+.fields span:last-child{text-align:right}
+.fields span:first-child,.seq{display:grid;grid-template-columns:66px 1fr;align-items:center}
+.fields i{font-style:normal}
+.row{height:var(--row-height);cursor:pointer;white-space:nowrap;overflow:hidden;transition:background-color var(--motion-fast) ease}
+.seq,.svc,.log-id{font:13px/14px var(--mono);color:var(--muted)}
+.seq{font-weight:600;transition:color var(--motion-base) ease}
 .time{color:var(--muted);font-size:12px;line-height:16px;font-weight:400}
 .svc,.msg,.log-id{overflow:hidden;text-overflow:ellipsis}
-.msg{font-weight:500}
+.svc{color:#afd1f0}
+.msg{font-weight:500;font-size:13px}
 .log-id{text-align:right}
-.level{justify-self:start;min-width:56px;font:700 12px/16px var(--mono);text-align:center;border-radius:999px;padding:3px 6px}
-.level.info{color:var(--accent);background:var(--accent-soft)}
-.level.ok{color:var(--ok);background:var(--ok-soft)}
-.level.warn{color:var(--warn);background:var(--warn-soft)}
-.level.error{color:var(--danger);background:var(--danger-soft)}
+.level{justify-self:start;font:700 12px/16px var(--mono)}
+.level::before{content:'';display:inline-block;width:6px;height:6px;margin-right:7px;background:currentColor;vertical-align:1px;border-radius:1px}
+.level.info{color:#9dc8ff}
+.level.ok{color:var(--ok)}
+.level.warn{color:var(--warn)}
+.level.error{color:var(--danger);margin:0}
 .row:hover{background:var(--hover)}
 .row[aria-selected="true"]{background:var(--selected)}
 .row[aria-selected="true"]:hover{background:var(--selected-hover)}
 .row[aria-selected="true"] .msg,.row[aria-selected="true"] .seq{font-weight:700}
 .row[aria-selected="true"] .seq{color:var(--accent)}
-.row[aria-selected="true"] .level.info{background:var(--surface)}
 .row::before{
   content:"";position:absolute;inset:4px auto 4px 0;border-left:4px solid var(--accent);
   border-radius:2px;transform:scaleY(0);
 }
 .row[aria-selected="true"]::before{transform:scaleY(1);transition:transform var(--motion-slow) var(--ease-out)}
-.meta{margin-top:12px}
+.meta{padding:10px 18px;border-top:1px solid var(--line);background:#162329} .meta .status strong{color:var(--accent)}
 .status,.note{margin:0}
 .status{display:flex;gap:12px;flex-wrap:wrap}
 
@@ -129,6 +148,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--acce
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){
+  .console{--columns:74px 66px 92px minmax(0,1fr) 70px}
+  .fields span:first-child,.seq{grid-template-columns:1fr;font-size:12px}
+  .fields i{display:none}
   .viewport{height:420px}
   .params{grid-template-columns:minmax(0,1fr)}
   .toolbar input{width:84px}
@@ -136,7 +158,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 }
 @media (max-width:560px){
   .wrap{padding-top:14px}
-  .stage{padding:10px}
+  .stage{padding:10px 10px 0}
+  .console{margin-inline:-10px;--columns:60px 52px minmax(0,1fr)}
+  .fields{display:none}
+  .anchor{margin-bottom:10px}
+  .meta{padding:10px}
+  .head-count{font-size:12px}
   .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
   .toolbar label{grid-column:span 2}
   .toolbar input{flex:1;width:0}
@@ -150,7 +177,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
     align-content:center;gap:0 6px;padding:0 8px;
   }
   .seq,.level{grid-row:span 2}
-  .level{min-width:50px;padding-inline:4px}
+  .level{min-width:50px}
   .svc{display:none}
   .msg{font-size:13px;line-height:15px}
   .log-id{grid-column:3;text-align:left;line-height:16px}
@@ -172,10 +199,9 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 <body>
 <main class="wrap">
 <header>
-  <h1>虚拟滚动长列表</h1>
-  <span class="source">手工精选 · draft</span>
+  <h1><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="26" height="22" rx="5"/><path d="m8 11 4 4-4 4m8 0h6"/></svg>服务日志</h1>
+  <span class="head-count">虚拟滚动　<strong id="rendered"></strong> / <span id="totalRows"></span> 行</span>
 </header>
-<p class="sub">只渲染可视区和附近的虚构日志。试试滚到中间，再从顶部插入 50 条，观察首行的 ID 和位置。</p>
 <section class="stage" aria-label="虚构日志流">
   <div class="toolbar">
     <label>跳到第 <input id="jumpInput" type="number" min="1" value="5000" aria-label="目标行号" aria-errormessage="jumpError"> 行</label>
@@ -185,17 +211,25 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
     <button type="button" class="btn" id="bottomBtn">去到底部</button>
   </div>
   <p class="error" id="jumpError" hidden>请输入有效的整数行号。</p>
+  <div class="anchor">
+    <label class="switch"><input type="checkbox" id="anchorToggle" checked> 插入时锚定首行</label>
+    <span id="change">插入后对比首行 ID 和行号</span>
+    <span>首行 <strong id="first-id"></strong></span>
+  </div>
   <div class="position">
-    <span>可见 <strong id="visibleRange"></strong> / <span id="totalRows"></span> 行</span>
+    <span>可见 <strong id="visibleRange"></strong> 行</span>
     <span class="track" aria-hidden="true"><span id="progress"></span></span>
     <span id="percent"><span class="sr-only">滚动位置 </span><span id="percentValue"></span></span>
   </div>
+  <div class="console">
+  <div class="fields" aria-hidden="true"><span>行号 <i>时间</i></span><span>级别</span><span>服务</span><span>事件</span><span>日志 ID</span></div>
   <div class="viewport" id="viewport" tabindex="0" role="listbox" aria-label="虚构日志列表" aria-describedby="keys">
     <div class="spacer" id="spacer"><div class="window" id="window"></div></div>
   </div>
   <div class="meta">
-    <p class="status" id="status"><strong id="selection"></strong> <span id="rendered"></span></p>
+    <p class="status" id="status"><strong id="selection"></strong> <span id="active-log"></span></p>
     <p class="note" id="keys">↑ ↓ 选行 · PageUp / PageDown 翻页 · Home / End 首尾</p>
+  </div>
   </div>
 </section>
 <details class="controls" aria-label="调参">
@@ -209,7 +243,6 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
       <select id="totalCount"><option value="1000">1,000 条</option><option value="5000">5,000 条</option>
       <option value="10000" selected>10,000 条</option><option value="30000">30,000 条</option></select></div>
   </div>
-  <label class="switch"><input type="checkbox" id="anchorToggle" checked> 顶部插入时滚动锚定</label>
   <div class="readout" id="readout">
     <span>总条数 <strong id="countOut"></strong></span>
     <span>DOM 行数 <strong id="domOut"></strong></span>
@@ -219,7 +252,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
     <span>上次渲染 <strong id="timeOut"></strong></span>
   </div>
 </details>
-<footer>设计参考 <a href="https://tanstack.com/virtual/latest/docs/api/virtualizer">TanStack Virtual 官方文档</a> · 上游 <a href="https://github.com/TanStack/virtual">TanStack/virtual</a>（MIT 许可证）。本页独立实现，未复制或移植上游源码，无外部依赖。</footer>
+<footer>模拟日志 · draft · 设计参考 <a href="https://tanstack.com/virtual/latest/docs/api/virtualizer">TanStack Virtual 官方文档</a> · 上游 <a href="https://github.com/TanStack/virtual">TanStack/virtual</a>（MIT 许可证）。本页独立实现，未复制或移植上游源码，无外部依赖。</footer>
 </main>
 <p class="sr-only" aria-live="polite" aria-atomic="true" id="live"></p>
 <script>
@@ -347,7 +380,10 @@ function updateReadout(range,lastRenderMs){
   updateText('percentValue',formatPercent(ratio));
   updateText('visibleRange',(range.visibleStart+1)+'–'+range.visibleEnd);
   updateText('selection','选中第 '+(activeIndex+1)+' 行'+(outside?'（视口外）':''));
-  updateText('rendered','渲染 '+rendered+' 行');
+  updateText('rendered','渲染 '+rendered);
+  updateText('first-id','ID '+items[range.visibleStart].seq);
+  const active=items[activeIndex];
+  updateText('active-log',active.service+' · ID '+active.seq+' · '+active.message);
   updateText('domOut',rendered+' 行（省 '+saved+'）');
   updateText('windowOut',(range.start+1)+'–'+range.end);
   updateText('offsetOut',numbers.format(Math.round(range.scrollTop))+' px');
@@ -394,6 +430,8 @@ function prependRows(count){
   updateSize();
   const anchored=anchorScroll(count,firstVisible?firstVisible.id:'',offsetInRow);
   renderWindow();
+  const after=getVirtualRange();
+  updateText('change',anchored?'已锚定 ID '+firstVisible.seq+'，第 '+(range.visibleStart+1)+' → '+(after.visibleStart+1)+' 行':'未锚定，首行 ID '+firstVisible.seq+' → '+items[after.visibleStart].seq);
   announce('顶部插入 '+count+' 条'+(anchored?'，已锚定首行 ID '+firstVisible.seq:'，未锚定，视图已跳位')+'，共 '+items.length+' 行');
 }
 viewport.addEventListener('scroll',queueRender,{passive:true});
@@ -462,6 +500,7 @@ document.getElementById('totalCount').addEventListener('change',function(event){
   clearJumpError();
   PARAMS.totalCount=Number(event.target.value);generateItems(PARAMS.totalCount);
   activeIndex=0;viewport.scrollTop=0;renderWindow();
+  updateText('change','已生成 '+numbers.format(items.length)+' 条模拟日志');
   announce('已重新生成 '+items.length+' 条虚构日志');
 });
 document.getElementById('anchorToggle').addEventListener('change',function(event){

@@ -10,7 +10,7 @@
    主题 Token：--bg / --surface / --ink / --accent，当前侧 --current-*（蓝）、
    传入侧 --incoming-*（绿）、共同祖先 --base-*（灰）、未解决 --danger-* 与
    已解决 --ok-* 可调；三栏最小宽度与结果区字号在下方媒体查询调整。
-   布局阈值：1080px 以下控制栏移到舞台下方；860px 以下冲突三栏改单列堆叠，
+   布局阈值：980px 以下结果与设置移至工作区下方；680px 以下冲突三栏改单列堆叠，
    顺序保持祖先→当前→传入，避免窄屏横向挤压代码行。
    交互参数：JS 顶部 PARAMS（showBase 是否显示共同祖先、bothOrder 保留双方的
    默认顺序、showResult 结果区显隐）。
@@ -30,16 +30,26 @@
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1260px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:78ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.wrap{max-width:1560px;margin:0 auto;padding:clamp(10px,1.7vw,24px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{display:flex;align-items:center;gap:10px;font-size:17px;margin:0}
+h1 svg{color:#8253c7}h1 code{font-size:13px;color:var(--muted);font-weight:500}
+header small{color:var(--muted);font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,29vw,420px);gap:12px;align-items:start}
+.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.controls{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+.stage h2,.controls h2{font-size:14px;margin:0 0 8px}
+.controls details{font-size:13px;border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+summary{cursor:pointer;line-height:2.4}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+#live{margin:4px 0 8px;color:var(--current-ink);font-size:12px;line-height:1.6}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .toolbar .spacer{flex:1}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;font-size:12px;padding:7px 10px;min-height:34px}
+.actions button:first-child:not([aria-pressed=true]){color:var(--current-ink);border-color:#a2bde7}
+.actions button:nth-child(2):not([aria-pressed=true]){color:var(--incoming-ink);border-color:#9acbad}
+.actions button:last-child{margin-left:auto}
+
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
@@ -49,13 +59,13 @@ border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted)}
 .pill.danger strong{color:var(--danger)}
 .pill.ok{border-color:#a8dab5;background:var(--ok-bg);color:var(--ok)}
 .pill.ok strong{color:var(--ok)}
-.progress{height:8px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin:0 0 14px}
+.progress{height:4px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin:0 0 14px}
 .progress-bar{height:100%;background:var(--accent);width:0;transition:width .25s ease}
 .common{font-family:var(--mono);font-size:12.5px;line-height:1.65;color:var(--muted);
-background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}
-.conflict{border:1.5px solid var(--danger-line);border-radius:14px;padding:12px;margin:0 0 14px;background:#fff}
-.conflict.resolved{border-color:#a8dab5}
-.conflict.active{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+background:var(--panel);border-left:2px solid var(--line);padding:7px 12px;margin:0;white-space:pre-wrap;word-break:break-word}
+.conflict{border:1px solid var(--line);border-left:3px solid transparent;padding:14px 12px;background:#fff;scroll-margin:15px}
+.conflict.active{border-left-color:var(--accent)}
+.conflict.active.resolved{border-left-color:var(--ok)}
 .conflict-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .conflict-head h3{font-size:13px;margin:0}
 .badge{font-size:12px;line-height:1.4;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line)}
@@ -63,7 +73,10 @@ background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding
 .conflict-head .hint{color:var(--muted);font-size:12px}
 .sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .sides.no-base{grid-template-columns:repeat(2,minmax(0,1fr))}
-.side{border:1px solid;border-radius:10px;padding:9px 11px;min-width:0}
+.side{border:0;border-top:2px solid;padding:10px;min-width:0}
+.side h4 span:last-child{font-weight:400;white-space:nowrap}
+.side h4{flex-wrap:wrap}
+
 .side h4{margin:0 0 6px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
 .side pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .side.base{background:var(--base-bg);border-color:var(--base-line);color:var(--base-ink)}
@@ -77,7 +90,12 @@ background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding
 .manual textarea{width:100%;min-height:74px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;
 font-family:var(--mono);font-size:16px;line-height:1.65;resize:vertical;background:var(--surface);color:var(--ink)}
 .result-wrap{margin-top:4px}
-.result{border:1px solid var(--line);border-radius:12px;background:#fbfcfd;overflow:auto;max-height:420px}
+.result{border:1px solid var(--line);border-radius:6px;background:#fbfcfd;overflow:auto;height:clamp(210px,49vh,710px)}
+#result-state{background:transparent;border:none;padding:0;font-size:12px}
+#result-section .toolbar{justify-content:space-between}
+#result-section .toolbar .spacer{flex:0 0 100%;height:0}
+#result-section [hidden]{display:none}
+
 .result table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:12.5px;line-height:1.65}
 .result td{padding:1px 10px;vertical-align:top;white-space:pre-wrap;word-break:break-word}
 .result td.no{width:44px;text-align:right;color:var(--muted);user-select:none;border-right:1px solid var(--line-soft)}
@@ -101,8 +119,9 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1080px){.layout{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:860px){.sides,.sides.no-base{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.controls{position:static;max-height:none;overflow:visible}#segments{max-height:58vh;overflow:auto}.stage,.controls{padding:10px}.conflict{padding-inline:8px}}
+@media(max-width:680px){.sides,.sides.no-base{grid-template-columns:minmax(0,1fr);gap:5px}.side{padding:7px 10px}.side pre{font-size:12px;line-height:1.5}.toolbar .spacer{display:none}.toolbar,.actions{gap:5px}.toolbar .btn{flex:auto}.actions button:last-child{margin:0}.btn{padding:6px 8px}}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
@@ -140,23 +159,17 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
 <body>
 <div class="wrap">
 <header>
-  <div>
-    <h1>合并冲突解决 · 三方对比、逐块选择与结果预览</h1>
-    <p class="sub">虚构配置文件 <code>release.config</code> 有 4 处冲突：逐块对比共同祖先、当前（ours）与传入（theirs），接受一侧、保留双方或手动编辑；结果实时拼装，全部解决后才能完成合并。不会写任何文件。</p>
-  </div>
-  <span class="source">手工精选 · draft</span>
+  <h1 id="stage-title"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10M6 8c0 7 12 1 12 8M3 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg>合并冲突 <code>release.config</code></h1>
+  <small>逐块选择要留下的代码　·　仅在本页合并</small>
 </header>
-
 <div class="layout">
 <main class="stage" aria-labelledby="stage-title">
-  <h2 id="stage-title">冲突块</h2>
-  <p class="note">键盘：<kbd>n</kbd>/<kbd>p</kbd> 或 Alt+↑/↓ 导航冲突；聚焦冲突卡后 <kbd>c</kbd> 当前、<kbd>i</kbd> 传入、<kbd>b</kbd> 双方、<kbd>m</kbd> 手动、<kbd>u</kbd> 撤销本块。</p>
   <div class="toolbar">
     <span class="pill" id="progress-pill">已解决 <strong id="resolved-count">0 / 4</strong></span>
     <span class="pill danger" id="unresolved-pill">未解决 <strong id="unresolved-count">4</strong></span>
     <span class="spacer"></span>
-    <button class="btn" id="prev-conflict" type="button">上一处冲突</button>
-    <button class="btn" id="next-conflict" type="button">下一处冲突</button>
+    <button class="btn" id="prev-conflict" type="button">↑ 上一处</button>
+    <button class="btn" id="next-conflict" type="button">↓ 下一处</button>
     <button class="btn" id="accept-all-current" type="button">全部接受当前</button>
     <button class="btn" id="accept-all-incoming" type="button">全部接受传入</button>
     <button class="btn" id="reset-all" type="button">重置</button>
@@ -165,6 +178,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
     <div class="progress-bar" id="progress-bar"></div>
   </div>
   <div id="segments"></div>
+  <details><summary>键盘操作</summary><p class="note">N / P 跳转冲突。聚焦冲突块后，C 接受当前，I 接受传入，B 保留双方，M 手动编辑，U 撤销本块。</p></details>
+</main>
+<aside class="controls" aria-label="合并结果与选项">
+  <p id="live" aria-live="polite">蓝色来自当前版本，绿色来自传入版本。</p>
 
   <section class="result-wrap" id="result-section" aria-labelledby="result-title">
     <div class="toolbar">
@@ -177,11 +194,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
     <label id="result-fallback" hidden>复制受限，可直接复制下方纯文本<textarea id="result-text" readonly rows="5"></textarea></label>
     <div class="result" id="result" tabindex="0" role="group" aria-label="合并结果预览，未解决块以冲突标记占位"></div>
   </section>
-</main>
-
-<aside class="controls" aria-labelledby="controls-title">
-  <h2 id="controls-title">调节器</h2>
-  <p class="note">对照不同呈现与默认策略；决定本身只存在本页内存。</p>
+  <details><summary id="controls-title">合并选项与状态</summary>
   <div class="field">
     <label class="check"><input type="checkbox" id="show-base" checked> 显示共同祖先（base）</label>
   </div>
@@ -196,6 +209,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
     <label class="check"><input type="checkbox" id="show-result" checked> 显示结果预览</label>
   </div>
   <div class="readout" id="readout" role="group" aria-label="状态读数"></div>
+  </details>
 </aside>
 </div>
 
@@ -203,7 +217,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px soli
   交互方向参考 <a href="https://code.visualstudio.com/docs/sourcecontrol/merge-conflicts">VS Code 官方合并冲突文档</a> 的三方合并编辑器（Incoming / Current / Result 三栏、逐块接受、未解决计数、手动编辑结果、全部解决后 Complete Merge）；
   上游 <a href="https://github.com/microsoft/vscode">microsoft/vscode</a>（Code-OSS）为 MIT 许可证。本页为独立重实现，未复制或移植 VS Code 源码，未引入依赖；文本为虚构演示数据，不会写文件或提交。
 </footer>
-<p class="sr-only" aria-live="polite" id="live"></p>
 </div>
 
 <script>
@@ -273,7 +286,7 @@ function buildResult(){
   const rows=[];
   for(const seg of SEGMENTS){
     if(seg.kind==='common')for(const text of seg.lines)rows.push({text,from:''});
-    else rows.push(...conflictLines(seg));
+    else for(const line of conflictLines(seg))rows.push({...line,conflict:seg.id});
   }
   return rows;
 }
@@ -300,6 +313,7 @@ function sideElement(label,cls,lines){
 }
 
 function renderConflicts(){
+  const top=segmentsEl.scrollTop;
   segmentsEl.textContent='';
   let conflictIndex=-1;
   for(const seg of SEGMENTS){
@@ -327,9 +341,9 @@ function renderConflicts(){
     const sides=document.createElement('div');
     sides.className='sides'+(PARAMS.showBase?'':' no-base');
     const defs=[];
-    if(PARAMS.showBase)defs.push(['共同祖先 base','base',c.base]);
-    defs.push(['当前 current（ours）','current',c.current]);
-    defs.push(['传入 incoming（theirs）','incoming',c.incoming]);
+    if(PARAMS.showBase)defs.push(['共同祖先','base',c.base]);
+    defs.push(['当前 · ours','current',c.current]);
+    defs.push(['传入 · theirs','incoming',c.incoming]);
     for(const [label,cls,lines] of defs)sides.appendChild(sideElement(label,cls,lines));
     card.appendChild(sides);
 
@@ -368,9 +382,18 @@ function renderConflicts(){
     card.addEventListener('keydown',event=>onConflictKeydown(event,idx));
     segmentsEl.appendChild(card);
   }
+  segmentsEl.scrollTop=top;
 }
 
+function revealResult(){
+  if(!PARAMS.showResult)return;
+  const row=resultEl.querySelector('[data-conflict="'+conflicts[state.activeIndex].id+'"]');
+  if(!row)return;
+  const bounds=resultEl.getBoundingClientRect(),rect=row.getBoundingClientRect();
+  if(rect.top<bounds.top||rect.bottom>bounds.bottom-56)resultEl.scrollTop+=rect.top-bounds.top-42;
+}
 function markActive(){
+  revealResult();
   conflicts.forEach((c,i)=>{
     const el=$(c.id);if(el)el.classList.toggle('active',i===state.activeIndex);
   });
@@ -381,12 +404,15 @@ function renderResult(){
   const table=document.createElement('table');
   rows.forEach((row,i)=>{
     const tr=document.createElement('tr');if(row.from)tr.className=row.from;
+    if(row.conflict)tr.dataset.conflict=row.conflict;
     const no=document.createElement('td');no.className='no';no.textContent=String(i+1);
     const td=document.createElement('td');td.textContent=row.text||' ';
     tr.append(no,td);table.appendChild(tr);
   });
   resultEl.textContent='';resultEl.appendChild(table);
-  $('result-section').style.display=PARAMS.showResult?'':'none';
+  resultEl.hidden=!PARAMS.showResult;
+  $('copy-result').hidden=!PARAMS.showResult;
+  revealResult();
   $('result-fallback').hidden=true;
 }
 

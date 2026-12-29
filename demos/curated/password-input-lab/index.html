@@ -6,8 +6,8 @@
 <title>在线密码输入 · 规则校验、强度派生与可见性切换</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 警示（橙）、--bad 未通过（红）、--good 通过/强（绿）、--line 分隔线、--soft 弱底。
-布局：单层表单，诊断默认折叠；密码字段内嵌可见性按钮，触达区不小于 44px；强度条 4 段、段高 5px。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--bad 未通过（红）、--good 通过/强（绿）、--line 分隔线、--soft 弱底。
+布局：690px 以上并列输入与规则检查，窄屏顺序显示，诊断默认折叠。密码字段内嵌 44px 可见性按钮，强度条分 4 段，每段高 6px。
 来源口径：Carbon Design System 的 Text input 用法中 Password input 小节（密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求）与同页的实时校验口径（实时校验保持数据干净、无效内容进入 error 态并给出错误信息）。可见性切换与 helper text 按这两处落实。强度口径另参考 NIST SP 800-63B 的长度优先思想（美国政府出版物、公有领域）：长度是首要杠杆、组合（字符类）规则不被推荐、应允许粘贴与密码管理器、建议提供显示密码选项；本实验的简化偏离见下与 DESIGN——本实验仍保留字符类要求开关作为可调实验变量，正是为了让「规则通过 ≠ 强度高」的对照可现场演示，强度公式是自定简化（NIST 不提供强度评分公式），不冒充规范原文。
 核心口径一（输入单入口）：一切密码值变更只经 setPassword(value, source)——键入与粘贴都由 input 事件汇入这一条路径（粘贴不拦截、整段走同一入口，对应 NIST 允许粘贴的口径）；非文本以 bad-type 拦截，同值不重复计 edits。密码值只存页面内存 state，summary 只派生长度、字符类构成、逐条规则结果与强度，绝不把明文放进读数、播报或日志。
 核心口径二（规则由配置派生）：规则集不是写死的清单，而是 checkRules(pw, config) 按当前配置现算——长度下限三档（8/12/16) + 四个字符类要求开关（大写/小写/数字/符号）逐条给出 required 与 pass；改配置只改规则、不改密码本身，同一密码在不同配置下通过与否当场翻转。全部 required 规则通过才允许「确认设置」，确认只计次、不保存不发送，页内写明演示口径。
@@ -17,143 +17,111 @@
 减少动效：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，校验、强度与切换口径不变。
 与近邻区别：tag-input-lab 是多值录入的解析与分级拦截（成签集合），本实验是单值秘密的规则与强度派生；inline-edit-lab 是行内编辑的保存/取消校验，本实验无编辑态切换、校验随输入实时派生；stepper-lab 是数值输入的解析与钳制，对象与口径都不同。
 数据边界：场景（云岭观测站账号注册）与示例密码均为本地虚构占位，状态只在页面内存，不联网、不保存；页内显著提示勿输入真实密码。 */
-:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--bad:#b3261e;--good:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
-@media(prefers-color-scheme:dark){:root{--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--warn:#ffc17c;--bad:#ffaaa4;--good:#92d5a5;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#303b49}}
+:root{color-scheme:light dark;--width:840px;--bg:light-dark(#eff3fa,#111729);--ink:light-dark(#1a2748,#eff3ff);--soft:light-dark(#edf2ff,#283757);--card:light-dark(#fff,#1c253c);--line:light-dark(#dae1ee,#354462);--muted:light-dark(#54617b,#b4c5e2);--accent:light-dark(#3252bf,#adc3ff);--bad:light-dark(#b33425,#ffa79a);--good:light-dark(#13694b,#8ae0bf)}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:760px;margin:0 auto;padding:36px 24px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act:disabled{opacity:.45;cursor:not-allowed}
-button.act[aria-pressed="true"]{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-@media (prefers-color-scheme:light){button.act[aria-pressed="true"]{color:#094dbd}}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
 .stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.warnbox{color:var(--muted);font-size:12px;margin:0 0 18px}.warnbox strong{color:var(--warn)}
-.pwfield{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:9px;margin-top:6px;min-height:44px;background:var(--card)}
-.pwfield:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.pwfield.invalid{border-color:var(--bad)}
-#pw-input{flex:1;min-width:0;border:0;border-radius:8px;font-size:16px;padding:10px 12px;background:var(--card);color:var(--ink)}
-#pw-input:focus{outline:none}
-#visibility-toggle{flex:none;min-width:64px;min-height:44px;border:0;background:transparent;color:var(--muted);margin:0 2px}
-#validation-status{min-height:1.5em;margin:6px 0;color:var(--muted)}
-#validation-status.invalid{color:var(--bad)}
-#validation-status.valid{color:var(--good)}
-.rules{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
-.rules li{display:flex;gap:8px;align-items:baseline;font-size:14px}
-.rules .mark{flex:none;width:20px;text-align:center;font-weight:700}
-.rules li.pass .mark{color:var(--good)}
-.rules li.fail .mark{color:var(--bad)}
-.rules li.off{color:var(--muted)}
-.rules .detail{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.segs{display:flex;gap:6px;margin:10px 0 6px}
-.segs i{flex:1;height:5px;border-radius:3px;background:var(--line);transition:background-color 160ms ease}
-.segs i.on-weak{background:#d93025}
-.segs i.on-mid{background:#e37400}
-.segs i.on-strong{background:#137333}
-.segctl{display:flex;gap:6px;flex-wrap:wrap}
-.checks{display:grid;gap:6px}
-.checks label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
-.diagnostics{margin-top:20px;border-top:1px solid var(--line)}
-.diagnostics summary{padding:12px 0;cursor:pointer;color:var(--muted)}
-.rules li.neutral .mark{color:var(--muted)}
-#confirm-button:not(:disabled){background:var(--accent);color:var(--card);border-color:var(--accent)}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
 
-/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
-button.act{
-  --hover-fill:#f2f6ff;--press-fill:#e6efff;
-  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
-}
-button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
-#confirm-button{--hover-fill:#0c4dbf;--press-fill:#093d9a}
-@media (prefers-color-scheme: dark){
-  button.act{--hover-fill:#2b3a4d;--press-fill:#30425a}
-  button.act[aria-pressed="true"]{--hover-fill:#293e5a;--press-fill:#304960}
-  #confirm-button{--hover-fill:#bdd0ff;--press-fill:#d0deff}
-}
-@media (hover: hover){
-  #confirm-button:not(:disabled):hover{background:var(--hover-fill)}
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);
-    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
-  }
-  #visibility-toggle:not(:disabled):hover{background:var(--hover-fill);transform:none;color:var(--ink)}
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);
-  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
-}
-#confirm-button:not(:disabled):active{background:var(--press-fill)}
-#visibility-toggle:not(:disabled):active{background:var(--press-fill);transform:none;color:var(--ink)}
-button.act:disabled{transition:opacity 220ms}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act{transform:none!important;transition:none!important}
-}
-
-.pwfield:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,38px);box-shadow:0 18px 52px -36px #152b6650}
+header{display:flex;gap:14px;align-items:center}
+header svg{background:var(--soft);color:var(--accent);border-radius:16px;width:56px;height:56px;flex:none;padding:10px}
+header p{color:var(--accent);font-size:13px;font-weight:650;margin-bottom:3px}
+.warnbox{margin:20px 0 26px;font-size:13px;color:var(--muted)}.warnbox strong{color:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px,4vw,36px);align-items:start}
+label[for=pw-input]{font-size:14px;font-weight:650}
+.pwfield{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0 8px}
+.pwfield:hover{border-color:var(--accent)}
 .pwfield.invalid{border-color:var(--bad)}
-label:has(> input[data-require]){display:flex;align-items:center;gap:6px;min-height:44px}
-#pw-input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink)}
-#pw-input::placeholder{color:var(--muted);opacity:1}
-#pw-input:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
-#pw-input[data-valid]:enabled{border-color:var(--good);box-shadow:inset 0 -3px var(--good)}
-#pw-input[aria-invalid=true]:enabled{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
-#pw-input:disabled{border:1px dashed var(--muted);color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
-input[type=checkbox]:where(:enabled):hover{outline:1px solid var(--accent);outline-offset:2px}
-input[type=checkbox]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
-@media(prefers-reduced-motion:no-preference){#pw-input{transition:border-color 120ms ease,box-shadow 160ms ease}}
+.pwfield:has([data-valid]){border-color:var(--good)}
+.pwfield:focus-within{box-shadow:0 0 0 3px var(--soft);border-color:var(--accent)}
+#pw-input{flex:1;font-size:16px;padding:12px 10px;border:none;background:transparent}
+#pw-input::placeholder{color:var(--muted)}
+#pw-input:focus-visible{outline-offset:-2px;border-radius:9px}
+#pw-input:disabled{cursor:not-allowed;opacity:.65}
+#visibility-toggle{border:0;color:var(--accent);min-height:48px}
+.row{margin:12px 0}
+#example-compliant,#example-passphrase{color:var(--accent);font-size:13px;font-weight:600;background:var(--soft);border-color:transparent}
+#example-compliant:hover,#example-passphrase:hover{border-color:var(--accent)}
+#confirm-button{flex:1;font-weight:650;min-height:44px;background:var(--accent);color:var(--card);border:0}
+#confirm-button:enabled:hover{filter:brightness(1.1)}
+#confirm-button:disabled{background:var(--soft);color:var(--muted);opacity:.95}
+.policy{padding:20px;background:var(--bg);border-radius:15px}
+.rules{list-style:none;margin:14px 0 18px;padding:0;display:grid;gap:10px}
+.rules li{display:flex;gap:6px;align-items:baseline;font-size:13px}
+.mark{width:16px;flex:none;font-weight:750;text-align:center}
+.pass .mark,.valid{color:var(--good)}.fail .mark,.invalid{color:var(--bad)}
+.rules .off,.neutral .mark,.detail{color:var(--muted)}
+.detail{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+.segs{display:flex;gap:5px;margin:10px 0}
+.segs i{flex:1;height:6px;background:var(--line);border-radius:6px;transition:background 160ms}
+.on-weak{background:var(--bad)!important}.on-mid{background:#de8518!important}.on-strong{background:var(--good)!important}
+#strength-detail{display:block}
+.feedback{font-size:13px;color:var(--muted)}
+.diagnostics{margin-top:20px}
+.checks{display:flex;gap:0 20px;flex-wrap:wrap}
+.checks label{display:flex;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;margin-right:6px}
+.card p{margin:10px 0}
+@media(max-width:690px){.grid{display:flex;flex-direction:column;align-items:stretch;gap:14px}.policy{padding:15px}.warnbox{margin:14px 0}}
+
 </style>
 </head>
 <body>
 <main>
-<h1>设置账号密码</h1>
-<p class="sub">云岭观测站 · 实时规则校验与可见性切换</p>
-<div class="card">
-<h2>设置观测站账号密码</h2>
-<p class="warnbox"><strong>演示页，请勿输入真实密码。</strong>本页为虚构实验：密码只存在页面内存中，读数与播报只呈现长度、字符类构成、规则结果与强度分，绝不回显、不记录明文；不联网、不保存、不发送。</p>
-<label for="pw-input">新密码</label>
+<section class="panel">
+<header><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M16 2L28 7V15Q27 25 16 30Q5 25 4 15V7Z"/><path d="M10 16L14 20L22 11"/></svg><div><p>云岭观测站 · 模拟账号</p><h1>设置账号密码</h1></div></header>
+<p class="warnbox"><strong>请勿输入真实密码。</strong>仅在当前页面演示，不保存、不发送。</p>
+<div class="grid"><div><label for="pw-input">新密码</label>
 <div class="pwfield">
 <input id="pw-input" type="password" placeholder="输入一段虚构密码试试" aria-describedby="pw-help validation-status" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 <button class="act" type="button" id="visibility-toggle" aria-pressed="false" aria-label="显示密码" aria-controls="pw-input">显示</button>
 </div>
-<p class="muted" id="pw-help">键盘：直接键入或粘贴（粘贴不拦截、整段走同一校验入口）；可见性按钮可 Tab 到达、Enter/Space 切换显示与隐藏，切换不改变密码值。规则与强度随输入实时派生，下方逐条呈现。</p>
-<p class="muted" id="validation-status">请输入演示密码。</p>
-<ul class="rules" id="rules-list" aria-label="规则校验结果"></ul>
-<h2 style="margin-top:18px">强度（与规则独立）</h2>
-<div class="segs" id="strength-segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<p style="margin:4px 0"><strong id="strength-label">未输入</strong> <span class="muted" id="strength-detail"></span></p>
+
+<p class="muted" id="pw-help">输入或粘贴虚构密码，也可以直接试用示例。</p>
 <div class="row">
-<button class="act" type="button" id="example-compliant">填入示例 · 合规但强度一般</button>
-<button class="act" type="button" id="example-passphrase">填入示例 · 长口令更强但不合规</button>
+<button class="act" type="button" id="example-compliant">示例一 · 常规密码</button>
+<button class="act" type="button" id="example-passphrase">示例二 · 长口令</button>
+</div>
+<div class="row">
+<button class="act" type="button" id="confirm-button" disabled>确认设置（演示）</button>
 <button class="act" type="button" id="clear-button">清空</button>
 </div>
-<div class="row">
-<button class="act" type="button" id="confirm-button" disabled>确认设置（演示：只计数，不保存）</button>
-</div>
-</div>
-<div class="feedback" id="feedback">正在初始化…</div>
+<div class="feedback" id="feedback"></div></div>
+<div class="policy"><h2>密码要求</h2>
+<p class="muted" id="validation-status"></p>
+<ul class="rules" id="rules-list" aria-label="规则校验结果"></ul>
+<strong id="strength-label"></strong>
+<div class="segs" id="strength-segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<span class="muted" id="strength-detail"></span></div>
+</div></section>
 <details class="diagnostics"><summary>实验规则与状态读数</summary><div class="stack"><div class="card side">
 <h2>规则配置</h2>
 <div class="row" role="group" aria-label="长度下限">
@@ -191,7 +159,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 </div>
 </div></details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（IBM Carbon Design System，Apache-2.0）中的 Password input 小节：密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求；同页实时校验口径（实时校验保持数据干净、无效内容给出错误信息）。强度口径参考 <a href="https://pages.nist.gov/800-63-3/sp800-63b.html">NIST SP 800-63B</a>（美国政府出版物，公有领域）的长度优先思想：长度是首要杠杆、字符组合规则不被推荐、应允许粘贴与密码管理器、建议提供显示密码选项。本实验的简化偏离：字符类要求开关是作为实验变量保留的对照组（NIST 口径下应可全部关闭），强度公式为自定简化、NIST 不提供强度评分公式，长度下限三档（8/12/16）是实验变量而非 NIST 数值（第 4 版单因素最低已提至 15)。本页为独立重实现，未复制 Carbon 组件源码。场景与示例密码均为虚构占位。</footer>
+<footer><details><summary>设计参考与使用说明</summary>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（IBM Carbon Design System，Apache-2.0）中的 Password input 小节：密码输入是文本输入的子变体、默认隐藏字符、用户点击字段右侧的 view 图标切换字符可见性、应提供详细 helper text 列明数据格式要求；同页实时校验口径（实时校验保持数据干净、无效内容给出错误信息）。强度口径参考 <a href="https://pages.nist.gov/800-63-3/sp800-63b.html">NIST SP 800-63B</a>（美国政府出版物，公有领域）的长度优先思想：长度是首要杠杆、字符组合规则不被推荐、应允许粘贴与密码管理器、建议提供显示密码选项。本实验的简化偏离：字符类要求开关是作为实验变量保留的对照组（NIST 口径下应可全部关闭），强度公式为自定简化、NIST 不提供强度评分公式，长度下限三档（8/12/16）是实验变量而非 NIST 数值（第 4 版单因素最低已提至 15)。本页为独立重实现，未复制 Carbon 组件源码。场景与示例密码均为虚构占位。</details></footer>
 </main>
 <script>
 'use strict';
@@ -342,6 +310,7 @@ const s=summary(state);
 const wantType=s.visible?'text':'password';
 if(inputEl.type!==wantType){const start=inputEl.selectionStart,end=inputEl.selectionEnd,direction=inputEl.selectionDirection;inputEl.type=wantType;if(start!==null)inputEl.setSelectionRange(start,end,direction);}
 toggleEl.setAttribute('aria-pressed',String(s.visible));
+toggleEl.setAttribute('aria-label',s.visible?'隐藏密码':'显示密码');
 toggleEl.textContent=s.visible?'隐藏':'显示';
 renderRules(s);
 const invalid=s.length>0&&!s.allPass;
@@ -355,7 +324,7 @@ const segs=$('strength-segs').children;
 const segClass=s.strength.score>=3?'on-strong':s.strength.score===2?'on-mid':'on-weak';
 for(let i=0;i<segs.length;i++)segs[i].className=i<s.strength.score?segClass:'';
 $('strength-label').textContent='强度：'+s.strength.label+(s.strength.empty?'':'（'+s.strength.score+'/4）');
-$('strength-detail').textContent=s.strength.empty?'输入后由长度、多样性与惩罚同源派生':'长度分 '+s.strength.lengthPoints+' + 多样性分 '+s.strength.classPoints+(s.strength.penalty?' − 惩罚 '+s.strength.penalty+'（'+s.strength.penaltyNotes.join('；')+'）':'')+'；构成 大写 '+s.classes.upper+' · 小写 '+s.classes.lower+' · 数字 '+s.classes.digit+' · 符号 '+s.classes.symbol;
+$('strength-detail').textContent=s.strength.empty?'按长度、字符种类和重复规律估算。':'长度分 '+s.strength.lengthPoints+' + 多样性分 '+s.strength.classPoints+(s.strength.penalty?' − 惩罚 '+s.strength.penalty+'（'+s.strength.penaltyNotes.join('；')+'）':'')+'；构成 大写 '+s.classes.upper+' · 小写 '+s.classes.lower+' · 数字 '+s.classes.digit+' · 符号 '+s.classes.symbol;
 document.querySelectorAll('#minlen-group [data-minlen]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.getAttribute('data-minlen'))===s.minLen)));
 document.querySelectorAll('#require-group [data-require]').forEach(cb=>{cb.checked=!!s.require[cb.getAttribute('data-require')];});
 $('confirm-button').disabled=!s.allPass;
@@ -397,7 +366,7 @@ $('clear-button').addEventListener('click',()=>{setPassword('','button');inputEl
 $('confirm-button').addEventListener('click',()=>{confirmPassword('button');afterChange();});
 $('reset-button').addEventListener('click',()=>{resetAll();inputEl.value='';afterChange();inputEl.focus();});
 renderAll();
-setFeedback('已就绪：默认规则为长度 ≥12 且包含大写、小写与数字。试着填入两个对照示例，看「合规但强度一般」与「更强但不合规」的对照，或关闭全部字符类要求、只留长度——那是 NIST 长度优先的口径。切记勿输入真实密码。');
+setFeedback('对比两个示例，看看符合要求的密码是否一定更强。');
 </script>
 </body>
 </html>

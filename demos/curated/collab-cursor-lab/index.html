@@ -16,68 +16,78 @@ announceMs 播报节流）。文档只有一个状态 docText（段落以 \n 连
 偏移映射统一走 mapOffset，渲染统一走 renderDocument，避免各写一份。
 远端协作者为本地脚本模拟，无真实网络与账号。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--bad:#d92d20;--radius:16px}
+--bg:#f6f6f4;--surface:#fff;--panel:#f7f9fa;--ink:#232723;--muted:#526671;--line:#e2e3df;
+--accent:#255fb7;--accent-soft:#e3eff8;--bad:#d92d20;--radius:10px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:84ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+h1{display:flex;align-items:center;gap:10px;font-size:20px;margin:0;line-height:1.4}
+h1 svg{flex:none;color:var(--accent)}
+.sub{color:var(--muted);margin:5px 0 0;line-height:1.6;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,2vw,26px);align-items:start}
+.stage-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 3px 8px #2d312409}
+.rail{min-width:0}.rail h2{font-size:16px;margin:0 0 8px;display:flex;align-items:baseline;justify-content:space-between}
+.rail h2 span{font-size:13px;font-weight:450;color:var(--muted)}
+.stage-card h2{font-size:clamp(19px,2.5vw,26px);margin:0;padding:24px clamp(20px,4vw,50px) 0}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.toolbar button,.controls button,.controls select{border:1px solid var(--line);background:var(--surface);
-border-radius:10px;padding:6px 12px;color:var(--ink)}
-.toolbar button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd;font-weight:600}
-.doc{border:1px solid var(--line);border-radius:14px;background:#fdfdfb;padding:22px clamp(16px,3vw,34px);
-max-height:560px;overflow:auto;scroll-behavior:smooth}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar button,.controls button,.controls select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 11px;color:var(--ink);font-size:13px}
+.toolbar button[aria-pressed="true"]{background:var(--accent-soft);border-color:#b3cbe1;color:#174f9a;font-weight:600}
+#playBtn::before{content:"";display:inline-block;width:0;height:10px;border-left:8px solid currentColor;border-block:5px solid transparent;box-sizing:border-box;margin-right:7px}
+#playBtn[aria-pressed=true]::before{width:8px;border-block:none;border-inline:3px solid currentColor}
+.doc{padding:24px clamp(18px,3vw,36px) 22px clamp(14px,2.5vw,26px);cursor:text;max-height:524px;overflow:auto;scroll-behavior:smooth;border-radius:6px}
+.paper-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding:12px 18px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .doc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.para{position:relative;margin:0 0 18px;padding-left:22px;border-left:3px solid transparent;
+.para{position:relative;margin:0 0 20px;padding-left:25px;border-left:2px solid transparent;
 font-size:16px;line-height:2.5;white-space:pre-wrap;word-break:break-word}
 .para:last-child{margin-bottom:4px}
-.para .pnum{position:absolute;left:-6px;top:12px;font-size:12px;line-height:1.35;color:var(--muted)}
+.para .pnum{position:absolute;left:4px;top:12px;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.35;color:var(--muted)}
 .para.followed{background:var(--panel);border-radius:0 10px 10px 0}
 .seg{border-radius:3px}
 .seg.local-sel{background:rgba(15,98,254,.22)}
 .caret{display:inline-block;width:2px;height:1.15em;vertical-align:-.2em;position:relative;margin:0 -1px;
-border-radius:2px;animation:blink 1.1s steps(1) infinite}
-.caret .flag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:1px 4px;border-radius:6px;
+border-radius:2px}
+.doc:focus .caret.local{animation:blink 1.1s steps(1) infinite}
+.caret .flag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:1px 5px;border-radius:4px 4px 2px 2px;
 color:#fff;font-size:12px;line-height:1.35;white-space:nowrap;pointer-events:none;font-weight:600}
 .caret.local{background:var(--accent)}
 .caret.local .flag{background:var(--accent)}
 @keyframes blink{50%{opacity:.25}}
-.presence{display:grid;gap:10px;margin-bottom:14px}
-.peer{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;
-border:1px solid var(--line);border-radius:12px;padding:9px 10px;background:var(--panel)}
+.presence{display:grid;margin-bottom:16px}
+.peer{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:13px 0}
+.peer:has([data-follow][aria-pressed=true]) .who{color:var(--accent)}
 .avatar{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;
 font-weight:700;position:relative}
-.avatar.dot{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;
+.avatar .dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;
 border:2px solid var(--surface);background:#12b76a}
-.avatar.dot.idle{background:#f79009}.avatar.dot.offline{background:#98a2b3}
-.peer.who{font-weight:600}.peer.where{color:var(--muted);font-size:12px;line-height:1.5}
+.avatar .dot.idle{background:#f79009}.avatar .dot.offline{background:#98a2b3}
+.peer .who{font-weight:600}.peer .where{color:var(--muted);font-size:12px;line-height:1.5}
 .peer .acts{display:flex;gap:6px}.peer .acts button{padding:4px 8px;font-size:12px;
 border:1px solid var(--line);background:var(--surface);border-radius:8px;color:var(--ink)}
 .peer .acts button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd;font-weight:600;box-shadow:inset 0 0 0 1px currentColor}
-.controls{display:grid;gap:12px}
+.controls{display:grid;gap:8px}
 .controls select{min-width:0;max-width:100%;min-height:44px;font-size:16px}
-.controls label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.controls label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.controls label:has(input[type=range]){grid-template-columns:1fr auto;align-items:center}
+.controls label:has(input[type=range]) span{color:var(--ink);font-variant-numeric:tabular-nums}
+.controls input[type=range]{grid-column:1/-1}
 .controls input[type="range"]{width:100%;margin-inline:0;min-height:44px;min-width:0}
 .check{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:8px!important;color:var(--ink)!important;min-height:44px;cursor:pointer}
 .readout{display:grid;gap:6px;font-size:12px;color:var(--muted);line-height:1.6;margin-top:14px}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
-.log{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:5px;
-font-size:12px;color:var(--muted);line-height:1.6;max-height:150px;overflow:auto}
+.log{border-top:1px solid var(--line);padding:12px 18px;display:grid;gap:5px;font-size:12px;color:var(--muted);line-height:1.6;max-height:132px;overflow:auto;background:#fbfcfb;border-radius:0 0 var(--radius) var(--radius)}
+.log:empty{display:none}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:#094dbd;text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}.doc{max-height:480px}}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}.doc{max-height:400px}}
+@media(max-width:420px){.toolbar button{padding-inline:8px}.peer{gap:6px}.doc{padding-left:10px}.stage-card h2{padding-top:18px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
-.doc{scroll-behavior:auto}.caret{animation:none}}
+.doc{scroll-behavior:auto}.doc:focus .caret.local{animation:none}}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
 button{
@@ -119,30 +129,29 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <body>
 <div class="wrap">
 <header>
-<h1>协作文档光标 · 远端光标、选区同步与在场状态</h1>
-<p class="sub">虚构文档与三位<strong>脚本模拟</strong>的远端协作者（本地定时脚本驱动，无真实网络、
-无账号、不保存）。远端光标旗标与选区同色，在场栏显示每人所在段落；远端插入文字时，
-你自己的光标会按偏移映射自动让位。点文档任意处放置本地光标，可直接打字；
-开「模拟延迟」可观察事件排队到达。</p>
-</header>
-<div class="layout">
-<section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">文档（模拟协作）</h2>
-<p class="note">键盘：方向键移动本地光标、Shift+方向键扩选、打字插入、退格删除。
-跟随某位协作者时视图会滚到其所在段落；暂停模拟后远端光标静止。</p>
+<div>
+  <h1><svg viewBox="0 0 24 24" width="22" height="23" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 2h10l5 5v15H5zM14 2v6h6M8 12h9M8 16h7"/></svg>协作文档</h1>
+  <p class="sub">点击正文输入文字，观察三位模拟协作者的选区与光标变化。内容仅在本页保留。</p>
+</div>
 <div class="toolbar" role="toolbar" aria-label="模拟控制">
 <button id="playBtn" aria-pressed="true">暂停模拟</button>
 <button id="remoteInsertBtn">让阿岚插入一句</button>
 <button id="resetBtn">重置文档</button>
 </div>
+</header>
+<div class="layout">
+<section class="stage-card" aria-labelledby="stage-title">
+<h2 id="stage-title">资产库周会 · 项目复盘纪要</h2>
 <div class="doc" id="doc" tabindex="0" role="textbox" aria-multiline="true"
 aria-label="虚构协作文档，可点击放置光标并打字"></div>
+<div class="paper-foot">
+  <span>Shift + 方向键扩选</span>
+  <span><b id="docLen">–</b> 字 · 光标偏移 <b id="localPos">–</b></span>
+</div>
 <div class="log" id="log" role="group" aria-label="协作事件记录"></div>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
-<h2 id="rail-title">在场状态</h2>
-<p class="note">头像圆点：绿=在线、黄=空闲、灰=离线（心跳超时自动变灰，
-演示超时已缩短；真实 Awareness 默认为 30 秒）。</p>
+<h2 id="rail-title">协作者 <span>在线 <b id="onlineCount">–</b> / 3</span></h2>
 <div class="presence" id="presence"></div>
 <div class="controls">
 <label>模拟延迟 <span><b id="latencyVal">0</b> ms</span>
@@ -158,9 +167,7 @@ aria-label="虚构协作文档，可点击放置光标并打字"></div>
 <label class="check"><input type="checkbox" id="showSelections" checked> 显示远端选区底色</label>
 </div>
 <div class="readout">
-<span>文档长度 <b id="docLen">–</b> 字 · 本地光标偏移 <b id="localPos">–</b></span>
 <span>待到达事件 <b id="pending">0</b> · 已映射本地偏移 <b id="mapped">0</b> 次</span>
-<span>在线 <b id="onlineCount">–</b> / 3 位模拟协作者</span>
 </div>
 </aside>
 </div>
@@ -175,7 +182,7 @@ Kevin Jahns，MIT 许可证）。本页为独立重实现，未复制或移植�
 'use strict';
 const PARAMS={tickMs:1100,staleMs:6000,idleMs:3500,announceMs:1600};
 const INITIAL_DOC=[
-'项目复盘纪要（虚构）。本周先把资产目录的检索体验收口：搜索结果需要保留上下文，筛选条件变化时不要让列表跳位。',
+'本周先把资产目录的检索体验收口：搜索结果需要保留上下文，筛选条件变化时不要让列表跳位。',
 '第二段讨论预览区。真实预览比封面图更重要，打开资产时应直接看到可交互的界面，而不是一张静态截图。',
 '第三段是协作约定。评审意见直接写在对应段落旁，改完一段就标记一段，避免最后集中返工。',
 '第四段记录风险。长列表渲染、拖拽落点与键盘路径是最容易做错的三处，每处都要有可复现的检查。',
@@ -314,7 +321,7 @@ const add=o=>{if(o>r.start&&o<r.end)points.add(o)};
 add(local.anchor);add(local.head);
 for(const p of peers){add(p.anchor);add(p.head)}
 const sorted=[...points].sort((a,b)=>a-b);
-let inner='<span class="pnum">¶'+(pi+1)+'</span>';
+let inner='<span class="pnum" aria-hidden="true">'+String(pi+1).padStart(2,'0')+'</span>';
 for(let i=0;i<sorted.length;i++){
 inner+=caretHtml(sorted[i]);
 if(i<sorted.length-1){const s=sorted[i],e=sorted[i+1];
@@ -396,13 +403,18 @@ renderAll();
 docEl.addEventListener('click',e=>{
 const seg=e.target.closest('.seg');if(!seg)return;
 const start=+seg.dataset.start,text=seg.textContent;
+// 按实际换行命中文字节点；整段宽度比例只适合作为旧浏览器的后备。
+const caret=document.caretPositionFromPoint?.(e.clientX,e.clientY);
+const range=caret?null:document.caretRangeFromPoint?.(e.clientX,e.clientY);
+const node=caret?.offsetNode||range?.startContainer;
 const rect=seg.getBoundingClientRect();
 const ratio=rect.width?Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)):0;
-const offset=start+Math.round(ratio*text.length);
+const offset=start+(node===seg.firstChild?(caret?.offset??range.startOffset):Math.round(ratio*text.length));
 if(e.shiftKey)local.head=offset;else local.anchor=local.head=offset;
 docEl.focus();renderAll();
 });
 docEl.addEventListener('keydown',e=>{
+if(e.isComposing||e.keyCode===229)return;
 const step=e.altKey?10:1;
 if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
 e.preventDefault();

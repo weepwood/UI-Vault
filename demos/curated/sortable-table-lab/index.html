@@ -6,9 +6,9 @@
 <title>在线排序表头 · 排序方向、稳定排序与多列口径</title>
 <style>
 /* TUNING
-   保留暖灰底、白表面与蓝色强调，深色跟随系统。--soft 表头、--stripe 斑马纹、
+   浅灰蓝底、白表面与蓝色强调，深色跟随系统。--soft 表头、--stripe 斑马纹、
    --hover 悬停、--selected 跟踪行、--hl 排序列、--accent 箭头与焦点环。
-   单层台账上限 1040px，表格最小 704px，在自身容器内横向滚动。<=600px 工具栏分两行。
+   单层台账上限 1120px，表格最小 768px，在自身容器内横向滚动。<=600px 工具栏分两行。
    表头和行按钮至少 44px。固定列宽与信号占位，主键独占 aria-sort，次键用箭头、字重、序号和按钮名称。
    setSort 推进 state.sortKeys，single 三态，multi 追加、翻转、移除。切回 single 只留主键。
    sortedRows 先逐键比较，再按 ROWS 原始下标保稳定。state.selectedId 仅跟踪设备，不参与排序。
@@ -16,8 +16,8 @@
    prefers-reduced-motion 取消过渡和行位移，排序、选中与播报照常。数据为虚构本地记录。 */
 :root{
   color-scheme:light;
-  --bg:#f4f4f2;--card:#ffffff;--ink:#1c1e21;--muted:#545d69;--line:#dce0e5;--control-line:#788290;
-  --soft:#ececea;--stripe:#f8f9fb;--hover:#eef3fa;--selected:#e3edfd;--selected-hover:#d9e7fd;
+  --bg:#f6f8fb;--card:#ffffff;--ink:#132337;--muted:#516171;--line:#dfe6ee;--control-line:#b3c2d2;
+  --soft:#edf2f7;--stripe:#f9fbfe;--hover:#eef3fa;--selected:#e3edfd;--selected-hover:#d9e7fd;
   --accent:#1059cf;--hl:#e8f0fe;--pressed:#d0e2ff;
   --ok:#137333;--ok-bg:#e6f4ea;--warn:#a50e0e;--warn-bg:#fce8e6;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
@@ -36,11 +36,28 @@ body{
   margin:0;background:var(--bg);color:var(--ink);
   font:14px/1.55 -apple-system,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
 }
-main{max-width:1040px;margin:auto;padding:28px 24px 36px;overflow-wrap:anywhere}
+main{max-width:1120px;margin:auto;padding:28px 24px 36px;overflow-wrap:anywhere}
 header,.toolbar,.modes,.commands{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header,.toolbar{justify-content:space-between}
-h1{font-size:20px;line-height:1.4;margin:0}
-.sub{margin:6px 0 16px}
+h1{font-size:23px;line-height:1.4;margin:0}
+.sub{margin:6px 0 18px;font-size:13px}
+.tracking{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 14px;background:var(--stripe);border-top:1px solid var(--line);padding:10px 16px;font-size:13px}
+#order-summary{color:var(--muted)}
+#track-label{color:var(--accent);font-weight:600}
+.humidity::before{content:"";display:inline-block;vertical-align:middle;margin-right:12px;width:min(5vw,64px);height:6px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--humidity),var(--line) var(--humidity))}
+.modes{gap:2px;background:var(--soft);padding:3px;border-radius:8px}
+.modes button.act{min-height:44px;padding:6px 12px;border-color:transparent}
+.modes button.act[aria-pressed=true]{border-color:var(--line);background:var(--card);box-shadow:0 1px 3px #0c263517}
+#record-count{font-size:13px}
+@media(max-width:760px){
+ .card .table-scroll{scroll-padding-inline-start:170px}
+ .card table.data th:first-child,.card table.data tr[data-id] td:first-child{position:sticky;left:0;z-index:2;background:inherit;box-shadow:1px 0 var(--line)}
+ .card .data col:first-child{width:22%}
+ .card .data col:last-child{width:22%}
+ .card .data .row-select{gap:3px;padding:0 4px;font-size:13px}
+ .card .row-select .check{width:10px}
+ .humidity::before{margin-right:8px}
+}
 .sub,#record-count,footer,.muted,.stats span{color:var(--muted)}
 #record-count,.stats,table,.rank,.orig{font-variant-numeric:tabular-nums}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -62,7 +79,7 @@ button.act[aria-disabled="true"]{color:var(--muted);background:var(--stripe);bor
 .table-scroll{overflow-x:auto;overscroll-behavior-inline:contain;overflow-anchor:none}
 .table-scroll:focus-visible{outline-offset:-3px}
 table{width:100%;border-spacing:0;text-align:left}
-.data{min-width:704px;table-layout:fixed;white-space:nowrap}
+.data{min-width:768px;table-layout:fixed;white-space:nowrap}
 .data col{width:18%}
 .data col:first-child{width:27%}
 .data col:last-child{width:19%}
@@ -75,7 +92,7 @@ table{width:100%;border-spacing:0;text-align:left}
 .num .sort-btn{justify-content:flex-end;text-align:right}
 .signal{display:inline-flex;align-items:center;gap:3px;flex:0 0 38px}
 .num .signal{order:-1;flex-direction:row-reverse}
-.ind{width:16px;font-size:18px;line-height:1;text-align:center;opacity:0;transition:opacity var(--motion-base) ease}
+.ind{width:16px;font-size:16px;line-height:1;text-align:center;opacity:.65;transition:opacity var(--motion-base) ease}
 .ind.on,.sort-btn:hover .ind,.sort-btn:focus-visible .ind{opacity:1}
 .rank{
   min-width:18px;font-size:12px;line-height:16px;text-align:center;
@@ -132,10 +149,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <body>
 <main>
   <header>
-    <h1>云岭观测站设备台账</h1>
+    <h1>云岭观测站 · 设备读数</h1>
     <span id="record-count"></span>
   </header>
-  <p class="sub" id="instructions">点表头切换升序、降序和取消排序。多列按序号依次比较。选中一行可跟踪设备。</p>
+  <p class="sub" id="instructions">点选设备后再排序，观察它的名次变化。多列排序时，先比较序号靠前的列。</p>
   <section class="card" aria-label="设备排序">
     <div class="toolbar">
       <div class="modes" role="group" aria-label="排序方式">
@@ -147,6 +164,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <button class="act" type="button" id="reset-all">全部复位</button>
       </div>
     </div>
+    <div class="tracking"><span id="order-summary"></span><span id="track-label" role="status" aria-atomic="true"></span></div>
     <div class="table-scroll" role="region" aria-label="设备台账，窄屏可横向滚动" tabindex="0">
       <table class="data" id="data-table" aria-describedby="instructions">
         <caption class="sr">设备台账。用 Enter 或空格键排序。多列排序按表头序号依次比较，原序号用于核对同值顺序。</caption>
@@ -375,6 +393,7 @@ function buildTable(){
       const td=document.createElement('td');
       if(col.type!=='text')td.className='num';
       const value=row[col.key];
+      if(col.key==='humidity'){td.classList.add('humidity');td.style.setProperty('--humidity',value+'%');}
       td.textContent=col.type==='number'?value.toFixed(col.key==='temp'?1:0)+col.unit:value;
       tr.append(td);
     }
@@ -399,6 +418,13 @@ function updateHeader(readout){
   cell.btn.setAttribute('aria-label',ROWS.length?label+'，当前'+status+'，按下后'+next:label+'，暂无记录');
 }
 function updateSelection(){
+  const order=COLUMNS.map(col=>columnReadout(col.key)).filter(col=>col.rank).sort((a,b)=>a.rank-b.rank);
+  document.getElementById('order-summary').textContent=order.length
+    ? order.map(col=>col.label+' '+(col.dir==='asc'?'↑':'↓')).join('　→　'):'原始顺序 · 点击列名排序';
+  const index=sortedRows().findIndex(entry=>entry.row.id===state.selectedId);
+  const original=ROWS.findIndex(row=>row.id===state.selectedId);
+  document.getElementById('track-label').textContent=index<0?'未跟踪设备':
+    ROWS[original].name+'　原 #'+(original+1)+' → 当前 #'+(index+1)+' / '+ROWS.length;
   for(const [id,{tr,button}] of rowElements){
     const selected=id===state.selectedId;
     tr.classList.toggle('selected',selected);

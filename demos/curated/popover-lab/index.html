@@ -25,37 +25,40 @@
    明示「箭头脱靶」及偏差像素。
    输入：点击触发器切换；拖动触发器（位移 >4px 视为拖动，
    不触发切换）；触发器聚焦时方向键移动触发器、Enter/空格
-   切换；外部点击与 Esc 关闭并分别计数，Esc 与切换关闭后
+   切换；调整参数保持浮层可见，其余外部点击与 Esc 关闭并分别计数，Esc 与切换关闭后
    焦点回触发器，外部点击仅当焦点在面板内时回触发器。
    布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时
    取消浮层过渡，几何口径不变。
 */
 :root{
-  --bg:#eceef4; --panel:#fdfdff; --panel-2:#eef0fa; --ink:#1e2338;
+  --bg:#f5f6f9; --panel:#fff; --panel-2:#eef0fa; --ink:#1e2338;
   --muted:#525b78; --line:#ccd2e4; --accent:#4f46e5; --accent-soft:#e0e7ff;
   --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309; color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
+.page{width:min(1100px,calc(100% - 32px));margin:auto;padding:26px 0 30px}
+h1{margin:0;font-size:clamp(23px,3vw,29px);line-height:1.35;letter-spacing:-.03em}
+.intro{margin:6px 0 18px;color:var(--muted);font-size:14px;line-height:1.65}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,34%);gap:18px;align-items:start}
+.card,.side{min-width:0}
+.side{background:var(--panel);border:1px solid #dde0e9;border-radius:14px;padding:18px}
 #popoverStage{
-  position:relative;height:460px;border:1.5px solid var(--line);border-radius:16px;
-  background:
-    radial-gradient(circle, #c9d0e6 1px, transparent 1.2px) 0 0/22px 22px,
-    #f7f8fc;
-  overflow:hidden;
+  position:relative;height:448px;border:1px solid var(--line);border-radius:14px;
+  background:#e6ebf1;overflow:hidden;isolation:isolate
 }
-.stage-boundary{position:absolute;inset:8px;border:1.5px dashed #a5b0d4;border-radius:10px;pointer-events:none}
-.stage-hint{position:absolute;left:14px;bottom:10px;margin:0;color:var(--muted);font-size:12.5px;pointer-events:none}
+.site-map{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage-boundary{position:absolute;inset:8px;border:1px dashed #7685a5;border-radius:8px;pointer-events:none}
+.stage-hint{position:absolute;left:16px;bottom:16px;padding:6px 9px;margin:0;color:var(--muted);font-size:12px;pointer-events:none;background:#fffe;border-radius:6px}
+.placement{display:flex;gap:8px 22px;flex-wrap:wrap;padding:14px 2px}
+.placement div{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--muted)}
+.placement b{font-size:14px;color:var(--ink)}
+#roActual{color:var(--accent)}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;font-size:14px;font-weight:650;line-height:44px}
+summary:hover{color:var(--accent)}
+summary:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 #popoverTrigger{
   touch-action:none;
   position:absolute;width:132px;height:44px;border:0;border-radius:12px;cursor:grab;
@@ -64,7 +67,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   display:flex;align-items:center;justify-content:center;gap:7px;z-index:3;
 }
 #popoverTrigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-#popoverTrigger .grip{opacity:.65;font-size:12px;letter-spacing:2px}
+#popoverTrigger .grip{width:19px;height:19px;flex:none}
 #popoverPanel{
   max-height:calc(100% - 16px);overflow:auto;
   position:absolute;width:264px;max-width:calc(100% - 16px);background:#fff;border:1.5px solid var(--line);
@@ -73,12 +76,16 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 #popoverPanel[hidden]{display:none}
 #popoverPanel h3{margin:0 0 6px;font-size:16px}
-#popoverPanel p{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.7}
+#popoverPanel p{margin:0 0 10px;color:var(--muted);font-size:13.5px;line-height:1.6}
+#popoverPanel #panelReviews{margin:10px 0 0}
+.milestones{height:6px;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-bottom:12px}
+.milestones i{background:#dce2ec;border-radius:3px}
+.milestones i:nth-child(-n+4){background:#158266}
 .panel-rows{margin:0 0 14px;padding:0;list-style:none}
 .panel-rows li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
 .panel-rows li b{font-variant-numeric:tabular-nums}
 .panel-action{
-  width:100%;border:0;border-radius:10px;padding:9px 0;background:var(--accent-soft);
+  width:100%;border:0;border-radius:8px;min-height:44px;padding:8px 0;background:var(--accent-soft);font-size:14px;
   color:var(--accent);font-weight:700;cursor:pointer;
 }
 .panel-action:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -89,19 +96,19 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 #popoverArrow[hidden]{display:none}
 
 .side h2{margin:0 0 12px;font-size:16px}
-.control-group{margin:0 0 16px}
+.control-group{margin:0 0 13px}
+.control-group:last-child{margin:0}
 .control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg,.preset-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
 .seg button,.preset-row button{
-  border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;
+  border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 0;min-height:44px;
   cursor:pointer;font-size:13.5px;color:var(--ink);
 }
 .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .seg button:focus-visible,.preset-row button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.preset-row{display:flex;flex-wrap:wrap;gap:6px}
-.switch-row{display:flex;flex-wrap:wrap;gap:4px 14px}
+.switch-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
 .switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;min-height:44px}
-.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.switch-row input{margin:0;width:17px;height:17px;accent-color:var(--accent)}
 .slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
 .slider-row input{flex:1;accent-color:var(--accent);min-width:0;min-height:44px}
 .switch-row label:hover input:where(:enabled:not(:focus-visible)),
@@ -122,8 +129,15 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:1fr}#popoverStage{height:420px}}
-@media (max-width:480px){#popoverStage{height:500px}}
+@media (max-width:860px){.layout{grid-template-columns:1fr;gap:10px}#popoverStage{height:402px}}
+@media (max-width:480px){
+  .page{padding-top:16px;width:calc(100% - 24px)}
+  .side{padding:12px}
+  .intro{margin-bottom:12px}
+  .placement{gap:7px 15px}
+  .placement div{flex:1;flex-direction:column;gap:2px}
+}
+@media (max-width:290px){.preset-row{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}.switch-row{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#popoverPanel{transition:none}}
 body.reduce-motion #popoverPanel{transition:none}
 
@@ -161,37 +175,81 @@ body.reduce-motion .seg button,body.reduce-motion .preset-row button,body.reduce
 </head>
 <body>
 <div class="page">
-  <p class="eyebrow">Curated Lab · Popover</p>
-  <h1>在线浮层面板 · 放置翻转与移位钳制</h1>
-  <p class="intro">锚定浮层的放置几何实验：12 种 placement（四边 × 起/中/末对齐），空间不足时按固定降级顺序自动翻转、移位钳制，箭头随移位反向补偿。把触发器拖到舞台边角，或点下方预设位置，观察实际放置如何偏离首选。面板内容为本地虚构演示，不联网、不保存。</p>
+  <h1>滨河公园改造</h1>
+  <p class="intro">点击「项目简报」打开浮层，拖到地图边缘观察翻转。也可以用方向键移动，按 Esc 关闭。</p>
 
   <div class="layout">
-    <section class="card" aria-labelledby="stageTitle">
-      <h2 class="card-title" id="stageTitle">舞台</h2>
-      <p class="card-sub">虚线框是钳制内边距（8px）。拖动触发器、点击切换浮层；触发器聚焦时方向键移动、Enter 切换。</p>
+    <section class="card" aria-label="项目地图与浮层">
       <div id="popoverStage">
+        <svg class="site-map" viewBox="0 0 700 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <pattern id="block" patternUnits="userSpaceOnUse" width="132" height="94" patternTransform="rotate(-22)">
+              <rect width="132" height="94" fill="#e6eaf0"/>
+              <path d="M0 0H132V94H0Z" fill="none" stroke="#fff" stroke-width="6"/>
+              <path d="M12 11h37v13H27v27H12zm50 0h56v25H62zm-17 37h41v32H45zm53-2h20v35H98zM12 66h20v14H12z" fill="#d6dee8"/>
+            </pattern>
+          </defs>
+          <rect width="700" height="450" fill="url(#block)"/>
+          <path d="M30 -20 220 490M430 -20 628 480M-10 270 713 -23M-18 478 723 180" fill="none" stroke="#fff" stroke-width="10"/>
+          <path d="M-20 72C165 228 224 107 348 241S535 298 721 424" stroke="#c2e2cc" stroke-width="148" fill="none"/>
+          <path d="M187 258 251 130 335 87 432 104 391 202 406 286Z" fill="#c2e2cc"/>
+          <path d="M-20 84C165 240 224 119 348 253S535 310 721 436" stroke="#eff8ff" stroke-width="80" fill="none"/>
+          <path d="M-20 84C165 240 224 119 348 253S535 310 721 436" stroke="#92c9eb" stroke-width="70" fill="none"/>
+          <g fill="none" stroke="#f9fff3" stroke-width="4">
+            <path d="M-20 36C129 164 190 107 271 144S377 260 450 270 553 260 730 380M214 135 318 92 419 110 344 202M270 144 298 100M-20 133C162 288 204 171 307 280S435 365 560 415"/>
+            <circle cx="352" cy="147" r="28"/>
+          </g>
+          <g fill="none" stroke-linecap="round">
+            <path d="M56 274 155 27M465 457 542 207" stroke="#aab8c7" stroke-width="18"/>
+            <path d="M56 274 155 27M465 457 542 207" stroke="white" stroke-width="15"/>
+            <path d="M56 274 155 27M465 457 542 207" stroke="#dbd9c2" stroke-width="2" stroke-dasharray="5 5"/>
+          </g>
+          <g fill="#92cda9">
+            <circle cx="243" cy="149" r="8"/><circle cx="255" cy="157" r="5"/><circle cx="292" cy="134" r="9"/>
+            <circle cx="390" cy="220" r="10"/><circle cx="406" cy="224" r="6"/><circle cx="474" cy="258" r="7"/>
+            <circle cx="174" cy="257" r="8"/><circle cx="190" cy="263" r="5"/><circle cx="206" cy="259" r="7"/>
+          </g>
+        </svg>
         <div class="stage-boundary" aria-hidden="true"></div>
         <button id="popoverTrigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="popoverPanel">
-          <span class="grip" aria-hidden="true">⠿</span>项目简报
+          <svg class="grip" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>项目简报
         </button>
         <div id="popoverPanel" role="dialog" aria-label="虚构项目简报" hidden>
-          <h3>虚构项目简报</h3>
-          <p>本周完成 4 个里程碑。展开待评审清单，观察面板变高后的放置位置。</p>
+          <h3>北岸滨水步道</h3>
+          <p>本周完成沿岸铺装，进入设施验收。</p>
+          <div class="milestones" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <ul class="panel-rows">
             <li><span>里程碑</span><b>4 / 6</b></li>
             <li><span>待评审</span><b>3 项</b></li>
             <li><span>风险等级</span><b>低</b></li>
           </ul>
           <button class="panel-action" type="button" id="panelAction" aria-expanded="false" aria-controls="panelReviews">展开待评审项</button>
-          <p id="panelReviews" hidden>筛选器键盘操作、窄屏布局、导出失败重试</p>
+          <p id="panelReviews" hidden>护栏高度、夜间照明、无障碍坡道</p>
         </div>
         <div id="popoverArrow" aria-hidden="true" hidden></div>
-        <p class="stage-hint">把触发器拖到四角试试翻转与移位</p>
+        <p class="stage-hint">示意地图 · 虚线内留出 8px</p>
       </div>
+      <div class="placement">
+        <div>首选位置 <b id="roPreferred">bottom-center</b></div>
+        <div>实际位置 <b id="roActual">未打开</b></div>
+      </div>
+      <details>
+        <summary>查看翻转、移位和开关次数</summary>
+        <ul class="readouts">
+          <li><span>翻转</span><b id="roFlip">—</b></li>
+          <li><span>移位量（交叉轴）</span><b id="roShift">—</b></li>
+          <li><span>主轴钳制</span><b id="roSqueeze">—</b></li>
+          <li><span>箭头偏移 / 脱靶</span><b id="roArrow">—</b></li>
+          <li><span>残余溢出</span><b id="roOverflow">—</b></li>
+          <li><span>打开次数</span><b id="roOpenTotal">0</b></li>
+          <li><span>关闭计数（切换/外部/Esc）</span><b id="roCloseCounts">0 / 0 / 0</b></li>
+        </ul>
+        <p class="degrade-note">首选侧空间不足且对侧更宽裕时，浮层自动翻转。随后沿交叉轴移位，仍有溢出时再调整主轴。关掉对应开关可跳过这一步。</p>
+      </details>
     </section>
 
     <aside class="side" aria-labelledby="controlTitle">
-      <h2 id="controlTitle">放置与降级开关</h2>
+      <h2 id="controlTitle">浮层位置</h2>
 
       <div class="control-group">
         <span class="control-label" id="sideLabel">首选边</span>
@@ -206,14 +264,14 @@ body.reduce-motion .seg button,body.reduce-motion .preset-row button,body.reduce
       <div class="control-group">
         <span class="control-label" id="alignLabel">对齐</span>
         <div class="seg" role="group" aria-labelledby="alignLabel" id="alignSeg">
-          <button type="button" data-align="start" aria-pressed="false">起</button>
-          <button type="button" data-align="center" aria-pressed="true">中</button>
-          <button type="button" data-align="end" aria-pressed="false">末</button>
+          <button type="button" data-align="start" aria-pressed="false">起点</button>
+          <button type="button" data-align="center" aria-pressed="true">居中</button>
+          <button type="button" data-align="end" aria-pressed="false">末端</button>
         </div>
       </div>
 
       <div class="control-group">
-        <span class="control-label">触发器预设位置</span>
+        <span class="control-label">移动地图标记</span>
         <div class="preset-row" id="presetRow">
           <button type="button" data-preset="tl">左上</button>
           <button type="button" data-preset="tr">右上</button>
@@ -224,7 +282,7 @@ body.reduce-motion .seg button,body.reduce-motion .preset-row button,body.reduce
       </div>
 
       <div class="control-group">
-        <span class="control-label">降级与呈现</span>
+        <span class="control-label">显示选项</span>
         <div class="switch-row">
           <label><input type="checkbox" id="flipToggle" checked>自动翻转</label>
           <label><input type="checkbox" id="shiftToggle" checked>移位钳制</label>
@@ -234,34 +292,19 @@ body.reduce-motion .seg button,body.reduce-motion .preset-row button,body.reduce
       </div>
 
       <div class="control-group">
-        <span class="control-label" id="offsetLabel">触发器间距 offset</span>
+        <span class="control-label" id="offsetLabel">标记与浮层间距</span>
         <div class="slider-row">
           <input type="range" id="offsetRange" min="0" max="32" step="2" value="10" aria-labelledby="offsetLabel">
           <output id="offsetOutput">10px</output>
         </div>
       </div>
-
-      <h2>派生读数</h2>
-      <ul class="readouts">
-        <li><span>首选 placement</span><b id="roPreferred">bottom-center</b></li>
-        <li><span>实际 placement</span><b id="roActual">—</b></li>
-        <li><span>翻转</span><b id="roFlip">—</b></li>
-        <li><span>移位量（交叉轴）</span><b id="roShift">—</b></li>
-        <li><span>主轴钳制</span><b id="roSqueeze">—</b></li>
-        <li><span>箭头偏移 / 脱靶</span><b id="roArrow">—</b></li>
-        <li><span>残余溢出</span><b id="roOverflow">—</b></li>
-        <li><span>打开次数</span><b id="roOpenTotal">0</b></li>
-        <li><span>关闭计数（切换/外部/Esc）</span><b id="roCloseCounts">0 / 0 / 0</b></li>
-      </ul>
-
-      <p class="degrade-note"><b>降级顺序：</b>首选侧放得下就用首选 → 放不下且对侧空间更大则翻转 → 沿交叉轴移位钳制进内边距 → 主轴仍溢出才最后钳制主轴。关掉翻转或移位开关即跳过对应步，溢出如实读数。</p>
     </aside>
   </div>
 
   <p class="sr-only" aria-live="polite" id="liveRegion"></p>
 
   <footer>
-    灵感来自 Ark UI 的 Popover 组件（<a href="https://ark-ui.com/docs/components/popover" target="_blank" rel="noreferrer">ark-ui.com/docs/components/popover</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，放置几何、降级口径与文案均为原创；面板内容为虚构演示。单文件可整份复制，复制时保留本署名。
+    灵感来自 Ark UI 的 Popover 组件（<a href="https://ark-ui.com/docs/components/popover" target="_blank" rel="noreferrer">组件文档</a>，chakra-ui/ark，MIT 许可证）。独立实现，地图与项目均为虚构。复制时请保留署名。
   </footer>
 </div>
 
@@ -580,7 +623,7 @@ trigger.addEventListener("keydown", (e) => {
 // 外部点击与 Esc 关闭，分别计数
 document.addEventListener("pointerdown", (e) => {
   if (!state.open) return;
-  if (trigger.contains(e.target) || panel.contains(e.target)) return;
+  if (trigger.contains(e.target) || panel.contains(e.target) || e.target.closest(".control-group, summary")) return;
   closePanel("outside");
 });
 document.addEventListener("keydown", (e) => {
@@ -638,6 +681,7 @@ document.getElementById("offsetRange").addEventListener("input", (e) => {
 });
 window.addEventListener("resize", render);
 
+state.triggerX = Math.round((stage.clientWidth - trigger.offsetWidth) / 2);
 render();
 </script>
 </body>

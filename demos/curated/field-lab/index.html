@@ -9,7 +9,7 @@
    暖纸面与深青强调，深色跟随 prefers-color-scheme。--input-line 独立于外壳分隔线，
    --accent 用于悬停与提交，--focus 是不覆盖错误/成功描边的外环。
    输入框 48px / 16px，按钮与选项标签至少 44px。间距 4/8/12/16/24/32px。
-   舞台最大 520px；<=860px 设置下移，<=480px 主按钮独占一行。
+   舞台最大 520px；<=860px 设置下移，<=480px 收紧表单边距。
    动效：120ms 描边与按压、160ms 填充、220ms 结果反馈。系统或手动减少动效均关闭。
    状态由 deriveFieldState 派生。非空先标记已填，校验时机到达且有效才显示通过；
    邀请码禁用时跳过校验，备注只读时保留值、焦点与校验。重置保留开关与计数。
@@ -47,18 +47,23 @@ body{
   font-variant-numeric:tabular-nums;
 }
 button,input{font:inherit;font-variant-numeric:tabular-nums}
-.page{width:min(1000px,calc(100% - 48px));margin:auto;padding:24px 0;overflow-wrap:anywhere}
-h1{margin:0;font:650 clamp(24px,3vw,28px)/1.3 Georgia,"Songti SC",serif}
-.intro{margin:4px 0 24px;color:var(--muted)}
-.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
-.card-title{margin:0 0 4px;font-size:20px}
-.card-sub{margin:0 0 24px;color:var(--muted)}
-
+.page{width:min(984px,calc(100% - 48px));margin:auto;padding:clamp(20px,5vh,56px) 0;overflow-wrap:anywhere}
+h1{margin:0;font:650 clamp(25px,3vw,32px)/1.3 Georgia,"Songti SC",serif}
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,48px);align-items:start}
+.card{background:var(--panel);box-shadow:0 10px 36px #3129150a;border-radius:16px;padding:clamp(20px,3vw,32px)}
+.card-sub{margin:6px 0 22px;color:var(--muted)}
 #fieldStage{max-width:520px}
-.field{margin-bottom:12px}
+.field{margin-bottom:18px}
+.side{padding-top:12px}
+.side details{border-top:1px solid var(--line);padding-block:6px}
+.side summary{font-weight:600;cursor:pointer;padding:12px 0}
+.side summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.side .simulation{display:flex;align-items:center;gap:10px 14px;padding-block:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.simulation .btn{font-size:14px;min-width:136px}
+.simulation .btn:disabled{color:var(--muted);border-style:dashed;cursor:not-allowed;background:var(--disabled)}
+.simulation .stage-hint{margin:0;font-size:13px;flex:1;min-width:120px}
 .field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.field-label{font-size:16px;font-weight:700}
+.field-label{font-size:15px;font-weight:620}
 .required-mark{color:var(--error);margin-left:4px}
 .optional-mark{color:var(--muted);font-size:14px;font-weight:400;margin-left:8px}
 .field-status,.is-disabled .field-label{color:var(--muted)}
@@ -88,7 +93,7 @@ h1{margin:0;font:650 clamp(24px,3vw,28px)/1.3 Georgia,"Songti SC",serif}
   color:var(--muted);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed;
 }
 .field-input[aria-invalid="true"]{border-color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}
-.field-messages{margin-top:8px;min-height:44px;line-height:20px}
+.field-messages{margin-top:6px;min-height:20px;line-height:20px;font-size:14px}
 .field-helper,.field-error{margin:0;font-variant-numeric:tabular-nums}
 .field-helper{color:var(--muted)}
 .field-error{display:flex;align-items:flex-start;gap:8px;color:var(--error);font-weight:650}
@@ -100,7 +105,7 @@ h1{margin:0;font:650 clamp(24px,3vw,28px)/1.3 Georgia,"Songti SC",serif}
   animation:feedback var(--motion-slow) var(--ease-out);
 }
 
-.form-actions{display:flex;flex-wrap:wrap;gap:12px}
+.form-actions{display:flex;gap:12px;padding-top:4px}.form-actions .btn-primary{flex:1}
 .btn,.switch-row label{
   min-height:44px;cursor:pointer;
   transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
@@ -118,15 +123,20 @@ h1{margin:0;font:650 clamp(24px,3vw,28px)/1.3 Georgia,"Songti SC",serif}
 .stage-hint{margin:16px 0 0;color:var(--muted)}
 
 .side h2{margin:0 0 12px;font-size:16px}
-.control-group{margin-bottom:16px}
-.control-label{display:block;font-weight:650;color:var(--muted)}
+.control-group{margin-bottom:14px}
+.control-label{display:block;font-weight:550;color:var(--muted);font-size:14px;margin-bottom:4px}
 .switch-row{display:flex;flex-wrap:wrap;gap:0 8px}
 .switch-row label{display:flex;align-items:center;gap:8px;padding:0 4px;border-radius:8px}
 .switch-row label:has(input:enabled):hover{background:var(--panel)}
 .switch-row label:has(input:enabled):active{background:var(--accent-soft)}
 .switch-row label:has(input:disabled){background:var(--disabled);color:var(--muted);cursor:not-allowed}
 .switch-row input:disabled{opacity:.6;cursor:not-allowed}
-.switch-row input{margin:0;width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.switch-row[role=radiogroup]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--panel);border-radius:10px}
+.switch-row[role=radiogroup] label{position:relative;justify-content:center;font-size:14px;min-height:44px;padding:0}
+.switch-row[role=radiogroup] label:has(input:checked){background:var(--accent-soft);color:var(--accent);font-weight:650}
+.switch-row[role=radiogroup] label:has(input:focus-visible){outline:2px solid var(--focus)}
+.switch-row[role=radiogroup] input{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.switch-row input{margin:0;width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
 .readouts{margin:0 0 24px;padding:0;list-style:none;border-top:1px solid var(--line)}
 .readouts li,.field-readout .row{display:flex;justify-content:space-between;gap:12px}
 .readouts li{padding:8px 0;border-bottom:1px solid var(--line)}
@@ -153,10 +163,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:480px){
   .page{width:calc(100% - 24px);padding:16px 0}
   .card{padding:16px}
-  .intro,.card-sub{margin-bottom:16px}
-  .form-actions{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .card-sub{margin-bottom:16px}
   .btn{padding-inline:12px}
-  .btn-primary{grid-column:1/-1}
+  .form-actions{display:grid;grid-template-columns:minmax(0,1fr) auto}
   .field-readout .row{display:block}
   .field-readout dd{text-align:left}
 }
@@ -170,33 +179,28 @@ body.reduce-motion .field-error,body.reduce-motion .field-status,body.reduce-mot
 </head>
 <body>
 <main class="page">
-  <h1>在线表单字段</h1>
-  <p class="intro">在昵称里填一个字，再移开焦点。补上第二个字，观察校验结果。</p>
-
   <div class="layout">
     <section class="card" aria-labelledby="stageTitle">
-      <h2 class="card-title" id="stageTitle">活动报名</h2>
-      <p class="card-sub">星号表示必填。虚构演示，不联网、不保存。</p>
+      <h1 id="stageTitle">活动报名</h1>
+      <p class="card-sub intro">请使用虚构资料。星号为必填项，填写内容不会保存。</p>
       <form id="fieldStage" novalidate>
         <div id="fieldList"></div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit" id="submitButton">提交报名</button>
-          <button class="btn" type="button" id="externalErrorButton">模拟服务端错误</button>
           <button class="btn" type="button" id="resetButton">重置</button>
         </div>
         <p class="submit-banner" id="submitBanner" hidden></p>
       </form>
-      <p class="stage-hint">模拟服务端错误后，修改邀请码即可清除该错误。</p>
     </section>
 
     <aside class="side" aria-labelledby="controlTitle">
       <h2 id="controlTitle">校验设置</h2>
 
       <div class="control-group">
-        <span class="control-label" id="timingLabel">显示校验结果的时机</span>
+        <span class="control-label" id="timingLabel">何时检查输入</span>
         <div class="switch-row" role="radiogroup" aria-labelledby="timingLabel">
-          <label><input type="radio" name="timing" value="blur" checked>失焦后报</label>
-          <label><input type="radio" name="timing" value="live">输入即时</label>
+          <label><input type="radio" name="timing" value="blur" checked>失焦后</label>
+          <label><input type="radio" name="timing" value="live">输入时</label>
           <label><input type="radio" name="timing" value="submit">仅提交时</label>
         </div>
       </div>
@@ -219,7 +223,12 @@ body.reduce-motion .field-error,body.reduce-motion .field-status,body.reduce-mot
         </div>
       </div>
 
-      <h2>全局计数</h2>
+      <div class="simulation">
+        <button class="btn" type="button" id="externalErrorButton">模拟服务端错误</button>
+        <p class="stage-hint">模拟邀请码已被占用。修改邀请码即可清除提示。</p>
+      </div>
+      <details>
+      <summary>校验统计和字段状态</summary>
       <ul class="readouts">
         <li><span>提交尝试 / 成功 / 被拒</span><b id="roSubmits">0 / 0 / 0</b></li>
         <li><span>错误显现 / 清除跳变</span><b id="roTransitions">0 / 0</b></li>
@@ -227,10 +236,10 @@ body.reduce-motion .field-error,body.reduce-motion .field-status,body.reduce-mot
         <li><span>服务端错误注入 / 编辑清除</span><b id="roExternal">0 / 0</b></li>
       </ul>
 
-      <h2>逐字段派生</h2>
       <div id="fieldReadouts"></div>
 
       <p class="degrade-note">潜伏错误只在读数中显示。提交时会检查所有可用字段，播报错误总数，并聚焦首个出错的输入框。</p>
+      </details>
     </aside>
   </div>
 
@@ -545,6 +554,7 @@ document.getElementById("externalErrorButton").addEventListener("click", () => {
   invite.externalError = "邀请码已被使用（模拟服务端返回）";
   state.externalInjectedTotal++;
   render();
+  fieldEls.invite.input.focus();
 });
 
 document.getElementById("resetButton").addEventListener("click", () => {

@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--gold 星形填充（金）、--line 分隔线、--soft 弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右评分舞台与聚合），<900px 单栏；评分星 44px，半星命中区各 22px，聚合分布条按百分比宽度渲染。
+   布局阈值：760px 以上并列个人评分和评价分布，窄屏单栏。星组宽度上限 440px，半星区各占 10%，分布条按百分比渲染。
    评分语义（按 W3C APG Radio Group Pattern 复刻为逻辑状态机，APG 本身就给出 Rating Radio Group 示例）：可评区为一个 radiogroup，内含 10 个 role=radio 的半星段（0.5–5.0，步进 0.5），roving tabindex——已提交值对应的 radio 为 tabindex=0、未评分时焦点锚点对应的 radio 为 0，其余 -1；Tab 只进出组一次。方向键按 APG 口径移动焦点并同时选中新聚焦项（选中跟随焦点）；Space 选中聚焦项（已选中则无动作）；Home/End 为本实验扩展（APG 单选组未定义）跳到最小/最大；Delete 清零（评分特有，APG 单选组本身无清零）。键盘步长 keyStep 可在 0.5 / 1 两档切换，步长 1 时方向键跳过一个 radio——这是对 APG「方向键移到相邻 radio」的有意偏离，理由与取舍写在 DESIGN。
    双值口径：已提交值 value 与悬停预览值 hover 严格分离——指针在星上移动只改 hover（按命中段左右半区派生半星），移出恢复显示已提交值，hover 绝不写 aria-checked、也不计提交数；点击才提交。再次点击与已提交相同的值：clearOnRepeat 开（默认）时清零并计 clears，关时无动作（保持原值）。
    聚合口径：只读区评价聚合由原始计数 BASE_COUNTS（虚构 1–5 星整数档计数）同源派生平均分与五档分布，绝不写死平均数；includeMine 开（默认）时我的评分计入聚合，半星按 bucketFor 向上归档（0.5→1 档、3.5→4 档、5→5 档），聚合平均分因此按整数档计算，与我的精确半星值不同，口径写在页内与 DESIGN。
@@ -15,144 +15,118 @@
    减少动效：prefers-reduced-motion 时星形填充与分布条过渡关停，评分直接落位；本实验无自动推进时钟，口径仅涉及过渡。
    与普通资产 rating-stars-motion 的区别：对方是 role=slider 的星形动效成品组件（逐星弹性点亮、无参数对照与聚合读数、非 curated），本实验是 radiogroup 口径的评分状态机实验台（双值分离、清零/步长口径可调、聚合由原始计数派生）；与 activity-rings-lab 的区别：对方是进度环只读展示，本实验核心在可评输入的双值与键盘口径。
    数据边界：评价计数与文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--gold:#e8a33d;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--width:1000px;--ink:#171e35;--muted:#59627a;--accent:#3b4893;--line:#dbe0ec;--soft:#edf0ff;--bg:#f3f5fa;--card:#fff;--gold:#ee971a}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.course{display:flex;gap:14px;align-items:flex-start}
-.course-badge{flex:none;width:64px;height:64px;border-radius:12px;background:hsl(222,45%,30%);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
-.course h3{margin:0 0 2px;font-size:18px}
-.stars{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:4px;margin:10px 0 2px}
-.star{position:relative;width:88px;height:44px;font-size:40px;line-height:44px;text-align:center}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
+
+.course{position:relative;isolation:isolate;color:#fff;background:#10182e;overflow:hidden;border-radius:22px 22px 0 0;padding:clamp(24px,5vw,52px);display:grid;gap:9px}
+.course svg{position:absolute;z-index:-1;right:0;bottom:0;height:100%;width:100%;mask-image:linear-gradient(to right,transparent,#000 86%)}
+.course small{color:#c1cbf6;letter-spacing:.1em;font-weight:600}
+.course p{font-size:13px;color:#e2e8ff}
+.review{background:#fff;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:clamp(16px,3.2vw,32px);gap:clamp(20px,3.5vw,38px);border-radius:0 0 22px 22px;box-shadow:0 20px 36px -25px #2e3b6428}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#clear-btn{padding:4px 10px;font-size:13px}
+.stars{display:flex;width:100%;max-width:440px;container-type:inline-size}
+#stars{margin:22px auto 10px}
+.star{position:relative;width:20%;height:54px;font:clamp(34px,5vw,46px)/54px system-ui;text-align:center}
 .star .base,.star .fillwrap{pointer-events:none}
-.star .base{color:#d9d9d6}
+.star .base{color:#d4d8e4}
 .star .fillwrap{position:absolute;left:0;top:0;height:100%;overflow:hidden;color:var(--gold);transition:width .12s ease}
-.star .fillwrap .fill{display:block;width:88px;text-align:center}
-.half{position:absolute;top:0;width:44px;height:44px;cursor:pointer;border-radius:4px}
+.star .fillwrap .fill{display:block;width:20cqw;text-align:center}
+.half{position:absolute;top:0;width:50%;height:100%;cursor:pointer;border-radius:4px}
 .half.left{left:0}.half.right{right:0}
 .half:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.stars.readonly .star{width:30px;height:30px;font-size:27px;line-height:30px}
-.stars.readonly .fillwrap .fill{width:30px}
-.big-score{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
-.dist{display:grid;gap:6px;margin-top:10px}
-.dist-row{display:grid;grid-template-columns:44px 1fr 108px;gap:10px;align-items:center;font-size:13px}
-.dist-track{height:10px;border:1px solid var(--line);border-radius:5px;background:#fff;overflow:hidden}
-.dist-fill{height:100%;background:var(--gold);transition:width .2s ease}
-.dist-num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
-/* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
-button.act{
-  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#f3f7ff;--press-fill:#edf3ff;
-  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
-}
-button.act.primary{--hover-fill:#0d53d5;--press-fill:#0a43aa}
-button.act[aria-pressed="true"]{--hover-fill:#30425b;--press-fill:#405a78}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);box-shadow:inset 0 1px 3px #0003;
-  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,button.act:disabled{transition:none}
-  button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
-}
-button.act{--disabled-fill:#fff}
-button.act.primary{--disabled-fill:var(--accent)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--hl)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--ink)}
-button.act:disabled,button.act:disabled:hover,button.act:disabled:active{
-  background:var(--disabled-fill);transform:none;transition:opacity var(--motion-slow)
-}
-button.act{--rest-fill:#fff;--disabled-fill:#fff}
-button.act.primary{--rest-fill:#fff;--disabled-fill:#fff}
-button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
-button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink)}
-@media (any-pointer: coarse){
-  button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
-}
-@media (hover: hover){.half:not([aria-disabled="true"]):hover{background:rgba(15,98,254,.12)}}
-.half[aria-checked="true"]{box-shadow:inset 0 -3px var(--accent)}
-.half[aria-disabled="true"]{outline:1px dashed var(--muted);outline-offset:-2px;cursor:not-allowed}
+.stars.readonly{width:116px}
+.readonly .star{height:24px;font-size:21px;line-height:24px}
+#preview-line{margin-bottom:12px;color:var(--accent);font-weight:650}
+.feedback{font-size:13px;color:var(--muted)}
+.aggregate{border-left:1px solid var(--line);padding-left:clamp(16px,3vw,30px)}
+.big-score{font-size:36px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#avg-note{display:block;font-size:12px}
+.dist{display:grid;gap:8px;margin-top:16px}
+.dist-row{display:grid;grid-template-columns:32px 1fr 108px;align-items:center;gap:7px;font-size:13px}
+.dist-track,.dist-fill{display:block;height:7px;border-radius:8px;background:var(--soft)}
+.dist-fill{background:var(--gold);transition:width 180ms}
+.dist-num{text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.options{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+@media(max-width:759px){.review{grid-template-columns:1fr}.aggregate{border:0;padding:16px 0 0;border-top:1px solid var(--line)}.course{padding:22px 22px 84px}.course svg{height:116px;mask-image:linear-gradient(180deg,transparent,#000 48%)}}
+
 </style>
 </head>
 <body>
 <main>
-<h1>在线评分 · 星级步进、悬停预览与分布统计</h1>
-<p class="sub">虚构演示（组件实验）：为虚构课程「云岭夜空摄影入门」打分。已提交值与悬停预览值严格分离——指针划过只预览、点击才提交；再次点击同值可清零（开关可调）；键盘按 APG 单选组口径方向键步进（步长 0.5 / 1 可调）；右侧只读聚合的平均分与五档分布全部由原始评价计数同源派生。状态只在页面内存，不联网。</p>
-<div class="grid">
-<div class="card side">
-<h2>评分参数</h2>
-<div class="row">
+<header class="course">
+<svg aria-hidden="true" viewBox="0 0 960 200" preserveAspectRatio="xMaxYMid slice">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#141e45"/><stop offset=".72" stop-color="#675d99"/><stop offset="1" stop-color="#ffa789"/></linearGradient>
+<pattern id="skyDust" width="137" height="74" patternUnits="userSpaceOnUse" fill="#fff"><circle cx="30" cy="30" r="1"/><circle cx="80" cy="5" r=".7"/><circle cx="104" cy="48" r=".6"/><circle cx="54" cy="56" r=".65"/><circle cx="5" cy="14" r=".65"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0H960V200H0Z"/><path fill="url(#skyDust)" d="M0 0H960V180H0Z"/>
+<g fill="none" stroke="#cad7ff" stroke-width=".8" opacity=".8"><path d="M500 145Q695 110 720 -40M556 158Q754 108 752 -40M601 163Q804 93 790 -50M660 160Q830 106 820 -56M703 165Q901 110 877 -45M745 173Q973 115 935 -40" stroke-dasharray="68 2 30 6"/></g>
+<path fill="#363563" d="M350 196L495 145L552 150L656 113L690 125L740 108L820 141L960 92V200H350Z"/>
+<path fill="#141933" d="M220 200L490 151L614 177L728 143L773 154L880 128L960 154V200Z"/>
+<g transform="translate(789 81) rotate(-26)" fill="#0d132b"><rect width="62" height="17" rx="3"/><path d="M2 3H-14V13H2M56 -4H65V21H56Z"/></g>
+<path stroke="#0d132b" stroke-width="5" d="M820 74L797 166M820 74V166M820 74L852 166"/>
+</svg>
+<small>云岭观测站　/　摄影课</small><h1>云岭夜空摄影入门</h1><p>12 课时　·　银河季实拍练习　·　课程评价演示</p>
+</header>
+<div class="review">
+<section aria-labelledby="rate-label">
+<div class="heading"><h2 id="rate-label">给这门课打分</h2><button class="act" type="button" id="clear-btn">清除评分</button></div>
+<div class="stars" id="stars" role="radiogroup" aria-labelledby="rate-label"></div>
+<p id="preview-line"></p>
+<div class="feedback" id="feedback"></div>
+</section>
+<section class="aggregate" aria-label="评价聚合">
+<h2>学员评价</h2>
+<div class="row"><span class="big-score" id="avg-score">–</span><span class="stars readonly" id="avg-stars" aria-hidden="true"></span></div>
+<span class="muted" id="avg-note"></span>
+<div class="dist" id="dist"></div>
+</section>
+</div>
+<div class="options"><div class="row">
 <button class="act" type="button" id="step-toggle" aria-pressed="false">键盘步长：0.5 星</button>
 <button class="act" type="button" id="clear-toggle" aria-pressed="true">再点同值清零：开</button>
 </div>
 <div class="row">
 <button class="act" type="button" id="mine-toggle" aria-pressed="true">我的评分计入聚合：开</button>
-<button class="act" type="button" id="clear-btn">清零我的评分</button>
+
 </div>
-<h2 style="margin-top:18px">我的评分读数</h2>
+</div>
+<details><summary>评分记录与键盘操作</summary>
 <div class="stats" id="stats"></div>
-<div class="feedback" id="feedback">正在载入评分…</div>
-<p class="muted">键盘（Tab 进入星组后）：←/→/↑/↓ 按步长移动并选中，Space 选中聚焦项，Home/End 跳到 0.5 / 5 星，Delete 清零。Tab 进入时焦点落在已提交值上，未评分时落在当前焦点锚点。指针悬停只改预览，不写已提交值。</p>
-</div>
-<div class="stack">
-<section class="card" aria-label="评分舞台">
-<div class="course">
-<div class="course-badge" aria-hidden="true">✦</div>
-<div>
-<h3>云岭夜空摄影入门（虚构课程）</h3>
-<p class="muted" style="margin:0">云岭观测站出品 · 12 课时 · 含银河季实拍练习</p>
-</div>
-</div>
-<h2 style="margin-top:14px" id="rate-label">给这门课打分</h2>
-<div class="stars" id="stars" role="radiogroup" aria-labelledby="rate-label"></div>
-<p class="muted" id="preview-line" style="margin:2px 0 0">尚未评分。</p>
-</section>
-<section class="card" aria-label="评价聚合">
-<h2>学员评价聚合（只读，虚构数据）</h2>
-<div class="row" style="align-items:flex-end;gap:16px">
-<span class="big-score" id="avg-score">–</span>
-<span class="stars readonly" id="avg-stars" aria-hidden="true"></span>
-<span class="muted" id="avg-note"></span>
-</div>
-<div class="dist" id="dist"></div>
-<p class="muted">聚合口径：平均分与分布由五档原始计数同源派生（不写死）；「我的评分计入聚合」开启且已评分时，我的半星按向上归档计入（3.5 星计入 4 星档），聚合平均分按整数档计算，与精确半星值不同。</p>
-</section>
-</div>
-</div>
-<footer>评分语义参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">W3C APG · Radio Group Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C，W3C Software and Document License；该模式页本身就给出 Rating Radio Group 示例）：评分实现为 radiogroup + radio，roving tabindex 使 Tab 只进出组一次，方向键移动焦点并同时选中新聚焦项，Space 选中聚焦项。本页按模式页的规范条目独立重实现，未复制或移植 APG 示例源码。课程文案与评价计数均为自写虚构。</footer>
+<p class="muted">方向键步进，空格选中，Home 和 End 跳到最低和最高分，Delete 清除。个人评分保留半星，汇总时向上取整。评价数据均为虚构，仅在此页演示。</p></details>
+<footer><details><summary>设计参考与使用说明</summary>评分语义参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">W3C APG · Radio Group Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C，W3C Software and Document License；该模式页本身就给出 Rating Radio Group 示例）：评分实现为 radiogroup + radio，roving tabindex 使 Tab 只进出组一次，方向键移动焦点并同时选中新聚焦项，Space 选中聚焦项。本页按模式页的规范条目独立重实现，未复制或移植 APG 示例源码。课程文案与评价计数均为自写虚构。</details></footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -345,6 +319,7 @@ function renderAll(){
   clearToggle.textContent='再点同值清零：'+(state.clearOnRepeat?'开':'关');
   mineToggle.setAttribute('aria-pressed',String(state.includeMine));
   mineToggle.textContent='我的评分计入聚合：'+(state.includeMine?'开':'关');
+  clearBtn.disabled=!state.value;
   const agg=s.aggregate;
   avgScore.textContent=agg.average.toFixed(2);
   avgStars.querySelectorAll('.star').forEach(function(starEl){
@@ -425,8 +400,7 @@ mineToggle.addEventListener('click',function(){
 clearBtn.addEventListener('click',function(){ afterCommit(clearRating(),true); });
 renderStars();
 renderAll();
-setFeedback('尚未评分：指针划过星形只预览，点击提交；键盘 Tab 进入星组后用方向键步进。');
+setFeedback('点星星左半边给半星，右半边给整星。也可用方向键评分。');
 </script>
-</main>
 </body>
 </html>

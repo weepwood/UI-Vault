@@ -27,7 +27,7 @@
    键盘分档：回车选中高亮项并回填关闭；Esc 第一档关闭列表、
    第二档清空输入与选定；Tab 关闭列表但不选中，输入文本保留，
    与已选定值不一致时明示「已修改未选定」。
-   布局阈值：<=860px 双栏堆叠；减少动效（系统或手动）时
+   布局阈值：<=740px 双栏堆叠；减少动效（系统或手动）时
    取消列表过渡与加载指示动画，竞态口径不变。
 */
 :root{
@@ -36,19 +36,24 @@
   --warn:#9a5b13; --warn-soft:#fdf0dc; --focus:#b45309; color-scheme:light;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+body{margin:0;background:#edf1f6;color:var(--ink);font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
 button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
-#comboboxStage{max-width:520px}
-.combo-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.page{width:min(1010px,100% - 28px);margin:auto;padding:clamp(18px,4.5vh,48px) 0 30px}
+h1{margin:0;font-size:clamp(22px,3.6vw,29px);letter-spacing:-.025em;line-height:1.4}
+.intro{margin:4px 0 18px;color:var(--muted);line-height:1.65;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(266px,1fr);gap:18px;align-items:start}
+.card,.side{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:0 2px 4px #24364707}
+.side,#comboboxStage{padding:clamp(16px,2vw,22px)}
+.map{position:relative;overflow:hidden;background:#182b49;border-radius:14px 14px 0 0;color:#f5faff}
+.map svg{width:100%;display:block}
+.map-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;background:#142641;padding:12px 18px;font-size:12px;color:#bfcfe6}
+.map-label strong{font-size:14px;color:#fff;font-weight:600}
+.region{fill:#a4c0dc;font-size:13px;font-weight:600;letter-spacing:.2em}
+.pin{fill:#8fa7c2;stroke:#203859;stroke-width:2}
+.pin.match{fill:#82ecd7}
+.pin.chosen{stroke:#fff;stroke-width:3;fill:#fcaa59}
+.pin.current{stroke:#163a64;stroke-width:2;fill:#fff}
+.combo-label{display:block;margin:0 0 8px;font-size:15px;font-weight:650}
 .combo-box{position:relative}
 .combo-input-row{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .combo-input-row:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -65,7 +70,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 .combo-clear:focus-visible,.combo-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .combo-clear[hidden]{display:none}
-.combo-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px}
+.combo-status{margin:8px 2px 0;font-size:13px;color:var(--muted);min-height:20px;overflow-wrap:anywhere}
 .combo-status b{color:var(--accent)}
 .combo-status b.warn{color:var(--warn)}
 #comboListbox{
@@ -76,9 +81,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 #comboListbox[hidden]{display:none}
 #comboListbox.is-stale{opacity:.55}
-.combo-option{
-  display:flex;align-items:baseline;gap:10px;padding:9px 11px;border-radius:9px;cursor:pointer;
-}
+.combo-option{display:flex;align-items:baseline;gap:8px;padding:10px;border-radius:8px;cursor:pointer;min-height:44px}
+@media(max-width:395px){.combo-option .opt-group{display:none}}
 .combo-option .opt-name{font-size:14.5px;font-weight:600}
 .combo-option .opt-code{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .combo-option .opt-group{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -91,13 +95,19 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .combo-empty,.combo-loading{padding:14px 11px;font-size:13.5px;color:var(--muted)}
 .combo-loading .dots::after{content:"";animation:comboDots 1.2s steps(4) infinite}
 @keyframes comboDots{0%{content:""}25%{content:"·"}50%{content:"··"}75%{content:"···"}}
-.stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
-
-.side h2{margin:0 0 12px;font-size:16px}
-.control-group{margin:0 0 16px}
-.control-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
-.switch-row{display:flex;flex-wrap:wrap;gap:4px 14px}
-.switch-row label{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;min-height:44px}
+.stage-hint{margin:12px 2px 0;color:var(--muted);font-size:12px;line-height:1.7}
+.side h2{font-size:16px;margin:0 0 14px}
+.control-group{margin-bottom:12px}
+.control-label{display:block;font-size:13px;font-weight:600}
+.switch-row{display:flex;flex-wrap:wrap;gap:0 12px}
+.switch-row label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;min-height:38px}
+.request-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px;border-radius:8px;background:#eff3fa;padding:10px 12px}
+.request-summary div{font-size:12px;color:var(--muted)}
+.request-summary b{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#discarded{color:var(--warn)}
+details summary{cursor:pointer;font-size:13px;color:var(--accent);font-weight:600}
+summary:focus-visible{outline:2px solid var(--focus)}
+@media(any-pointer:coarse){.switch-row label,details summary{min-height:44px}}
 .switch-row input{width:17px;height:17px;accent-color:var(--accent)}
 .slider-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
 .slider-row input{flex:1;accent-color:var(--accent);min-width:0;min-height:44px}
@@ -119,7 +129,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:740px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){#comboListbox{transition:none}.combo-loading .dots::after{animation:none;content:"…"}}
 body.reduce-motion #comboListbox{transition:none}
 body.reduce-motion .combo-loading .dots::after{animation:none;content:"…"}
@@ -142,16 +152,32 @@ body.reduce-motion button{transition:none!important}
 </head>
 <body>
 <div class="page">
-  <p class="eyebrow">Curated Lab · Combobox</p>
-  <h1>在线组合框 · 输入过滤、高亮派生与异步竞态</h1>
-  <p class="intro">组合框的难点不在过滤，而在异步：连打几个字就发出几个请求，响应乱序回来时旧结果绝不能覆盖新结果。这里用本地延时模拟「服务器」过滤（不联网，选项为虚构观测站），每个请求带单调递增代次，晚到的旧响应一律作废并计数。打开「乱序响应」再快速输入，就能亲眼看到作废发生。</p>
+  <h1>观测站检索</h1>
+  <p class="intro">按站名、代码或分区定位。快速改词，看看哪一批候选最终生效。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="stageTitle">
-      <h2 class="card-title" id="stageTitle">舞台</h2>
-      <p class="card-sub">输入名称、代码或分区过滤；方向键移动高亮，回车选中，Esc 先关列表、再按清空。加载中保留上一批结果并降透明度。</p>
+      <div class="map">
+        <svg viewBox="0 0 520 214" aria-hidden="true">
+          <defs>
+            <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#769ec4" stroke-opacity=".24"/></pattern>
+            <path id="shore" d="M-30 147Q20 157 42 192T141 215Q178 203 202 179T291 194Q343 205 365 154T457 129Q520 110 505 56T397 40Q365 59 342 29T247 20Q199 44 150 42T116 96Q100 120 60 92T-30 88Z"/>
+          </defs>
+          <g stroke="#416380" fill="none" stroke-width="1">
+            <use href="#shore" fill="#264463"/>
+            <use href="#shore" transform="translate(0 -10)"/><use href="#shore" transform="translate(0 -20)"/>
+            <use href="#shore" transform="translate(0 10)"/><use href="#shore" transform="translate(0 20)"/>
+            <path d="M251 -12C263 11 185 72 232 97S358 97 318 147S281 161 268 228" stroke="#588db2" stroke-width="5"/>
+          </g>
+          <rect width="520" height="214" fill="url(#grid)"/>
+          <g class="region"><text x="44" y="63">西原</text><text x="264" y="33">北岭</text><text x="429" y="171">东汀</text><text x="136" y="188">南泽</text></g>
+          <g id="pins"></g>
+          <circle id="locator" cx="-30" cy="-30" r="11" fill="none" stroke="#fff" stroke-width="1.7"/>
+        </svg>
+        <div class="map-label"><strong id="mapName">4 个分区 · 24 个观测站</strong><span id="mapCount">模拟站网示意图</span></div>
+      </div>
       <div id="comboboxStage">
-        <label class="combo-label" for="comboInput">选择观测站（虚构数据）</label>
+        <label class="combo-label" id="stageTitle" for="comboInput">选择观测站</label>
         <div class="combo-box">
           <div class="combo-input-row">
             <input id="comboInput" type="text" role="combobox" aria-expanded="false"
@@ -163,15 +189,17 @@ body.reduce-motion button{transition:none!important}
           <ul id="comboListbox" role="listbox" aria-label="观测站候选" hidden></ul>
         </div>
         <p class="combo-status" id="comboStatus">尚未选定。</p>
-        <p class="stage-hint">竞态复现：打开右侧「乱序响应」、把延迟拉到 600ms 以上，然后快速输入再删改——短查询的响应更慢，回来时已被更新的请求取代，右侧「作废旧响应」计数随之增加。</p>
+        <p class="stage-hint">↑ ↓ 预览位置 · Enter 选定 · Esc 收起，再按一次清空</p>
       </div>
     </section>
 
     <aside class="side" aria-labelledby="controlTitle">
-      <h2 id="controlTitle">异步与高亮开关</h2>
+      <h2 id="controlTitle">请求记录</h2>
+      <div class="request-summary"><div><b id="sent">0</b>已发送</div><div><b id="applied">0</b>已应用</div><div><b id="discarded">0</b>已作废</div></div>
+      <p class="card-sub">开启乱序响应后，连续输入 S 和 N。短词的结果更晚返回，会被自动丢弃。</p>
 
       <div class="control-group">
-        <span class="control-label" id="latencyLabel">模拟延迟（本地延时，不联网）</span>
+        <span class="control-label" id="latencyLabel">模拟延迟 · 本地数据</span>
         <div class="slider-row">
           <input type="range" id="latencyRange" min="0" max="900" step="50" value="350" aria-labelledby="latencyLabel">
           <output id="latencyOutput">350ms</output>
@@ -179,7 +207,6 @@ body.reduce-motion button{transition:none!important}
       </div>
 
       <div class="control-group">
-        <span class="control-label">竞态与高亮口径</span>
         <div class="switch-row">
           <label><input type="checkbox" id="chaosToggle" checked>乱序响应（短查询更慢）</label>
           <label><input type="checkbox" id="debounceToggle">防抖 150ms</label>
@@ -189,7 +216,7 @@ body.reduce-motion button{transition:none!important}
         </div>
       </div>
 
-      <h2>派生读数</h2>
+      <details><summary>查看查询与焦点详情</summary>
       <ul class="readouts">
         <li><span>列表状态</span><b id="roStatus">关闭</b></li>
         <li><span>当前查询 / 已应用查询</span><b id="roQuery">— / —</b></li>
@@ -200,7 +227,8 @@ body.reduce-motion button{transition:none!important}
         <li><span>选定状态</span><b id="roSelection">未选定</b></li>
       </ul>
 
-      <p class="degrade-note"><b>竞态口径：</b>响应只认代次不认到达顺序——代次不是最新的响应一律作废计数，永不覆盖新结果；加载中保留上一批并明示「上一批」，不闪空、不假装是当前查询的结果。防抖只减少发出数，不改变作废口径。</p>
+      <p class="degrade-note">加载时保留上次结果，但不能提交过期候选。启用防抖会合并短时间内的连续输入。</p>
+      </details>
     </aside>
   </div>
 
@@ -227,6 +255,37 @@ const STATIONS = [
   ["东岬站","SE-DJ","东汀"],["灯塔站","SE-DT","东汀"],["渔火站","SE-YH","东汀"],
   ["东汀站","SE-DT2","东汀"],["海雾站","SE-HW","东汀"],["岚汀站","SE-LT","东汀"],
 ].map(([name, code, group], i) => ({ id: "station-" + i, name, code, group }));
+
+// 站点与分区一一对应。坐标仅用于演示过滤、预览与选定这三种状态。
+const positions=[[165,65],[212,45],[261,66],[308,56],[332,87],[236,92],
+  [153,140],[190,156],[232,136],[268,172],[202,193],[299,147],
+  [52,115],[92,144],[128,102],[73,177],[23,89],[118,165],
+  [395,79],[445,105],[472,63],[358,118],[407,140],[493,125]];
+const mapPins=STATIONS.map((station,index)=>{
+  const [x,y]=positions[index];
+  const pin=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  pin.setAttribute('cx',x);pin.setAttribute('cy',y);
+  document.getElementById('pins').append(pin);
+  return pin;
+});
+function updateMap(d){
+  const preview=d.results[d.highlight];
+  const station=preview||d.selected;
+  const overview=!state.open||state.appliedQuery===null;
+  STATIONS.forEach((item,i)=>{
+    const visible=overview||d.results.includes(item);
+    mapPins[i].setAttribute('class','pin'+(visible?' match':'')+(d.selected===item?' chosen':'')+(preview===item?' current':''));
+    mapPins[i].setAttribute('r',station===item?6:visible?4.6:2.6);
+  });
+  const [x,y]=positions[STATIONS.indexOf(station)]||[-30,-30];
+  const locator=document.getElementById('locator');
+  locator.setAttribute('cx',x);locator.setAttribute('cy',y);
+  document.getElementById('mapName').textContent=station?(preview?'预览 · ':'已选 · ')+station.name+'  '+station.code:'4 个分区 · 24 个观测站';
+  document.getElementById('mapCount').textContent=state.open&&d.loading?d.listStatus:overview?'模拟站网示意图':d.results.length+' 个匹配';
+  document.getElementById('sent').textContent=state.sentTotal;
+  document.getElementById('applied').textContent=state.appliedTotal;
+  document.getElementById('discarded').textContent=state.staleDiscardedTotal;
+}
 
 const input = document.getElementById("comboInput");
 const clearButton = document.getElementById("comboClear");
@@ -355,6 +414,7 @@ function markMatch(text, query) {
 
 function render() {
   const d = deriveComboboxState(state);
+  updateMap(d);
   if (input.value !== state.inputValue) input.value = state.inputValue;
   input.setAttribute("aria-expanded", String(state.open));
   input.setAttribute("aria-activedescendant", d.activeDescendant);
@@ -376,10 +436,14 @@ function render() {
         ' aria-selected="' + String(s.id === state.selectedId) + '">' +
         '<span class="opt-name">' + markMatch(s.name, state.appliedQuery ?? "") + "</span>" +
         '<span class="opt-code">' + markMatch(s.code, state.appliedQuery ?? "") + "</span>" +
-        '<span class="opt-group">' + escapeHtml(s.group) + "</span></li>"
+        '<span class="opt-group">' + markMatch(s.group, state.appliedQuery ?? "") + "</span></li>"
       ).join("");
       const active = listbox.children[d.highlight];
-      if (active) active.scrollIntoView({ block: "nearest" });
+      if(active){
+        if(active.offsetTop<listbox.scrollTop)listbox.scrollTop=active.offsetTop;
+        else if(active.offsetTop+active.offsetHeight>listbox.scrollTop+listbox.clientHeight)
+          listbox.scrollTop=active.offsetTop+active.offsetHeight-listbox.clientHeight;
+      }
     }
   }
 
@@ -391,7 +455,7 @@ function render() {
     statusLine.innerHTML = "已修改未选定：输入与已选定的 <b class=\"warn\">" +
       escapeHtml(d.selected.name) + "</b> 不一致，回车选中候选或 Esc 清空。";
   } else {
-    statusLine.textContent = "尚未选定。";
+    statusLine.textContent = state.inputValue ? "请从候选中选择一个站点。" : "试试岚山站、SN 或东汀。";
   }
 
   // 派生读数

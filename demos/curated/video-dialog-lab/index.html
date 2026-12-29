@@ -7,34 +7,34 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是安静的浅色信息区
-   （标题、片长说明、左对齐的视频缩略图），缩略图为本地 SVG 绘制（山峦剪影 + 时长角标 +
-   深色播放钮），不用深色渐变横幅；无图片、无视频文件、无网络。
+   布局阈值：>=870px 双栏（左预览、右控制），窄屏优先展示预览。缩略图与播放器共用本地 SVG 场景。
    弹窗口径：用原生 <dialog> + showModal() 打开，自带焦点困住、Esc 关闭与 ::backdrop；
    打开/关闭只经 openDialog / closeDialog 两入口，关闭后焦点回到触发按钮（浏览器原生行为 + 显式 focus 兜底）。
-   入场口径：两种入场模式——zoom 对话框从 0.92 缩放淡入；expand 近似「从缩略图展开」：
-   以缩略图中心为 transform-origin 从 0.6 缩放。入场进度由 stepFrame 逻辑时钟推进（单步钳制 100ms），
+   入场口径：两种入场模式——zoom 对话框从 0.92 缩放淡入；expand 量测缩略图和弹窗的中心与尺寸，平移并等比缩放展开。
+   入场进度由 stepFrame 逻辑时钟推进（单步钳制 100ms），
    progress 是唯一入场状态，scale/opacity 由它派生；模式切换只影响下一次打开。
-   播放口径：弹窗内是「模拟播放器」——画面是 CSS 动画场景（移动的云与扫描线），播放头 playhead
+   播放口径：弹窗内是「模拟播放器」——画面是 SVG 日出与 CSS 云层，已播放
    是唯一时间状态（0–durationMs），由逻辑时钟在 playing 时推进；进度条、时间码、画面内扫描线位置
    全部由 playhead 派生。seek 只经 seekTo 写入（钳制、结束后状态置 ended），播完自动停在末帧（不循环）。
    自动播放口径：autoplay 开时打开弹窗即 playing；关时停在首帧等手动播放。关闭弹窗必暂停（playing=false），
    重新打开时从上次 playhead 继续（不回零）——这条「关了不丢进度」是本实验与普通实现的分工线。
-   减少动效口径：prefers-reduced-motion 时入场直接落位（progress=1），画面内云层动画关闭，播放头仍可推进
-   （播放是内容不是装饰，保留但扫描线改为静态）；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉缩略图悬停过渡。
+   减少动效口径：prefers-reduced-motion 时入场直接落位（progress=1），太阳、云层与光照静止，保留进度与时间反馈；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉缩略图悬停过渡。
    与 modal-dialog-lab 的区别：对方研究对话框本体（焦点栈、惰性背景、多层栈）；本实验研究媒体弹窗的
    播放状态与对话框生命周期的衔接（开→播、关→暂停、重开→续播）。
    与 hero 类普通资产的区别：本实验把入场进度、播放头与 seek 的派生口径摊开为可读数的实验台。
    数据边界：片名、正片时长与画面均为本地虚构（弹窗内节选 48s 为模拟值），状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#162333;--muted:#495769;--accent:#27538b;--line:#d1d8de;--card:#fff;--bg:#f3f5f7;--soft:#e4ebf3;--hl:#e4edf9}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+main{max-width:1200px;margin:0 auto;padding:clamp(14px,3vw,36px)}
+h1{font-size:clamp(25px,3.5vw,36px);letter-spacing:-.03em;margin:0}
+h2{font-size:17px;margin:0 0 14px}
+.sub{color:var(--muted);margin:4px 0 22px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+@media(min-width:870px){.grid{grid-template-columns:minmax(0,1fr) 295px}}
+.card{min-width:0}
+.settings{padding:18px;background:white;border:1px solid var(--line);border-radius:12px}
+.settings .row button{flex:auto}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -48,10 +48,12 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.hero{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:22px}
-.hero h3{margin:0 0 6px;font-size:21px;line-height:1.35}
-.hero p{color:var(--muted);margin:0 0 16px;font-size:14px;max-width:62ch}
-.thumb{position:relative;max-width:520px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;cursor:pointer;border:1px solid var(--line);background:#b9cfdf}
+.hero{color:var(--ink);display:grid}
+.hero h3{margin:14px 0 4px;font-size:19px;line-height:1.35}
+.hero p{color:var(--muted);margin:0;font-size:14px;max-width:58ch}
+.thumb{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;cursor:pointer;background:#152639;grid-row:1;outline-offset:4px}
+.thumb:focus-visible{outline:3px solid var(--accent)}
+#resumeTrack{position:absolute;bottom:0;left:0;height:5px;background:#fec48d;width:0}
 .thumb-art{position:absolute;inset:0;width:100%;height:100%}
 .play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:rgba(17,20,24,.85);display:flex;align-items:center;justify-content:center;transition:transform 160ms ease}
 .play-badge::before{content:"";border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent #fff;margin-left:4px}
@@ -59,8 +61,9 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .thumb-meta{position:absolute;right:10px;bottom:10px;color:#fff;background:rgba(17,20,24,.82);border-radius:5px;padding:1px 7px;font-size:12.5px;font-variant-numeric:tabular-nums}
 dialog#videoDialog{border:0;border-radius:10px;padding:0;width:min(860px,94vw);background:#14181d;color:#eef3f9;box-shadow:0 18px 48px rgba(0,0,0,.45)}
 dialog#videoDialog::backdrop{background:rgba(4,6,10,.62)}
-.player{position:relative;aspect-ratio:16/9;background:linear-gradient(180deg,#8fb4d4 0%,#c2d7e6 42%,#5d7d64 42.2%,#314f3a 100%);overflow:hidden}
-.cloud{position:absolute;width:180px;height:30px;border-radius:99px;background:rgba(255,255,255,.5);filter:blur(7px);top:16%}
+.player{position:relative;aspect-ratio:16/9;background:#1b3340;overflow:hidden}
+.player .thumb-art{display:block}
+.cloud{position:absolute;width:180px;height:15px;border-radius:99px;background:rgba(255,225,207,.42);filter:blur(8px);top:23%}
 .cloud.c2{width:120px;height:22px;top:30%}
 .scanline{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.7)}
 .player-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#14181d}
@@ -109,11 +112,45 @@ button.act:disabled,.player-bar button:disabled{opacity:.45;cursor:not-allowed;t
 </head>
 <body>
 <main>
-  <h1>视频弹窗 · 对话框口径、模拟播放与进度派生</h1>
-  <p class="sub">参考 Magic UI 的 Hero Video Dialog 交互方向独立重实现：Hero 区的缩略图点开原生对话框，内嵌一个模拟播放器（本地 CSS 场景、无视频文件）。入场进度、播放头与续播口径全部可读数：关弹窗必暂停、重开续播不回零。</p>
+  <h1>云岭延时影像</h1>
+  <p class="sub">点开画面，在弹窗内播放。关闭后保留进度，再次打开可继续观看。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
+    <section class="card" aria-label="影像预览">
+      <div class="hero">
+        <h3>日出之前 · 雾海观测</h3>
+        <p>海拔 2,164 米，晨光从峰顶移入山谷。48 秒本地模拟影像，拖动进度可回看不同光线。</p>
+        <div class="thumb" id="videoStage" role="button" tabindex="0" aria-label="打开视频弹窗" aria-haspopup="dialog">
+          <svg class="thumb-art" viewBox="0 0 800 450" aria-hidden="true">
+            <defs>
+              <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#2f4d75"/><stop offset=".28" stop-color="#dda399"/><stop offset=".53" stop-color="#ffc77d"/><stop offset=".8" stop-color="#e69c75"/></linearGradient>
+              <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#fad2af" stop-opacity=".9"/><stop offset="1" stop-color="#d4a9b0" stop-opacity=".3"/></linearGradient>
+              <linearGradient id="slope" x2="0" y2="1"><stop stop-color="#45556b"/><stop offset="1" stop-color="#152637"/></linearGradient>
+            </defs>
+            <rect width="800" height="450" fill="url(#dawn)"/>
+            <g class="orb" fill="#ffefc4">
+             <circle cx="552" cy="142" r="95" opacity=".1"/><circle cx="552" cy="142" r="65" opacity=".18"/><circle cx="552" cy="142" r="43"/>
+            </g>
+            <path d="M0 196 108 135 152 160 298 91 413 182 462 151 555 210 682 148 733 178 800 128V450H0Z" fill="#ac7781"/>
+            <path d="M243 118 298 91 392 165 321 126 303 131 298 108 275 122 285 108Z" fill="#ffe6d0"/>
+            <path d="M0 150 88 184 139 211 271 156 324 181 406 244 507 221 593 237 698 179 800 202V450H0Z" fill="#675675"/>
+            <path d="M0 237Q89 190 217 238T410 234 589 264 800 213V450H0Z" fill="url(#haze)"/>
+            <path d="M0 198 112 242 221 278 384 295 506 246 530 250 599 220 645 227 800 167V450H0Z" fill="url(#slope)"/>
+            <path d="M0 344Q192 253 296 320T522 297Q630 250 800 266V450H0Z" fill="url(#haze)"/>
+            <g fill="#182b3d"><path d="M0 305 76 328 183 350 268 338 472 404 607 362 731 353 800 319V450H0Z"/>
+             <path d="M108 342v-62h74v62zm-8-61 45-26 44 26zm93 66v-37h56v37zm-6-37q4-31 34-31t35 31z"/>
+             <path d="M218 296l-15-50 11-4 16 54zM86 338v-95h3v95zM76 255h22v2H76Z"/>
+            </g>
+            <path d="M120 297h12v16h-12zm26 0h12v16h-12zm62 24h16v9h-16z" fill="#ffbf74"/>
+            <g stroke="#373744" fill="none" stroke-width="2"><path d="M623 86q9-3 15 4 5-8 13-8m7 18q6-2 11 2 5-6 12-6m-74-26q5-2 9 3 3-6 11-6"/></g>
+          </svg>
+          <div class="play-badge" aria-hidden="true"></div>
+          <div class="thumb-meta" id="resumeLabel">00:48</div><div id="resumeTrack"></div>
+        </div>
+      </div>
+      <p class="muted">回车打开，Esc 关闭并回到原来的按钮。</p>
+    </section>
+    <section class="card settings" aria-label="控制与读数">
+      <h2>弹窗与播放</h2>
       <div class="row" role="group" aria-label="入场模式">
         <button class="act" type="button" data-emode="zoom" aria-pressed="true">缩放淡入</button>
         <button class="act" type="button" data-emode="expand" aria-pressed="false">从缩略图展开</button>
@@ -123,26 +160,12 @@ button.act:disabled,.player-bar button:disabled{opacity:.45;cursor:not-allowed;t
         <button class="act" type="button" id="openBtn2">打开弹窗</button>
       </div>
       <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPlayer">未打开</b><span>播放器状态 playerState</span></div>
-        <div><b id="statHead">00:00</b><span>播放头 playhead</span></div>
-        <div><b id="statOpens">0</b><span>打开次数 openCount</span></div>
-        <div><b id="statEntry">—</b><span>入场进度 entryProgress</span></div>
+        <div><b id="statPlayer">未打开</b><span>播放状态</span></div>
+        <div><b id="statHead">00:00</b><span>已播放</span></div>
+        <div><b id="statOpens">0</b><span>打开次数</span></div>
+        <div><b id="statEntry">—</b><span>入场进度</span></div>
       </div>
-      <div class="feedback" id="feedback">点缩略图或「打开弹窗」打开；Esc、点背景或关闭按钮关闭。播到一半关掉再打开，会从原进度续播。</div>
-      <p class="muted">节选时长 48 秒为模拟值，画面是 CSS 场景（云层与扫描线），扫描线位置由播放头派生：进度多少、线走多远。</p>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台 · Hero 区</h2>
-      <div class="hero">
-        <h3>云岭观测站 · 2025 延时摄影合集</h3>
-        <p>海拔 2,164 米站点的雾海日出与三次寒潮过境记录，正片 4 分 12 秒；本页用其中 48 秒节选演示弹窗的打开、暂停与续播。</p>
-        <div class="thumb" id="videoStage" role="button" tabindex="0" aria-label="打开视频弹窗">
-          <svg class="thumb-art" viewBox="0 0 520 292" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6de"/><stop offset=".62" stop-color="#dfe9ec"/><stop offset="1" stop-color="#eef0e9"/></linearGradient></defs><rect width="520" height="292" fill="url(#skyG)"/><circle cx="408" cy="58" r="21" fill="#f4ecd8"/><path d="M0 196 96 128l58 34 74-58 66 44 58-30 84 52 84-38v160H0Z" fill="#7e97a8"/><path d="M0 236 84 176l64 30 88-52 70 36 62-24 78 40 74-26v112H0Z" fill="#47655a"/><path d="M0 292v-34l120-26 96 18 118-22 96 14 90-16v66Z" fill="#2e4638"/></svg>
-          <div class="play-badge" aria-hidden="true"></div>
-          <div class="thumb-meta">节选 00:48</div>
-        </div>
-      </div>
-      <p class="muted" style="margin-top:10px">键盘：缩略图可聚焦、回车打开；弹窗内 Esc 关闭、焦点回到打开弹窗的入口。减少动效时入场直接落位。</p>
+      <div class="feedback" id="feedback">选择入场效果，再点开画面比较。</div>
     </section>
   </div>
   <dialog id="videoDialog" aria-label="视频播放弹窗">
@@ -160,7 +183,7 @@ button.act:disabled,.player-bar button:disabled{opacity:.45;cursor:not-allowed;t
   </dialog>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
-    来源与授权：交互方向参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Hero Video Dialog 组件（上游为 MIT 许可证，复用已注册参考项目 ref-magicuidesign-magicui；组件页 magicui.design/docs/components/hero-video-dialog）；本页为独立重实现，未复制其源码、未引入依赖，无真实视频文件（画面与时长均为本地模拟），对话框生命周期与播放头派生均为本实验自定口径。片名与说明为本地虚构内容，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    交互参考 <a href="https://github.com/magicuidesign/magicui" target="_blank" rel="noreferrer">Magic UI（magicuidesign/magicui）</a> 的 Hero Video Dialog（MIT 许可证）。独立实现，画面与时长均为本地模拟。
   </footer>
 </main>
 <script>
@@ -175,6 +198,15 @@ const ENTRY_MS=240;
 const state={dialogOpen:false,entryMode:'zoom',entryProgress:1,autoplay:true,playing:false,playhead:0,openCount:0,entryStart:0,timeMs:0,reduced:false};
 const el=id=>document.getElementById(id);
 const dialog=el('videoDialog');
+const scene=document.querySelector('#videoStage svg').cloneNode(true);
+scene.querySelectorAll('linearGradient').forEach(gradient=>{
+  const old=gradient.id;
+  gradient.id='film-'+old;
+  scene.querySelectorAll('[fill="url(#'+old+')"]').forEach(node=>node.setAttribute('fill','url(#'+gradient.id+')'));
+});
+el('playerBox').prepend(scene);
+const sun=scene.querySelector('.orb');
+let startTransform={x:0,y:0,scale:1};
 function fmt(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function playerState(){
   if(!state.dialogOpen)return '未打开';
@@ -193,12 +225,19 @@ function render(){
   const time=fmt(state.playhead);
   setText('timecode',time+' / '+fmt(DURATION_MS));
   el('scanline').style.left=(ratio*100)+'%';
-  el('cloudA').style.left=((8+ratio*46))+'%';
-  el('cloudB').style.left=((52-ratio*30))+'%';
+  const light=state.reduced?0.5:ratio;
+  sun.setAttribute('transform','translate('+(-38+light*78)+' '+(60-light*125)+')');
+  scene.style.filter='brightness('+(0.72+light*0.55)+')';
+  el('resumeTrack').style.width=100*ratio+'%';
+  setText('resumeLabel',ratio===0?'00:48':ratio===1?'已播完':'续播 '+time+' / 00:48');
+  el('cloudA').style.left=((8+light*46))+'%';
+  el('cloudB').style.left=((52-light*30))+'%';
   setText('playBtn',state.playing?'暂停':'播放');
   const eased=1-Math.pow(1-state.entryProgress,3);
-  const scale=state.entryMode==='zoom'?0.92+0.08*eased:0.6+0.4*eased;
-  dialog.style.transform='scale('+scale+')';
+  const expand=state.entryMode==='expand';
+  const scale=expand?1-(1-startTransform.scale)*(1-eased):0.92+0.08*eased;
+  const move=expand?'translate('+startTransform.x*(1-eased)+'px,'+startTransform.y*(1-eased)+'px) ':'';
+  dialog.style.transform=move+'scale('+scale+')';
   dialog.style.opacity=String(0.4+0.6*eased);
   setText('statPlayer',playerState());
   setText('statHead',time);
@@ -212,7 +251,10 @@ function openDialog(event){
   opener=event?.currentTarget||el('videoStage');
   state.dialogOpen=true;state.openCount+=1;
   state.entryProgress=state.reduced?1:0;state.entryStart=state.timeMs;
+  dialog.style.transform='none';
   dialog.showModal();
+  const from=el('videoStage').getBoundingClientRect(),to=dialog.getBoundingClientRect();
+  startTransform={x:from.left+from.width/2-to.left-to.width/2,y:from.top+from.height/2-to.top-to.height/2,scale:Math.min(1,from.width/to.width,from.height/to.height)};
   if(state.autoplay&&state.playhead<DURATION_MS)state.playing=true;
   announce('视频弹窗已打开，'+playerState());
   render();
@@ -223,6 +265,7 @@ function closeDialog(){
   state.dialogOpen=false;
   if(dialog.open)dialog.close();
   opener?.focus();opener=null;
+  setText('feedback','已保留 '+fmt(state.playhead)+' 的播放位置。');
   announce('视频弹窗已关闭，进度保留在 '+fmt(state.playhead));
   render();
 }

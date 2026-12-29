@@ -5,15 +5,19 @@
 --hover:light-dark(#eef2e8,#313b34);--sel:light-dark(#dcebd9,#2e4636)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(960px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+main{width:min(980px,100% - 24px);margin:auto;padding:clamp(18px,3.8vw,38px) 0}
+header,.panel{padding-inline:clamp(0px,4vw - 12px,28px)}
+header{display:flex;gap:4px 20px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+
+h1{margin:0;font:650 clamp(23px,4vw,29px)/1.35 "Songti SC", "STSong", serif;letter-spacing:.04em}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.panel{padding-block:18px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
-.search{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:9px;padding:0 10px;background:var(--surface)}
+.toolbar{display:flex;gap:10px 18px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .muted{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#order{font-weight:600;color:var(--accent)}
+.search svg{color:var(--muted);flex:none}
+.search{flex:1 1 230px;min-width:180px;max-width:400px;margin-right:auto;display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:9px;padding:0 10px;background:var(--surface)}
 .search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;outline:none;min-height:44px;font-size:16px}
 .search:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .search:has(input:enabled):hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
@@ -21,25 +25,53 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .search input:disabled{color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .search input::placeholder{color:var(--muted)}
 .count{font-size:13px;color:var(--muted);white-space:nowrap;min-width:calc(9.5em + 4ch)}
-.scroll{overflow-x:auto;background:var(--surface);border-block:1px solid var(--rule)}
+.scroll{overflow-x:auto;background:var(--surface);border-block:1px solid var(--rule);scroll-padding-inline-start:170px}
 .scroll button{scroll-margin-inline:8px}
-table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:590px;font-size:14px}
 caption{text-align:left;padding:0}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
 th{font-size:12.5px;color:var(--muted);background:light-dark(#f0eee2,#222823)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer;transition:background .15s ease,opacity .18s ease}
+th[aria-sort]{color:var(--accent);box-shadow:inset 0 -2px currentColor}
+tbody tr{background:var(--surface);cursor:pointer;transition:background .15s ease,opacity .18s ease}
 tbody tr.selected{background:var(--sel)}
 tbody tr:last-child td{border-bottom:0}
-.row-pick{font:inherit;color:inherit;border:0;background:none;padding:4px 0;text-align:left;cursor:pointer}.row-pick[aria-pressed=true]{color:var(--accent);font-weight:650}
+.row-pick{display:inline-flex;align-items:center;gap:12px;font:inherit;font-weight:550;color:inherit;border:0;background:none;padding:4px 0;text-align:left;cursor:pointer}.row-pick[aria-pressed=true]{color:var(--accent);font-weight:650}
+.item-icon{display:block;width:38px;height:38px;flex:none;background:var(--tint);border-radius:5px}
+td:nth-child(2){color:var(--muted)}
+td:nth-child(3){font-weight:600}
+@media(max-width:660px){
+  table{min-width:0;font-size:13px}
+  th,td{padding-inline:7px}
+  th:nth-child(-n+3){width:1%}
+  th:first-child,td:first-child:not(.empty){position:sticky;left:0;z-index:1;border-right:1px solid var(--rule)}
+  td:first-child:not(.empty){background:inherit}
+  .row-pick{gap:6px}
+  .item-icon{width:32px;height:32px}
+  .toolbar .search{max-width:none;flex-basis:100%}
+  .toolbar .muted{font-size:12px}
+  .scroll{scroll-padding-inline-start:154px}
+}
+.pan-hint{display:none}
+@media(max-width:490px){
+  .pan-hint{display:inline;color:var(--muted);font-size:12px}
+  .item-icon{width:27px;height:27px}
+  th,td{padding-inline:6px}
+}
 .sortbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;margin:-2px -4px;border-radius:6px}
 .sortbtn .arr{font-size:12px;line-height:1.35;width:14px;text-align:center;color:var(--muted)}
 .sortbtn[data-sort-active="true"] .arr{color:var(--accent)}
-.stars{color:light-dark(#8a6d1b,#e3c268);letter-spacing:.05em}
+.stars{color:light-dark(#946818,#e3c268);margin-right:5px}
+.stock{display:grid;grid-template-columns:46px 3.5ch;gap:10px;justify-content:end;align-items:center}
+.stock i{height:5px;background:var(--rule);border-radius:1px;overflow:hidden}
+.stock i::before{content:"";display:block;background:var(--accent);height:100%;width:var(--level)}
+@media(max-width:660px){.stock{display:block}.stock i{display:none}}
+
 .pager{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
 .pager .pages{font-size:13px;color:var(--muted)}
 .pgbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
-.readout{margin-top:12px;font-size:14px;min-height:1.6em}
+.readout{margin-top:14px;padding:12px 14px;font-size:14px;min-height:1.6em;color:var(--muted);border-inline-start:3px solid var(--rule)}
+.readout.active{color:var(--accent);background:var(--sel);border-color:var(--accent)}
 .count,.pages,.readout{font-variant-numeric:tabular-nums}
 .empty{padding:28px 12px;text-align:center;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
@@ -73,13 +105,14 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 </style></head>
 <body><main>
 <header>
-  <h1>可排序数据表格</h1>
-  <p class="muted">按产品名或分类筛选，点列标题切换升序和降序。</p>
+  <h1>家居选品目录</h1>
+  <span class="count" id="count" role="status"></span>
 </header>
 <section class="panel">
   <div class="toolbar">
-    <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="搜索产品或分类…" aria-label="搜索产品或分类"></label>
-    <span class="count" id="count" role="status"></span>
+    <label class="search"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg><input id="q" type="search" placeholder="搜索产品或分类…" aria-label="搜索产品或分类"></label>
+    <span class="muted">点击列头排序　<span id="order"></span></span>
+    <span class="pan-hint">左右滑动查看更多列</span>
   </div>
   <div class="scroll">
     <table id="tbl">
@@ -93,7 +126,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
     <span class="pages" id="pages" role="status"></span>
     <button class="pgbtn" id="next" type="button">下一页 →</button>
   </div>
-  <p class="readout" role="status" id="readout">点击任意行查看该产品详情；点击列头切换升序 / 降序。</p>
+  <p class="readout" role="status" id="readout">选择商品查看单品详情，翻页时保留当前选择。</p>
 </section>
 </main>
 <script>
@@ -153,9 +186,23 @@ function filtered(){
   });
   return sorted;
 }
-function stars(r){
-  const full=Math.round(r);
-  return '★'.repeat(full)+'☆'.repeat(5-full);
+// 原创目录插图只取内置字形和色板，产品名仍是唯一的选择标识。
+const ART = new Map([
+  ['晨雾陶瓷杯',['#e6e9e3','#6f877c','<path d="M10 14v10q0 5 6 5h5q6 0 6-5V14Z" fill="currentColor"/><path d="M27 16q10 0 5 7l-5 2M10 13h17"/>']],
+  ['北欧橡木椅',['#ede4d6','#93653e','<rect x="11" y="7" width="18" height="9" rx="2" fill="currentColor"/><path d="M13 16v6m14-6v6M9 22h22M13 23l-2 10m16-10 2 10"/><path d="M10 23h20" stroke-width="3"/>']],
+  ['云杉纸质灯',['#f4e9d1','#906630','<path d="M20 7v24m-6 1h12M14 10h12l5 13H9Z" fill="#ecc476"/><path d="M17 10l-2 13m8-13 2 13" opacity=".6"/>']],
+  ['青瓷茶具套装',['#e2ede9','#497970','<path d="M11 15h13q7 7 1 12H13q-4-4-2-12Z" fill="currentColor"/><path d="m10 19-6-3 7 8m15-7q10-2 3 6l-2 1M14 12h8m-4-3v3M26 30h8l1-5h-8Z"/>']],
+  ['亚麻靠垫',['#f1e3dc','#975543','<path d="M9 9q11 3 22 0-3 12 0 22-11-3-22 0 3-11 0-22Z" fill="#cd8870"/><path d="m20 14 6 6-6 6-6-6Z"/>']],
+  ['胡桃木书架',['#e9e1d9','#785539','<path d="M10 32V8h20v24M10 18h20M10 29h20"/><path d="M13 17v-5m4 5v-6m8 17v-7m-4 7-2-6" stroke-width="3"/>']],
+  ['玻璃花瓶',['#dfeaf0','#456c7a','<path d="M16 8h8q-3 7 1 11 7 7 0 13H15q-7-6 0-13 4-4 1-11Z" fill="#acd5dd"/><path d="M16 22q-3 3-1 6" stroke="#f4fcff"/>']],
+  ['棉麻桌布',['#e5e7d6','#637044','<path d="m8 14 15-5 10 8-15 5Z" fill="#b7be91"/><path d="m8 14-1 12 10 6 1-10m-1 10 14-5 2-10M13 12l10 8-1 10m-8-12 15-5"/>']]
+]);
+const peakStock=Math.max(1,...DATA.map(item=>item.stock));
+function productIcon(name){
+  const art=ART.get(name);
+  if(!art)return '';
+  const [paper,ink,paths]=art;
+  return '<svg aria-hidden="true" class="item-icon" viewBox="0 0 40 40" style="--tint:'+paper+';color:'+ink+'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">'+paths+'</svg>';
 }
 function render(animate){
   const list=filtered();
@@ -165,12 +212,14 @@ function render(animate){
   const stockTotal=list.reduce((s,d)=>s+d.stock,0);
   countEl.textContent=`共 ${list.length} 行 · 库存合计 ${stockTotal} 件`;
   pagesEl.textContent=`第 ${page} / ${pages} 页`;
+  document.getElementById('order').textContent=COLS.find(c=>c.key===sortKey).label+(sortDir===1?' ↑ 升序':' ↓ 降序');
   const activeButton=document.activeElement;
   prevEl.disabled=page<=1;nextEl.disabled=page>=pages;
   if(activeButton===prevEl&&prevEl.disabled)nextEl.focus();
   if(activeButton===nextEl&&nextEl.disabled)prevEl.focus();
   if(selectedName&&!list.some(item=>item.name===selectedName)){
     selectedName=null;
+    readout.classList.remove('active');
     readout.textContent='所选商品不在当前筛选结果中，已取消选择。';
   }
   headEl.querySelectorAll('th').forEach((th,i)=>{
@@ -197,18 +246,32 @@ function render(animate){
         d.name,d.cat,
         '¥ '+d.price.toLocaleString('zh-CN'),
         String(d.stock),
-        stars(d.rating)+' '+d.rating.toFixed(1),
+        d.rating.toFixed(1),
       ];
       cells.forEach((v,i)=>{
         const td=document.createElement('td');
         if(COLS[i].num)td.className='num';
-        if(i===0){const b=document.createElement('button');b.type='button';b.className='row-pick';b.dataset.product=d.name;b.textContent=v;b.setAttribute('aria-pressed',String(d.name===selectedName));td.append(b);}else td.textContent=v;tr.append(td);
+        if(i===0){
+          const b=document.createElement('button');b.type='button';b.className='row-pick';b.dataset.product=d.name;
+          b.innerHTML=productIcon(d.name);b.append(v);
+          b.setAttribute('aria-pressed',String(d.name===selectedName));td.append(b);
+        }else if(i===3){
+          const stock=document.createElement('span');stock.className='stock';
+          const line=document.createElement('i');line.setAttribute('aria-hidden','true');
+          line.style.setProperty('--level',d.stock/peakStock*100+'%');
+          stock.append(line,v);td.append(stock);
+        }else if(i===4){
+          const star=document.createElement('span');star.className='stars';star.setAttribute('aria-hidden','true');star.textContent='★';
+          td.append(star,v);
+        }else td.textContent=v;
+        tr.append(td);
       });
       const pick=()=>{
         selectedName=d.name;
         bodyEl.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
         tr.classList.add('selected');
         bodyEl.querySelectorAll('.row-pick').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.product===selectedName)));
+        readout.classList.add('active');
         readout.textContent='已选 '+d.name+'（'+d.cat+'） · ¥ '+d.price.toLocaleString('zh-CN')+' · 库存 '+d.stock+' 件 · 评分 '+d.rating.toFixed(1)+'。';
       };
       tr.addEventListener('click',pick);

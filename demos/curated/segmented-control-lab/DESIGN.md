@@ -10,6 +10,8 @@
 
 ## 状态模型
 
+`renderWind()` 只读取已提交的时间范围，按该范围的平均风速缩放一组模拟风速。柱高共用 0 至 8 米/秒的纵轴，峰值时刻从最高柱取得。各时间范围使用独立示例，生产中可替换为同一批观测记录的分时聚合。
+
 - 双值分离：`state.selected` 是唯一已提交值，`state.focused` 是当前焦点段。手动激活口径下两者可长期不一致（diverged），读数区同时呈现「已提交（选中段）」与「焦点段（未提交）」，内容区只认 selected；指示器（实心滑块）只跟 selected，焦点另以虚线框呈现，两套几何同源派生、互不干扰。自动口径下 moveFocus 内部即经 setSelected 同步提交，双值恒一致。
 - 单入口：一切改已提交值都汇入 `setSelected(index, source)`——点选、自动口径的焦点同步、手动口径的 Space/Enter 激活（`activateFocused`）、切回自动口径时的同步（`setActivation`）、移除选中段后的回退（`toggleSegment`）都只调它。setSelected 统一做下标合法性、在场校验、禁用拦截（计 `counts.blocked` 并把禁用原因写进 lastNote）、同值拦截，并累计提交计数（来源 init/fallback 等口径见代码）。
 - 指示器几何：段宽固定写在 `SEGMENTS` 数据里（日 88 / 周 96 / 月 88 / 季度 80 / 年 88 / 自定义 96，渲染按同一数据定宽），`geometryFor` 按在场顺序累加 `left = PAD + Σ(前段宽 + GAP)`（PAD=4、GAP=4），`indicatorFor` 取选中段几何、`focusGeometry` 取聚焦段几何。渲染层不另行计算位置——指示器错位只能是数据或派生函数的问题，不会是 DOM 测量误差。用数据定宽而非实测 offsetWidth 是有意取舍：逻辑可脱离 DOM 做断言验证；代价与生产迁移口径见「复用边界」。

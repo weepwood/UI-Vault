@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 焦点与选中（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右列表舞台），<900px 单栏；列表框内容区定高 308px（项高 44px × 7 项可见），内部滚动，其余选项靠滚动跟随呈现。
+布局阈值：>=740px 双栏（左名单，右排班和参数），<740px 单栏；列表框内容区定高 308px（项高 44px × 7 项可见），内部滚动，其余选项靠滚动跟随呈现。
 语义选型：按 W3C APG Listbox Pattern 实现——容器 role="listbox" 带 aria-labelledby，多选时 aria-multiselectable="true"；选项 role="option" 以 aria-selected 呈现选中（不用 aria-checked，全列表统一一种状态属性）；禁用项 aria-disabled="true" 并保留在列表中。焦点管理两条路线都实现并可切换对照：roving tabindex（焦点项 tabindex=0、其余 -1，真实焦点在选项上）与 aria-activedescendant（焦点留在容器、容器 tabindex=0 并以 aria-activedescendant 指向焦点项 id）。
 核心口径一（焦点与选中分离）：焦点值 focusId 与选中集 selected 分开存储——↑/↓/Home/End 与首字母定位只经 moveFocus/stepFocus/goBoundary/typeahead 移焦、不改选中；选中只经 toggleSelect/selectFocused/rangeToFocus/shiftStep/selectAllToggle/clearSelection 改变。单选口径下选中互斥（选中新项自动取消旧项），且不采用 APG 可选的「selection follows focus」（选中不跟随焦点，理由写在 DESIGN）。
 核心口径二（多选锚点范围）：多选口径按 APG 推荐模型（无需按住修饰键浏览）——Space 切换焦点项并把锚点 anchorId 设为该项；Shift+↑/↓ 移焦一步并把锚点到新焦点之间的可用项整段置为选中；Shift+Space 把锚点到焦点项的连续段置为选中；Ctrl+A 全选可用项、已全选时全清。锚点即「最近一次被选中项」。
@@ -18,39 +18,55 @@
 减少动效：本页无逻辑时钟，滚动为直接定位；prefers-reduced-motion 时关停全部过渡（含 scroll-behavior），状态机口径与动效无关。
 与近邻区别：mention-completion-lab / search-suggest-lab 的 listbox 是 combobox 的弹出层（依附输入框、选中即写回并关闭），本实验是常驻列表框本体，摊开它自己的选择状态机；cascade-tree-lab 是树形层级勾选（父子派生），本实验是扁平名单、无层级；checkbox-group-lab 是复选框组（每项独立 checkbox 语义、父级半选派生），本实验是 listbox/option 语义、选中集与焦点分离。
 数据边界：值班人员名单为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--sel:#e3ecfd}
+:root{--ink:#142938;--muted:#526678;--accent:#165bd0;--warn:#935300;--line:#d7dfe6;--card:#fff;--bg:#edf2f5;--soft:#f4f7f9;--sel:#eaf2ff}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.row .lbl{font-size:13px;color:var(--muted);width:100%}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+body{margin:0;font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:auto;padding:clamp(18px,5vh,50px) clamp(12px,3vw,28px) 30px}
+h1{font-size:clamp(23px,3vw,29px);letter-spacing:-.03em;margin:0}h2{font-size:16px;margin:0}
+.sub{color:var(--muted);margin:4px 0 18px;font-size:13px}
+.grid{display:grid;gap:18px;align-items:start}
+@media(min-width:740px){.grid{grid-template-columns:minmax(0,1.45fr) minmax(282px,1fr)}}
+.stack{display:grid;min-width:0;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,21px);box-shadow:0 2px 3px #22324207}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.row .lbl{font-size:13px;color:var(--muted)}
+button.act{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 10px;cursor:pointer;font:600 13px system-ui}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums;word-break:break-all}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.listbox{box-sizing:content-box;height:308px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px;scroll-behavior:smooth}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.heading{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:10px}
+.heading .row{margin:0}
+.heading small{font-weight:500;color:var(--muted);margin-left:6px;font-size:12px}
+.summary{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.summary strong{font-size:18px;color:var(--accent)}
+.stats{display:grid;gap:6px}
+.stats div{display:flex;justify-content:space-between;gap:12px;flex-direction:row-reverse;font-size:12px;color:var(--muted)}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.feedback{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;background:var(--soft);overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:12px;margin:10px 0 0;line-height:1.8}
+.listbox{box-sizing:content-box;height:308px;overflow-y:auto;border-block:1px solid var(--line);background:#fff;padding:4px 0;scroll-behavior:auto;overscroll-behavior:contain}
 .listbox:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.opt{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-radius:7px;font-size:14px;cursor:pointer;user-select:none}
-.opt .check{width:16px;flex:none;text-align:center;color:var(--accent);font-weight:700;visibility:hidden}
-.opt[aria-selected="true"]{background:var(--sel)}
-.opt[aria-selected="true"] .check{visibility:visible}
+.opt{display:flex;align-items:center;gap:10px;height:44px;padding:0 10px;border-radius:7px;font-size:14px;cursor:pointer;user-select:none}
+.opt .check{order:3;display:grid;place-items:center;width:17px;height:17px;flex:none;border:1px solid #a5b5c3;border-radius:5px;color:transparent;font-size:12px;font-weight:700}
+.listbox[aria-multiselectable=false] .check{border-radius:100%}
+.opt[aria-selected="true"]{background:var(--sel);color:#184898;font-weight:650}
+.opt[aria-selected="true"] .check{background:var(--accent);border-color:var(--accent);color:white}
 .opt .shift{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
 .opt.focused{outline:2px solid var(--accent);outline-offset:-2px}
-.opt[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
-.opt[aria-disabled="true"] .shift{color:#c3c6ca}
-.picked{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
-.picked li{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:#fff}
+.opt[aria-disabled="true"]{color:#687781;cursor:not-allowed}
+.opt[aria-disabled="true"] .check{background:#e0e6eb}
+.avatar{display:grid;place-items:center;border-radius:50%;height:28px;width:28px;flex:none;background:#fdf0d2;color:#895012;font:650 12px system-ui}
+.avatar[data-shift="夜班"]{background:#e5e4ff;color:#4c4493}
+.avatar[data-shift="机动"]{background:#d9f4eb;color:#11654c}
+.picked{margin:12px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.picked li{font-size:13px;border-radius:6px;padding:5px 9px;background:var(--soft)}
+.coverage{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:15px}
+.coverage div{font-size:12px;color:var(--muted)}
+.coverage b{display:block;margin-bottom:4px;color:var(--ink);font:600 16px system-ui}
+.coverage i{display:block;height:5px;margin-top:6px;border-radius:2px;background:linear-gradient(to right,var(--tone) var(--share),#e7edf2 var(--share))}
+summary{cursor:pointer;font-weight:600}
+.mini{font-size:12px;color:var(--muted)}
+#activeRange{font-size:13px;color:var(--accent);font-weight:600}
+@media(max-width:480px){.opt{gap:6px}.row .lbl{width:100%}.muted{line-height:1.65}.grid{gap:10px}}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -103,55 +119,55 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 </head>
 <body>
 <main>
-<h1>在线列表框 · 选项导航、多选口径与滚动跟随</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站值班人员名单（15 人、2 人不可选），为值班表挑人。列表框的关键不在列表样式，而在<strong>选择状态机</strong>——焦点值与选中集分开存储、移焦只经 <code>moveFocus</code>、选中只经选择入口；单选互斥与多选锚点范围两种口径可切换对照，焦点路线（roving tabindex / aria-activedescendant）也可切换，滚动位置由焦点下标纯函数派生。状态只在页面内存，不联网、不保存。</p>
+<h1>云岭观测站 · 值班安排</h1>
+<p class="sub">从模拟人员名单里挑选当班同事，查看白班、夜班和机动岗位的分配。</p>
 <div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>列表框参数</h2>
+<section class="card">
+<div class="heading"><h2>人员名单<small>15 人 · 2 人不可选</small></h2>
 <div class="row">
-<span class="lbl">选择模式：</span>
 <button class="act" type="button" data-kind="mode" data-mode="single" aria-pressed="false">单选</button>
 <button class="act" type="button" data-kind="mode" data-mode="multi" aria-pressed="true">多选</button>
-</div>
-<div class="row">
-<span class="lbl">焦点路线：</span>
-<button class="act" type="button" data-kind="route" data-route="roving" aria-pressed="true">roving tabindex</button>
-<button class="act" type="button" data-kind="route" data-route="descendant" aria-pressed="false">aria-activedescendant</button>
-</div>
+</div></div>
+<div class="listbox" id="listbox" role="listbox" aria-labelledby="listbox-label" aria-multiselectable="true"></div>
+<span class="sr" id="listbox-label">值班人员名单</span>
 <div class="row">
 <button class="act" type="button" id="all-button">全选可用项</button>
 <button class="act" type="button" id="clear-button">清空选择</button>
 <button class="act" type="button" id="reset-button">恢复默认</button>
 </div>
-<h2 style="margin-top:18px">列表框读数</h2>
+<div class="summary"><span id="activeRange"></span><span class="mini" id="stat-scroll"></span></div>
+<div class="feedback" id="feedback">正在初始化…</div>
+</section>
+<aside class="stack">
+<section class="card">
+<div class="summary"><h2>已选值班人员</h2><strong id="stat-selected"></strong></div>
+<div class="coverage" id="coverage"></div>
+<ul class="picked" id="picked"></ul>
+<div class="stats">
+<div><b id="stat-focus">—</b><span>当前焦点项</span></div>
+<div><b id="stat-anchor">—</b><span>范围锚点</span></div>
+</div>
+</section>
+<section class="card">
+<h2>键盘导航</h2>
+<p class="muted">↑ ↓ 只移动焦点，空格切换选择。多选时按住 Shift 再用方向键可连续选择，Ctrl / ⌘ + A 全选或全清。</p>
+<div class="row">
+<span class="lbl">焦点方式</span>
+<button class="act" type="button" data-kind="route" data-route="roving" aria-pressed="true">roving tabindex</button>
+<button class="act" type="button" data-kind="route" data-route="descendant" aria-pressed="false">aria-activedescendant</button>
+</div>
+<details>
+<summary>更多快捷键与操作记录</summary>
+<p class="muted">键盘：↑/↓ 移焦（跳过不可选）· Home/End 到首尾 · 输入首字定位 · 单选时 Space/Enter 选中焦点项 · 多选时 Space 切换、Shift+↑/↓ 锚点整段置选、Shift+Space 选锚点到焦点段、Ctrl+A 全选/全清 · 点选同键盘口径。列表定高滚动，焦点项始终保持可见（滚动由 <code>scrollForFocus</code> 派生）。</p>
 <div class="stats">
 <div><b id="stat-mode">—</b><span>选择模式</span></div>
 <div><b id="stat-route">—</b><span>焦点路线</span></div>
-<div><b id="stat-focus">—</b><span>当前焦点项</span></div>
-<div><b id="stat-anchor">—</b><span>范围锚点</span></div>
-<div><b id="stat-selected">—</b><span>已选人数</span></div>
-<div><b id="stat-scroll">—</b><span>scrollTop / 可见范围</span></div>
 <div><b id="stat-counts">—</b><span>移焦 / 选中 / 取消 / 范围</span></div>
 <div><b id="stat-blocked">—</b><span>拦截 / 边界 / 定位命中 / 未命中</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">按 APG Listbox：↑/↓ 只移焦（单选时选中可跟随焦点是可选项，本实验不采用——焦点与选中分离正是实验点），Home/End 到首尾（长列表强烈建议），首字母定位推荐实现；多选推荐模型无需按住修饰键浏览：Space 切换焦点项，Shift+↑/↓ 移焦并切换新焦点项的选中，Shift+Space 选锚点到焦点项的连续段，Ctrl+A 全选。本实验对 Shift+↑/↓ 取锚点整段置选口径（非逐项切换），与模式页原文的差别写在 DESIGN。本实验与 APG 的另一处自觉差异：禁用项不进焦点序（方向键与定位跳过、点选拦截），模式页未给 listbox 禁用项条目，此为产品通行口径。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>值班人员名单</h2>
-<div class="listbox" id="listbox" role="listbox" aria-labelledby="listbox-label" aria-multiselectable="true"></div>
-<span class="sr" id="listbox-label">值班人员名单</span>
-<p class="muted">键盘：↑/↓ 移焦（跳过不可选）· Home/End 到首尾 · 输入首字定位 · 单选时 Space/Enter 选中焦点项 · 多选时 Space 切换、Shift+↑/↓ 锚点整段置选、Shift+Space 选锚点到焦点段、Ctrl+A 全选/全清 · 点选同键盘口径。列表定高滚动，焦点项始终保持可见（滚动由 <code>scrollForFocus</code> 派生）。</p>
-<h2 style="margin-top:18px">已选名单（同源派生）</h2>
-<ul class="picked" id="picked"></ul>
-</div>
-</div>
+</details>
+</section>
+</aside>
 </div>
 <div class="sr" aria-live="polite" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/listbox/">W3C APG · Listbox Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的列表框规范（容器 role="listbox"、选项 role="option" 与 aria-selected、aria-multiselectable、焦点与选中分离、Home/End、首字母定位、多选推荐模型的 Space 切换与 Shift 选区、aria-activedescendant 焦点路线）；本页为独立重实现，未复制或移植 APG 示例源码。人员名单均为虚构占位，选择只记在页面状态里、不真正排班。</footer>
@@ -413,7 +429,7 @@ lastAnnounce=now;liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function buildOptions(){
-listEl.innerHTML=OPTIONS.map(o=>'<div class="opt" role="option" id="opt-'+o.id+'" data-kind="opt" data-id="'+o.id+'" aria-selected="false" tabindex="-1"'+(o.disabled?' aria-disabled="true"':'')+'><span class="check" aria-hidden="true">✓</span><span>'+escapeHtml(o.label)+'</span><span class="shift">'+escapeHtml(o.shift)+(o.disabled?' · '+escapeHtml(o.reason):'')+'</span></div>').join('');
+listEl.innerHTML=OPTIONS.map(o=>'<div class="opt" role="option" id="opt-'+o.id+'" data-kind="opt" data-id="'+o.id+'" aria-selected="false" tabindex="-1"'+(o.disabled?' aria-disabled="true"':'')+'><span class="check" aria-hidden="true">✓</span><span aria-hidden="true" class="avatar" data-shift="'+o.shift+'">'+escapeHtml(o.label[0])+'</span><span>'+escapeHtml(o.label)+'</span><span class="shift">'+escapeHtml(o.shift)+(o.disabled?' · '+escapeHtml(o.reason):'')+'</span></div>').join('');
 }
 function renderAll(){
 const s=summary(state);
@@ -444,6 +460,13 @@ $('stat-route').textContent=s.route==='roving'?'roving':'activedescendant';
 $('stat-focus').textContent=focusOpt?focusOpt.label:'—';
 $('stat-anchor').textContent=anchorOpt?anchorOpt.label:'—';
 $('stat-selected').textContent=s.selectedIds.length+' 人';
+$('activeRange').textContent='已选 '+s.selectedIds.length+' / '+enabledOptions().length+' 人';
+$('coverage').innerHTML=['白班','夜班','机动'].map((shift,i)=>{
+  const all=enabledOptions().filter(o=>o.shift===shift);
+  const count=all.filter(o=>s.selectedIds.includes(o.id)).length;
+  const tone=['#ce8422','#7363c2','#148062'][i];
+  return '<div><b>'+count+' / '+all.length+'</b>'+shift+'<i style="--tone:'+tone+';--share:'+(count/all.length*100)+'%"></i></div>';
+}).join('');
 $('stat-scroll').textContent=s.scrollTop+'px / 第 '+(s.visibleRange[0]+1)+'–'+(s.visibleRange[1]+1)+' 项';
 $('stat-counts').textContent=s.counts.focusMoves+' / '+s.counts.selects+' / '+s.counts.deselects+' / '+s.counts.rangeOps;
 $('stat-blocked').textContent=s.counts.blocked+' / '+s.counts.boundary+' / '+s.counts.typeaheadHits+' / '+s.counts.typeaheadMisses;
@@ -459,7 +482,13 @@ listEl.focus();
 }
 if(msg)setFeedback(msg);
 }
+listEl.addEventListener('scroll',()=>{
+  state.scrollTop=listEl.scrollTop;
+  const [start,end]=visibleRangeFor(state.scrollTop);
+  $('stat-scroll').textContent=Math.round(state.scrollTop)+'px / 第 '+(start+1)+'–'+(end+1)+' 项';
+});
 listEl.addEventListener('keydown',e=>{
+if(e.isComposing||e.keyCode===229)return;
 let handled=true,domFocus=false;
 if(e.key==='ArrowDown'){if(e.shiftKey)shiftStep(1);else stepFocus(1);domFocus=true;}
 else if(e.key==='ArrowUp'){if(e.shiftKey)shiftStep(-1);else stepFocus(-1);domFocus=true;}
@@ -499,7 +528,7 @@ $('clear-button').addEventListener('click',()=>{clearSelection();afterChange(sta
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote,null);});
 buildOptions();
 renderAll();
-setFeedback('已就绪：多选口径，预选林远与周宁、焦点在林远；徐静（外出培训）与高翔（休假中）不可选。');
+setFeedback('已预选林远、周宁。蓝框指示焦点，勾选表示加入值班名单。');
 </script>
 </body>
 </html>

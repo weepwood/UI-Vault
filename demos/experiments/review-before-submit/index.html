@@ -4,33 +4,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>提交前复核 · UI Vault</title>
 <style>
-:root{color-scheme:light;--paper:#f3f3ed;--panel:#fffef9;--ink:#1d2621;--muted:#4e5d53;--line:#d5ded3;--accent:#265c48;--soft:#e9f2eb;--alert:#92381e;--on-accent:#fff;--accent-hover:#214a3b;--header:#f8faf6;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+:root{color-scheme:light;--paper:#f3f5f9;--panel:#fff;--ink:#232b40;--muted:#556278;--line:#dee4ed;--accent:#315bb0;--soft:#e7efff;--alert:#92381e;--on-accent:#fff;--accent-hover:#244892;--header:#f8faff;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}
-main{width:min(100% - 36px,770px);margin:0 auto;padding:30px 0 34px}
-header{margin-bottom:20px}.series{font:600 11px/1.4 ui-monospace,monospace;color:var(--accent);letter-spacing:.12em}
-h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-.035em;line-height:1.2}h2{font-size:18px;line-height:1.3}
-.intro,.source,.muted{color:var(--muted);font-size:13px}.source{padding-top:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+main{width:min(100% - 40px,888px);margin:0 auto;padding:clamp(24px,5vw,60px) 0 34px}
+header{margin-bottom:18px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.7vw,30px);letter-spacing:-.035em;line-height:1.25}h2{font-size:18px;line-height:1.3}
+.intro,.source,.muted{color:var(--muted);font-size:13px}.source{padding-top:16px;font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 12px 36px -29px #11285c50}
+.layout{display:grid;grid-template-columns:minmax(234px,35%) minmax(0,1fr);min-width:0}
+.preview{display:flex;flex-direction:column;gap:24px;justify-content:center;margin:0;padding:24px;background:var(--header);border-right:1px solid var(--line)}
+.preview figcaption{overflow-wrap:anywhere;display:grid;gap:4px}
+.preview figcaption strong{font-size:16px}
+.preview figcaption small{color:var(--muted);font-size:13px}
+.art{border-radius:10px;background:#1a315d;color:white;padding:18px;font:500 13px/1.5 system-ui;box-shadow:0 12px 24px -18px #0c3274}
+.art strong{display:block;font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:3px}
+.art strong span{font-weight:450;font-size:13px;color:#cedbff}
+.art svg{display:block;width:100%;margin-top:12px}
+.art p{display:flex;justify-content:space-between;color:#cedbff;font-size:12px;margin-top:6px}
+.review{padding:10px 24px;min-width:0}
+.review .edit{color:var(--accent);background:transparent;border-color:transparent;font-size:14px;font-weight:600}
+.review .primary{padding-inline:16px;font-weight:600}
+.rows [data-changed=true] dt::after{content:"已改";display:block;font-size:12px;color:var(--accent)}
+.review:has(#reset:not([hidden])) .status{font-weight:620;color:var(--accent)}
+.edit-action:has(button[hidden]){display:none}
+.review:has(#reset:not([hidden])) .rows>div{grid-template-columns:minmax(82px,.7fr) minmax(0,2fr)}
+@media(max-width:700px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .preview{display:grid;grid-template-columns:minmax(115px,36%) minmax(0,1fr);align-items:center;padding:16px;gap:16px;border:0;border-bottom:1px solid var(--line)}
+ .art{padding:10px;font-size:12px}.art strong{font-size:19px}.art svg{margin-top:6px}.art p{display:none}
+ .review{padding:6px 16px}
+}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
-button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+button.action,select,input:not([type=checkbox]){min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:var(--accent-hover)}
-button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.action:active:not(:disabled){box-shadow:inset 0 0 0 2px currentColor}button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
-.review{padding:6px 18px}.rows{margin:0}.rows>div{display:grid;grid-template-columns:minmax(82px,.7fr) minmax(0,2fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rows{margin:0}.rows>div{display:grid;grid-template-columns:minmax(75px,.7fr) minmax(0,2fr) auto;align-items:center;gap:10px;padding:15px 0;border-bottom:1px solid var(--line)}
 dt{color:var(--muted);font-size:13px}dd{margin:0;overflow-wrap:anywhere;font-weight:620}dd.edit-action{font-weight:400}
 .editor-slot{grid-column:1/-1;min-width:0;font-weight:400}.editor{padding:14px;margin:0 0 4px;background:var(--soft);border-radius:8px}.editor h2{margin-bottom:9px}.editor label{display:block;font-size:13px;margin-bottom:4px}
 .editor input,.editor select{max-width:100%;width:100%;margin-bottom:8px}.editor .error{margin:0 0 8px}.editor .error:empty{display:none}.rows>div:has(.editor-slot){background:var(--panel)}
 .bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:14px 0}.bottom p{flex:1 1 190px}
 @media(max-width:440px){.rows>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}.rows dt{grid-column:1/-1}}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#191e1b;--panel:#222925;--ink:#ecf0ec;--muted:#b1beb4;--line:#414e45;--accent:#a4d3b9;--soft:#304239;--alert:#ffb6a0;--on-accent:#172c21;--accent-hover:#b5dfc7;--header:#29332d}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#151b26;--panel:#202838;--ink:#f2f6ff;--muted:#b9c6d9;--line:#394761;--accent:#a8c6ff;--soft:#2c3b57;--alert:#ffb6a0;--on-accent:#172748;--accent-hover:#c0d8ff;--header:#1a2332}}
 @media(max-width:440px){main{width:calc(100% - 24px);padding-top:24px}h1{font-size:26px}button.action,select,input:not([type=checkbox]){min-height:44px}}
 </style>
 </head><body>
 <main>
-<header><p class="series">01 / FORM REVIEW</p><h1>提交前复核</h1><p class="intro">素材入库 · 只改有问题的一项，确认后回到原位。本例不会提交真实数据。</p></header>
-<section class="card review" aria-label="素材复核">
+<header><h1>提交前复核</h1><p class="intro">素材入库 · 本页仅模拟确认</p></header>
+<div class="card layout">
+<figure class="preview">
+ <div class="art" role="img" aria-label="素材缩略图，月度用量示意，已用 68.4 GB">
+  本月用量<strong>68.4 <span>GB</span></strong>
+  <svg viewBox="0 0 200 58" aria-hidden="true">
+   <path d="M0 58h200M0 30h200M0 2h200" fill="none" stroke="#fff" opacity=".18"/>
+   <path d="M3 54V36m12 18V25m12 29V31m12 23V39m12 15V20m12 34V25m12 29V33m12 21V27m12 27V14m12 40V23m12 31V33m12 21V24m12 30V18m12 36V22" fill="none" stroke="#82b8ff" stroke-width="7"/>
+   <path d="M171 54V15m12 39V4m12 50V10" fill="none" stroke="#b5eacb" stroke-width="7"/>
+  </svg>
+  <p><span>月初</span><span>今天</span></p>
+ </div>
+ <figcaption><strong id="preview-name"></strong><small id="preview-location"></small><small id="preview-audience"></small></figcaption>
+</figure>
+<section class="review" aria-label="素材复核">
 <dl class="rows">
 <div><dt>素材名称</dt><dd data-value="name"></dd><dd class="edit-action"><button class="action edit" type="button" data-key="name" aria-label="修改素材名称">修改</button></dd></div>
 <div><dt>所属合集</dt><dd data-value="collection"></dd><dd class="edit-action"><button class="action edit" type="button" data-key="collection" aria-label="修改所属合集">修改</button></dd></div>
@@ -45,6 +80,7 @@ dt{color:var(--muted);font-size:13px}dd{margin:0;overflow-wrap:anywhere;font-wei
 </section>
 <div class="bottom"><p class="status" role="status" id="status">请核对信息后再确认入库。</p><button class="action primary" type="button" id="confirm">确认入库</button><button class="action" type="button" id="reset" hidden>重新演示</button></div>
 </section>
+</div>
 <p class="source">案例参考：GOV.UK Design System · Check answers。原创演示，未使用其标识或源码。</p>
 </main>
 <script>
@@ -53,7 +89,16 @@ const original={name:'月度用量卡片',collection:'分析工作台',scope:'�
 const labels={name:'素材名称',collection:'所属合集',scope:'发布范围'};
 let values={...original},editing=null,trigger=null,slot=null;
 const editButtons=[...document.querySelectorAll('.edit')],editor=$('#editor'),input=$('#text-value'),choice=$('#scope-value'),error=$('#edit-error'),status=$('#status'),confirm=$('#confirm'),reset=$('#reset');
-function render(){for(const [key,value] of Object.entries(values))$(`[data-value="${key}"]`).textContent=value;}
+function render(){
+ for(const [key,value] of Object.entries(values)){
+  const field=$('[data-value="'+key+'"]');
+  field.textContent=value;
+  field.parentElement.dataset.changed=String(value!==original[key]);
+ }
+ $('#preview-name').textContent=values.name;
+ $('#preview-location').textContent='合集 / '+values.collection;
+ $('#preview-audience').textContent=values.scope==='仅自己'?'仅你可以查看':'团队成员均可查看';
+}
 function leave(){
  editor.hidden=true;$('.review').insertBefore(editor,$('.bottom'));slot?.remove();slot=null;confirm.disabled=false;for(const button of editButtons)button.disabled=false;
  input.removeAttribute('aria-invalid');error.textContent='';

@@ -10,19 +10,40 @@
    热力强度在脚本 PARAMS.heatAlpha；默认分区在 PARAMS.defaultZones；
    明细条数与种子在 PARAMS.rowCount / PARAMS.seed；聚合口径见 aggregateCell。 */
 :root{
-  --accent:#2563eb; --accent-soft:#dbeafe; --heat:37,99,235;
-  --ink:#1e293b; --muted:#536177; --line:#e2e8f0; --zone-bg:#f8fafc;
-  --chip-bg:#fff; --chip-dim:#eff6ff; --chip-measure:#fef3c7;
-  --danger:#dc2626; --radius:12px;
+  --accent:#12604e;--accent-soft:#d9eee7;--heat:66,166,138;
+  --ink:#182d29;--muted:#50635e;--line:#d6e0db;--zone-bg:#f6f9f7;
+  --chip-bg:#fff;--chip-dim:#e3f2ec;--chip-measure:#fff2d9;
+  --danger:#a2321a;--radius:8px;
+  font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f1f5f9}
-main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:22px;margin:0 0 6px}
-.sub{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.6}
-.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
-.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px}
-.controls label{display:flex;gap:6px;align-items:center;min-height:44px}
+body{margin:0;color:var(--ink);background:#f1f3ef}
+main{max-width:1220px;margin:auto;padding:clamp(16px,3vw,36px) clamp(12px,3vw,34px)}
+header,.controls,.readout,.summary{display:flex;flex-wrap:wrap;align-items:center}
+header{gap:10px 18px;margin:0 0 18px}
+header svg{width:36px;flex:none}
+h1{font-size:clamp(21px,3vw,26px);letter-spacing:.01em;margin:0}
+header p{margin:0 auto 0 0;color:var(--muted);font-size:13px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:18px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0;padding:18px}
+.controls{gap:4px 18px;font-size:13px;border-block:1px solid var(--line);padding:8px 0;margin:14px 0}
+.controls label{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.controls input[type=range]{width:96px}
+.summary{gap:12px 36px}
+.summary div{display:grid;gap:3px}
+.summary strong{font:600 clamp(24px,3.5vw,34px)/1.15 ui-monospace,SFMono-Regular,monospace;letter-spacing:-.05em}
+.summary span,.summary small{color:var(--muted);font-size:13px;font-weight:500;letter-spacing:0}
+.summary small{margin-left:8px}
+.fields h2{font-size:16px;margin:0}
+.fields p{line-height:1.6;color:var(--muted);font-size:13px;margin:5px 0 12px}
+.fields #live{color:var(--accent);background:var(--zone-bg);padding:10px;border-radius:6px}
+.graph{margin-top:24px}
+.graph h2{font-size:14px;margin:0 0 12px}
+.rank{display:grid;grid-template-columns:minmax(56px,.42fr) minmax(50px,1fr) minmax(6em,auto);gap:10px;align-items:center;font-size:13px;margin:10px 0}
+.rank b{font-variant-numeric:tabular-nums;text-align:right;font-weight:550}
+.rank i{background:var(--accent-soft);border-radius:2px;overflow:hidden}
+.rank i::after{content:"";display:block;background:#30977d;width:var(--pct);height:10px}
+.rank:first-of-type i::after{background:#085947}
 select,button{font:inherit}
 select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-height:44px;font-size:16px;color:var(--ink)}
 select:enabled:hover{border-color:var(--accent)}
@@ -36,16 +57,16 @@ input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{opacity:.6;cursor:not-allowed}
 button{padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 button:focus-visible,.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.zones{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.zone{border:1.5px dashed #cbd5e1;border-radius:var(--radius);background:var(--zone-bg);padding:10px 12px;min-height:76px;transition:border-color .15s,background .15s}
-.zone.pool{grid-column:1/-1;min-height:64px}
+.zones{display:grid;gap:8px}
+.zone{border:1px dashed #bdcec5;border-radius:var(--radius);background:var(--zone-bg);padding:9px 10px;transition:border-color .15s,background .15s}
+.zone.pool{background:#fff}
 .zone.drop-hot{border-color:var(--accent);background:var(--accent-soft)}
 .zone.drop-bad{border-color:var(--danger);background:#fef2f2}
-.zone h2{font-size:12px;margin:0 0 8px;color:var(--muted);letter-spacing:.08em;font-weight:600}
+.zone h2{font-size:13px;margin:0 0 8px;color:var(--muted);letter-spacing:.08em;font-weight:600}
 .zone h2 .hint{font-weight:400;letter-spacing:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:flex-start}
 .empty-hint{color:var(--muted);font-size:12px;padding:7px 2px}
-.chip{display:inline-flex;align-items:center;padding:2px;border:1px solid #bfdbfe;border-radius:999px;background:var(--chip-dim);font-size:13px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.chip{display:inline-flex;align-items:center;padding:2px;border:1px solid #badbce;border-radius:6px;background:var(--chip-dim);font-size:13px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
 .chip.measure{background:var(--chip-measure);border-color:#fde68a}
 .chip.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .chip.dragging{opacity:.35}
@@ -54,20 +75,23 @@ button:focus-visible,.table-wrap:focus-visible{outline:2px solid var(--accent);o
 .chip .x{border:none;border-radius:50%;background:none;padding:0;width:28px;height:28px;cursor:pointer;color:var(--muted);font-size:17px;line-height:1}
 .drag-ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 8px 24px rgba(15,23,42,.25)}
 .filter-values{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px}
-.filter-values fieldset{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0}
+.filter-values fieldset{min-width:0;max-width:100%;border:0;padding:0;margin:0}
 .filter-values legend{font-size:12px;line-height:1.5;color:var(--muted);padding:0 4px}
 .filter-values label{display:inline-flex;gap:4px;align-items:center;margin-right:8px;cursor:pointer;min-height:44px}
-.readout{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--muted)}
-.readout b{color:var(--ink);font-variant-numeric:tabular-nums}
-.table-wrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
-th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}
-th{background:#f8fafc;font-weight:600}
-th.row-head,td.row-head{text-align:left;background:#f8fafc;font-weight:600}
-td.total,th.total{background:#eff6ff;font-weight:700}
-td.grand{background:var(--accent-soft);font-weight:700}
-td.blank{color:#cbd5e1}
-caption{text-align:left;font-size:12px;color:var(--muted);padding-bottom:8px}
+.readout{gap:5px 16px;color:var(--muted);font-size:13px}
+.readout b{color:var(--ink)}
+.table-wrap{overflow:auto;max-height:52vh;min-height:140px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #fff;border-right:1px solid #fff;padding:11px 10px;text-align:right;white-space:nowrap}
+th{background:#f2f5f2;font-weight:550}
+thead{position:sticky;top:0;z-index:2}
+.row-head{background:#f2f5f2;text-align:left;font-weight:550}
+.row-head:first-child:not([colspan]){position:sticky;left:0;z-index:1}
+tbody tr:hover td{box-shadow:inset 0 -2px var(--accent)}
+td.total,th.total{background:#e3eae4;font-weight:700}
+td.grand{background:var(--accent);color:#fff;font-weight:750}
+td.blank{color:var(--muted)}
+caption{text-align:left;font-size:13px;color:var(--muted);padding:0 0 9px}
 .kbd-help{font-size:12px;color:var(--muted);line-height:1.8}
 kbd{display:inline-block;white-space:nowrap;background:#f1f5f9;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:inherit;font-size:12px;line-height:1.4}
 footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:20px}
@@ -76,12 +100,28 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:640px){.zones{grid-template-columns:1fr}}
+@media(max-width:890px){
+ .workspace{grid-template-columns:minmax(0,1fr)}
+ .zones{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .zone.pool,.zone[data-zone=filters]{grid-column:1/-1}
+ .graph{display:none}
+}
+@media(max-width:540px){
+ .panel{padding:12px}
+ header p{order:1;width:100%}
+ #resetBtn{margin-left:auto}
+ header svg{display:none}
+ .zones{grid-template-columns:minmax(0,1fr)}
+ .controls{gap:2px 10px}
+ .controls input[type=range]{width:76px}
+ .table-wrap{max-height:42vh}
+ th,td{padding:10px 8px;font-size:13px}
+}
 @media (prefers-reduced-motion:reduce){.zone{transition:none}}
 
 /* 拖拽字段和移除键保持原位。重置键按下 120ms，松开 160ms。 */
 #resetBtn{
-  --hover-fill:#eff6ff;--press-fill:#dbeafe;
+  --hover-fill:#eef6f0;--press-fill:#d9eee7;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
 .chip [data-field]{transition:box-shadow 120ms,opacity 220ms}
@@ -112,10 +152,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>数据透视表 · 字段拖拽到行列值区域与聚合重算</h1>
-  <p class="sub">虚构销售明细 <span id="rowCountLabel"></span> 条。把字段芯片拖进「行 / 列 / 值 / 筛选」四区（也可以点选芯片再点区域，或用键盘快捷键搬运），交叉表立刻按组合键分组聚合重算，带行列小计与总计。维度字段只能进 行/列/筛选，数值字段只能进 值，拖错区域会拒绝并说明原因。</p>
-
-  <section class="panel" aria-label="透视设置">
+  <header>
+    <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#125a4b"/><path d="M8 9h20M8 15h20M8 21h20M8 27h20M15 9v18" stroke="#ceeee2" stroke-width="1.5"/><path d="M18 18h10" stroke="#ecb665" stroke-width="3"/></svg>
+    <h1>销售透视表</h1>
+    <p>示例订单 · <span id="rowCountLabel"></span> 条明细</p>
+    <button type="button" id="resetBtn">重置布局</button>
+  </header>
+  <div class="workspace">
+   <section class="panel" aria-label="透视结果">
+    <div class="summary" id="measureTotals"></div>
     <div class="controls">
       <label>聚合方式
         <select id="aggregator">
@@ -127,21 +172,21 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       <label><input type="checkbox" id="heatToggle" checked> 热力底色</label>
       <label><input type="checkbox" id="totalsToggle" checked> 显示小计与总计</label>
       <label>热力强度 <input type="range" id="heatAlpha" min="0.1" max="0.85" step="0.05" value="0.55"></label>
-      <button type="button" id="resetBtn">重置布局</button>
     </div>
-  </section>
-
-  <section class="panel" aria-label="字段区域">
-    <div class="zones" id="zones"></div>
-    <p class="kbd-help">键盘：聚焦芯片后按 <kbd>R</kbd> 行 / <kbd>C</kbd> 列 / <kbd>V</kbd> 值 / <kbd>F</kbd> 筛选 / <kbd>0</kbd> 回字段池，<kbd>←</kbd><kbd>→</kbd> 在区内调序（顺序决定分组层级），<kbd>Delete</kbd> 移回字段池。</p>
-  </section>
-
-  <section class="panel" aria-label="透视结果">
     <div class="readout" id="readout"></div>
     <div class="table-wrap" id="tableWrap" tabindex="0" role="region" aria-label="透视汇总结果" style="margin-top:12px"></div>
-  </section>
-
-  <p class="sr-only" aria-live="polite" id="live"></p>
+    <div class="graph" id="distribution"></div>
+   </section>
+   <aside class="panel fields" aria-label="字段区域">
+    <h2>配置字段</h2>
+    <p>拖动字段，或先选字段再点放置区域。</p>
+    <div class="zones" id="zones"></div>
+    <p id="live" aria-live="polite">将「月份」放入列区，按月查看品类销售。</p>
+    <details class="kbd-help"><summary>键盘操作</summary>
+      聚焦字段后按 <kbd>R</kbd> 移至行，<kbd>C</kbd> 移至列，<kbd>V</kbd> 移至值，<kbd>F</kbd> 移至筛选。<kbd>←</kbd> <kbd>→</kbd> 调整层级，<kbd>0</kbd> 或 <kbd>Delete</kbd> 移回字段池。
+    </details>
+   </aside>
+  </div>
 
   <footer>
     交互方向参考 <a href="https://github.com/nicolaskruchten/pivottable" target="_blank" rel="noopener">PivotTable.js</a>（Nicolas Kruchten，MIT 许可证）的拖拽分区透视 UI：把属性拖进行/列区域、选择聚合与筛选。本实验为独立重实现，未复制或移植其源码，未引入依赖；明细为虚构演示数据，不保存、不外发。分组、聚合与拖拽代码为自写，复用边界见同目录 DESIGN.md。
@@ -306,8 +351,7 @@ function aggregateCell(cell){
 }
 function formatValue(v, measureId){
   if (v == null) return '—';
-  const rounded = state.aggregator === 'avg' ? Math.round(v) : v;
-  return rounded.toLocaleString('zh-CN');
+  return v.toLocaleString('zh-CN',{maximumFractionDigits:state.aggregator==='avg'?2:0});
 }
 function summaryText(){
   const { rows, rowKeys, colKeys } = computePivot();
@@ -358,10 +402,19 @@ function renderTable(){
   const wrap = document.getElementById('tableWrap');
   const { rows, rowKeys, colKeys, cells } = computePivot();
   const { rows:rowFields, cols:colFields, values:valueFields } = state.zones;
+  const get = (rk, ck, mid) => aggregateCell(cells.get(rk + '\u0002' + ck + '\u0002' + mid));
+  document.getElementById('heatAlpha').disabled=!state.heat;
+  document.getElementById('measureTotals').innerHTML=valueFields.map(mid=>{
+    const unit=state.aggregator==='count'?'条':FIELD[mid].unit;
+    return '<div><span>'+FIELD[mid].label+' · '+AGG_LABEL[state.aggregator]+'</span><strong>'+
+      formatValue(get('*','*',mid),mid)+'<small>'+unit+'</small></strong></div>';
+  }).join('')||'<strong>请选择数值字段</strong>';
   document.getElementById('readout').innerHTML =
-    `<span>明细 <b>${ROWS.length}</b> 条</span><span>筛选后 <b>${rows.length}</b> 条</span>` +
-    `<span>交叉表 <b>${rowKeys.length}</b> 行 × <b>${colKeys.length}</b> 列</span>` +
-    `<span>聚合 <b>${AGG_LABEL[state.aggregator]}</b>${valueFields.length ? '（' + valueFields.map(id=>FIELD[id].label).join('、') + '）' : ''}</span>`;
+    '<span>已纳入 <b>'+rows.length+'</b> / '+ROWS.length+' 条</span>'+
+    (valueFields.length&&rows.length?'<span>'+rowKeys.length+' 行 × '+colKeys.length+' 列</span>':'')+
+    (state.heat&&valueFields.length>1?'<span>各数值字段独立着色</span>':'');
+  const distribution=document.getElementById('distribution');
+  distribution.replaceChildren();
   if (!valueFields.length){
     wrap.innerHTML = '<p class="empty-hint">值区为空：把「金额」或「数量」拖进值区后，这里会出现交叉表。</p>';
     return;
@@ -371,14 +424,24 @@ function renderTable(){
     return;
   }
   const multiMeasure = valueFields.length > 1;
-  const get = (rk, ck, mid) => aggregateCell(cells.get(rk + '\u0002' + ck + '\u0002' + mid));
-  let max = 0;
-  if (state.heat) for (const rk of rowKeys) for (const ck of colKeys) for (const mid of valueFields){
-    const v = get(rk.join('\u0001'), ck.join('\u0001'), mid);
-    if (v != null && v > max) max = v;
+  const mid=valueFields[0], byRow=rowFields.length>0;
+  const ranked=(byRow?rowKeys:colKeys).map(parts=>{
+    const key=parts.join('\u0001');
+    return {label:parts.join(' · '),value:get(byRow?key:'*',byRow?'*':key,mid)};
+  }).sort((a,b)=>b.value-a.value);
+  if (ranked.length>1){
+    const basis=(byRow?rowFields:colFields).map(id=>FIELD[id].label).join(' × ');
+    const unit=state.aggregator==='count'?'条':FIELD[mid].unit;
+    distribution.innerHTML='<h2>'+basis+'排名 · '+FIELD[mid].label+AGG_LABEL[state.aggregator]+'（'+unit+'）'+(ranked.length>5?' · 前 5':'')+'</h2>'+
+      ranked.slice(0,5).map(entry=>'<div class="rank"><span>'+entry.label+'</span><i style="--pct:'+entry.value/ranked[0].value*100+'%"></i><b>'+formatValue(entry.value,mid)+'</b></div>').join('');
   }
-  const heatStyle = v => (state.heat && v != null && max > 0)
-    ? ` style="background:rgba(var(--heat),${(0.06 + state.heatAlpha * v / max).toFixed(3)})"` : '';
+  const maxima={};
+  if (state.heat) for (const rk of rowKeys) for (const ck of colKeys) for (const measure of valueFields){
+    const v=get(rk.join('\u0001'),ck.join('\u0001'),measure);
+    maxima[measure]=Math.max(maxima[measure]||0,v||0);
+  }
+  const heatStyle = (v,measure) => (state.heat && v != null && maxima[measure]>0)
+    ? ' style="background:rgba(var(--heat),'+(0.05+state.heatAlpha*.91*v/maxima[measure]).toFixed(3)+')"' : '';
   const colSpanPerKey = valueFields.length;
   let html = '<table><caption>' +
     `${rowFields.map(id=>FIELD[id].label).join(' × ') || '全部'}（行）× ${colFields.map(id=>FIELD[id].label).join(' × ') || '全部'}（列），${valueFields.map(id=>FIELD[id].label).join('、')}${AGG_LABEL[state.aggregator]}` +
@@ -406,7 +469,7 @@ function renderTable(){
     else html += '<td class="row-head">全部</td>';
     for (const ck of colKeys) for (const mid of valueFields){
       const v = get(rk.join('\u0001'), ck.join('\u0001'), mid);
-      html += `<td class="${v == null ? 'blank' : ''}"${heatStyle(v)}>${formatValue(v, mid)}</td>`;
+      html += `<td class="${v == null ? 'blank' : ''}"${heatStyle(v,mid)}>${formatValue(v, mid)}</td>`;
     }
     if (state.totals && colFields.length) for (const mid of valueFields){
       const v = get(rk.join('\u0001'), '*', mid);
@@ -491,7 +554,8 @@ zonesEl.addEventListener('click', e => {
     /* 单击：点选 / 取消点选，之后点区域放置 */
     state.selected = state.selected === fieldId ? null : fieldId;
     renderZones(); refocusChip(fieldId);
-    if (state.selected) announce(`已选中「${FIELD[fieldId].label}」，点任意区域放置，或按 R C V F 0 搬运。`);
+    if (!state.selected) announce('已取消字段选择。');
+    else announce(`已选中「${FIELD[fieldId].label}」，点任意区域放置，或按 R C V F 0 搬运。`);
     return;
   }
   const removeBtn = e.target.closest('[data-remove]');
@@ -499,7 +563,7 @@ zonesEl.addEventListener('click', e => {
   const zoneEl = e.target.closest('.zone');
   if (zoneEl && state.selected && !e.target.closest('.chip') && !e.target.closest('input,label,button,select')){
     if (zoneEl.dataset.zone !== zoneOf(state.selected)) moveField(state.selected, zoneEl.dataset.zone);
-    else { state.selected = null; renderZones(); }
+    else { state.selected = null; renderZones(); announce('已取消字段选择。'); }
   }
 });
 

@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>事件时间线 · 可拖拽聚焦</title>
 <style>
-:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#52616d,#bbcbd7);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--shadow:0 12px 32px light-dark(#20374822,#00000066);--cw:min(300px,76vw);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+/* TUNING · --cw 控制卡宽，轨道 gap 与脚本 GAP 保持一致。底轴按落定事件更新。 */
+:root{color-scheme:light dark;--canvas:light-dark(#f0f4f5,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#52616d,#bbcbd7);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#1f5770,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--shadow:0 7px 20px light-dark(#17324416,#00000042);--cw:min(300px,76vw);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
-main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
+main{width:min(100%,880px);min-width:0}h1{font-size:clamp(22px,3.4vw,29px);letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
 .stage{margin-top:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
 .viewport{position:relative;height:404px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .viewport.dragging{cursor:grabbing}
 .years{position:absolute;inset:0 0 auto;height:72px;pointer-events:none}
-.year{position:absolute;top:14px;font-size:clamp(25px,6vw,52px);font-weight:720;line-height:1;letter-spacing:-.045em;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.year{position:absolute;top:20px;font-size:clamp(25px,5vw,38px);font-weight:720;line-height:1;letter-spacing:-.045em;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .year.active{color:var(--accent)}
 .year.active::after{content:'';height:3px;position:absolute;bottom:-6px;left:1px;right:1px;background:currentColor;border-radius:8px}
 .track{position:absolute;top:50%;left:0;display:flex;gap:56px;will-change:transform}
@@ -21,12 +22,14 @@ main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;m
 .card time{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
 .card .event-title{display:block;font-weight:700;margin:5px 0 10px;font-size:17px;letter-spacing:-.01em}
 .card .media{height:104px;border-radius:9px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
-.card .media svg{width:78%;height:70%}
+.card .media svg{display:block;width:100%;height:100%}
 .card .meta{display:block;margin:10px 0 0;font-size:12px;color:var(--muted)}
 .card[aria-current="true"]{border-color:var(--accent)}
 .tick{position:absolute;bottom:-30px;width:1px;height:9px;background:var(--line)}
 .tick.tall{height:15px}
-.axis{position:absolute;left:0;right:0;bottom:44px;height:1px;background:var(--line)}
+.axis{position:absolute;left:5%;right:5%;bottom:36px;display:flex;gap:5px;height:4px}
+.axis i{flex:1;border-radius:3px;background:var(--line)}
+.axis i.current{background:var(--accent)}
 .controls{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
 .controls button{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 
@@ -65,8 +68,8 @@ main{width:min(100%,880px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;m
 </head>
 <body>
 <main>
-<h1>事件时间线</h1>
-<p class="lede">按日期排布的事件卡轨道：拖拽带惯性滑动，松手后最近的事件弹回中央并放大，上方的年份标记随当前事件移动。</p>
+<h1>潮汐笔记 · 发布历程</h1>
+<p class="lede">横向拖动或用左右键浏览，松手后最近的版本会停在中央。</p>
 <section class="stage" aria-label="事件时间线演示">
 <div class="viewport" id="viewport">
 <div class="years" id="years" aria-hidden="true"></div>
@@ -91,16 +94,60 @@ const EVENTS=[
  {date:'2026 年 8 月',title:'桌面端发布',meta:'三端数据格式正式统一',art:'win'},
  {date:'2026 年 11 月',title:'百万用户',meta:'注册用户突破 1,000,000',art:'peak'}
 ];
+// 每张插图只描述里程碑，不在卡片按钮内嵌第二套交互。
 const ART={
- seed:'<svg viewBox="0 0 100 60" aria-hidden="true"><circle cx="50" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M50 6v8M50 46v8M26 30h8M66 30h8" stroke="currentColor" stroke-width="2"/></svg>',
- bars:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M14 48V30M32 48V20M50 48V26M68 48V14M86 48V22" stroke="currentColor" stroke-width="6"/></svg>',
- bars2:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M14 48V22M32 48V32M50 48V16M68 48V28M86 48V10" stroke="currentColor" stroke-width="6"/></svg>',
- sync:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M28 22a16 16 0 0 1 26-8l6 6M72 38a16 16 0 0 1-26 8l-6-6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M60 12v9h-9M40 48v-9h9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
- grid:'<svg viewBox="0 0 100 60" aria-hidden="true"><g fill="currentColor" opacity=".8"><rect x="18" y="10" width="18" height="18" rx="3"/><rect x="42" y="10" width="18" height="18" rx="3" opacity=".55"/><rect x="66" y="10" width="18" height="18" rx="3" opacity=".3"/><rect x="18" y="34" width="18" height="18" rx="3" opacity=".45"/><rect x="42" y="34" width="18" height="18" rx="3" opacity=".75"/><rect x="66" y="34" width="18" height="18" rx="3" opacity=".5"/></g></svg>',
- phone:'<svg viewBox="0 0 100 60" aria-hidden="true"><rect x="38" y="6" width="24" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M45 16h10M44 26h12M44 34h8" stroke="currentColor" stroke-width="2.2"/></svg>',
- win:'<svg viewBox="0 0 100 60" aria-hidden="true"><rect x="16" y="10" width="68" height="42" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 20h68M22 15h.5M27 15h.5" stroke="currentColor" stroke-width="2.2"/></svg>',
- peak:'<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M8 50 34 34l14 8L78 12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M64 12h14v14" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>'
+  seed:`<rect width="260" height="110" fill="#c4dedb"/>
+    <circle cx="146" cy="50" r="33" fill="#fff3bc"/>
+    <path d="M0 65Q58 26 122 61T260 32v78H0Z" fill="#56a997"/>
+    <path d="M0 42q59 65 124 34t136-2v36H0Z" fill="#246a73"/>
+    <path fill="none" stroke="#fff" stroke-width="2" d="M77 74q33 11 77-5t53-8"/>`,
+  bars:`<rect width="260" height="110" fill="#e1e5f4"/>
+    <path fill="#9299c9" d="M26 79V63h26v16zm41 0V44h26v35zm41 0V51h26v28zm41 0V28h26v51z"/>
+    <path fill="#444883" d="M190 79V14h26v65z"/>
+    <path stroke="#fff" stroke-width="2" d="M17 80h226"/>
+    <circle cx="210" cy="43" r="18" fill="#ffc681"/>
+    <path d="m202 43 5 6 11-13" fill="none" stroke="#484463" stroke-width="3"/>`,
+  sync:`<rect width="260" height="110" fill="#154759"/>
+    <path fill="#2b6875" d="M0 79q57 14 113-32T260 19V0H0Z"/>
+    <rect x="39" y="21" width="47" height="68" rx="6" fill="#f8e2aa"/>
+    <path stroke="#a56e48" stroke-width="3" d="M50 34h24m-24 9h17m-17 9h20"/>
+    <rect x="174" y="21" width="47" height="68" rx="6" fill="#cbeae4"/>
+    <path stroke="#397670" stroke-width="3" d="M185 34h24m-24 9h17m-17 9h20"/>
+    <path d="M102 39q29-23 55 3m-1-13 1 13-14 1m15 28q-29 23-55-3m1 13-1-13 14-1" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="212" cy="79" r="14" fill="#68c8b8"/><path d="m205 79 4 5 9-10" stroke="#154759" stroke-width="3" fill="none"/>`,
+  grid:`<rect width="260" height="110" fill="#fee4d7"/>
+    <rect x="44" y="16" width="171" height="78" rx="6" fill="#fff9ef"/>
+    <path stroke="#9c726e" stroke-width="3" d="M66 37h79M66 50h120m-120 13h88M66 76h51"/>
+    <path fill="#ec885c" d="m121 38 8 21 4-10 10-3Z"/>
+    <path fill="#483c71" d="m163 63 8 21 4-10 10-3Z"/>
+    <circle cx="193" cy="30" r="10" fill="#3c7a73"/><circle cx="208" cy="30" r="10" fill="#d3874e"/><circle cx="223" cy="30" r="10" fill="#724985"/>`,
+  phone:`<rect width="260" height="110" fill="#9ecad2"/>
+    <circle cx="115" cy="61" r="53" fill="#ecf3dc"/>
+    <rect x="97" y="9" width="62" height="110" rx="10" fill="#203d4b"/>
+    <rect x="102" y="15" width="52" height="100" rx="6" fill="#fffaf0"/>
+    <path stroke="#376877" stroke-width="3" d="M120 19h16m-27 12h36m-36 9h24m-24 49h35m-35 9h26"/>
+    <path fill="#562d50" d="M109 50h39v31h-39Z"/><circle cx="133" cy="62" r="7" fill="#ffd386"/><path fill="#cd675a" d="m109 67 17 5 22-7v16h-39Z"/>`,
+  bars2:`<rect width="260" height="110" fill="#f4dcab"/>
+    <rect x="24" y="20" width="64" height="70" rx="5" fill="#235460"/>
+    <rect x="98" y="20" width="64" height="70" rx="5" fill="#ef926c"/>
+    <rect x="172" y="20" width="64" height="70" rx="5" fill="#fcf9ed"/>
+    <path stroke="#fff" stroke-width="3" d="M35 37h31m-31 9h39M35 71h20m54 0h38"/>
+    <circle cx="129" cy="45" r="14" fill="#fcf7d6"/><path d="M185 35h40m-40 11h25m-25 24h32" stroke="#417782" stroke-width="3"/>`,
+  win:`<rect width="260" height="110" fill="#c7d4ed"/>
+    <rect x="42" y="14" width="176" height="82" rx="7" fill="#fff"/>
+    <path fill="#36506d" d="M42 30h48v66H42Z"/><path fill="#7b90b2" d="M42 26h176v5H42Z"/>
+    <path stroke="#788fa5" stroke-width="3" d="M110 44h60m-60 12h88m-88 14h65m-65 10h40"/>
+    <path stroke="#a8c7e2" stroke-width="3" d="M52 46h26M52 57h17m-17 12h25"/>
+    <circle cx="52" cy="21" r="3" fill="#df7748"/><circle cx="62" cy="21" r="3" fill="#eac269"/>`,
+  peak:`<rect width="260" height="110" fill="#263455"/>
+    <circle cx="160" cy="44" r="31" fill="#f6bb7a"/>
+    <path fill="#839fb8" d="m0 97 57-45 35 17 58-37 56 36 54-31v73H0Z"/>
+    <path fill="#38616d" d="m0 69 58 9 67-27 27 28 64-18 44 10v39H0Z"/>
+    <path fill="#1e3c55" d="m0 83 86-6 43 14 83-23 48 9v33H0Z"/>
+    <path stroke="#eee8de" stroke-width="2" d="M40 27h14m-7-7v14m159 2h10m-5-5v10"/>`
 };
+const axis=document.querySelector('.axis');
+const positions=EVENTS.map(()=>axis.appendChild(document.createElement('i')));
 const viewport=document.getElementById('viewport'),track=document.getElementById('track'),yearsEl=document.getElementById('years'),result=document.getElementById('result');
 const prevB=document.getElementById('prev'),nextB=document.getElementById('next');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,7 +158,7 @@ EVENTS.forEach((ev,i)=>{
   const b=document.createElement('button');
   b.type='button';b.className='card';b.dataset.i=i;
   b.setAttribute('aria-label',ev.date+' · '+ev.title);
-  b.innerHTML='<time>'+ev.date+'</time><span class="event-title">'+ev.title+'</span><span class="media" style="color:var(--accent)">'+ART[ev.art]+'</span><span class="meta">'+ev.meta+'</span>';
+  b.innerHTML='<time>'+ev.date+'</time><span class="event-title">'+ev.title+'</span><span class="media"><svg viewBox="0 0 260 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+ART[ev.art]+'</svg></span><span class="meta">'+ev.meta+'</span>';
   b.addEventListener('click',e=>{
     if(e.detail===0)goTo(i,{focus:true});
   });
@@ -178,6 +225,7 @@ function render(){
 }
 function settle(announce=true){
   cards.forEach((c,i)=>{
+    positions[i].classList.toggle('current',i===idx);
     c.setAttribute('aria-current',String(i===idx));
     c.tabIndex=i===idx?0:-1;
   });

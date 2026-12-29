@@ -15,13 +15,16 @@
 body,h1,h2,h3,p,ul{margin:0}
 body{background:var(--canvas);color:var(--ink)}
 [hidden]{display:none!important}
-main{width:min(764px,100% - 32px);padding:clamp(24px,6vh,68px) 0;margin:auto}
-header{margin:0 0 24px 2px}
+main{width:min(846px,100% - 32px);padding:clamp(20px,5vh,54px) 0;margin:auto}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between;margin:0 0 20px}
+.totals{display:flex;gap:16px;align-items:center;font-size:13px;color:var(--sub)}
+.totals b{font-size:18px;margin-right:4px}
+#pending{color:var(--review)}#passed{color:var(--done)}
 h1{font-size:clamp(25px,4vw,32px);line-height:1.3;letter-spacing:-.03em}
-header p{margin-top:7px;font-size:14px}
-h2{font-size:18px;line-height:1.45;letter-spacing:-.02em;margin-bottom:18px}
+header p{margin-top:5px;font-size:13px}
+h2{font-size:15px;line-height:1.45;letter-spacing:-.02em}
 .muted,small{color:var(--sub)}
-.panel{padding:clamp(16px,3.7vw,28px);border:1px solid var(--rule);border-radius:16px;background:var(--paper);box-shadow:0 1px 2px #14294508,0 10px 30px #14294505}
+.panel{padding:clamp(14px,3.4vw,26px);border:1px solid var(--rule);border-radius:16px;background:var(--paper);box-shadow:0 1px 2px #14294508,0 10px 30px #14294505}
 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:14px}
 .field{display:grid;gap:6px;min-width:0}
 .field label{font-size:13px;font-weight:600}
@@ -36,34 +39,36 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--o
 button[aria-disabled=true]{background:var(--quiet);color:var(--sub);border-color:var(--rule);cursor:default}
 button:hover:not([aria-disabled=true]),select:enabled:hover{border-color:var(--accent);box-shadow:0 1px 3px #172c4820}
 button:active:not([aria-disabled=true]){box-shadow:inset 0 0 0 40px #0001}
-#draft{margin:12px 0 18px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px}
+#draft{margin:10px 0 14px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px}
 #draft::before,.row-status::before{content:"";display:inline-block;width:7px;height:7px;border:1.5px solid;border-radius:50%;flex-shrink:0}
 #draft[data-dirty=true]{color:var(--accent);font-weight:550}
 #draft[data-dirty=true]::before,.row-status[data-done=true]::before{background:currentColor}
-.selection{display:flex;align-items:center;min-height:64px;border-block:1px solid var(--rule);padding:9px 0;font-size:13px}
+.selection{display:flex;align-items:center;padding:8px 10px;border-radius:9px;background:var(--quiet);font-size:13px}
 #active{display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap}
 #active strong{font-weight:550;color:var(--sub)}
 #chips button{background:var(--soft);color:var(--accent);border:1px solid transparent;border-radius:8px;min-height:36px;font-size:13px}
 #chips button:hover{border-color:var(--accent)}
 #clear{margin-left:auto;padding:4px;color:var(--accent);background:transparent;border:none;font-size:13px}
 #clear:hover{text-decoration:underline;text-underline-offset:4px;box-shadow:none}
-.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:21px 0 12px}
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:14px 0 10px}
 h3{font-size:15px}#count{font-size:13px;font-variant-numeric:tabular-nums}
 ul{list-style:none;padding:0}
-li{display:grid;grid-template-columns:minmax(0,1fr) 15% auto;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--rule);font-size:14px}
-.row-title{font-weight:550;display:flex;align-items:center;gap:10px}
-.row-title svg{width:18px;height:18px;flex-shrink:0;color:var(--sub)}
+li{display:grid;grid-template-columns:minmax(0,1fr) 15% auto;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--rule);font-size:14px}
+.row-title{font-weight:650;display:flex;align-items:center;gap:14px}
+.row-title svg{width:96px;height:56px;flex-shrink:0;border-radius:8px}
 small{font-size:13px}
-.row-status{display:flex;align-items:center;gap:7px;color:var(--review)}
-.row-status[data-done=true]{color:var(--done)}
+.row-status{display:flex;align-items:center;gap:7px;color:var(--review);background:light-dark(#fff0d6,#423624);border-radius:99px;padding:4px 10px;font-weight:600}
+.row-status[data-done=true]{color:var(--done);background:light-dark(#def4e9,#1b4036)}
 #none{background:var(--quiet);border-radius:9px;padding:28px 14px;font-size:14px;text-align:center;color:var(--sub)}
-@media(max-width:640px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.form-actions{grid-column:1/-1}.form-actions button{flex:1}#chips button{min-height:44px}#draft{min-height:40px;margin:6px 0}.selection{min-height:64px}}
-@media(max-width:430px){.row-title svg{display:none}.row-title{font-size:13px}li{gap:6px}#active strong{width:100%}#chips{gap:4px}#chips button{padding-inline:7px}button,select{padding-inline:8px}}
+@media(max-width:640px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.form-actions{grid-column:1/-1}.form-actions button{flex:1}#chips button{min-height:44px}#draft{min-height:32px;margin:6px 0}.row-title svg{width:68px;height:40px}}
+@media(max-width:430px){.row-title svg{width:56px;height:36px}.row-title{font-size:13px;gap:7px}li{gap:6px;grid-template-columns:minmax(0,1fr) auto}.row-status{grid-row:1;grid-column:2;font-size:12px;padding:4px 7px}li>small:not(.row-status){grid-row:2;margin:-10px 0 0 64px;font-size:12px}#active strong{width:100%}#chips{gap:4px}#chips button{padding-inline:7px}button,select{padding-inline:8px}}
 </style></head><body><main>
-<header><h1>筛选条件与结果</h1><p class="muted">先选择条件，再应用到清单。未应用的修改不会改变结果。</p></header>
+<header>
+ <div><h1 id="scope">设计交付清单</h1><p class="muted">设计系统 / 本轮交付</p></div>
+ <div class="totals" aria-label="本轮总览"><span><b id="pending"></b>待复核</span><span><b id="passed"></b>已通过</span></div>
+</header>
 
 <section class="panel stack" aria-labelledby="scope">
- <h2 id="scope">设计交付清单</h2>
  <form id="filters"><div class="field"><label for="status">状态</label><select id="status"><option value="">全部状态</option><option>待复核</option><option>已通过</option></select></div>
  <div class="field"><label for="kind">类型</label><select id="kind"><option value="">全部类型</option><option>组件</option><option>页面</option></select></div>
  <div class="form-actions"><button class="primary" id="apply" type="button" aria-describedby="draft">应用筛选</button><button id="discard" type="button" aria-describedby="draft">放弃修改</button></div></form>
@@ -72,7 +77,7 @@ small{font-size:13px}
   <p id="all" class="muted">已应用：全部状态、全部类型</p>
   <div id="active" hidden><strong>已应用</strong><div id="chips" class="line"></div><button type="button" id="clear">清除全部</button></div>
  </div>
- <div class="result-head"><h3>匹配结果</h3><p id="count" role="status" class="muted"></p></div>
+ <div class="result-head"><h2>交付项</h2><p id="count" role="status" class="muted"></p></div>
  <ul id="rows" aria-label="匹配资产"></ul><p id="none" hidden>没有符合当前组合的资产。移除一项条件可扩大范围。</p>
 </section>
 </main><script>
@@ -80,10 +85,21 @@ small{font-size:13px}
 const get=id=>document.getElementById(id);
 const fields=[get('status'),get('kind')], state={status:'',kind:''};
 const data=[['导航标签','待复核','组件'],['筛选工作台','待复核','页面'],['色彩检查器','已通过','组件']];
+get('pending').textContent=data.filter(([,s])=>s==='待复核').length;
+get('passed').textContent=data.filter(([,s])=>s==='已通过').length;
+const thumbnails={
+ '导航标签':'<rect width="96" height="56" fill="#d9d9fa"/><rect x="10" y="16" width="76" height="24" rx="7" fill="white"/><rect x="13" y="19" width="23" height="18" rx="5" fill="#6655c7"/><path stroke="white" stroke-width="3" d="M18 28h13"/><path stroke="#aba5d5" stroke-width="3" d="M43 28h14m9 0h12"/>',
+ '筛选工作台':'<rect width="96" height="56" fill="#bddce0"/><rect x="16" y="7" width="64" height="42" rx="4" fill="white"/><path d="M20 13h54" stroke="#377475" stroke-width="3"/><path fill="#a9cdce" d="M20 19h14v26H20zM39 19h35v6H39z"/><path stroke="#68999a" stroke-width="3" d="M39 31h34m-34 6h29m-29 6h32"/>',
+ '色彩检查器':'<rect width="96" height="56" fill="#f6ded2"/><circle cx="33" cy="28" r="15" fill="#d75b46"/><circle cx="48" cy="28" r="15" fill="#ed9655"/><circle cx="63" cy="28" r="15" fill="#ffcf71"/>'
+};
+function matching(filters){
+ return data.filter(([,status,kind])=>(!filters.status||status===filters.status)&&(!filters.kind||kind===filters.kind));
+}
 function describeDraft(){
  const changed=fields.some(field=>field.value!==state[field.id]);
  get('draft').dataset.dirty=String(changed);for(const id of ['apply','discard'])get(id).setAttribute('aria-disabled',String(!changed));
- get('draft').textContent=changed?'有未应用的更改，列表仍按已应用条件显示。':'筛选条件与列表一致。';
+ const draft=Object.fromEntries(fields.map(field=>[field.id,field.value]));
+ get('draft').textContent=changed?'草稿预计匹配 '+matching(draft).length+' 项，点击应用后更新列表。':'选择状态与类型后，点击应用筛选。';
 }
 function render(){
  describeDraft();
@@ -94,23 +110,22 @@ function render(){
   chip.textContent=value+' ×';chip.setAttribute('aria-label','移除'+(id==='status'?'状态':'类型')+'：'+value);
   chips.append(chip);
  }
- const rows=data.filter(([,status,kind])=>(!state.status||status===state.status)&&(!state.kind||kind===state.kind));
+ const rows=matching(state);
  const list=get('rows');list.replaceChildren();list.hidden=!rows.length;
  for(const [name,status,kind] of rows){
   const item=document.createElement('li'),meta=document.createElement('small');
   const title=document.createElement('span');title.className='row-title';title.textContent=name;
   const ns='http://www.w3.org/2000/svg';
-  const icon=document.createElementNS(ns,'svg'),symbol=document.createElementNS(ns,'path');
-  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
-  symbol.setAttribute('d',kind==='页面'?'M4 4h16v16H4zM4 9h16M9 9v11':'M12 2l4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4zM12 14l4 4-4 4-4-4z');
-  symbol.setAttribute('stroke','currentColor');symbol.setAttribute('fill','none');symbol.setAttribute('stroke-width','1.6');symbol.setAttribute('stroke-linejoin','round');
-  icon.append(symbol);title.prepend(icon);
+  const icon=document.createElementNS(ns,'svg');
+  icon.setAttribute('viewBox','0 0 96 56');icon.setAttribute('aria-hidden','true');
+  icon.innerHTML=thumbnails[name]||'';
+  title.prepend(icon);
   const marker=document.createElement('small');marker.className='row-status';
   marker.dataset.done=String(status==='已通过');marker.textContent=status;
   meta.textContent=kind;item.append(title,meta,marker);list.append(item);
  }
  get('none').hidden=!!rows.length;
- get('count').textContent=rows.length+' 项匹配资产，'+values.length+' 项条件已应用。';
+ get('count').textContent=rows.length+' / '+data.length+' 项 · 已应用 '+values.length+' 个条件';
 }
 function apply(){if(get('apply').getAttribute('aria-disabled')==='true')return;for(const f of fields)state[f.id]=f.value;render();}
 get('apply').addEventListener('click',apply);

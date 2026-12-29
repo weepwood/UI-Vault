@@ -5,32 +5,55 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>下拉菜单 · 滑动高亮与子菜单</title>
 <style>
-:root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{color-scheme:light dark;--canvas:light-dark(#ecf0ed,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#24624b,#9cdbbb);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
-main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
-.stage{margin-top:22px;padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-height:300px}
-.menuwrap{position:relative;width:max-content;max-width:100%;margin:6px auto 0}
+main{width:min(100%,640px);min-width:0}
+h1{font-size:clamp(19px,3vw,24px);letter-spacing:-.025em;margin:0}
+.lede{font-size:13px;color:var(--muted);line-height:1.7;margin:5px 0 18px}
+.stage{padding:clamp(14px,3vw,28px);border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 10px 30px #18382f0b}
+.account{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.identity{display:flex;gap:11px;align-items:center;min-width:0}
+.identity b{display:block;font-size:15px;font-weight:650}
+.identity small{font-size:12px;color:var(--muted)}
+.menuwrap{position:relative;width:max-content;max-width:100%;margin-left:auto}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
+.workspace.side:has(.usage:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(70px,28%);align-items:stretch}
+.activity{margin:0;padding:0;list-style:none;min-width:0}
+.activity li{display:flex;align-items:center;gap:12px;padding:12px 0;transition:padding .16s}
+.compact li{padding:4px 0}
+.activity li+li{border-top:1px solid var(--line)}
+.activity strong{font-size:14px;font-weight:600}
+.activity time{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.activity i{display:block;flex:none;width:34px;height:34px;border-radius:7px;background:radial-gradient(circle at 30% 28%,#fff1b8 11%,transparent 12%),linear-gradient(155deg,#dcebc8 46%,#649775 47% 65%,#184b43 66%)}
+.activity li:nth-child(2) i{background:linear-gradient(60deg,#b54e2a 34%,#f1ad6a 35% 57%,#ffecd8 58%)}
+.activity li:nth-child(3) i{background:radial-gradient(circle at 75% 70%,#ffdb97 24%,transparent 25%),linear-gradient(30deg,#385489 48%,#88b9c8 49%)}
+.usage{border-radius:8px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.7;padding:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.usage span{font-variant-numeric:tabular-nums}
+.usage i{height:5px;width:100%;min-width:36px;flex:1;background:linear-gradient(90deg,var(--accent) 62%,var(--line) 62%);border-radius:10px}
+.side .usage{align-content:center;flex-direction:column;justify-content:center;text-align:center}
+.side .usage i{flex:none}
+@media(max-width:450px){.activity time{display:none}.account{gap:8px}.activity li{gap:6px}.activity strong{font-size:13px}.usage{padding:9px}}
+@media(prefers-reduced-motion:reduce){.activity li{transition:none}}
 button{font:inherit;cursor:pointer;color:var(--ink)}
-.trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-weight:600}
-@media (hover: hover){.trigger:hover:where(:not(:disabled)){background:var(--soft)}}
+.trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:14px;font-weight:650}
+@media (hover: hover){.trigger:hover:where(:not(:disabled)){background:var(--surface)}}
 .trigger svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 .trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.menu{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:248px;max-width:calc(100vw - 32px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.menu{position:absolute;z-index:6;top:calc(100% + 6px);right:0;width:248px;max-width:calc(100vw - 32px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .menu.drop-up{top:auto;bottom:calc(100% + 6px)}
 .menu.bounded{overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px}
 .menu.bounded .submenu{position:static;width:100%;box-shadow:none}
 @media(any-pointer:coarse){.menu .mi{min-height:44px}}
-@media (max-width:460px){.menu{left:50%;margin-left:max(-124px,16px - 50vw)}}
-.menu:not([hidden]){animation:menu-in .16s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
-.menu.drop-up:not([hidden]){transform-origin:bottom left}
+.menu:not([hidden]){animation:menu-in .16s cubic-bezier(.2,.8,.2,1);transform-origin:top right}
+.menu.drop-up:not([hidden]){transform-origin:bottom right}
 @keyframes menu-in{from{opacity:0;transform:scale(.96) translateY(-3px)}to{opacity:1;transform:none}}
 [hidden]{display:none!important}
 .hl{position:absolute;z-index:0;border-radius:8px;background:var(--soft);opacity:0;pointer-events:none;transition:top .18s cubic-bezier(.2,.8,.2,1),height .18s cubic-bezier(.2,.8,.2,1),opacity .12s}
 .mi{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:6px 9px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px}
 .mi svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mi .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mi .sc{flex:none;font-size:12px;line-height:1.5;color:var(--muted);letter-spacing:.02em}
+.mi .sc{font-size:12px;line-height:1.5;color:var(--muted);letter-spacing:.02em}
 .mi .tick{width:16px;flex:none;text-align:center;font-size:13px;color:var(--accent);visibility:hidden}
 .mi[aria-checked="true"] .tick{visibility:visible}
 .mi.danger{color:var(--danger)}
@@ -64,23 +87,25 @@ button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<h1>下拉菜单</h1>
-<p class="lede">从触发按钮展开的动作菜单：高亮块在行间滑动，子菜单带对角线宽限，复选与单选项选中后不关菜单。</p>
+<h1>山野设计工作室</h1>
+<p class="lede">打开账户菜单，切换行高和用量面板的位置。账户与分享操作仅演示，不会对外发送。</p>
 <section class="stage" aria-label="下拉菜单演示">
+<div class="account">
+  <div class="identity"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#e0eacc"/><path d="M5 33q16-20 34 0a21 21 0 0 1-34 0" fill="#3a6858"/><rect x="13" y="9" width="18" height="21" rx="9" fill="#eeb379"/><path fill="#43362e" d="M12 20Q8 4 24 6q11 1 7 16l-5-8q-6 7-14 6"/><path d="M21 25q3 1 4-1" fill="none" stroke="#643b24" stroke-linecap="round"/><circle cx="19" cy="21" r="1"/><circle cx="26" cy="21" r="1"/></svg><span><b>林夏</b><small>工作室管理员</small></span></div>
 <div class="menuwrap">
 <button class="trigger" id="trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">我的账户 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <div class="menu" id="menu" role="menu" aria-labelledby="trigger" hidden>
 <div class="hl" id="hl" aria-hidden="true"></div>
 <div class="mlabel" role="presentation">账户</div>
-<button class="mi" type="button" role="menuitem" data-act="个人资料"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg><span class="lbl">个人资料</span><span class="sc">⇧⌘P</span></button>
-<button class="mi" type="button" role="menuitem" data-act="账单"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span class="lbl">账单</span><span class="sc">⌘B</span></button>
-<button class="mi" type="button" role="menuitem" data-act="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="lbl">设置</span><span class="sc">⌘,</span></button>
+<button class="mi" type="button" role="menuitem" data-act="个人资料"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg><span class="lbl">个人资料</span></button>
+<button class="mi" type="button" role="menuitem" data-act="账单"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span class="lbl">账单</span></button>
+<button class="mi" type="button" role="menuitem" data-act="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span class="lbl">设置</span></button>
 <div class="subwrap">
 <button class="mi" id="subtrigger" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="submenu" data-sub="1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="17" cy="6" r="2.4"/><circle cx="17" cy="18" r="2.4"/><path d="m8.2 10.8 6.6-3.6M8.2 13.2l6.6 3.6"/></svg><span class="lbl">分享到</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <div class="submenu" id="submenu" role="menu" aria-labelledby="subtrigger" hidden>
 <button class="mi" type="button" role="menuitem" data-act="邮件分享"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span class="lbl">邮件</span></button>
 <button class="mi" type="button" role="menuitem" data-act="消息分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/></svg><span class="lbl">消息</span></button>
-<button class="mi" type="button" role="menuitem" data-act="复制链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.6-5.6l-1.7 1.7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.6 5.6l1.7-1.7"/></svg><span class="lbl">复制链接</span></button>
+<button class="mi" type="button" role="menuitem" data-act="复制链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.6-5.6l-1.7 1.7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.6 5.6l1.7-1.7"/></svg><span class="lbl">查看链接</span></button>
 </div>
 </div>
 <div class="msep" role="separator"></div>
@@ -93,12 +118,20 @@ button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 <button class="mi" type="button" role="menuitemradio" aria-checked="false" data-radio="面板位置" data-val="右侧"><span class="tick" aria-hidden="true">✓</span><span class="lbl">右侧</span></button>
 <button class="mi" type="button" role="menuitemradio" aria-checked="false" data-radio="面板位置" data-val="隐藏" disabled><span class="tick" aria-hidden="true">✓</span><span class="lbl">隐藏</span></button>
 <div class="msep" role="separator"></div>
-<button class="mi danger" type="button" role="menuitem" data-act="退出登录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h11"/></svg><span class="lbl">退出登录</span><span class="sc">⇧⌘Q</span></button>
+<button class="mi danger" type="button" role="menuitem" data-act="退出登录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h11"/></svg><span class="lbl">退出登录</span><span class="sc">演示</span></button>
 </div>
 </div>
-<p class="hint">悬停或方向键移动时高亮滑动跟随；「分享到」有子菜单，斜向移向子菜单不会误关；Esc 逐层关闭。</p>
+</div>
+<div class="workspace" id="workspace">
+  <ul class="activity" id="activity" aria-label="最近项目">
+    <li><i aria-hidden="true"></i><strong>山海手册</strong><time>今天 14:20</time></li>
+    <li><i aria-hidden="true"></i><strong>冬季展览画册</strong><time>昨天 17:36</time></li>
+    <li><i aria-hidden="true"></i><strong>潮汐配色方案</strong><time>周一 10:24</time></li>
+  </ul>
+  <div class="usage" id="usage"><b>工作室空间</b><i aria-hidden="true"></i><span>6.2 / 10 GB</span></div>
+</div>
 </section>
-<p class="result" id="result" role="status">菜单未打开。</p>
+<p class="result" id="result" role="status">使用方向键选择，向右进入分享子菜单，按 Esc 返回。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -201,13 +234,25 @@ function activate(item){
   if(item.dataset.check!==undefined){
     const now=item.getAttribute('aria-checked')!=='true';
     item.setAttribute('aria-checked',String(now));
+    if(item.dataset.check==='显示状态栏')$('usage').hidden=!now;
+    if(item.dataset.check==='紧凑行高')$('activity').classList.toggle('compact',now);
     announce('「'+item.dataset.check+'」已'+(now?'开启':'关闭')+'，菜单保持打开。');return;
   }
   if(item.dataset.radio!==undefined){
     menu.querySelectorAll('[data-radio="'+item.dataset.radio+'"]').forEach(el=>el.setAttribute('aria-checked',String(el===item)));
+    $('workspace').classList.toggle('side',item.dataset.val==='右侧');
     announce('「'+item.dataset.radio+'」已设为「'+item.dataset.val+'」，菜单保持打开。');return;
   }
-  announce('已选择：'+(item.dataset.act||item.textContent.trim())+'。');
+  const messages={
+    个人资料:'林夏 · 工作室管理员 · 负责三个项目。',
+    账单:'模拟账单 · 个人工作室方案，本月应付 0 元。',
+    设置:'在账户菜单的「视图」中更改行高和状态栏，切换后实时预览。',
+    邮件分享:'邮件预览 · 邀请你查看山野设计工作室的三个项目。未发送。',
+    消息分享:'消息预览 · 山野设计工作室更新了山海手册。未发送。',
+    复制链接:'示例地址 · https://example.invalid/studio/shanye（可手动复制）',
+    退出登录:'这是本页示例，没有关联真实账户。'
+  };
+  announce(messages[item.dataset.act]||item.textContent.trim());
   closeMenu(true);
 }
 

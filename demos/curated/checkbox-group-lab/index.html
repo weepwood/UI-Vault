@@ -6,8 +6,8 @@
 <title>在线复选组 · 全选半选、分组联动与批量状态</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--box 勾选框边框。
-布局阈值：>=900px 双栏（左控制/读数，右复选舞台），<900px 单栏；子项相对组父级缩进 28px，勾选框 20px。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝绿）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--box 勾选框边框。
+布局阈值：840px 起三个订阅分组横排；窄屏各组按可用空间分行，勾选框 20px。
 语义选型：按 W3C APG Checkbox Pattern 实现——双态子项用 role="checkbox" + aria-checked="true"/"false"；组父级与总父级是三态复选框，aria-checked 派生为 "true"/"false"/"mixed"（半选）；每组用 role="group" + aria-labelledby 指向组标题，符合 APG「逻辑分组带可见标签」的条目。键盘按 APG 原文：聚焦时 Space 切换状态（Enter 不触发，本页有意不给 Enter 绑定动作）。
 核心口径（本实验的主题）：父级状态——state 里只保存子项的勾选布尔值，组父级与总父级状态每次由 groupState / overallState 从子项集合现算，杜绝「父级存一份、子项改了父级忘了同步」的双写不一致。一切改子项勾选都汇入单入口 setChecked(id, value, source) 统一校验与计数（未知 id、非子项 id、非法值、禁用拦截、同值拦截）；点组父级走 toggleGroup（非全选→把本组可用子项全设为选中、全选→全清），点总父级走 toggleAll，批量内部仍逐项经 setChecked，不开后门。
 禁用子项口径：禁用子项（aria-disabled、不可聚焦、点击被拦截并播报原因）默认——groupState 的 total 只数可用子项，禁用项恒未选且锁定，不会让父级永远到不了「全选」。页内提供口径对照开关 countDisabled：打开后禁用项计入分母（其勾选值仍锁定为未选），父级立刻从全选掉回半选——这个对照就是为了让「分母口径」这一隐形决定变得可见可验，生产口径取舍写在 DESIGN。
@@ -15,19 +15,23 @@
 减少动效：prefers-reduced-motion 或页内开关开启时，勾选标记的过渡关停、直接落位；状态机口径完全一致。
 与近邻区别：permission-matrix-lab 是网格内的权限批量编辑（行列头联动 + 依赖闭包），faceted-filter-lab 是筛选条件复选（条件组合与结果计数），cascade-tree-lab 是树形级联多选（祖先/后代级联与半选在树上传播）；本实验是两级分组的父子派生与 mixed 呈现口径，无树、无筛选、无网格。普通资产里的复选行（如菜单内的复选行）是成品组件局部用法，非 curated。
 数据边界：订阅分组与选项均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--box:#8d9096}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#166579;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f2f5f5;--soft:#e6f1f2;--box:#8d9096}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{width:min(1060px,94%);margin:auto;padding:clamp(12px,4vh,44px) 0}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+h1{margin:0;font-size:clamp(22px,3vw,28px)}
+h2{margin:0;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#stage{padding:10px clamp(8px,2vw,22px) 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.digest{padding:20px clamp(16px,3vw,30px);background:#133844;color:#fff}
+.digest h2{display:flex;align-items:center;gap:10px}
+.digest p{margin:12px 0 0;line-height:1.8;font-size:14px;color:#ebfffd}
+.digest b{color:#9cd8d5;font-weight:500}
+details{border-top:1px solid var(--line);margin-top:16px}
+summary{cursor:pointer;padding:12px 0;font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{color:var(--ink);min-height:40px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
@@ -41,14 +45,25 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chk:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .chk>.box{flex:none;width:20px;height:20px;border:1.5px solid var(--box);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;color:#fff;background:#fff;transition:background .15s ease,border-color .15s ease}
 .chk[aria-checked="true"]>.box,.chk[aria-checked="mixed"]>.box{background:var(--accent);border-color:var(--accent)}
-.chk[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
-.chk[aria-disabled="true"]>.box{border-color:#d4d6da;background:#f4f4f2}
+.chk[aria-disabled="true"]{color:#626e76;cursor:not-allowed}
+.chk[aria-disabled="true"]>.box{border:1px dashed #859399;background:#f4f4f2}
 .chk>.cnt{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .chk.parent{font-weight:600}
-.leaf{margin-left:28px}
-.group{border-top:1px solid var(--line);padding:10px 0 4px;margin-top:10px}
-.group:first-of-type{border-top:0;margin-top:4px}
-.overall{border:1px solid var(--line);border-radius:10px;padding:6px}
+.leaf{margin-left:22px;font-size:15px}
+.group{padding:6px 8px 0;align-self:start}
+.group+.group{border-left:1px solid var(--line)}
+.overall{border-bottom:1px solid var(--line);grid-column:1/-1;padding:0 0 8px;margin-bottom:10px}
+.overall .parent{background:var(--soft);padding:12px}
+.parent{font-size:15px;flex-wrap:wrap;gap:6px}
+.parent .cnt{font-weight:500}
+@media(max-width:839px){
+  #stage{grid-template-columns:100%}
+  .group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));padding:4px 0}
+  .group+.group{border-left:none;border-top:1px solid var(--line)}
+  .group .parent{grid-column:1/-1}
+  .leaf{margin:0;font-size:14px}
+}
+@media(max-width:375px){.group{grid-template-columns:1fr 1fr}.leaf{padding:6px 3px;gap:6px}.parent{font-size:14px}}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -101,41 +116,31 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 </head>
 <body>
 <main>
-<h1>在线复选组 · 全选半选、分组联动与批量状态</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站的订阅偏好勾选。父级（每组与总父级）的全选 / 半选 / 未选状态<strong>只由子项派生、从不单独存储</strong>；一切勾选改动汇入单入口 <code>setChecked</code> 统一校验与计数；点父级按「非全选 → 全选、全选 → 全清」批量设置本组可用子项，禁用子项默认不计入分母（口径可切换对照）。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>复选参数</h2>
+<header><div><h1>云岭观测简报</h1><span class="muted">勾选栏目预览下一期内容 · 仅本页演示</span></div>
+<button class="act" type="button" id="reset-button">恢复默认勾选</button></header>
+<section class="card" aria-label="订阅分组">
+<div id="stage"></div>
+<div class="digest">
+<h2><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>简报预览 <span id="digest-count"></span></h2>
+<p id="digest-body"></p>
+</div>
+</section>
+<div class="feedback" id="feedback">正在初始化…</div>
 <div class="row">
 <button class="act" type="button" id="denominator-toggle" aria-pressed="false">禁用项：不计入分母</button>
 <button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
-<button class="act" type="button" id="reset-button">恢复默认勾选</button>
 </div>
-<h2 style="margin-top:18px">勾选读数</h2>
+<details><summary>批量勾选规则与操作记录</summary>
 <div class="stats">
 <div><b id="stat-overall">—</b><span>总父级状态</span></div>
 <div><b id="stat-total">—</b><span>已选 / 计入分母总数</span></div>
 <div><b id="stat-counts">—</b><span>改动 / 批量 / 拦截</span></div>
 <div><b id="stat-mode">—</b><span>分母口径</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">组父级与总父级是三态复选框：子项全选时为「全选」，全未选时为「未选」，其余为「半选」（aria-checked="mixed"）。父级状态每次渲染都从子项现算，页面里不存在第二份父级状态。禁用子项（土壤湿度、卫星过境）不可勾选、点击会说明原因；默认不计入分母——否则父级永远到不了全选。打开「计入分母」对照后，同一盘面下父级会从全选掉回半选，分母口径的影响一目了然。键盘：Tab 逐项移动，Space 切换聚焦项（APG 复选框口径，Enter 不触发）。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>订阅分组</h2>
-<div id="stage"></div>
-<p class="muted">键盘：Tab 逐项 · Space 切换子项或批量切换父级 · 禁用项不可聚焦、点击只说明原因。</p>
-</div>
-</div>
-</div>
+<p class="muted">空格切换。分组与全部订阅的勾选状态由子项决定。选择计入禁用项后，含禁用项的组最多显示半选，批量操作仍只更改可用项。</p>
+</details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/">W3C APG · Checkbox Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的三态复选规范（三态框代表一组子项：全选为 checked、部分为 partially checked / aria-checked="mixed"、全无为未选；激活三态框可一次改全组；逻辑分组用 group + 可见标签；Space 切换）；本页为独立重实现，未复制或移植 APG 示例源码。订阅分组与选项均为虚构占位。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/">W3C APG · Checkbox Pattern</a>（W3C Software and Document License）。独立实现，仅预览本地样例，不会发出邮件。</footer>
 </main>
 <script>
 'use strict';
@@ -282,11 +287,22 @@ function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function boxMark(st){return st==='checked'?'✓':st==='mixed'?'–':''}
 function chkHtml(kind,id,st,label,extra){
 const labelSpan=extra&&extra.labelId?'<span id="'+extra.labelId+'">'+escapeHtml(label)+'</span>':'<span>'+escapeHtml(label)+'</span>';
-return '<div class="chk'+(kind==='leaf'?' leaf':' parent')+'" role="checkbox" tabindex="'+(extra&&extra.disabled?-1:0)+'" data-kind="'+kind+'" data-id="'+escapeHtml(id)+'" aria-checked="'+ariaCheckedFor(st)+'"'+(extra&&extra.disabled?' aria-disabled="true"':'')+(extra&&extra.labelledby?' aria-labelledby="'+extra.labelledby+'"':'')+'><span class="box">'+boxMark(st)+'</span>'+labelSpan+(extra&&extra.count?'<span class="cnt">'+escapeHtml(extra.count)+'</span>':'')+'</div>';
+return '<div class="chk'+(kind==='leaf'?' leaf':' parent')+'" role="checkbox" tabindex="'+(extra&&extra.disabled?-1:0)+'" data-kind="'+kind+'" data-id="'+escapeHtml(id)+'" aria-checked="'+ariaCheckedFor(st)+'"'+(extra&&extra.disabled?' aria-disabled="true"':'')+(extra&&extra.labelledby?' aria-labelledby="'+extra.labelledby+'"':'')+'><span class="box" aria-hidden="true">'+boxMark(st)+'</span>'+labelSpan+(extra&&extra.count?'<span class="cnt">'+escapeHtml(extra.count)+'</span>':'')+'</div>';
+}
+const snippets={
+  temp:'08 时气温 18.2°C',wind:'西风 3.4 m/s',rain:'降水 2.1 mm',pressure:'气压缓升',
+  sunrise:'日出 06:15，日落 18:36',moon:'上弦月',meteor:'今夜无流星雨',
+  maint:'土壤探针维护中',shift:'早班 林岚',visitor:'今日预约 12 人',notice:'北坡步道开放'
+};
+function renderDigest(){
+  const contents=GROUPS.flatMap(g=>g.items).filter(item=>state.checked[item.id]&&!item.disabled);
+  $('digest-count').textContent='· '+contents.length+' 栏';
+  $('digest-body').innerHTML=contents.map(item=>'<b>'+escapeHtml(item.label)+'</b> '+escapeHtml(snippets[item.id]||'暂无数据')).join('　 /　 ')||'没有选中栏目。勾选一项即可预览对应内容。';
 }
 function renderAll(){
+renderDigest();
 const s=summary(state);
-let html='<div class="overall">'+chkHtml('all','all',s.overall.state,'全部订阅（总父级）',{count:'已选 '+s.overall.checkedCount+' / '+s.overall.total+' · '+stateLabel(s.overall.state)})+'</div>';
+let html='<div class="overall">'+chkHtml('all','all',s.overall.state,'全部订阅',{count:'已选 '+s.overall.checkedCount+' / '+s.overall.total+' · '+stateLabel(s.overall.state)})+'</div>';
 for(const g of GROUPS){
 const gs=s.groups.find(x=>x.id===g.id);
 html+='<div class="group" role="group" aria-labelledby="glabel-'+g.id+'">';
@@ -357,7 +373,7 @@ afterChange(state.lastNote);
 });
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)setReduced(true);
 renderAll();
-setFeedback('已就绪：父级状态全部由子项派生，点任意父级可整组切换。');
+setFeedback('点分组标题整组切换。横杠代表部分选中。');
 </script>
 </body>
 </html>

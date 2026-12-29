@@ -17,34 +17,47 @@
    收口；渲染只有一个入口 renderBoard()，撤销/重做/橡皮/导出共用
    同一份 strokes 状态，避免各写一份几何。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--bg:#eef1f5;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
 --accent:#0f62fe;--accent-soft:#e3eff8;--bad:#d92d20;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{margin-bottom:14px}h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:82ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px;align-items:start}
-.stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
-.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.toolbar .group{display:flex;gap:6px;align-items:center}
-.toolbar .sep{width:1px;height:22px;background:var(--line)}
-.toolbar button{border:1px solid var(--line);background:var(--surface);border-radius:10px;
-padding:6px 12px;color:var(--ink)}
-.toolbar button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd;font-weight:600}
-.swatch{width:26px;height:26px;border-radius:50%;padding:0!important;border:2px solid var(--line)!important}
-.swatch[aria-pressed="true"]{border-color:var(--ink)!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
-.board-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fdfdfb}
+.wrap{max-width:1560px;margin:auto;padding:clamp(8px,2vw,22px)}
+header,.toolbar,.group,.actions,.board-status{display:flex;align-items:center}
+header{justify-content:space-between;gap:12px;padding:0 4px 14px;flex-wrap:wrap}
+h1{font-size:16px;margin:0;display:flex;align-items:center;gap:10px}
+h1 svg{color:var(--accent)}header small{font-size:12px;color:var(--muted);font-weight:400}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 246px;align-items:start;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.stage-card{min-width:0;position:relative;background:#fdfdfb}
+.rail{padding:17px;border-left:1px solid var(--line);min-width:0;align-self:stretch}
+.rail h2{font-size:14px;margin:0 0 14px}
+.toolbar{padding:9px 12px;gap:10px 18px;flex-wrap:wrap;background:var(--surface);border-bottom:1px solid var(--line)}
+.group,.actions{gap:4px}
+.actions{flex-wrap:wrap}
+.toolbar button,.actions button{display:inline-flex;gap:7px;align-items:center;justify-content:center;border:1px solid transparent;border-radius:7px;min-height:38px;padding:6px 10px;color:var(--ink);background:transparent;font-size:13px}
+.actions button{background:var(--surface);border-color:var(--line)}
+.toolbar [aria-pressed=true]:not(.swatch){background:#e5edff;color:#1249ae;font-weight:650}
+#swatches{gap:3px;margin-left:auto}
+.toolbar .swatch{width:32px;min-height:32px;border-radius:100%;border:5px solid white;padding:0}
+.swatch[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
+.swatch:focus-visible{outline-offset:1px;outline-color:var(--accent)}
+.board-wrap{overflow:hidden}
+.board-status{justify-content:space-between;gap:6px 14px;flex-wrap:wrap;background:var(--surface);padding:10px 16px;border-block:1px solid var(--line);font-size:12px;color:var(--muted)}
+#live{margin:0;color:#143c84}
+.stage-card details{padding:12px 16px;font-size:12px;background:var(--surface);color:var(--muted);line-height:1.7}
+summary{cursor:pointer}summary:hover{color:var(--ink)}
+#brush{display:block;width:100%;height:48px;background:var(--panel);border-radius:7px}
 canvas#board{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
 canvas#board.erasing{cursor:cell}
-.controls{display:grid;gap:12px}
-.controls label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
-.controls .row{display:flex;gap:8px;flex-wrap:wrap}
-.controls button,.controls select{border:1px solid var(--line);background:var(--surface);
-border-radius:10px;padding:6px 12px;color:var(--ink)}
+.controls{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.controls label{display:grid;font-size:13px;color:var(--ink);gap:4px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.controls label>span{font-variant-numeric:tabular-nums}
+.controls input[type=range],.controls textarea{grid-column:1/-1;width:100%}
+.controls .row{display:flex;gap:7px;flex-wrap:wrap}
+.controls button{border:1px solid var(--line);background:var(--surface);border-radius:7px;min-height:36px;font-size:12px;padding:6px 9px;color:var(--ink);flex:auto}
+#copySvgBtn{background:#1a4fcf;color:white;border-color:transparent;font-weight:600}
+.controls .readout{padding-block:14px;border-block:1px solid var(--line);margin:6px 0}
+.controls details summary{font-weight:600;margin:5px 0}
 .controls button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#094dbd}
 .controls .check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);cursor:pointer}
 .controls input{accent-color:var(--accent)}
@@ -66,7 +79,11 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}.rail{border:0;border-top:1px solid var(--line)}.controls{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}.controls>*:first-child,.controls .row,.controls details,.controls .readout{grid-column:1/-1}}
+@media(max-width:690px){.toolbar{justify-content:center}.toolbar .group{width:100%;justify-content:space-between}.toolbar button{flex:1;flex-direction:column;font-size:11px;padding:4px;gap:3px}#swatches{justify-content:center}.toolbar .swatch{flex:none;min-height:40px;width:40px;border-width:7px}header small{display:none}.board-status{padding:10px}.rail{padding:12px}.toolbar{gap:4px;padding:6px}}
+@media(max-width:360px){.toolbar .swatch{width:34px;min-height:34px}.controls .readout{font-size:11px}}
+@media(any-pointer:coarse){.swatch{min-width:38px;min-height:38px}}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* 色块保留笔色与选中外环，只加内描边。操作键按下 120ms，松开 160ms。 */
@@ -103,64 +120,54 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <div class="wrap">
 <header>
-<h1>白板手绘 · 笔触平滑、压感模拟与形状识别</h1>
-<p class="sub">虚构白板（逻辑坐标 960×600，不保存）。指针采样点经平滑后渲染，
-线宽由真实压感（压感笔）或速度模拟决定：画得越慢越粗。开启「形状识别」后，
-接近直线、矩形、椭圆的笔触会在松手时吸附为标准形状并播报；也可以用形状工具
-直接拖出。橡皮按整笔删除，撤销/重做与导出 SVG 共用同一份笔触状态。</p>
-</header>
+<h1><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17Q5 3 9 6T11 16Q12 21 15 13T21 9M3 21h18"/></svg>手绘白板 <small>960 × 600　仅本页</small></h1>
+<div class="actions">
+<button type="button" id="undoBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l-6 6 6 6M3 11h11q7 0 7 8"/></svg>撤销</button>
+<button type="button" id="redoBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l6 6-6 6M21 11H10q-7 0-7 8"/></svg>重做</button>
+<button type="button" id="clearBtn">清空</button>
+</div></header>
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
-<h2 id="stage-title">白板</h2>
-<p class="note">快捷键：P 笔、E 橡皮、L 直线、R 矩形、O 椭圆、[ ] 调笔宽、
-Ctrl/⌘+Z 撤销、Shift+Ctrl/⌘+Z 重做。触摸与压感笔均可直接画。</p>
+<h2 id="stage-title" class="sr-only">白板</h2>
 <div class="toolbar" role="toolbar" aria-label="绘图工具">
 <div class="group" role="group" aria-label="工具">
-<button type="button" data-tool="pen" aria-pressed="true">笔 (P)</button>
-<button type="button" data-tool="eraser" aria-pressed="false">橡皮 (E)</button>
-<button type="button" data-tool="line" aria-pressed="false">直线 (L)</button>
-<button type="button" data-tool="rect" aria-pressed="false">矩形 (R)</button>
-<button type="button" data-tool="ellipse" aria-pressed="false">椭圆 (O)</button>
+<button type="button" data-tool="pen" aria-pressed="true" title="笔 (P)" aria-keyshortcuts="P"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/></svg>笔</button>
+<button type="button" data-tool="eraser" aria-pressed="false" title="橡皮 (E)" aria-keyshortcuts="E"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14l11-11 7 7-10 11H9zM8 9l7 7M10 21h11"/></svg>橡皮</button>
+<button type="button" data-tool="line" aria-pressed="false" title="直线 (L)" aria-keyshortcuts="L"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L20 4M3 18v3h3M18 3h3v3"/></svg>直线</button>
+<button type="button" data-tool="rect" aria-pressed="false" title="矩形 (R)" aria-keyshortcuts="R"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/></svg>矩形</button>
+<button type="button" data-tool="ellipse" aria-pressed="false" title="椭圆 (O)" aria-keyshortcuts="O"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12a10 8 0 1 0 20 0a10 8 0 1 0-20 0"/></svg>椭圆</button>
 </div>
-<div class="sep" aria-hidden="true"></div>
 <div class="group" role="group" aria-label="笔色" id="swatches"></div>
-<div class="sep" aria-hidden="true"></div>
-<div class="group">
-<button type="button" id="undoBtn">撤销</button>
-<button type="button" id="redoBtn">重做</button>
-<button type="button" id="clearBtn">清空</button>
-</div>
 </div>
 <div class="board-wrap">
 <canvas id="board" width="960" height="600" tabindex="0" role="application"
 aria-label="虚构白板画布：用指针或触摸绘制，P 笔、E 橡皮、L 直线、R 矩形、O 椭圆切换工具"></canvas>
 </div>
+<div class="board-status"><p aria-live="polite" id="live">试试「识别上一笔」，把手绘边框变成标准矩形。</p><span><b id="strokeCount">0</b> 笔　<b id="pointCount">0</b> 采样点</span></div>
+<details><summary>快捷键与绘制技巧</summary>P 画笔、E 橡皮、L 直线、R 矩形、O 椭圆、[ ] 调笔宽。Ctrl / ⌘ + Z 撤销，加 Shift 重做。慢画时模拟笔压更重，减小平滑强度可对照原始笔迹。橡皮按整笔擦除。</details>
 </section>
 <aside class="rail" aria-labelledby="rail-title">
-<h2 id="rail-title">控制与读数</h2>
-<p class="note">平滑强度改变已有笔触的渲染拟合（原始采样点不变）；
-关掉压感模拟后线宽恒定，可对照差别。</p>
+<h2 id="rail-title">笔刷设置</h2>
 <div class="controls">
+<svg id="brush" viewBox="0 0 184 48" aria-hidden="true"><path id="sample" stroke="#1e2b34" stroke-width="4" stroke-linecap="round" fill="none" d="M18 33C86 -17 57 61 166 15"/></svg>
 <label>笔宽 <span><b id="sizeVal">4</b> px</span>
 <input id="sizeRange" type="range" min="1" max="16" step="1" value="4" aria-label="笔宽"></label>
 <label>平滑强度 <span><b id="smoothVal">0.6</b></span>
 <input id="smoothRange" type="range" min="0" max="1" step="0.1" value="0.6" aria-label="平滑强度"></label>
 <label class="check"><input id="pressureToggle" type="checkbox" checked>
-<span>压感变宽（真实压感优先，否则按速度模拟）</span></label>
+<span>笔压控制粗细</span></label>
 <label class="check"><input id="recognizeToggle" type="checkbox" checked>
-<span>松手时形状识别吸附（直线 / 矩形 / 椭圆）</span></label>
+<span>松手识别形状</span></label>
 <div class="row">
 <button type="button" id="recognizeLastBtn">识别上一笔</button>
-<button type="button" id="demoBtn">载入示例笔触</button>
+<button type="button" id="demoBtn">重载示例</button>
 </div>
-<p class="readout" aria-live="polite" id="live">绘制并松手后，可识别形状或复制最新 SVG。</p>
 <div class="readout" role="group" aria-label="读数">
-<span>笔触 <b id="strokeCount">0</b> 条 · 采样点 <b id="pointCount">0</b> 个</span>
 <span>当前工具 <b id="toolName">笔</b> · 压感来源 <b id="pressureSource">—</b></span>
 <span>上一笔 <b id="lastStroke">—</b></span>
 </div>
-<label>导出 SVG（与画布同源生成）
-<textarea id="svgOut" readonly aria-label="导出的 SVG 文本"></textarea></label>
+<details id="svgPanel"><summary>SVG 源码</summary><label>画布导出结果
+<textarea id="svgOut" readonly aria-label="导出的 SVG 文本"></textarea></label></details>
 <div class="row">
 <button type="button" id="exportBtn">生成 SVG</button>
 <button type="button" id="copySvgBtn">复制 SVG</button>
@@ -358,6 +365,9 @@ function renderBoard(){
   for(const s of state.strokes)drawStroke(ctx,s);
   if(state.drawing)drawStroke(ctx,state.drawing);
   const pts=state.strokes.reduce((n,s)=>n+(s.kind==='free'?s.points.length:0),0);
+  const last=state.strokes.at(-1);
+  $('lastStroke').textContent=last?((last.kind==='free'
+    ?'自由笔触 '+last.points.length+' 点':TOOL_NAMES[last.kind])+' · 线宽 '+last.size):'—';
   $('strokeCount').textContent=state.strokes.length;
   $('pointCount').textContent=pts;
   $('toolName').textContent=TOOL_NAMES[state.tool];
@@ -378,8 +388,6 @@ function finishStroke(stroke){
   }
   pushHistory();
   state.strokes.push(stroke);
-  $('lastStroke').textContent=(stroke.kind==='free'
-    ?'自由笔触 '+stroke.points.length+' 点':TOOL_NAMES[stroke.kind])+' · 线宽 '+stroke.size;
   renderBoard();
   announce('已添加一条笔触'+note+'，共 '+state.strokes.length+' 条');
 }
@@ -478,14 +486,14 @@ PARAMS.colors.forEach((color,i)=>{
   b.setAttribute('aria-label','笔色 '+color);
   b.setAttribute('aria-pressed',String(i===0));
   b.addEventListener('click',()=>{
-    state.color=color;
+    state.color=color;$('sample').setAttribute('stroke',color);
     swatches.querySelectorAll('.swatch').forEach(s=>s.setAttribute('aria-pressed',String(s===b)));
     announce('笔色已切换为 '+color);
   });
   swatches.appendChild(b);
 });
 $('sizeRange').addEventListener('input',e=>{
-  state.size=Number(e.target.value);$('sizeVal').textContent=state.size;});
+  state.size=Number(e.target.value);$('sizeVal').textContent=state.size;$('sample').setAttribute('stroke-width',state.size);});
 $('smoothRange').addEventListener('input',e=>{
   state.smoothing=Number(e.target.value);
   $('smoothVal').textContent=state.smoothing.toFixed(1);renderBoard();});
@@ -504,12 +512,18 @@ $('recognizeLastBtn').addEventListener('click',recognizeLast);
 
 /* 示例笔触：程序生成的虚构曲线与近似矩形，方便立刻试识别与橡皮。 */
 function demoStrokes(){
-  const curve=[],box=[];
-  for(let i=0;i<=60;i++){
-    const t=i/60;
-    curve.push({x:90+t*360,y:180-Math.sin(t*Math.PI)*90,w:3+Math.sin(t*Math.PI)*3,t:i*16,pressure:0,pointerType:'mouse'});
-  }
-  const corners=[[560,110],[820,110],[820,300],[560,300],[560,110]];
+  const box=[];
+  const peaks=[[188,384],[235,332],[277,349],[375,207],[443,310],[492,275],[544,338],[619,245],[757,382]];
+  const curve=[];
+  peaks.slice(1).forEach(([x,y],i)=>{
+    const [x0,y0]=peaks[i];
+    for(let j=0;j<=8;j++){
+      const t=j/8;
+      curve.push({x:x0+(x-x0)*t,y:y0+(y-y0)*t+Math.sin(j*1.8)*1.2,
+        w:4+Math.cos((i+t)*2)*2,t:(i*8+j)*16,pressure:0,pointerType:'mouse'});
+    }
+  });
+  const corners=[[126,74],[834,74],[834,518],[126,518],[126,74]];
   for(let s=0;s<4;s++){
     for(let i=0;i<=24;i++){
       const t=i/24,a=corners[s],b=corners[s+1];
@@ -519,9 +533,9 @@ function demoStrokes(){
   }
   return[
     {id:state.nextId++,kind:'free',color:PARAMS.colors[1],size:4,points:curve},
-    {id:state.nextId++,kind:'free',color:PARAMS.colors[3],size:4,points:box},
-    {id:state.nextId++,kind:'ellipse',color:PARAMS.colors[4],size:4,x:150,y:330,w:300,h:170},
-    {id:state.nextId++,kind:'line',color:PARAMS.colors[2],size:4,x1:560,y1:470,x2:850,y2:380}
+    {id:state.nextId++,kind:'free',color:PARAMS.colors[3],size:3,points:box},
+    {id:state.nextId++,kind:'ellipse',color:PARAMS.colors[4],size:6,x:524,y:133,w:76,h:76},
+    {id:state.nextId++,kind:'line',color:PARAMS.colors[0],size:3,x1:188,y1:416,x2:757,y2:416}
   ];
 }
 $('demoBtn').addEventListener('click',()=>{
@@ -559,11 +573,12 @@ function exportSvg(){
 }
 $('exportBtn').addEventListener('click',()=>{
   $('svgOut').value=exportSvg();
+  $('svgPanel').open=true;
   announce('已生成 SVG，共 '+state.strokes.length+' 条笔触');});
 $('copySvgBtn').addEventListener('click',async()=>{
   $('svgOut').value=exportSvg();
   try{await navigator.clipboard.writeText($('svgOut').value);announce('SVG 已复制到剪贴板');}
-  catch(err){$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
+  catch(err){$('svgPanel').open=true;$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
 });
 
 document.addEventListener('keydown',e=>{
@@ -580,7 +595,7 @@ document.addEventListener('keydown',e=>{
   else if(key==='o')setTool('ellipse');
   else if(key==='['||key===']'){
     state.size=clamp(state.size+(key===']'?1:-1),1,16);
-    $('sizeRange').value=state.size;$('sizeVal').textContent=state.size;
+    $('sizeRange').value=state.size;$('sizeVal').textContent=state.size;$('sample').setAttribute('stroke-width',state.size);
     announce('笔宽 '+state.size+' px');
   }
 });

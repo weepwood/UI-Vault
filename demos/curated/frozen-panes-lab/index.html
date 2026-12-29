@@ -7,30 +7,41 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 主操作与冻结边界（蓝）、--line 分隔线、--hl 冻结区底色、--soft 斑马纹与弱底。
-   布局：表格下方展开参数与读数。表头高 40px、行高 32px、10 列总宽 1100px、24 行含表头总高 808px。可视区按实际宽高更新，无滚动空间的轴禁用位置滑杆。
-   可调交互：冻结列数 0/1/2 切换对照（冻结宽 0/150/260px）；四向阴影由滚动位置同源派生（表头阴影 top>0、冻结列阴影需 frozen>0 且 left>0、右/下阴影在未滚到底时出现）；滚动驱动/手动步进双模式共用同一 setScroll 状态机，手动步进 STEP_X=120 / STEP_Y=96，减少动效只影响视觉过渡，滚动方式保持正常。
+   布局：位置滑杆与读数紧邻表格。表头高 40px、行高 32px、10 列标准总宽 1100px、24 行含表头总高 808px。可视区按实际宽高更新，无滚动空间的轴禁用位置滑杆。
+   可调交互：冻结列数 0/1/2 切换对照（冻结宽 0/150/260px，窄视口 0/90/158px）；四向阴影由滚动位置同源派生（表头阴影 top>0、冻结列阴影需 frozen>0 且 left>0、右/下阴影在未滚到底时出现）；滚动驱动/手动步进双模式共用同一 setScroll 状态机，手动步进 STEP_X=120 / STEP_Y=96，减少动效只影响视觉过渡，滚动方式保持正常。
    与 spreadsheet-formula-lab 的区别：对方是单元格公式计算，本实验不算值、只研究宽表双向滚动时的粘性冻结与阴影派生；与 pivot-table-lab 的区别：对方是字段拖拽透视聚合；与 permission-matrix-lab 的区别：对方是权限网格编辑，均不覆盖冻结窗格布局状态机。
    数据边界：表格数据为本地虚构气象观测占位，状态只在页面内存，不联网、不保存。 */
-:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--hl:#e8f0fe}
+:root{color-scheme:light dark;--ink:#162b37;--muted:#4b6270;--accent:#08649c;--line:#d5e0e6;--card:#fff;--bg:#edf3f5;--soft:#f6f9fb;--hl:#e4f2fb}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer;color:var(--muted)}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55;font-variant-numeric:tabular-nums}
+main{max-width:1010px;margin:0 auto;padding:clamp(16px,3.5vw,36px) clamp(10px,2.7vw,28px) 32px}
+header,.bar,.axes{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 20px}
+header{margin:0 2px 18px}
+h1{font-size:clamp(21px,3.5vw,26px);margin:0;display:flex;align-items:center;gap:10px}
+h1 svg{color:var(--accent)}
+h2{font-size:16px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 clamp(10px,2vw,20px) 16px}
+.side{background:transparent;border:0;padding:0 4px}
+.side summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer;color:var(--muted);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.bar{padding:12px 0}
+.bar .row{gap:4px;margin:0;padding:3px;border-radius:9px;background:var(--soft)}
+.bar .row button{border-color:transparent;background:transparent;border-radius:6px;padding:7px 12px}
+#extent{font-size:13px;color:var(--muted)}
+.axes{padding-top:8px;font-size:13px;font-weight:600;gap:0 24px}
+.axes label{display:flex;align-items:center;gap:12px;flex:1 1 240px}
+.axes span{width:4.5ch;text-align:right;color:var(--accent)}
+@media(max-width:480px){.bar{justify-content:center}.bar .row{width:100%}.bar .row button{padding-inline:4px;flex:1;font-size:13px}.side .stats b{font-size:15px}}
 button.act{
-  border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
+  border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;min-height:38px;color:var(--ink);
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:#eff5ff;--press-fill:#dfeaff;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
 button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#094fc9;--press-fill:#083e9e}
 button.act[aria-pressed="true"]{
-  background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
+  background:var(--accent);color:#fff;border-color:var(--accent);--hover-fill:#004e80;--press-fill:#003e61;
 }
 @media (hover: hover){
   button.act:not(:disabled):hover{
@@ -57,16 +68,25 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{font-size:13px;color:var(--muted);padding-top:8px;border-top:1px solid var(--line)}
 .muted{color:var(--muted);font-size:13px}
 .stage{position:relative;width:100%;max-width:100%}
 .viewport{width:100%;height:354px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .viewport.manual{overflow:hidden}
 table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:1100px}
-thead th{position:sticky;top:0;z-index:3;background:var(--soft);font-size:13px;text-align:left;padding:0 10px;height:40px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+thead th{position:sticky;top:0;z-index:3;background:#243f51;color:white;font-size:13px;text-align:left;padding:0 10px;height:40px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
 tbody td{font-size:13px;padding:0 10px;height:32px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;background:var(--card)}
 tbody tr:nth-child(even) td{background:var(--soft)}
-td.fz,th.fz{background:var(--hl)!important}
+thead th:nth-child(n+3):not(:last-child),tbody td:nth-child(n+3):not(:last-child){text-align:right;padding-right:14px}
+tbody td:first-child{font-weight:600}
+tbody td.cold{color:var(--accent);font-weight:650}
+tbody td.rain{color:var(--accent);font-weight:650}
+tbody td.rain::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:0 60% 60%;transform:rotate(45deg);margin-right:8px}
+td.fz{background:var(--hl)!important}
+th.fz{background:#08649c}
+th.edge,td.edge{box-shadow:inset -2px 0 #52a3cc}
+tbody tr:hover td{background:color-mix(in srgb,var(--accent) 11%,var(--card))}
+tbody tr:hover td.fz{background:color-mix(in srgb,var(--accent) 18%,var(--card))!important}
 .shadow{position:absolute;pointer-events:none;opacity:0;transition:opacity .15s;z-index:6}
 .shadow.on{opacity:1}
 .shadow-top{left:0;right:0;height:10px;background:linear-gradient(to bottom,rgba(20,24,40,.28),transparent)}
@@ -89,15 +109,19 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线冻结窗格 · 粘性表头、冻结列与滚动阴影</h1>
-<p class="sub">虚构演示（布局实验）：一张虚构的《云岭气象观测日报》宽表（10 列 × 24 行），在滚动容器内冻结表头行与前 0/1/2 列。滚动位置同源派生四向阴影与可见行列范围读数，冻结列数可切换对照；滚动驱动与手动步进（方向按钮/滑杆/键盘）共用同一状态机，减少动效时默认手动步进。数据与状态均为虚构占位，只在页面内存，不联网。</p>
+<header>
+<h1 id="table-title"><svg viewBox="0 0 32 32" width="33" height="33" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 25a6 6 0 0 1 0-12 8.5 8.5 0 0 1 16.5 2A5 5 0 0 1 24 25Z"/><path d="M21 8a5 5 0 0 1 6 7M24 3V1M28 6l2-2M30 10h1M2 29h15"/></svg>云岭气象观测日报</h1>
+<span class="muted">12 月 1–24 日 · 6 个站点 · 模拟数据</span>
+</header>
 <div class="grid">
-<section class="card" aria-label="表格舞台">
-<h2 id="table-title">云岭气象观测日报（虚构）</h2>
+<section class="card" aria-label="冻结窗格">
+<div class="bar">
 <div class="row" role="group" aria-label="冻结列数">
 <button class="act" type="button" id="fz-0" aria-pressed="false">冻结 0 列</button>
 <button class="act" type="button" id="fz-1" aria-pressed="true">冻结 1 列</button>
 <button class="act" type="button" id="fz-2" aria-pressed="false">冻结 2 列</button>
+</div>
+<span id="extent"></span>
 </div>
 <div class="stage">
 <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="气象观测宽表滚动区">
@@ -108,9 +132,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="shadow shadow-right" id="shadow-right"></div>
 <div class="shadow shadow-bottom" id="shadow-bottom"></div>
 </div>
+<div class="axes">
+<label for="pos-x">横向<input type="range" id="pos-x" min="0" max="540" step="20" value="0"><span id="pct-x" aria-hidden="true"></span></label>
+<label for="pos-y">纵向<input type="range" id="pos-y" min="0" max="456" step="16" value="0"><span id="pct-y" aria-hidden="true"></span></label>
+</div>
 <div class="feedback" id="feedback">正在载入观测表…</div>
 </section>
-<details class="card side"><summary>实验参数与滚动读数</summary>
+<details class="card side"><summary>步进模式、键盘操作与详细读数</summary>
 <h2>冻结与驱动</h2>
 <div class="row" role="group" aria-label="驱动模式">
 <button class="act" type="button" id="mode-scroll" aria-pressed="true">滚动驱动</button>
@@ -123,14 +151,6 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="step-up">↑ 上移</button>
 <button class="act" type="button" id="step-down">下移 ↓</button>
 <button class="act" type="button" id="reset-scroll">回到左上</button>
-</div>
-<div class="row">
-<label for="pos-x">横向位置</label>
-<input type="range" id="pos-x" min="0" max="540" step="20" value="0">
-</div>
-<div class="row">
-<label for="pos-y">纵向位置</label>
-<input type="range" id="pos-y" min="0" max="456" step="16" value="0">
 </div>
 <h2 style="margin-top:18px">滚动读数</h2>
 <div class="stats" id="stats"></div>
@@ -263,11 +283,14 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function setFeedback(msg){feedback.textContent=msg;}
 function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
 function renderTable(){
-  const offs=colOffsets();
+  table.style.width=totalWidth()+'px';
   let html='<colgroup>'+COLUMNS.map(c=>'<col style="width:'+c.width+'px">').join('')+'</colgroup>';
   html+='<thead><tr>'+COLUMNS.map((c,j)=>'<th scope="col" data-col="'+j+'">'+escapeHtml(c.title)+'</th>').join('')+'</tr></thead><tbody>';
   ROWS.forEach((row,i)=>{
-    html+='<tr>'+row.map((cell,j)=>'<td data-col="'+j+'">'+escapeHtml(cell)+'</td>').join('')+'</tr>';
+    html+='<tr>'+row.map((cell,j)=>{
+      const cls=j===2&&Number(cell)<0?'cold':j===7&&Number(cell)>0?'rain':'';
+      return '<td data-col="'+j+'" class="'+cls+'">'+escapeHtml(cell)+'</td>';
+    }).join('')+'</tr>';
   });
   html+='</tbody>';
   table.innerHTML=html;
@@ -277,6 +300,7 @@ function applyFrozen(){
   table.querySelectorAll('th,td').forEach(cell=>{
     const j=Number(cell.getAttribute('data-col'));
     const isHead=cell.tagName==='TH';
+    cell.classList.toggle('edge',j===state.frozen-1);
     if(j<state.frozen){
       cell.style.position='sticky';
       cell.style.left=offs[j]+'px';
@@ -300,6 +324,9 @@ function renderChrome(){
   $('shadow-left').classList.toggle('on',s.shadows.frozenEdge);
   $('shadow-right').classList.toggle('on',s.shadows.right);
   $('shadow-bottom').classList.toggle('on',s.shadows.bottom);
+  $('extent').textContent='可见行 '+(s.visible.firstRow+1)+'–'+(s.visible.lastRow+1)+' / 24　滚动列 '+(s.visible.firstCol+1)+'–'+(s.visible.lastCol+1)+' / 10';
+  $('pct-x').textContent=s.percentX+'%';
+  $('pct-y').textContent=s.percentY+'%';
   stats.innerHTML=
     '<div><b>'+s.frozen+' 列 / '+s.frozenWidth+'px</b><span>冻结列数 / 冻结宽</span></div>'+
     '<div><b>行 '+(s.visible.firstRow+1)+'–'+(s.visible.lastRow+1)+'</b><span>可见行范围（共 '+ROW_COUNT+' 行）</span></div>'+
@@ -326,7 +353,7 @@ function renderAll(){
 function onViewportScroll(){
   if(syncing)return;
   if(state.mode!=='scroll'){if(viewport.scrollLeft!==state.left||viewport.scrollTop!==state.top)renderAll();return;}
-  if(setScroll(viewport.scrollLeft,viewport.scrollTop))renderChrome();
+  if(setScroll(viewport.scrollLeft,viewport.scrollTop)){renderChrome();setFeedback('表头固定 · '+(state.frozen?('左侧冻结 '+state.frozen+' 列'):'所有列均可滚动')+' · 使用方向键步进，Home 回到左上角。');}
   else{viewport.scrollLeft=state.left;viewport.scrollTop=state.top;}
 }
 function onSliderInput(){
@@ -372,6 +399,13 @@ viewport.addEventListener('keydown',e=>{
 });
 function syncGeometry(){
   VIEW_W=viewport.clientWidth;VIEW_H=viewport.clientHeight;
+  // 窄屏收紧站点和日期，冻结两列后仍留出测量值。列宽同步供阴影、滑杆与可见范围计算。
+  const compact=VIEW_W<460;
+  if(COLUMNS[0].width!==(compact?90:150)){
+    COLUMNS[0].width=compact?90:150;
+    COLUMNS[1].width=compact?68:110;
+    renderTable();
+  }
   const maxX=maxScrollLeft(),maxY=maxScrollTop();
   posX.max=String(maxX);posY.max=String(maxY);posX.step=posY.step="1";
   posX.disabled=maxX===0;posY.disabled=maxY===0;
@@ -380,7 +414,7 @@ function syncGeometry(){
 renderTable();
 syncGeometry();
 new ResizeObserver(syncGeometry).observe(viewport);
-setFeedback('观测表已载入：冻结 '+state.frozen+' 列，先横向滚动看看冻结列阴影与可见列范围怎么变。');
+setFeedback('横向拖动滑杆，观察固定的站点列。切换到冻结 2 列可同时保留日期。');
 </script>
 </body>
 </html>

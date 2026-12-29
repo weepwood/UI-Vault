@@ -34,15 +34,23 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button,input{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
+.page{width:min(1030px,calc(100% - 26px));margin:auto;padding:clamp(16px,3vw,30px) 0}
+h1{margin:0;font-size:clamp(23px,3vw,28px);line-height:1.25}
+.intro{margin:7px 0 18px;color:var(--muted);line-height:1.65;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,34%);gap:16px;align-items:start}
+.card,.side{min-width:0}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px}
+.reader-head{display:flex;align-items:center;gap:10px;padding:11px 16px;background:#e1ebe6;border-bottom:1px solid var(--line)}
+.card-title{margin:0;font-size:14px;letter-spacing:.04em}
+#readPercent{margin-left:auto;font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums}
+.scroll-box{position:relative}
+.scroll-geometry{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;align-items:center;font-size:13px;color:var(--muted)}
+.scroll-geometry b{display:block;margin-top:2px;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.scroll-geometry b[data-clamped=true]{color:var(--warn)}
+.geometry-rail{grid-column:1/-1;background:var(--track);border-radius:5px;height:10px;position:relative}
+.geometry-rail i{display:block;height:100%;position:absolute;top:0;left:0;background:var(--thumb);border-radius:5px}
+summary{cursor:pointer;font-size:14px;font-weight:600;padding:9px 0;border-top:1px solid var(--line)}
+summary:focus-visible{outline:2px solid var(--focus)}
 #scrollAreaStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
 .progress-rail{position:absolute;left:0;right:0;top:0;height:4px;background:var(--track);z-index:4}
 .progress-fill{height:100%;width:0;background:var(--accent)}
@@ -52,9 +60,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 #scrollViewport::-webkit-scrollbar{display:none}
 #scrollViewport:focus-visible{box-shadow:inset 0 0 0 3px var(--focus)}
-.article{max-width:560px}
+.article{max-width:580px;margin:auto}.article svg{width:100%;display:block;height:clamp(90px,12vw,145px);border-radius:5px;margin-bottom:20px}
 .article .kicker{margin:0 0 6px;color:var(--accent);font-size:12.5px;font-weight:750;letter-spacing:.12em}
-.article h3{margin:0 0 10px;font-family:Georgia,"Songti SC",serif;font-size:27px;line-height:1.25}
+.article h3{margin:0 0 10px;font-family:Georgia,"Songti SC",serif;font-size:clamp(21px,3.1vw,28px);line-height:1.25}
 .article .lede{margin:0 0 20px;color:var(--muted);font-size:15px;line-height:1.85}
 .article section{padding:17px 0 4px;border-top:1px solid var(--line)}
 .article h4{margin:0 0 8px;font-size:16.5px}
@@ -76,24 +84,17 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .scroll-thumb:hover,.scroll-thumb[data-dragging="true"]{background:var(--thumb-hover)}
 .scroll-thumb[data-dragging="true"]{cursor:grabbing}
 .scroll-thumb[data-clamped="true"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
-.edge-badge{
-  position:absolute;left:14px;z-index:4;padding:4px 10px;border-radius:999px;
-  background:var(--ink);color:#f7f2e7;font-size:12px;font-weight:700;
-  opacity:0;pointer-events:none;transition:opacity .18s ease;
-}
-.edge-badge[data-on="true"]{opacity:1}
-#topBadge{top:14px}
-#bottomBadge{bottom:14px}
-
-.stage-tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
-.tool-btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.edge-badge{display:none;color:var(--accent);font-size:12px;font-weight:650}
+.edge-badge[data-on="true"]{display:inline}
+.stage-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.tool-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:8px 2px;min-height:40px;cursor:pointer;font-size:13px}
 .tool-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .tool-btn[disabled]{opacity:.45;cursor:not-allowed}
 
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
-.controls{display:grid;gap:19px}
-.chips{display:flex;flex-wrap:wrap;gap:7px}
-.chip,.toggle{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{flex:1 1 auto;min-height:38px}
+.chip,.toggle{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:8px;padding:7px 9px;cursor:pointer;font-size:13.5px}
 .chip[aria-pressed="true"],.toggle[aria-pressed="true"]{background:var(--ink);color:#f7f2e7;border-color:var(--ink);font-weight:700}
 .chip:focus-visible,.toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:13.5px}
@@ -115,7 +116,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:860px){
-  .layout{grid-template-columns:1fr}
+  .layout{grid-template-columns:minmax(0,1fr)}
   #scrollViewport{height:420px;padding:22px 40px 30px 20px}
 }
 body[data-reduced-motion="true"] .scroll-track,
@@ -152,24 +153,31 @@ body[data-reduced-motion="true"] button{transform:none!important;transition:none
 </head>
 <body>
 <main class="page">
-  <p class="eyebrow">Curated Lab · Scroll Area</p>
-  <h1>在线自定义滚动区域 · 拇指几何与显隐口径</h1>
-  <p class="intro">学 Ark UI 一类 ScrollArea 的几何口径：<strong>原生容器负责滚动，自绘拇指只负责呈现与拖拽</strong>。拇指高度由可视比例派生、太矮时按最小高度钳制，位置仍保证顶底精确对齐；显隐有常显、悬停显、滚动后延时隐藏三种模式，隐藏期限单独计数。可以拖拇指、点轨道翻页，或聚焦正文后用方向键与 PageUp / PageDown 滚动。</p>
-
+  <h1>阅读器 · 自定义滚动条</h1>
+  <p class="intro">滚动文章、拖动右侧滑块，或点击轨道翻页。切换文章长度，比较滑块尺寸与阅读进度的变化。</p>
   <div class="layout">
     <section class="card" aria-labelledby="scrollAreaTitle">
-      <h2 class="card-title" id="scrollAreaTitle">虚构长文 · 雾港档案</h2>
-      <p class="card-sub">以下地名、机构与数字均为本地虚构占位。原生滚动条已隐藏，右侧青色拇指为自绘；把内容切到「长篇」可以看到最小高度钳制生效（拇指带内描边）。</p>
       <div id="scrollAreaStage">
+        <div class="reader-head">
+          <h2 class="card-title" id="scrollAreaTitle">雾港档案</h2>
+          <span class="edge-badge" id="topBadge" data-on="true">已到顶</span>
+          <span class="edge-badge" id="bottomBadge" data-on="false">已到底</span>
+          <strong id="readPercent">0%</strong>
+        </div>
+        <div class="scroll-box">
         <div class="progress-rail" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
         <div id="scrollViewport" tabindex="0" role="region" aria-label="雾港档案正文滚动区域，可用方向键、PageUp、PageDown、Home、End 滚动">
           <article class="article" id="articleBody"></article>
         </div>
-        <span class="edge-badge" id="topBadge" data-on="true">已到顶</span>
-        <span class="edge-badge" id="bottomBadge" data-on="false">已到底</span>
         <div class="scroll-track" id="scrollTrack" data-visible="true" aria-hidden="true">
           <div class="scroll-thumb" id="scrollThumb" data-dragging="false" data-clamped="false"></div>
         </div>
+      </div>
+      </div>
+      <div class="scroll-geometry">
+        <span>可视内容<b id="visibleRatioNow"></b></span>
+        <span>滑块高度<b id="thumbHeightNow"></b></span>
+        <div class="geometry-rail" aria-hidden="true"><i id="geometryThumb"></i></div>
       </div>
       <div class="stage-tools" role="group" aria-label="滚动工具">
         <button class="tool-btn" type="button" id="toTopBtn">回到顶部</button>
@@ -190,12 +198,12 @@ body[data-reduced-motion="true"] button{transform:none!important;transition:none
           <div class="chips" id="lengthChips" role="group" aria-label="内容长度"></div>
         </div>
         <div class="slider-row">
-          <label for="minThumbRange">拇指最小高度</label>
+          <label for="minThumbRange">滑块最小高度</label>
           <output id="minThumbOut" for="minThumbRange">44 px</output>
           <input type="range" id="minThumbRange" min="24" max="96" step="4" value="44">
         </div>
         <div class="slider-row">
-          <label for="hideDelayRange">滚动后隐藏期限</label>
+          <label for="hideDelayRange">滚动后隐藏延时</label>
           <output id="hideDelayOut" for="hideDelayRange">1200 ms</output>
           <input type="range" id="hideDelayRange" min="400" max="3000" step="200" value="1200">
         </div>
@@ -205,8 +213,9 @@ body[data-reduced-motion="true"] button{transform:none!important;transition:none
             <button class="toggle" type="button" id="motionToggle" aria-pressed="false">减少动效</button>
           </div>
         </div>
+        <details id="geometry-info"><summary>尺寸计算与操作记录</summary>
         <p class="formula" id="formula"></p>
-        <dl class="readout" id="readout"></dl>
+        <dl class="readout" id="readout"></dl></details>
       </div>
       <p class="log" id="log" aria-live="polite"></p>
     </aside>
@@ -318,9 +327,10 @@ function log(message) { logEl.textContent = message; }
 function renderArticle() {
   const count = LENGTHS.find(item => item.id === state.lengthId).chapters;
   const parts = [
-    '<p class="kicker">雾港档案 · 虚构长文</p>',
-    '<h3>雾港档案：一个港口的缓冲地带</h3>',
-    '<p class="lede">以下地名、机构、人物与数字均为本地虚构占位，只为给滚动区域提供足够长的正文。滚动时留意右侧拇指：它的高度、位置与显隐，全部由当前滚动位置和实测尺寸派生。</p>'
+    '<p class="kicker">海岸记录　/　虚构随笔 · ' + count + ' 章</p>',
+    '<h3>一个港口的缓冲地带</h3>',
+    '<p class="lede">灯塔、潮水与值班簿。在雾港，时间从第一声雾笛开始。</p>',
+    '<svg aria-hidden="true" viewBox="0 0 560 155" preserveAspectRatio="xMidYMid slice"><rect width="560" height="155" fill="#dde8de"/><circle cx="362" cy="53" r="32" fill="#ffca8c"/><path d="M0 47Q102 34 153 66T321 74Q410 64 477 39T560 28V96H0Z" fill="#96b7ae"/><path fill="#376f6b" d="M0 68L119 77 149 85 275 92 362 92 560 62V155H0Z"/><path fill="#4f9590" d="M0 96H560V155H0Z"/><path fill="#1b4950" d="M0 92L51 82 113 90 167 120 248 135 289 155H0ZM113 54h20l5 41h-30zm-2-5 12-9 12 9zm-4 6h32v4h-32z"/><path fill="#f9edca" d="M115 49h16v6h-16zm0 10h16l4 36h-24zM328 104h78l-44 3zm-21 9h94l-50 2zm34 8h45l-15 3z"/><path fill="#ab5434" d="M114 67h18l1 11h-20Z"/></svg>'
   ];
   CHAPTERS.slice(0, count).forEach(([title, body], index) => {
     parts.push('<section><h4><span class="no">' + String(index + 1).padStart(2, '0') + '</span>' + title + '</h4><p>' + body + '</p>' +
@@ -369,6 +379,14 @@ function render() {
   thumb.dataset.clamped = String(d.clamped);
   track.dataset.visible = String(state.thumbVisible && d.scrollable);
   progressFill.style.width = (d.progress * 100).toFixed(2) + '%';
+  document.getElementById('readPercent').textContent=(d.progress*100).toFixed(1)+'%';
+  document.getElementById('visibleRatioNow').textContent=(d.visibleRatio*100).toFixed(1)+'%';
+  const heightLabel=document.getElementById('thumbHeightNow');
+  heightLabel.textContent=d.thumbHeight.toFixed(1)+' px'+(d.clamped?' · 已达下限':'');
+  heightLabel.dataset.clamped=String(d.clamped);
+  const marker=document.getElementById('geometryThumb');
+  marker.style.width=(d.trackHeight?d.thumbHeight/d.trackHeight*100:100)+'%';
+  marker.style.left=(d.trackHeight?d.thumbTop/d.trackHeight*100:0)+'%';
   topBadge.dataset.on = String(d.atTop);
   bottomBadge.dataset.on = String(d.atBottom);
   document.getElementById('toTopBtn').disabled = d.atTop;
@@ -381,6 +399,7 @@ function render() {
   wasAtTop = d.atTop;
   wasAtBottom = d.atBottom;
 
+  if(!document.getElementById('geometry-info').open)return;
   formula.innerHTML =
     '拇指高 = clamp(轨道高 <strong>' + Math.round(d.trackHeight) + '</strong> × 可视比例 <strong>' +
     (d.visibleRatio * 100).toFixed(1) + '%</strong> = <strong>' + d.rawThumbHeight.toFixed(1) + 'px</strong>, 最小 <strong>' +
@@ -504,6 +523,10 @@ document.getElementById('pageDownBtn').addEventListener('click', () => scrollToT
 
 function buildChips(containerId, items, currentId, onPick) {
   const box = document.getElementById(containerId);
+  if(box.childElementCount===items.length){
+    items.forEach((item,i)=>box.children[i].setAttribute('aria-pressed',String(item.id===currentId)));
+    return;
+  }
   box.innerHTML = '';
   items.forEach(item => {
     const btn = document.createElement('button');
@@ -567,22 +590,24 @@ setInterval(() => {
     if (state.pointerInside || state.focusInside || state.dragging) {
       state.counters.postponeTotal += 1;
       scheduleHide();
-      log('隐藏期限到期但指针/焦点仍在区域内，已延期（第 ' + state.counters.postponeTotal + ' 次）。');
+      // 悬停期间只累计延期次数，避免反复打断屏幕阅读器。
     } else {
       state.hideDeadline = null;
       setThumbVisible(false, 'auto-hide');
+      requestRender();
       log('滚动后隐藏：期限到期，拇指已自动隐藏（第 ' + state.counters.autoHideTotal + ' 次）。');
     }
   }
-  render();
+  if(state.hideDeadline!==null||document.getElementById('geometry-info').open)requestRender();
 }, 120);
 
+document.getElementById('geometry-info').addEventListener('toggle',requestRender);
 window.addEventListener('resize', requestRender);
 renderArticle();
 refreshChips();
 syncMotion();
 applyModeVisibility('init');
-log('滚动正文试试：拇指几何与显隐期限都在右侧实时派生。');
+log('文章为虚构示例。按 Page Up 或 Page Down 翻页，Home / End 到达首尾。');
 </script>
 </body>
 </html>

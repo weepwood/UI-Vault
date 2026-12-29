@@ -8,14 +8,14 @@
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，拖入高亮与状态色由此派生。
-   布局阈值：900px 以下控制栏移到队列下方；队列行在 560px 以下改为名称上、操作下的两行。
+   布局阈值：控制栏在队列下方；队列行在 560px 以下改为名称上、操作下的两行。
    交互参数：JS 顶部 PARAMS（单文件上限 maxSizeMb、并发 concurrency、模拟速度 speedMbps、
    允许扩展名 allowedExts），控制栏只改运行时副本；校验在 enqueueFiles 一次完成，
    进度推进集中在 pumpQueue / tickQueue，暂停/取消/重试只改单项状态。 */
 :root{
   color-scheme:light dark;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#526671;
+  --bg:#f4f6fa; --surface:#ffffff; --panel:#f7f9fe; --ink:#1e2b34; --muted:#526671;
   --line:#d8e0e6; --accent:#1059db; --accent-soft:#e3eff8; --danger:#b3261e; --danger-soft:#fdecea;
   --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a5a00; --warn-soft:#fdf3e0; --radius:14px;
 }
@@ -25,20 +25,23 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:920px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
-.source{flex:none;max-width:100%;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:0 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2{font-size:13px;margin:0 0 4px}
-.stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.dropzone{border:1px dashed var(--muted);border-radius:16px;background:var(--panel);padding:30px 18px;text-align:center;transition:border-color .15s ease,background .15s ease}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(16px,5vh,54px) clamp(12px,3vw,28px) 26px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(22px,3.3vw,28px);letter-spacing:-.03em;margin:0;line-height:1.25}
+.sub{color:var(--muted);font-size:13px;margin:6px 0 0;line-height:1.5}
+.source{display:inline-block;max-width:100%;font-size:12px;color:var(--muted);margin-right:10px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,3vw,24px);box-shadow:0 9px 24px #17316108}
+.stage h2{font-size:16px;margin:0;letter-spacing:-.02em}
+.stage .note{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 16px}
+.dropzone{cursor:pointer;border:1.5px dashed light-dark(#9bb2d5,#758dab);border-radius:11px;background:var(--panel);padding:20px 12px;text-align:center;transition:border-color .15s ease,background .15s ease}
 .dropzone:hover,.dropzone:focus-within{border-color:var(--accent)}
 .dropzone.is-dragging{border-color:var(--accent);border-style:solid;background:var(--accent-soft)}
-.dropzone svg{width:34px;height:34px;color:var(--accent)}
-.dropzone .dz-title{font-weight:650;margin:8px 0 4px}
+.dropzone svg{width:120px;height:76px;display:block;margin:auto;overflow:visible}
+.dropzone .papers{transform-origin:50% 70%;transition:transform .24s ease}
+.dropzone.is-dragging .papers{transform:translateY(-7px) rotate(-5deg)}
+.dropzone .dz-title{font-size:18px;font-weight:650;margin:10px 0 5px}
+.dropzone .limit{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
 .dropzone .dz-hint{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
 .dropzone .dz-count{display:none;margin-top:10px;font-size:12px;font-weight:650;color:var(--accent)}
 .dropzone.is-dragging .dz-count{display:block}
@@ -47,7 +50,10 @@ h1{font-size:20px;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .btn.small{padding:5px 11px;font-size:12px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.sim-note{margin:12px 2px 0;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.7}
+.sim-note{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.6;text-align:center}
+.sim-note strong{color:var(--ink);font-weight:600}
+.stage:has(.queue:empty) .total .dz-actions,.stage:has(.queue:empty) .track{display:none}
+.stage:has(.queue:not(:empty)) .sim-note{display:none}
 .total{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .total-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
 .total-head strong{font-size:13px}
@@ -57,7 +63,7 @@ h1{font-size:20px;margin:0}
 .track.is-done i{background:var(--ok)}
 .queue{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .queue:empty{display:none}
-.item{border:0;border-bottom:1px solid var(--line);padding:12px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.item{border:0;border-bottom:1px solid var(--line);padding:14px 12px;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
 .item.is-rejected,.item.is-error{border-color:#efc4c0;background:var(--danger-soft)}
 .item.is-done{border-color:#b9d8c2;background:var(--ok-soft)}
 .item .name{font-weight:600;overflow-wrap:anywhere}
@@ -76,7 +82,7 @@ h1{font-size:20px;margin:0}
 .empty{color:var(--muted);font-size:12px;line-height:1.7;margin:14px 2px 0}
 .keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel{background:transparent;padding:0 5px;display:grid;gap:14px}
 .panel h2{font-size:13px;margin:0}.panel:not([open]){display:block}.panel summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}.panel[open] summary{margin-bottom:12px}
 .group{display:grid;gap:6px}
 .group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
@@ -89,7 +95,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 .panel .hint{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
 .readout{display:grid;gap:5px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .readout b{color:var(--ink);font-weight:600}
-footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
+footer{display:inline;color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
 :is(.source,footer) a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){:is(.source,footer) a:hover{text-decoration-thickness:2px}}
 :is(.source,footer) a:active{color:var(--ink);text-decoration:underline double 1px}
@@ -97,7 +103,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.item{grid-template-columns:minmax(0,1fr)}.item .ops{justify-content:flex-start}}
 @media (prefers-reduced-motion: reduce){
-  .dropzone,.track i,.item .bar i{transition:none}
+  .dropzone,.dropzone .papers,.track i,.item .bar i{transition:none}
 }
 @media(prefers-color-scheme:dark){.btn.primary{color:#19212b}}
 
@@ -134,21 +140,29 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
 <div class="wrap">
   <header>
     <div>
-      <h1>拖放上传 · 拖入高亮、类型校验与队列进度</h1>
-      <p class="sub">把文件拖进虚线框，或点击选择、粘贴文件：先按类型与大小校验，通过的进入队列模拟上传，可暂停、取消、重试，总进度实时汇总。</p>
+      <h1>上传项目文件</h1>
+      <p class="sub">本地模拟，仅检查文件名、大小与类型，不读取内容或上传文件。</p>
     </div>
-    <span class="source">参考 <a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">Carbon File uploader</a> · Apache-2.0</span>
   </header>
 
   <div class="layout">
     <section class="stage" aria-labelledby="stage-title">
-      <h2 id="stage-title">上传区</h2>
-      <p class="note">支持图片、PDF、文本、CSV、JSON、ZIP、MP4/MOV；单文件上限与并发数在右侧可调。重复文件（同名同大小）会被拒绝并说明原因。</p>
-
       <div class="dropzone" id="dropzone" role="group" aria-labelledby="drop-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <p class="dz-title" id="drop-title">把文件拖到这里，或点击选择</p>
-        <p class="dz-hint">也可以复制文件后在本页粘贴。聚焦「选择文件」后按 <kbd>Enter</kbd> / <kbd>空格</kbd> 打开选择框。</p>
+        <svg viewBox="0 0 120 76" aria-hidden="true">
+          <ellipse cx="60" cy="71" rx="48" ry="4" fill="#4979bf" opacity=".13"/>
+          <path fill="#3766c8" d="M13 23q0-5 5-5h27l8 7h46q6 0 6 6v34H13Z"/>
+          <g class="papers">
+            <g transform="rotate(-14 48 36)"><rect x="28" y="7" width="40" height="52" rx="4" fill="#f9fcff" stroke="#a5bced"/>
+              <path d="M35 17h24m-24 7h19m-19 7h25" stroke="#86a9ed" stroke-width="3" stroke-linecap="round"/></g>
+            <g transform="rotate(10 73 30)"><rect x="53" y="5" width="41" height="48" rx="4" fill="#fff" stroke="#a5bced"/>
+              <rect x="58" y="10" width="31" height="30" rx="2" fill="#d6ecff"/><circle cx="65" cy="17" r="4" fill="#ffb846"/>
+              <path d="M58 35l10-10 6 5 7-10 8 8v12H58Z" fill="#5486df"/></g>
+          </g>
+          <path fill="#447bf0" d="M10 36q0-4 5-4h90q5 0 5 5l-5 28q-1 5-7 5H22q-6 0-7-5Z"/>
+          <path d="M60 60V42m-8 8 8-8 8 8" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <p class="dz-title" id="drop-title">拖入或粘贴文件</p>
+        <p class="dz-hint">图片、文档、数据、ZIP 或视频 · 单个不超过 <span class="limit" id="drop-limit">10 MB</span></p>
         <p class="dz-count" id="drag-count">松手即可加入队列</p>
         <div class="dz-actions">
           <button type="button" class="btn primary" id="pick-btn">选择文件</button>
@@ -158,11 +172,11 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
       <input hidden type="file" id="file-input" multiple
              accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.txt,.md,.csv,.json,.zip,.mp4,.mov"
              aria-label="选择要加入队列的文件">
-      <p class="sim-note">本地模拟：只读取文件名、大小与类型做校验，不读取内容、不真正上传。演示文件为虚构条目，其中一个会模拟失败一次，点「重试」可继续。</p>
+      <p class="sim-note"><strong>想试试断点重试？</strong> 加入演示文件，观察校验、进度和一次模拟失败。</p>
 
       <div class="total">
         <div class="total-head">
-          <strong>总进度</strong>
+          <h2 id="stage-title">上传队列</h2>
           <span id="total-text">队列为空</span>
         </div>
         <div class="track" id="total-track" role="progressbar" aria-label="上传总进度"
@@ -175,13 +189,12 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
       </div>
 
       <ul class="queue" id="queue" aria-label="上传队列"></ul>
-      <p class="empty" id="queue-empty">队列还是空的。拖入文件，或点「加入演示文件」立刻看到校验、进度、暂停与重试的完整状态。</p>
-      <p class="keys">键盘：<kbd>Tab</kbd> 到拖放区后 <kbd>Enter</kbd> 选择文件；队列中每项的暂停 / 继续 / 取消 / 重试 / 移除都是普通按钮，可逐个聚焦操作。</p>
+      <p class="empty" id="queue-empty">文件通过校验后自动开始，重复或超限的文件会在这里标出原因。</p>
       <p class="sr-only" role="status" aria-live="polite" id="live"></p>
     </section>
 
     <details class="panel" aria-labelledby="panel-title">
-      <summary id="panel-title">调参</summary>
+      <summary id="panel-title">文件限制与传输设置</summary>
       <div class="group">
         <label for="max-size">单文件上限 <output id="max-size-out">10 MB</output></label>
         <input type="range" id="max-size" min="1" max="50" step="1" value="10">
@@ -194,16 +207,15 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
         <label for="speed">模拟速度 <output id="speed-out">2.5 MB/s</output></label>
         <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2.5">
       </div>
-      <p class="hint">上限只影响之后加入的文件，已在队列中的不回溯拒绝；并发与速度立即作用于正在模拟的队列。</p>
+      <p class="hint">支持 PNG、JPG、JPEG、GIF、WebP、SVG、PDF、TXT、MD、CSV、JSON、ZIP、MP4 和 MOV。上限只影响之后加入的文件，已在队列中的不回溯拒绝；并发与速度立即作用于正在模拟的队列。</p>
       <div class="readout" id="readout" aria-label="队列读数"></div>
     </details>
   </div>
 
+  <span class="source">交互参考 <a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">Carbon File uploader</a></span>
   <footer>
-    设计参考：<a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">Carbon Design System · File uploader</a>
-    的拖放变体交互方向（拖入时边框变色变粗、点击或键盘激活、逐项状态与移除）；上游
-    <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。
-    本页为独立重实现，未复制或移植 Carbon 源码，未引入其依赖。与已有「文件选择与校验队列」的区别：那是点击选择后的预检反馈，本实验聚焦拖入高亮、粘贴加入与带暂停/取消/重试的队列进度状态机。
+    <a href="https://v10.carbondesignsystem.com/components/file-uploader/usage/">拖放上传规范</a> ·
+    <a href="https://github.com/carbon-design-system/carbon">IBM Carbon</a> · Apache-2.0。本页独立实现，未引入上游代码。
   </footer>
 </div>
 
@@ -543,7 +555,7 @@ function bindRange(id, outId, apply, format) {
     pumpQueue(); renderQueue();
   });
 }
-bindRange('max-size', 'max-size-out', (v) => { PARAMS.maxSizeMb = v; }, (v) => v + ' MB');
+bindRange('max-size', 'max-size-out', (v) => { PARAMS.maxSizeMb = v; document.getElementById("drop-limit").textContent = v + " MB"; }, (v) => v + ' MB');
 bindRange('concurrency', 'concurrency-out', (v) => { PARAMS.concurrency = v;const running=items.filter(it=>it.status==='uploading');running.slice(v).forEach(it=>it.status='queued'); }, (v) => String(v));
 bindRange('speed', 'speed-out', (v) => { PARAMS.speedMbps = v; }, (v) => v.toFixed(1) + ' MB/s');
 

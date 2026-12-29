@@ -8,32 +8,43 @@
 /* TUNING
    主题 Token：--bg/--panel/--ink/--muted/--line/--accent/--branch/--danger，
    改色只动变量即可；画布与面板比例由 .layout 网格列宽控制。
-   布局阈值：900px 以下画布与历史面板上下堆叠，面板限高滚动。
+   布局阈值：760px 以下画布与历史面板上下堆叠，面板限高滚动。
    可调交互：脚本顶部 PARAMS（合并窗口、历史上限、拖拽合并、分支配色），
    界面内滑杆与开关与 PARAMS 同源。 */
-:root{color-scheme:light dark;--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#655e53;--line:#ddd5c4;--accent:#9c4515;--branch:#2e6f6a;--danger:#b3261e;--future:#b9b0a0;--radius:14px}
+:root{color-scheme:light dark;--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#655e53;--line:#ddd5c4;--accent:#9c4515;--branch:#2e6f6a;--danger:#b3261e;--future:#73695c;--radius:11px}
 @media(prefers-color-scheme:dark){:root{--bg:#211e19;--panel:#2b2720;--ink:#eee7d9;--muted:#c0b49e;--line:#4b4336;--accent:#efa977;--branch:#8fcfc2;--danger:#ffaaa4;--future:#a69a88}.node.current{background:#493525}.node:hover{background:#3b3328}#canvas{background:radial-gradient(circle,#4b4336 1px,transparent 1px) 0 0/24px 24px,#25211c}button.primary{color:#211e19}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
-h1{font-size:24px;margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 18px;max-width:72ch}
-.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-button{font:inherit;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 14px;cursor:pointer;color:var(--ink)}
+main{max-width:1400px;margin:0 auto;padding:clamp(10px,2vw,28px)}
+header,h1,.toolbar,button{display:flex;align-items:center}
+header{gap:12px;justify-content:space-between;margin-bottom:14px}
+h1{font-size:17px;margin:0;gap:9px}
+h1 svg{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(296px,29%,354px);background:var(--panel);border-radius:var(--radius);border:1px solid var(--line);overflow:hidden}
+.card{min-width:0}
+.card+.card{padding:14px;border-left:1px solid var(--line)}
+.toolbar{flex-wrap:wrap;gap:5px;padding:9px;border-bottom:1px solid var(--line)}
+button{justify-content:center;gap:6px;font:inherit;font-size:13px;border:1px solid transparent;background:transparent;border-radius:7px;min-height:36px;padding:5px 9px;cursor:pointer;color:var(--ink)}
+#resetBtn{border-color:var(--line);background:var(--panel)}
+#undoBtn{margin-left:auto}
+#deleteBtn{color:var(--danger)}
+.toolbar svg{width:16px;height:16px}
 button:hover{border-color:var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#canvas{position:relative;height:380px;border:1px dashed var(--line);border-radius:10px;background:radial-gradient(circle,#e7dfcf 1px,transparent 1px) 0 0/24px 24px,#fbf8f1;overflow:hidden;touch-action:none}
+#canvas{position:relative;height:clamp(284px,49vh,540px);background:radial-gradient(circle,#e7dfcf 1px,transparent 1px) 0 0/24px 24px,#fbf8f1;overflow:hidden;touch-action:none}
 .shape{position:absolute;width:64px;height:64px;display:grid;place-items:center;color:#fff;font-size:12px;cursor:grab;user-select:none;border:2px solid transparent}
 .shape:active{cursor:grabbing}
-.shape.selected{border-color:var(--ink);box-shadow:0 0 0 2px #fff,0 4px 14px rgba(0,0,0,.18)}
+.shape.selected{outline:2px solid var(--accent);outline-offset:4px;box-shadow:0 5px 10px #2419141a}.shape.tri.selected{border-color:var(--ink);text-decoration:underline}
 .shape.rect{border-radius:12px}
 .shape.circle{border-radius:50%}
 .shape.tri{clip-path:polygon(50% 0,100% 100%,0 100%);align-items:end;padding-bottom:6px}
-.readout{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:13px;margin-top:10px}
+.readout{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:12px;padding:12px 15px;border-top:1px solid var(--line)}
+#live{color:var(--branch);margin:0;font-size:13px;padding:0 15px 12px}
+details{padding:0 15px 15px;color:var(--muted);font-size:13px}
+summary{cursor:pointer}
+
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
 .controls{display:grid;gap:10px;margin-top:14px;font-size:14px}
 .controls label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px}
@@ -48,11 +59,20 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .controls input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .controls input:disabled{opacity:.6;cursor:not-allowed}
 .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.panel-head h2{font-size:17px;margin:0}
+.panel-head h2{font-size:15px;margin:0}
+.snapshot{display:flex;width:40px;height:32px;align-items:center;justify-content:center;gap:2px;border-radius:5px;border:1px solid var(--line);background:var(--panel)}
+.snapshot i{width:9px;height:9px;background:var(--ink)}
+.snapshot .circle{border-radius:50%}
+.snapshot .tri{clip-path:polygon(50% 0,100% 100%,0 100%)}
+#timeline .node{min-height:48px;font-size:13px;justify-content:flex-start;outline-offset:-2px}
+#timeline .node+.node{margin-top:3px}
+.node .dot{position:relative}
+.node:not(:last-child) .dot::after{content:"";position:absolute;top:12px;left:3px;width:1px;height:27px;background:var(--line)}
+
 #timeline{list-style:none;margin:12px 0 0;padding:0;max-height:520px;overflow:auto}
 .node{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;padding:6px 8px;cursor:pointer;font:inherit;color:var(--ink)}
 .node:hover{background:#f3ecdd}
-.node .dot{flex:none;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid var(--muted);margin-left:calc(var(--lane)*18px)}
+.node .dot{flex:none;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid var(--muted);margin-left:calc(var(--lane)*6px)}
 .node.current{background:#f7e8dc;font-weight:600}
 .node.current .dot{background:var(--accent);border-color:var(--accent)}
 .node.future{color:var(--future)}
@@ -68,7 +88,9 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:1fr}#canvas{height:320px}#timeline{max-height:360px}}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}#canvas{height:clamp(210px,32vh,300px)}#timeline{max-height:320px}.card+.card{border:0;border-top:1px solid var(--line);padding:12px}.toolbar button{flex:auto;font-size:12px;padding-inline:6px}}
+@media(any-pointer:coarse){button,summary{min-height:44px}}
+
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 .shape{transition:box-shadow .15s ease}
 @media(prefers-color-scheme:dark){.node.current{background:#493525}.node:hover{background:#3b3328}#canvas{background:radial-gradient(circle,#4b4336 1px,transparent 1px) 0 0/24px 24px,#25211c}button.primary{color:#211e19}}
@@ -76,18 +98,16 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>撤销历史面板</h1>
-  <p class="sub">虚构画布命令序列：每条命令在右侧时间线生成一个节点，可点击任意节点跳转；撤销后执行新命令时，旧未来保留为分支而不是被丢弃。连续同类命令可合并，历史超过上限会截断最旧部分。</p>
+  <header><h1><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v6h6M3 12a9 9 0 1 1 3 7M12 7v6l3 2"/></svg>画布历史</h1><button type="button" id="resetBtn">重置演示</button></header>
   <div class="layout">
     <section class="card" aria-label="虚构画布">
       <div class="toolbar">
-        <button type="button" id="addBtn" class="primary">添加图形</button>
-        <button type="button" id="moveBtn">移动选中</button>
-        <button type="button" id="colorBtn">改色</button>
-        <button type="button" id="deleteBtn">删除选中</button>
-        <button type="button" id="undoBtn">撤销</button>
-        <button type="button" id="redoBtn">重做</button>
-        <button type="button" id="resetBtn">重置演示</button>
+        <button type="button" id="addBtn" class="primary"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>添加图形</button>
+        <button type="button" id="moveBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>移动</button>
+        <button type="button" id="colorBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2z"/></svg>改色</button>
+        <button type="button" id="deleteBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M6 6l1 15h10l1-15M9 5V3h6v2M10 10v7M14 10v7"/></svg>删除</button>
+        <button type="button" id="undoBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l-6 6 6 6M3 10h11q7 0 7 8"/></svg>撤销</button>
+        <button type="button" id="redoBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l6 6-6 6M21 10H10q-7 0-7 8"/></svg>重做</button>
       </div>
       <div id="canvas" role="group" aria-label="画布，可拖拽图形移动，拖拽合并为一条命令"></div>
       <div class="readout">
@@ -97,21 +117,23 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <span>可重做 <b id="redoDepth">0</b> 步</span>
         <span>分支 <b id="branchCount">1</b> 条</span>
       </div>
-      <div class="controls">
+      <p aria-live="polite" id="live"></p>
+      <details><summary>历史设置与快捷键</summary><div class="controls">
         <label><input type="checkbox" id="mergeToggle" checked> 合并连续同类命令（同一图形、窗口内）</label>
         <label>合并窗口 <input type="range" id="mergeWindow" min="0" max="3000" step="100" value="1200"> <b id="mergeWindowVal">1200ms</b></label>
         <label>历史上限 <input type="range" id="historyLimit" min="8" max="40" step="1" value="24"> <b id="historyLimitVal">24 节点</b></label>
       </div>
-      <p class="hint">试一试：做几步操作 → 点时间线早期节点跳回 → 再执行新命令，旧未来会变成一条可切换的分支。键盘：Ctrl/⌘+Z 撤销，Shift+Ctrl/⌘+Z 重做；时间线内 ↑↓ 选节点、Enter 跳转。</p>
+      <p class="hint">Ctrl/⌘+Z 撤销，Shift+Ctrl/⌘+Z 重做；时间线内 ↑↓ 选节点、Enter 跳转。</p></details>
     </section>
     <section class="card" aria-label="历史面板">
       <div class="panel-head"><h2>命令时间线</h2><span class="hint" id="nodeCount"></span></div>
+      <p class="hint">点击任意一步回到当时的画布。再改一次颜色，原来的版本会作为分支保留。</p>
       <div id="timeline" role="listbox" aria-label="历史节点，上下键选择，回车跳转"></div>
       <p id="pruneNote" role="status"></p>
     </section>
   </div>
   <footer>设计参考 <a href="https://codemirror.net/docs/ref/">CodeMirror 6 history</a>（@codemirror/commands，MIT 许可证）的命令分组与撤销/重做方向：相邻事件按时间窗口合并为一组（newGroupDelay / joinToEvent）、历史保留深度可配（minDepth）、Mod-z / Mod-Shift-z 键位。本页为独立重实现，未复制或移植 CodeMirror 源码，未引入任何依赖；画布与命令均为虚构演示数据，不保存、不外发。</footer>
-  <p class="sr-only" aria-live="polite" id="live"></p>
+
 </main>
 <script>
 'use strict';
@@ -209,15 +231,18 @@ function pruneHistory(){
 function selected(){return shapes.find(s=>s.id===selectedId)||null;}
 function addShape(){
   const kind=KINDS[(nextShapeId-1)%KINDS.length];
-  const shape={id:nextShapeId,kind,x:24+(nextShapeId*53)%Math.max(1,canvas.clientWidth-96),y:24+(nextShapeId*71)%Math.max(1,canvas.clientHeight-96),
+  // 记录可移动范围内的相对位置，初次嵌入时画布可能还没有宽度。
+  const x=nextShapeId===1 ? .32 : nextShapeId===2 ? .68 : .08+(nextShapeId*53%83)/100;
+  const y=nextShapeId===1 ? .38 : nextShapeId===2 ? .62 : .08+(nextShapeId*71%83)/100;
+  const shape={id:nextShapeId,kind,x,y,
     color:COLORS[(nextShapeId-1)%COLORS.length],name:KIND_LABEL[kind]+nextShapeId};
   executeCommand('add',shape.id,'添加'+shape.name,()=>{shapes.push(shape);selectedId=shape.id;nextShapeId++;});
 }
 function moveSelected(dx,dy,viaDrag){
   const s=selected();if(!s){announce('先选中一个图形');return;}
   executeCommand('move',s.id,'移动'+s.name,()=>{
-    s.x=Math.max(0,Math.min(canvas.clientWidth-64,Math.min(s.x,canvas.clientWidth-64)+dx));
-    s.y=Math.max(0,Math.min(canvas.clientHeight-64,Math.min(s.y,canvas.clientHeight-64)+dy));
+    s.x=Math.max(0,Math.min(1,s.x+dx/Math.max(1,canvas.clientWidth-64)));
+    s.y=Math.max(0,Math.min(1,s.y+dy/Math.max(1,canvas.clientHeight-64)));
   });
   if(viaDrag)lastCommandAt=0;
 }
@@ -241,7 +266,9 @@ function renderCanvas(){
   for(const s of shapes){
     const el=document.createElement('div');
     el.className='shape '+s.kind+(s.id===selectedId?' selected':'');
-    el.style.left='min('+s.x+'px, 100% - 64px)';el.style.top='min('+s.y+'px, 100% - 64px)';el.style.background=s.color;
+    el.style.left='calc((100% - 64px) * '+s.x+')';
+    el.style.top='calc((100% - 64px) * '+s.y+')';
+    el.style.background=s.color;
     el.textContent=s.name;el.dataset.id=s.id;
     el.setAttribute('role','button');el.setAttribute('tabindex','0');
     el.setAttribute('aria-label',s.name);el.setAttribute('aria-pressed',String(s.id===selectedId));
@@ -313,11 +340,20 @@ function renderTimeline(){
     else if(!isAncestor(node.id,currentId))btn.classList.add('future');
     btn.style.setProperty('--lane',laneOf(node.branch));
     const dot=document.createElement('span');dot.className='dot';btn.appendChild(dot);
+    const preview=document.createElement('span');preview.className='snapshot';preview.setAttribute('aria-hidden','true');
+    const sample=node.snapshot.shapes.slice(-3);
+    const target=node.snapshot.shapes.find(s=>s.id===node.targetId);
+    if(target&&!sample.includes(target))sample[0]=target;
+    for(const shape of sample){
+      const symbol=document.createElement('i');symbol.className=shape.kind;symbol.style.background=shape.color;
+      preview.appendChild(symbol);
+    }
+    btn.appendChild(preview);
     const label=document.createElement('span');label.textContent=node.label;btn.appendChild(label);
     if(node.merged>1){const m=document.createElement('span');m.className='merged';m.textContent='×'+node.merged+' 已合并';btn.appendChild(m);}
     if(node.branch>0){const t=document.createElement('span');t.className='tag';t.textContent='分支 '+String.fromCharCode(64+node.branch);btn.appendChild(t);}
     const meta=document.createElement('span');meta.className='meta';
-    meta.textContent='#'+node.id+' · '+node.snapshot.shapes.length+' 图形';
+    meta.textContent='#'+node.id;meta.title=node.snapshot.shapes.length+' 个图形';
     btn.appendChild(meta);
     btn.addEventListener('click',()=>jumpToNode(node.id));
     timeline.appendChild(btn);
@@ -339,7 +375,7 @@ function resetDemo(){
   const root=makeNode('初始画布','root',null,null,0);
   currentId=root.id;lastCommandAt=0;
   addShape();addShape();
-  renderAll();announce('演示已重置');
+  renderAll();announce('拖动图形后可撤销，画布和历史节点会同步更新。');
 }
 
 $('addBtn').addEventListener('click',addShape);

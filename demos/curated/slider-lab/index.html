@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 成功（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；轨道高 28px、拇指 22px 圆，刻度层在轨道下方，位置一律由 percentOf 按 (值-min)/(max-min) 派生百分比定位，不靠实测回填。
+   布局阈值：720px 起左景右参，窄屏纵排；轨道高 44px，拇指视觉直径 22px，位置一律由 percentOf 按 (值-min)/(max-min) 派生百分比定位，不靠实测回填。
    状态口径：值只存一个数（state.values[id]），一切改值只经单入口 setValue——拖动指针、方向键、PageUp/PageDown、Home/End、点刻度标签全部汇入；bad-id / bad-value / at-min / at-max 四类拦截分别计数，越界钳制落位计 clamps 并在反馈中注明。
    吸附口径：snap（按步长吸附，目标值先经 snapValue 以 round 派生到最近刻度再钳制）与 free（连续值，拖动可停任意位置、方向键仍按步长增减、结果可不落在刻度上，读数以 onGrid 标出）两档对照；切回 snap 时全体当前值经同一 snapValue 重新对齐、移动条数计 aligns。
    键盘口径（APG Slider）：→/↑ +1 步、←/↓ −1 步、PageUp/PageDown ±10 步（APG 标可选的大步）、Home/End 到最小/最大值；焦点落在拇指本身（role=slider）。
@@ -19,15 +19,20 @@
 @media(prefers-color-scheme:dark){:root{--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#8fd6aa;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#303b49;--hl:#314566}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:900px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+main{width:min(1040px,94%);margin:0 auto;padding:clamp(14px,4vh,52px) 0}
+.card{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.console{padding:clamp(16px,2.7vw,32px);min-width:0}
+.console header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(20px,2.6vw,28px);margin:0;font-weight:650}
+figure{position:relative;margin:0;isolation:isolate;overflow:hidden;background:#244960;color:#fff}
+figure svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+figcaption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:absolute;bottom:0;left:0;right:0;padding:36px 20px 18px;background:linear-gradient(transparent,#0c2537f0);font-size:14px}
+#settings{font:13px ui-monospace,monospace}
+@media(max-width:719px){.card{grid-template-columns:100%}figure{height:clamp(168px,43vw,264px)}figcaption{padding:24px 14px 10px}#settings{font-size:12px}}
+@media(max-width:456px){.row .lbl{display:none}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .row .lbl{font-size:13px;color:var(--muted);flex:0 0 64px}
-button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+button.act{color:inherit;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
@@ -46,7 +51,7 @@ table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4p
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.slider-block{padding:14px 4px 6px;border-bottom:1px solid var(--line)}
+.slider-block{padding:12px 8px 6px;border-bottom:1px solid var(--line)}
 .slider-block:last-child{border-bottom:none}
 .s-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .s-label{font-size:15px;font-weight:600}
@@ -60,8 +65,8 @@ table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4p
 .thumb::before{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:0 2px 6px #0002;transition:scale 120ms ease;pointer-events:none}
 .track-wrap.dragging .thumb,.track-wrap.dragging .thumb::before,.track-wrap.dragging .track-fill{transition:none!important}.track-wrap.dragging .thumb{cursor:grabbing}.track-wrap.dragging .thumb::before{scale:1.1}
 .thumb:focus-visible{outline:none}.thumb:focus-visible::before{outline:2px solid var(--accent);outline-offset:3px}
-.s-ticks{position:relative;height:26px;margin:0 0 2px}
-.tick-label{position:absolute;transform:translateX(-50%);border:none;background:none;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--muted);cursor:pointer;padding:3px 1px;font-variant-numeric:tabular-nums}
+.s-ticks{position:relative;height:31px;margin:0 0 2px}
+.tick-label{position:absolute;transform:translateX(-50%);border:none;background:none;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--muted);cursor:pointer;padding:6px 2px;min-width:22px;font-variant-numeric:tabular-nums}
 .tick-label:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
@@ -105,23 +110,57 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<h1>环境参数调节</h1>
-<p class="sub">观测站 · 精确步长与连续值对照</p>
 <section class="card" aria-label="滑杆舞台">
-<h2>环境参数</h2>
+<figure>
+<svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice" id="scene" aria-hidden="true">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#396f90"/><stop offset=".6" stop-color="#fff0c6"/>
+  </linearGradient>
+  <linearGradient id="mist" x2="0" y2="1">
+    <stop stop-color="#f8fbef" stop-opacity="0"/><stop offset="1" stop-color="#f8fbef"/>
+  </linearGradient>
+  <path id="fir" d="M0 0l-4 14 2-1-5 12 3-1-6 12 9-2v6h2v-6l9 2-6-12 3 1-5-12 2 1Z"/>
+  <g id="grove"><use href="#fir" y="4"/><use href="#fir" x="12"/><use href="#fir" x="29" y="8"/><use href="#fir" x="40" y="2"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h480v480H0z"/>
+<path id="warm" fill="#ff945b" d="M0 0h480v480H0z"/>
+<circle fill="#fff8d6" cx="320" cy="194" r="43"/>
+<path fill="#fbf4db" opacity=".68" d="m0 157 120 4 60-1L0 166Zm480-28-148 5 148 2ZM206 196l173-3 101 5Z"/>
+<path fill="#617f8e" d="m0 249 55-26 36 4 67-57 18 9 22-13 36 30 53 24 15 14 55-26 33 13 30-27 60 35v250H0z"/>
+<path fill="#ebf5ee" d="m115 207 43-37 18 9 22-13 36 30-35-16 7 14-17-8-13 10-16-12-8 14-3-7Z"/>
+<path fill="#416175" d="m0 192 50 14 55 40 23-4 58 27 77 8 79-22 43-24 21 4 74-54v299H0z"/>
+<path fill="url(#mist)" id="fog" d="M0 113h480v195H0z"/>
+<path fill="#265060" d="m0 261 37-6 97 32 82 20 110-21 77-28 77-5v227H0z"/>
+<path fill="#122f42" d="M0 353q147-52 276-13t204 40v100H0Z"/>
+<g fill="#122f42"><use href="#grove" x="100" y="291"/><use href="#grove" x="156" y="289"/><use href="#grove" x="248" y="306"/></g>
+<g transform="translate(197 256)">
+  <path d="M4 72V26a23 23 0 0 1 46 0v46" fill="#fff2cf"/>
+  <path fill="#748e98" d="M28 3a23 23 0 0 1 22 23v46H30V27Q30 9 24 3Z"/>
+  <path fill="#173849" d="M0 26h54v5H0zm13 16h7v10h-7zm21 0h7v10h-7Z"/>
+  <path d="M28 23V9L17 0" stroke="#173849" stroke-width="5" fill="none"/>
+</g>
+<g fill="#0b2432"><use href="#grove" transform="translate(5 231) scale(3.5)"/><use href="#grove" transform="translate(479 210) scale(-4.6 4.6)"/>
+<path d="M0 332q168 64 271 43T480 316v164H0Z"/></g>
+</svg>
+<figcaption>云岭 · 模拟取景<span id="settings"></span></figcaption>
+</figure>
+<div class="console">
+<header><h1>山景调校</h1><button class="act" type="button" id="reset-all">全部复位</button></header>
+<p class="muted">温度改变天空色调，湿度调节雾量，曝光控制亮度。</p>
 <div class="row" role="group" aria-label="吸附口径"><span class="lbl">调节方式</span>
 <button class="act" type="button" data-snap="snap" aria-pressed="true">按步长吸附</button>
 <button class="act" type="button" data-snap="free" aria-pressed="false">连续值</button></div>
 <div id="stage"></div>
+</div>
 </section>
 <div class="feedback" id="feedback">正在初始化滑杆…</div>
 <details style="margin-top:20px"><summary>实验参数与状态读数</summary>
-<div class="row"><button class="act" type="button" id="reset-all">全部复位</button></div>
 <div class="stats" id="stats"></div>
 <table class="items" id="item-table" aria-label="逐条滑杆读数"></table>
 <p class="muted">方向键按步长调节，PageUp/PageDown 大步调节，Home/End 到两端；连续模式切回吸附时重新对齐刻度。</p>
 </details>
-<footer>键盘与无障碍口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider/">W3C APG · Slider Pattern</a>（滑杆是在给定范围内选一个值的输入；焦点落在拇指上；→/↑ 加一步、←/↓ 减一步、Home 到最小值、End 到最大值、PageUp/PageDown 为可选的更大幅度增减；拇指元素 role=slider 并带 aria-valuemin / aria-valuemax / aria-valuenow，数值本身不够友好时以 aria-valuetext 给出可读文本、如温度示例的单位口径，竖直滑杆另有 aria-orientation），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。自觉差异如实标注：吸附两档口径、四类拦截计数与切回吸附时全体重新对齐为 APG 未规定的自定口径；本实验只做水平滑杆，未做 aria-orientation 竖直变体。独立重实现，未复制 APG 示例源码，未引入依赖。参数均为自写虚构。</footer>
+<footer>键盘与读屏交互参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider/">W3C APG · Slider Pattern</a>（W3C Software and Document License）。独立实现，山景随参数做示意变化，不代表真实成像。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -202,7 +241,15 @@ els[s.id]={thumb:block.querySelector('#thumb-'+s.id),fill:block.querySelector('#
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
+function renderScene(){
+  const {temp,humidity,exposure}=state.values;
+  document.getElementById('warm').setAttribute('opacity',String((temp+10)/70));
+  document.getElementById('fog').setAttribute('opacity',String(humidity/100));
+  document.getElementById('scene').style.filter='brightness('+Math.pow(2,exposure/3)+')';
+  document.getElementById('settings').textContent=SLIDERS.map(s=>sliderReadout(s.id).formatted).join(' · ');
+}
 function renderAll(){const sm=summary();
+renderScene();
 document.querySelectorAll('[data-snap]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-snap')===sm.snapMode?'true':'false');});
 SLIDERS.forEach(function(s){const r=sliderReadout(s.id);const e=els[s.id];
 e.thumb.style.left=r.percent+'%';e.fill.style.width=r.percent+'%';
@@ -248,9 +295,8 @@ document.querySelectorAll('[data-tick]').forEach(function(b){b.addEventListener(
 setValue(b.getAttribute('data-tick'),parseFloat(b.getAttribute('data-value')),{source:'tick'});});});
 document.querySelectorAll('[data-snap]').forEach(function(b){b.addEventListener('click',function(){setSnapMode(b.getAttribute('data-snap'));});});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
-setFeedback('滑杆就绪：三条滑杆处于初始值（温度 18°C、湿度 55%、曝光 0 EV），吸附口径为按步长吸附。','',false);
+setFeedback('拖动滑杆或点刻度设值，方向键微调。','',false);
 renderAll();
 </script>
-</main>
 </body>
 </html>

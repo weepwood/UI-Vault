@@ -56,11 +56,11 @@ SOFTWARE.
 <title>任务工作台 · 手工精调实验 · UI Vault</title>
 <style>
 /* TUNING / 精调入口：先修改这里的语义色、布局密度和圆角，再检查 390 / 768 / 1280。 */
-:root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;--bg:#faf9f7;--rail:#f3f2ef;--surface:#fff;--surface2:#f7f6f3;--line:#e7e5df;--ink:#242320;--muted:#65625c;--accent:#5362ce;--accent-text:#fff;--radius:10px;--row:53px;--ease:cubic-bezier(.2,.7,.25,1);color-scheme:light}
+:root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;--bg:#faf9f7;--rail:#f3f2ef;--surface:#fff;--surface2:#f7f6f3;--line:#e7e5df;--ink:#242320;--muted:#65625c;--accent:#5362ce;--accent-text:#fff;--radius:10px;--row:62px;--ease:cubic-bezier(.2,.7,.25,1);color-scheme:light}
 body[data-theme="dark"]{--bg:#1b1b1a;--rail:#171716;--surface:#242420;--surface2:#2c2b28;--line:#3b3934;--ink:#eae8e3;--muted:#b5b1a9;--accent:#9da8f7;--accent-text:#1d2449;color-scheme:dark}
 body[data-accent="teal"]{--accent:#18776e;--accent-text:#fff}body[data-accent="rose"]{--accent:#a83a64;--accent-text:#fff}body[data-accent="graphite"]{--accent:#54534f;--accent-text:#fff}
 body[data-theme="dark"][data-accent="teal"]{--accent:#78d3c9;--accent-text:#122c2a}body[data-theme="dark"][data-accent="rose"]{--accent:#ef9ab9;--accent-text:#462534}body[data-theme="dark"][data-accent="graphite"]{--accent:#d7d5ce;--accent-text:#20201e}
-body[data-density="compact"]{--row:38px}
+body[data-density="compact"]{--row:46px} [hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.5;min-height:100vh}
 button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button{transition:background-color .16s var(--ease)}button:disabled{opacity:.5;cursor:not-allowed}
 .app{display:grid;grid-template-columns:204px minmax(0,1fr) 245px;min-height:100vh}
@@ -68,15 +68,42 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .brand{font-size:15px;font-weight:760;letter-spacing:-.035em;display:flex;align-items:center;gap:9px}
 .mark{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--accent);color:var(--accent-text);font-size:15px}
 .rail small,.overline{font-size:12px;color:var(--muted)}.rail-nav{display:grid;gap:4px}.rail-nav button{border:0;background:transparent;text-align:left;color:var(--muted);padding:10px 11px;border-radius:7px}.rail-nav button[aria-current="page"]{background:var(--surface);color:var(--ink);font-weight:650}.rail-bottom{margin-top:auto;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:15px}
-.workspace{min-width:0;padding:23px clamp(16px,3vw,38px) 34px}.topline,.heading,.section-head,.stat-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.topline{color:var(--muted);font-size:12px}.topline b{color:var(--ink);font-weight:550}
-h1{font-size:clamp(24px,3vw,31px);line-height:1.18;letter-spacing:-.055em;margin:24px 0 7px}h2{font-size:14px;letter-spacing:-.025em;margin:0}p{margin:0} .lead{color:var(--muted);font-size:12px;margin-bottom:25px}
+.workspace{min-width:0;padding:24px clamp(16px,2.7vw,40px) 34px;max-width:1170px;width:100%;margin-inline:auto}
+.topline,.heading,.section-head{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.topline{color:var(--muted);font-size:12px}.topline span{display:flex;align-items:center;gap:10px}
+.topline span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--accent);transform:rotate(45deg)}
+.topline b{font-weight:450}.heading{margin:19px 0}
+h1{font-size:clamp(24px,2.5vw,30px);line-height:1.25;letter-spacing:-.04em;margin:0}
+h2{font-size:15px;letter-spacing:-.02em;margin:0}p{margin:0}
 .primary,.secondary{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 13px;border-radius:var(--radius);font-size:12px;font-weight:600}
 .primary{border-color:var(--accent);background:var(--accent);color:var(--accent-text)}@media (hover: hover){.primary:hover:where(:not(:disabled)){filter:brightness(.94)}}@media (hover: hover){.secondary:hover:where(:not(:disabled)){background:var(--surface2)}}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:24px}.stat{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:15px;min-width:0}.stat strong{font-size:27px;line-height:1.5;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.05em}.progress{height:4px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:12px}.progress span{display:block;width:0;height:100%;background:var(--accent);transition:width .2s var(--ease)}
-.section-head{margin:6px 0 13px}.segmented{display:inline-flex;border:1px solid var(--line);padding:3px;border-radius:8px;gap:2px}.segmented button{background:transparent;border:0;border-radius:5px;color:var(--muted);font-size:12px;padding:5px 10px}.segmented button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px #0000000b}
+.stats{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);padding:15px 0 22px}
+.ring{display:grid;place-items:center;width:64px;flex:none;aspect-ratio:1;position:relative;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg);width:100%;height:100%;fill:none;stroke-width:5}
+#progress-all{stroke:var(--line)}#progress-done{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .22s var(--ease)}
+.next{flex:1;min-width:0;display:grid;gap:4px}
+.next p{color:var(--muted);font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums}
+.next p b{font-weight:650;color:var(--ink)}.next p span{color:var(--accent);font-weight:600}
+#next-title{display:flex;align-items:baseline;gap:6px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;font-weight:640}
+#next-title small{flex:none;color:var(--accent);font-weight:600;font-size:12px}
+#next-task{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:none}
+#next-task svg{height:15px;width:15px}
+.section-head{margin:0 0 12px}.segmented{display:inline-flex;background:var(--rail);border:1px solid var(--line);padding:3px;border-radius:8px;gap:2px}.segmented button{background:transparent;border:0;border-radius:5px;color:var(--muted);font-size:12px;padding:5px 10px}.segmented button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px #0000000b}
 .task-panel{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);overflow:hidden}.task-toolbar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.search{flex:1;min-width:100px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);padding:7px 9px;color:var(--ink);outline-offset:2px}.filter{border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:var(--muted);background:var(--surface)}.filter[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
-.task-row{min-height:var(--row);display:flex;align-items:center;gap:11px;padding:10px 14px;border-bottom:1px solid var(--line)}.task-row:last-child{border-bottom:0}.task-row input{accent-color:var(--accent);width:16px;height:16px;flex:none;margin:0}.task-title{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:550}.task-title.done{text-decoration:line-through;color:var(--muted)}.tag{white-space:nowrap;font-size:12px;color:var(--muted);background:var(--surface2);border:1px solid var(--line);padding:3px 6px;border-radius:5px}.tag.high{color:#a45c23}.empty{padding:28px 13px;color:var(--muted);text-align:center;font-size:12px}
-.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px}.board-col{border:1px solid var(--line);background:var(--surface2);border-radius:var(--radius);padding:10px;min-width:0}.board-col h3{font-size:12px;color:var(--muted);margin:1px 0 10px}.board-item{padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:7px;margin-top:7px}.board-item strong{display:block;overflow-wrap:anywhere;font-size:12px}.board-item small{font-size:12px;color:var(--muted)}.board-item button{margin-top:9px;background:none;color:var(--accent);border:0;font-size:12px;padding:3px}
+.task-row{min-height:var(--row);display:flex;align-items:center;gap:12px;padding:9px 17px;border-bottom:1px solid var(--line);cursor:pointer}
+.task-row:last-child{border-bottom:0}.task-row input{accent-color:var(--accent);width:17px;height:17px;flex:none;margin:0}
+.task-row:focus-within{box-shadow:inset 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.task-title{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:570;font-size:14px}
+.task-title.done{color:var(--muted)}.task-title.done .name{text-decoration:line-through}
+.task-title small,.board-item .step{display:block;font-size:12px;color:var(--muted);line-height:1.55;font-weight:420;margin-top:2px}
+body[data-density="compact"] .task-title small{display:none}
+.tag{display:inline-flex;align-items:center;gap:6px;font-weight:540;white-space:nowrap;font-size:12px;color:var(--muted)}
+.tag::before{content:"";width:12px;height:12px;background:currentColor;clip-path:polygon(0 100%,0 64%,23% 64%,23% 100%,38% 100%,38% 33%,61% 33%,61% 100%)}
+.tag.high{color:#a14b0e}.tag.high::before{clip-path:polygon(0 100%,0 64%,23% 64%,23% 100%,38% 100%,38% 33%,61% 33%,61% 100%,76% 100%,76% 0,100% 0,100% 100%)}
+body[data-theme=dark] .tag.high{color:#ffbd83}
+.task-row:has(input:checked) .tag{color:var(--muted)}.task-row:has(input:checked) .tag::before{display:none}
+.empty{padding:28px 13px;color:var(--muted);text-align:center;font-size:12px}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px}.board-col{border:1px solid var(--line);background:var(--surface2);border-radius:var(--radius);padding:10px;min-width:0}.board-col h3{font-size:12px;color:var(--muted);margin:1px 0 10px}.board-item{padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:7px;margin-top:7px}.board-item strong{display:block;overflow-wrap:anywhere;font-size:14px;margin:5px 0}.board-item .step{margin-bottom:7px;overflow-wrap:anywhere}.board-item small{font-size:12px;color:var(--muted)}.board-item button{display:block;margin-top:6px;border-radius:6px;color:var(--accent);background:var(--surface);border:1px solid var(--line);font-size:12px;padding:6px 10px;min-height:36px;font-weight:620}
 .inspector{border-left:1px solid var(--line);background:var(--surface);padding:24px 18px;display:flex;flex-direction:column;gap:19px}.inspector h2{font-size:13px;padding-bottom:14px;border-bottom:1px solid var(--line)}.field{display:grid;gap:7px}.field label{color:var(--muted);font-size:12px}.field select,.field input[type="range"]{width:100%}.field select{border:1px solid var(--line);border-radius:7px;padding:9px;background:var(--surface2);color:var(--ink)}
 #visible-count,.board-col h3{font-variant-numeric:tabular-nums}
 #radius-output{display:inline-block;min-width:calc(2ch + 1.2em);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -84,7 +111,9 @@ h1{font-size:clamp(24px,3vw,31px);line-height:1.18;letter-spacing:-.055em;margin
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);border-radius:7px;padding:9px 13px;font-size:12px;opacity:0;pointer-events:none}.toast.show{opacity:1}
 dialog{border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);width:min(410px,calc(100vw - 30px));padding:22px;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#1720278e}dialog h2{font-size:17px;margin:0 0 13px}dialog form{display:grid;gap:12px}dialog label{display:grid;gap:5px;font-size:12px;color:var(--muted)}dialog input,dialog select{border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--ink);padding:10px;width:100%}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}
 @media(max-width:1050px){.app{grid-template-columns:170px minmax(0,1fr)}.inspector{border-left:0;border-top:1px solid var(--line);grid-column:2;flex-direction:row;flex-wrap:wrap}.inspector h2{width:100%;padding:0;border:0}.field{min-width:120px;flex:1}.hint{margin:0;width:100%}}
-@media(max-width:620px){.app{grid-template-columns:1fr}.rail{display:none}.workspace{padding:16px}.inspector{grid-column:1}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:20px}.heading{align-items:flex-start}.board{grid-template-columns:1fr}}
+@media(max-width:620px){.app{grid-template-columns:1fr}.rail{display:none}.workspace{padding:16px}.inspector{grid-column:1}.stats{gap:10px}.ring{width:52px;font-size:12px}.task-row{padding-inline:12px;gap:9px}.topline b{display:none}.heading{margin-block:13px}.board{grid-template-columns:1fr}}
+@media(max-width:470px){.stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;padding-bottom:16px}.ring{grid-row:1/3;align-self:start}#next-task{justify-self:start;min-height:36px;padding:4px 10px;grid-column:2}.task-toolbar{padding:10px}.section-head{gap:6px}.segmented button{padding-inline:7px}.task-title small{line-height:1.45}}
+@media(any-pointer:coarse){.segmented button,.board-item button,.filter,#next-task{min-height:44px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:0ms!important;animation-duration:0ms!important}}
 
 /* Lucide icons are embedded in this self-contained sandboxed Demo. */
@@ -153,10 +182,16 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
   <path d="M13 19h8" />
   <path d="m3 17 2 2 4-4" />
   <rect x="3" y="4" width="6" height="6" rx="1" /></svg><span>仅看未完成</span></button></div><div class="rail-bottom">独立交互样例 · 无后端数据</div></aside>
- <main class="workspace"><div class="topline"><span>Workspace / Design System</span><b>可交互 Demo</b></div><div class="heading"><div><h1>任务工作台</h1><p class="lead">调节主题和密度，验证真实任务状态在不同风格下的表现。</p></div><button type="button" class="primary" id="new-task"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
+ <main class="workspace"><div class="topline"><span>设计系统 / 本轮迭代</span><b>仅保留本次会话</b></div><div class="heading"><div><h1>组件发布清单</h1></div><button type="button" class="primary" id="new-task"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
   <path d="M12 5v14" /></svg><span>新建</span></button></div>
- <section class="stats" aria-label="任务统计"><div class="stat"><span class="overline">任务总数</span><strong id="count-all">0</strong><div class="progress"><span id="progress-all"></span></div></div><div class="stat"><span class="overline">已完成</span><strong id="count-done">0</strong><div class="progress"><span id="progress-done"></span></div></div><div class="stat"><span class="overline">待处理</span><strong id="count-open">0</strong><div class="progress"><span id="progress-open"></span></div></div></section>
- <div class="section-head"><h2>项目任务 <span id="visible-count" class="overline"></span></h2><div class="segmented" role="group" aria-label="切换任务视图"><button data-view="list" aria-pressed="true"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8" />
+ <section class="stats" aria-label="任务统计">
+  <div class="ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle id="progress-all" cx="32" cy="32" r="27"/><circle id="progress-done" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="0 100"/></svg><span id="percent"></span></div>
+  <div class="next"><p>全部 <b id="count-all"></b> · 已完成 <b id="count-done"></b> · 待处理 <span id="count-open"></span></p>
+   <div id="next-title"><small id="next-caption">下一项</small><span id="next-name"></span></div>
+  </div>
+  <button type="button" class="secondary" id="next-task" aria-describedby="next-name">定位任务<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 2v11m-5-5 5 5 5-5"/></svg></button>
+ </section>
+ <div class="section-head"><h2>任务清单 <span id="visible-count" class="overline"></span></h2><div class="segmented" role="group" aria-label="切换任务视图"><button data-view="list" aria-pressed="true"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8" />
   <path d="M13 12h8" />
   <path d="M13 19h8" />
   <path d="m3 17 2 2 4-4" />
@@ -166,7 +201,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
   <rect width="7" height="7" x="3" y="14" rx="1" /></svg><span>看板</span></button></div></div>
  <section class="task-panel" aria-label="任务内容"><div class="task-toolbar"><input class="search" id="task-search" type="search" placeholder="筛选任务…" aria-label="搜索任务"><button type="button" class="filter" id="only-open" aria-pressed="false"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg><span>仅未完成</span></button></div><div id="task-list"></div><div class="board" id="task-board" hidden></div></section>
  </main>
- <aside class="inspector" aria-label="样式调节"><h2>外观调节 / 设计 Token</h2><div class="field"><label for="theme">界面主题</label><select id="theme"><option value="light">浅色</option><option value="dark">深色</option></select></div><div class="field"><span id="accent-label" style="color:var(--muted);font-size:12px">强调色</span><div class="swatches" role="group" aria-labelledby="accent-label"><button data-accent="indigo" aria-label="蓝紫" aria-pressed="true" style="--swatch:#5362ce"></button><button data-accent="teal" aria-label="蓝绿" aria-pressed="false" style="--swatch:#18776e"></button><button data-accent="rose" aria-label="玫红" aria-pressed="false" style="--swatch:#a83a64"></button><button data-accent="graphite" aria-label="石墨" aria-pressed="false" style="--swatch:#54534f"></button></div></div><div class="field"><label for="density">信息密度</label><select id="density"><option value="comfortable">标准</option><option value="compact">紧凑</option></select></div><div class="field"><label for="radius">圆角 <output id="radius-output">10px</output></label><input type="range" id="radius" min="2" max="18" value="10"></div><p class="hint">调参仅作用于当前页面。要永久修改，请直接调整本 Demo 文件顶部的 CSS 变量。设计来源：gr8r-studio-ui。</p></aside>
+ <aside class="inspector" aria-label="样式调节"><h2>视图设置</h2><div class="field"><label for="theme">界面主题</label><select id="theme"><option value="light">浅色</option><option value="dark">深色</option></select></div><div class="field"><span id="accent-label" style="color:var(--muted);font-size:12px">强调色</span><div class="swatches" role="group" aria-labelledby="accent-label"><button data-accent="indigo" aria-label="蓝紫" aria-pressed="true" style="--swatch:#5362ce"></button><button data-accent="teal" aria-label="蓝绿" aria-pressed="false" style="--swatch:#18776e"></button><button data-accent="rose" aria-label="玫红" aria-pressed="false" style="--swatch:#a83a64"></button><button data-accent="graphite" aria-label="石墨" aria-pressed="false" style="--swatch:#54534f"></button></div></div><div class="field"><label for="density">信息密度</label><select id="density"><option value="comfortable">标准</option><option value="compact">紧凑</option></select></div><div class="field"><label for="radius">圆角 <output id="radius-output">10px</output></label><input type="range" id="radius" min="2" max="18" value="10"></div><p class="hint">紧凑模式收起任务说明。布局参考 gr8r-studio-ui。</p></aside>
 </div>
 <dialog id="create-dialog" aria-label="创建任务"><form id="task-form" method="dialog"><h2>新建任务</h2><label>任务名称<input id="task-title" name="title" aria-describedby="task-error" maxlength="90" autocomplete="off" required placeholder="例如：复核表单焦点状态"><span id="task-error" role="alert">请填写任务名称</span></label><label>优先级<select name="priority"><option value="普通">普通</option><option value="重要">重要</option></select></label><div class="dialog-actions"><button type="button" class="secondary" id="cancel-task"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
   <path d="m6 6 12 12" /></svg><span>取消</span></button><button type="submit" class="primary"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
@@ -175,10 +210,10 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 <script>
 /* TUNING: 数据、状态切换与交互逻辑均在本文件；不依赖任何框架或外部 API。 */
 const taskSeed=[
-{id:1,title:'完成任务卡片的紧凑模式',priority:'重要',done:false},
+{id:1,step:'核对紧凑行高与长标题换行',title:'完成任务卡片的紧凑模式',priority:'重要',done:false},
 {id:2,title:'检查输入框与键盘焦点',priority:'普通',done:true},
-{id:3,title:'调整暗色主题的文字对比',priority:'重要',done:false},
-{id:4,title:'整理组件 API 与示例文案',priority:'普通',done:false},
+{id:3,step:'对照正文、辅助文字与禁用状态',title:'调整暗色主题的文字对比',priority:'重要',done:false},
+{id:4,step:'补齐默认值和键盘操作说明',title:'整理组件 API 与示例文案',priority:'普通',done:false},
 {id:5,title:'复核移动端视图状态',priority:'普通',done:true}
 ];
 let tasks=taskSeed.map(item=>({...item})),nextId=6,view='list',onlyOpen=false,toastTimer;
@@ -186,9 +221,64 @@ const $=id=>document.getElementById(id);
 function notice(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1800)}
 function visibleTasks(){const query=$('task-search').value.trim().toLocaleLowerCase();return tasks.filter(item=>(!onlyOpen||!item.done)&&(!query||item.title.toLocaleLowerCase().includes(query)))}
 function badge(priority){const el=document.createElement('span');el.className='tag'+(priority==='重要'?' high':'');el.textContent=priority;return el}
-function drawList(items){const root=$('task-list');root.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent='没有符合条件的任务，可尝试调整筛选。';root.append(p);return}for(const item of items){const row=document.createElement('label');row.className='task-row';const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.done;cb.dataset.id=String(item.id);cb.setAttribute('aria-label','完成：'+item.title);const title=document.createElement('span');title.className='task-title'+(item.done?' done':'');title.textContent=item.title;row.append(cb,title,badge(item.priority));root.append(row)}}
-function drawBoard(items){const root=$('task-board');root.replaceChildren();for(const [done,title] of [[false,'待处理'],[true,'已完成']]){const col=document.createElement('section');col.className='board-col';const head=document.createElement('h3');head.textContent=title+' · '+items.filter(t=>t.done===done).length;col.append(head);for(const item of items.filter(t=>t.done===done)){const card=document.createElement('div');card.className='board-item';const text=document.createElement('strong');text.textContent=item.title;const meta=document.createElement('small');meta.textContent=item.priority;const button=document.createElement('button');button.type='button';button.dataset.toggle=String(item.id);button.textContent=done?'设为未完成':'标记已完成';card.append(text,meta,button);col.append(card)}root.append(col)}}
-function render(){const items=visibleTasks(),done=tasks.filter(x=>x.done).length,open=tasks.length-done;$('count-all').textContent=String(tasks.length);$('count-done').textContent=String(done);$('count-open').textContent=String(open);$('visible-count').textContent='('+items.length+')';for(const [key,count] of [['all',tasks.length],['done',done],['open',open]])$('progress-'+key).style.width=(tasks.length?Math.round(count/tasks.length*100):0)+'%';$('task-list').hidden=view!=='list';$('task-board').hidden=view!=='board';if(view==='list')drawList(items);else drawBoard(items);$('only-open').setAttribute('aria-pressed',String(onlyOpen));}
+function taskText(item,board){
+  const group=document.createElement('span');
+  group.className='task-title'+(item.done?' done':'');
+  const name=document.createElement(board?'strong':'span');name.className='name';name.textContent=item.title;
+  group.append(name);
+  if(item.step&&!item.done){
+    const step=document.createElement('small');step.className='step';step.textContent=item.step;group.append(step);
+  }
+  return group;
+}
+function drawList(items){
+  const root=$('task-list');root.replaceChildren();
+  if(!items.length){
+    const p=document.createElement('p');p.className='empty';p.textContent='当前没有任务，试试清空搜索或关闭筛选。';root.append(p);return;
+  }
+  for(const item of items){
+    const row=document.createElement('label');row.className='task-row';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.done;
+    cb.dataset.id=String(item.id);cb.setAttribute('aria-label','完成：'+item.title);
+    row.append(cb,taskText(item,false),badge(item.done?'已完成':item.priority));root.append(row);
+  }
+}
+function drawBoard(items){
+  const root=$('task-board');root.replaceChildren();
+  for(const [done,title] of [[false,'待处理'],[true,'已完成']]){
+    const col=document.createElement('section');col.className='board-col';
+    const head=document.createElement('h3');
+    const group=items.filter(t=>t.done===done);
+    head.textContent=title+' · '+group.length;col.append(head);
+    for(const item of group){
+      const card=document.createElement('div');card.className='board-item';
+      const button=document.createElement('button');button.type='button';button.dataset.toggle=String(item.id);
+      button.textContent=done?'设为未完成':'标记已完成';
+      button.setAttribute('aria-label',button.textContent+'：'+item.title);
+      card.append(badge(item.priority),taskText(item,true),button);col.append(card);
+    }
+    root.append(col);
+  }
+}
+function render(){
+  const items=visibleTasks(),done=tasks.filter(x=>x.done).length,open=tasks.length-done;
+  $('count-all').textContent=String(tasks.length);$('count-done').textContent=String(done);
+  $('count-open').textContent=String(open);$('visible-count').textContent='('+items.length+')';
+  const percent=tasks.length?Math.round(done/tasks.length*100):0;
+  $('percent').textContent=percent+'%';$('progress-done').setAttribute('stroke-dasharray',percent+' 100');
+  const next=items.find(t=>!t.done&&t.priority==='重要')||items.find(t=>!t.done);
+  $('next-caption').textContent=next?'下一项':'';
+  $('next-name').textContent=next?next.title:open?'当前筛选下没有待办':'所有任务已完成';
+  $('next-task').hidden=!next;$('next-task').dataset.id=next?.id||'';
+  $('task-list').hidden=view!=='list';$('task-board').hidden=view!=='board';
+  if(view==='list')drawList(items);else drawBoard(items);
+  $('only-open').setAttribute('aria-pressed',String(onlyOpen));
+}
+$('next-task').addEventListener('click',()=>{
+  const id=$('next-task').dataset.id;
+  const target=view==='list'?$('task-list').querySelector('[data-id="'+id+'"]'):$('task-board').querySelector('[data-toggle="'+id+'"]');
+  target?.focus();
+});
 function toggle(id){
   const item=tasks.find(t=>t.id===id);if(!item)return;
   const index=visibleTasks().indexOf(item);

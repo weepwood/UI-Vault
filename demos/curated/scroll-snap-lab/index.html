@@ -15,15 +15,17 @@
    播报口径：落点页号由 nearestSnap 派生，finishSettle 只在页号变化时经 aria-live 播报一次；滑行与补间途中不播报。逐版读数（起点/吸附点/当前可见宽）由 plateReadout 同源派生。
    减少动效口径：prefers-reduced-motion 时无惯性、无补间——fling 退化为逐页步进、stepScroll 直接跳到相邻吸附点、stepFrame 不推进位移，口径与读数完整保留。
    与 marquee-lab 的区别：对方是整轨位移对总宽取模的无限循环，没有落点与静止；本实验是有限行程 + 吸附点集合裁决落点。与 scroll-reveal-lab 的区别：对方按条目可见比例做阈值触发，本实验的位置本身就是被裁决对象。与 word-reveal-lab 的区别：对方把滚动进度连续映射到词显现度，本实验滚动结束后还有惯性与吸附两段后续状态机。与 carousel-lab 的区别：对方是离散索引切换，本实验页号只是吸附点的派生读数、位置连续可停在任意像素（proximity 口径下可停在非吸附点）。
-   数据边界：图版均为本地虚构占位（CSS 渐变示意，无真实照片），状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+   数据边界：图版均为本地原创天文插画（内联 SVG，无真实照片），状态只在页面内存，不联网、不保存。 */
+:root{--ink:#162943;--muted:#526882;--accent:#275cb7;--ok:#137333;--warn:#c5221f;--line:#cfdae6;--card:#fff;--bg:#eef3f8;--soft:#eaf0f6;--hl:#e2edfc}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:900px;margin:0 auto;padding:36px 24px 40px}
+main{max-width:736px;margin:auto;padding:clamp(12px,3vw,32px) clamp(12px,3vw,24px) 32px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+header{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+#page-position{font:600 14px ui-monospace,monospace;color:var(--muted);white-space:nowrap}
+@media(max-width:430px){h1{font-size:20px}.card{padding:12px!important}.navigation button.act{padding:7px 8px}}
+
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -53,19 +55,21 @@ table.items td.num{text-align:right;font-weight:600}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stagebox{padding:12px 0 0}
+.stagebox{margin:auto;max-width:626px;padding-top:14px}
 .viewport{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:626px;max-width:100%;margin:0 auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .viewport.dragging{cursor:grabbing}
-.track{display:flex;flex-wrap:nowrap;gap:16px;width:max-content;padding:12px 0;will-change:transform}
-.plate{flex:0 0 auto;width:304px;height:200px;border-radius:10px;position:relative;overflow:hidden;color:#fff}
-.plate .p-name{position:absolute;left:12px;bottom:30px;font-size:17px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+.track{display:flex;flex-wrap:nowrap;gap:16px;width:max-content;will-change:transform}
+.plate{flex:0 0 auto;width:304px;height:232px;border-radius:10px;position:relative;overflow:hidden;color:#fff}
+.plate svg{display:block;width:100%;height:100%;pointer-events:none}.plate .p-name{position:absolute;left:12px;bottom:30px;font-size:17px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.45)}
 .plate .p-note{position:absolute;left:12px;bottom:10px;font-size:12px;opacity:.92;text-shadow:0 1px 4px rgba(0,0,0,.45)}
 .plate .p-idx{position:absolute;top:10px;right:12px;font-size:12px;background:rgba(0,0,0,.35);border-radius:99px;padding:0 8px}
-.dots{display:flex;gap:8px;justify-content:center;margin-top:12px}
-.dots i{width:10px;height:10px;border-radius:99px;background:var(--line);display:block}
-.dots i.on{background:var(--accent)}
-.bar{height:8px;border-radius:99px;background:var(--soft);margin:12px 0 4px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+.ruler{position:relative;margin:22px 8px 16px}
+.dots{position:absolute;inset:0}
+.dots i{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--muted);transform:translate(-50%,-50%)}
+.dots i.on{border-color:var(--accent);box-shadow:0 0 0 4px var(--hl)}
+.bar{height:3px;border-radius:3px;background:var(--line)}
+.bar i{display:block;position:relative;height:100%;width:0;background:var(--accent)}
+.bar i::after{content:"";position:absolute;right:0;top:50%;transform:translate(50%,-50%);width:12px;height:12px;background:var(--accent);border-radius:50%}
 .stage-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 #stage-readout{font-variant-numeric:tabular-nums}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
@@ -75,7 +79,7 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.toolbar h2{margin:0}.toolbar .row{margin:0}.navigation{display:flex;justify-content:center}.diagnostics{margin-top:18px;border-top:1px solid var(--line)}.diagnostics summary{padding:12px 0;cursor:pointer;color:var(--muted)}.diagnostics .card{border:0;background:none;padding:10px 0}button.act{min-height:36px;color:var(--ink);background:var(--card)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.toolbar h2{margin:0}.toolbar .row{margin:0}.navigation .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.navigation button.act{padding:8px 4px}.navigation .row button{font-size:13px}.navigation button:nth-child(2),.navigation button:nth-child(3){font-weight:650;border-color:var(--accent);color:var(--accent)}.toolbar p{font-size:13px;color:var(--muted);margin:2px 0 0}.diagnostics{margin-top:18px;border-top:1px solid var(--line)}.diagnostics summary{padding:12px 0;cursor:pointer;color:var(--muted)}.diagnostics .card{border:0;background:none;padding:10px 0}button.act{min-height:36px;color:var(--ink);background:var(--card)}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e5eaf0;--muted:#aab6c7;--accent:#a5bfff;--ok:#9bdbb3;--warn:#ffaaa4;--line:#3b4655;--card:#222b36;--bg:#19212b;--soft:#293441;--hl:#314566}.tag.armed,.feedback.ok{background:#263d31;color:var(--ok)}.tag.warn,.feedback.warn{background:#4a2e30;color:var(--warn)}}
 
 /* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
@@ -126,26 +130,28 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 </head>
 <body>
 <main>
-<h1>观测站图版 · 滚动吸附</h1>
-<p class="sub">拖动图版或使用方向键导航，对比强制吸附与近距吸附。</p>
+<header><h1>云岭观测站 · 星空图集</h1><span id="page-position"></span></header>
+<p class="sub">左右拖动图版，松手后观察蓝点与吸附刻度的距离。方向键可逐页查看。</p>
 <section class="card" aria-label="滚动吸附舞台">
-<div class="toolbar"><h2>云岭观测站图版</h2><div class="row" role="group" aria-label="吸附口径">
-<button class="act" type="button" id="mode-mandatory" aria-pressed="true">强制吸附 mandatory</button>
-<button class="act" type="button" id="mode-proximity" aria-pressed="false">近距吸附 proximity</button>
+<div class="toolbar"><div><h2>滚动吸附</h2><p id="mode-hint"></p></div><div class="row" role="group" aria-label="吸附口径">
+<button class="act" type="button" id="mode-mandatory" aria-pressed="true">强制吸附</button>
+<button class="act" type="button" id="mode-proximity" aria-pressed="false">近距吸附</button>
 </div>
 </div>
 <div class="stagebox">
 <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="图版横滚带舞台：可拖动，左右方向键逐页滚动">
 <div class="track" id="track"></div>
 </div>
+<div class="ruler">
+<div class="dots" id="dots" aria-hidden="true"></div>
+<div class="bar"><i id="scroll-fill" role="progressbar" aria-label="滚动行程进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+</div>
 <div class="navigation"><div class="row">
 <button class="act" type="button" id="fling-back">向左甩动</button>
-<button class="act" type="button" id="fling-fwd">向右甩动</button>
 <button class="act" type="button" id="step-back">上一页</button>
 <button class="act" type="button" id="step-fwd">下一页</button>
-</div>
-</div><div class="dots" id="dots" aria-hidden="true"></div>
-<div class="bar"><i id="scroll-fill" role="progressbar" aria-label="滚动行程进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+<button class="act" type="button" id="fling-fwd">向右甩动</button>
+</div></div>
 <div class="stage-meta">
 <span class="tag live" id="phase-tag">静止</span>
 <span class="muted" id="stage-readout"></span>
@@ -177,7 +183,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 <div class="feedback" id="feedback">正在初始化横滚带…</div>
 <p class="muted">试法：启用手动时钟并向右甩动后逐段点「推进 250ms」，看速度衰减、静止判定与吸附补间如何接力；切到 proximity 并把阈值调到 40px，轻轻拖到两页正中间松手，看它就地停住而不落位；把衰减保留率调到 0.6 再甩一次，对比滑行距离。末点随视口宽度计算，无法对齐的图版起点合并至末个吸附点。</p></div></details>
 
-<footer>吸附口径参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap/Basic_concepts">MDN Web Docs · Basic concepts of scroll snap</a>（scroll-snap-type 在容器上声明轴向与 mandatory / proximity 两档严格程度：mandatory 要求滚动结束时必须吸附到某点，proximity 只在接近吸附点时才吸附、确切距离由浏览器决定；scroll-snap-align 在子元素上声明对齐点，另有 scroll-snap-stop、scroll-margin 与 scroll-padding），MDN 内容为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。本实验以逻辑时钟 + 纯函数派生替代浏览器原生吸附行为（为可断言），惯性滑行、静止判定、近距阈值数值与落点播报均为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。图版均为自写虚构（CSS 渐变示意）。</footer>
+<footer>吸附口径参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap/Basic_concepts">MDN Web Docs · Basic concepts of scroll snap</a>（scroll-snap-type 在容器上声明轴向与 mandatory / proximity 两档严格程度：mandatory 要求滚动结束时必须吸附到某点，proximity 只在接近吸附点时才吸附、确切距离由浏览器决定；scroll-snap-align 在子元素上声明对齐点，另有 scroll-snap-stop、scroll-margin 与 scroll-padding），MDN 内容为 CC-BY-SA 2.5，复用已注册参考项目 MDN Web Docs。本实验以逻辑时钟 + 纯函数派生替代浏览器原生吸附行为（为可断言），惯性滑行、静止判定、近距阈值数值与落点播报均为自定口径。独立重实现，未复制 MDN 示例代码，未引入依赖。图版均为原创 SVG 插画，非观测数据。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -326,9 +332,39 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const viewportEl=document.getElementById('viewport');
 const trackEl=document.getElementById('track');
-trackEl.innerHTML=PLATES.map(function(p,i){
-return '<div class="plate" style="background:linear-gradient(160deg,hsl('+p.hue+',62%,30%),hsl('+((p.hue+40)%360)+',70%,12%))"><span class="p-idx">图版 '+(i+1)+'</span><span class="p-name">'+escapeHtml(p.name)+'</span><span class="p-note">'+escapeHtml(p.note)+'</span></div>';}).join('');
-document.getElementById('dots').innerHTML=SNAP_POINTS.map(function(){return '<i></i>';}).join('');
+// 图版按固定种子绘制一次。滚动时只移动轨道和位置指针。
+function plateArt(id,index){
+ let seed=index+17;
+ function random(){seed=seed*16807%2147483647;return seed/2147483647;}
+ const paint=(name)=>'url(#'+id+'-'+name+')';
+ const sky=['#1b536c','#17334d','#4c407b','#512643','#512e2c','#213658','#581f12'][index];
+ const disc=(x,y,r,fill,opacity=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+opacity+'"/>';
+ const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+ const stars=repeat(166,()=>disc(Math.round(random()*304),Math.round(random()*190),(.3+random()*.85).toFixed(2),'white',(.23+random()*.72).toFixed(2)));
+ const defs='<defs><linearGradient id="'+id+'-sky" x2=".35" y2="1"><stop stop-color="#070f23"/><stop offset=".76" stop-color="'+sky+'"/><stop offset="1" stop-color="#060d1a"/></linearGradient>'+
+ '<linearGradient id="'+id+'-shade" x2="0" y2="1"><stop offset=".48" stop-color="#050a1a" stop-opacity="0"/><stop offset="1" stop-color="#050a1a" stop-opacity=".98"/></linearGradient>'+
+ '<radialGradient id="'+id+'-light" cx=".22" cy=".28" r=".86"><stop stop-color="#fff4dd"/><stop offset=".7" stop-color="'+(index===1?'#9eb9d1':'#db9f6c')+'"/><stop offset="1" stop-color="'+sky+'"/></radialGradient>'+
+ '<radialGradient id="'+id+'-haze"><stop stop-color="#ffeded" stop-opacity=".8"/><stop offset=".35" stop-color="'+(index===2?'#c9bdff':'#f27f98')+'" stop-opacity=".45"/><stop offset="1" stop-color="#9955ee" stop-opacity="0"/></radialGradient>'+
+ '<clipPath id="'+id+'-planet">'+disc(157,96,72,'#fff')+'</clipPath></defs>';
+ let scene='';
+ if(index===0)scene=repeat(52,i=>'<circle cx="168" cy="71" r="'+(i*3+7)+'" stroke="'+['#9cdef5','#8dc5ec','#fbd6b2'][i%3]+'" stroke-width="'+(.4+random())+'" stroke-dasharray="'+(5+random()*135)+' '+(40+random()*110)+'" transform="rotate('+random()*360+' 168 71)" opacity="'+(.28+random()*.65)+'" fill="none"/>')+
+ '<path fill="#13233a" d="M0 153l55-32 29 15 28-8 40 17 68-53 18 14 32-7 34 21v112H0Z"/><path fill="#0a1323" d="M0 133l30-12 44 30 41-13 46 22 43-16 30 4 70-32v116H0Z"/>';
+ if(index===1)scene=disc(157,96,72,paint('light'))+'<g clip-path="'+paint('planet')+'">'+repeat(85,i=>{
+  const x=Math.round(85+random()*144),y=Math.round(24+random()*144),r=i===1?16:1+Math.floor(random()*8);
+  return disc(x-1,y-1,r,'#11263f',.24)+disc(x,y,r*.82,'#faf5db',.32);
+ })+disc(232,124,84,'#0c1730',.36)+'</g>';
+ if(index===2||index===3)scene='<g transform="rotate(-29 152 96)">'+repeat(index===2?15:10,i=>disc(index===2?i*23:114+random()*76,64+random()*70,18+random()*74,paint('haze'),.55))+
+ repeat(330,()=>disc(Math.round(random()*304),Math.round(92+(random()-random())*49),random()*1.25,'#ffefdd',random()))+'</g>';
+ if(index===4)scene=disc(157,96,72,paint('light'))+'<g clip-path="'+paint('planet')+'" transform="rotate(-9 157 96)">'+repeat(24,i=>'<path stroke="'+['#86352b','#f0c894','#fff1dc'][i%3]+'" stroke-width="'+(2+random()*6)+'" opacity=".55" fill="none" d="M75 '+(20+i*6)+'q88 14 165 -2"/>')+'<ellipse cx="188" cy="123" rx="22" ry="9" fill="#f6c2a4"/><ellipse cx="188" cy="123" rx="17" ry="7" fill="#b84834"/></g>';
+ if(index===5)scene='<g transform="rotate(-18 153 96)">'+disc(153,96,57,paint('light'))+repeat(16,i=>'<path d="M'+(45+i*2)+' 96a'+(108-i*2)+' '+(26-i*.5)+' 0 0 0 '+(216-4*i)+' 0" fill="none" stroke="'+(i===5?'#071320':'#ffe3b6')+'" stroke-width="1.6" opacity=".78"/>')+'</g>';
+ if(index===6)scene=disc(120,245,168,'#e95c24')+disc(120,245,162,'#fa942b')+repeat(6,i=>'<path d="M96 104 C92 '+(6+5*i)+' 190 '+(7+6*i)+' 177 108" stroke="#ffab4b" stroke-width="2" fill="none" opacity=".65"/>');
+ return '<svg viewBox="0 0 304 232" aria-hidden="true" focusable="false">'+defs+'<rect width="304" height="232" fill="'+paint('sky')+'"/>'+stars+scene+'<rect width="304" height="232" fill="'+paint('shade')+'"/></svg>';
+}
+trackEl.innerHTML=PLATES.map((p,i)=>'<div class="plate">'+plateArt(p.id,i)+'<span class="p-idx">图版 '+(i+1)+'</span><span class="p-name">'+escapeHtml(p.name)+'</span><span class="p-note">'+escapeHtml(p.note)+'</span></div>').join('');
+function drawTicks(){
+ document.getElementById('dots').innerHTML=SNAP_POINTS.map(x=>'<i style="left:'+(MAX_SCROLL?x/MAX_SCROLL*100:0)+'%"></i>').join('');
+}
+drawTicks();
 let rafId=0,lastTs=0;
 const manual=document.getElementById('manual-clock');
 function stopClock(){if(rafId)cancelAnimationFrame(rafId);rafId=0;lastTs=0;}
@@ -344,13 +380,15 @@ function renderAll(){const s=summary();
 trackEl.style.transform='translateX('+(-state.offset)+'px)';
 const fill=document.getElementById('scroll-fill');
 const pct=MAX_SCROLL?Math.round(state.offset/MAX_SCROLL*100):100;
-fill.style.width=pct+'%';fill.setAttribute('aria-valuenow',String(pct));
+fill.style.width=(MAX_SCROLL?state.offset/MAX_SCROLL*100:0)+'%';fill.setAttribute('aria-valuenow',String(pct));
 const dots=document.getElementById('dots').children;
 for(let i=0;i<dots.length;i+=1)dots[i].className=i===s.page-1?'on':'';
 const tag=document.getElementById('phase-tag');
 tag.textContent=state.reduced?'静态口径（减少动效）':(PHASE_LABELS[s.phase]+(s.phase==='idle'?(s.onSnap?' · 已落位':' · 非吸附位停住'):''));
 tag.className='tag '+(s.phase==='glide'?'live':(s.phase==='snap'?'armed':(s.onSnap?'armed':'warn')));
-document.getElementById('stage-readout').textContent='偏移 '+s.offset+'px / 行程 '+s.maxScroll+'px · 速度 '+s.velocity+'px/s · 最近吸附点距离 '+s.nearestDist+'px · 结算目标 '+s.target+'px（'+MODE_LABELS[s.mode]+'）';
+document.getElementById('stage-readout').textContent='偏移 '+s.offset+' px · 速度 '+s.velocity+' px/s · 距最近刻度 '+s.nearestDist+' px';
+document.getElementById('page-position').textContent='落点 '+s.page+' / '+s.pages;
+document.getElementById('mode-hint').textContent=s.mode==='mandatory'?'滑行结束后对齐最近的刻度。':'距离刻度 '+s.proxPx+' px 内才会吸附。';
 document.getElementById('mode-mandatory').setAttribute('aria-pressed',String(s.mode==='mandatory'));
 document.getElementById('mode-proximity').setAttribute('aria-pressed',String(s.mode==='proximity'));
 document.getElementById('decay-slider').value=String(s.decay);
@@ -412,7 +450,7 @@ function syncGeometry(){
  state.offset=atEnd?MAX_SCROLL:clamp(state.offset,0,MAX_SCROLL);
  if(state.mode==='mandatory')state.offset=nearestSnap(state.offset).point;
  state.lastPage=nearestSnap(state.offset).index;
- document.getElementById('dots').innerHTML=SNAP_POINTS.map(()=>'<i></i>').join('');
+ drawTicks();
  renderAll();
 }
 new ResizeObserver(syncGeometry).observe(viewportEl);
@@ -539,6 +577,5 @@ function bindRanges(mapping,buttons=[]){
 bindRanges({decay:['decay-slider',100],proximity:['prox-slider']},['reset-all']);
 })();
 </script>
-</main>
 </body>
 </html>

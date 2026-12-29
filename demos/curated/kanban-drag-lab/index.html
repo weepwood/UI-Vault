@@ -15,37 +15,45 @@
    moveCarryTarget / dropCarriedCard，落位提交统一走 moveCard，WIP 校验在 isColumnFull。
    键盘是拖拽的等价替代：空格拿起、方向键选落点、回车放下、Esc 取消，每步 aria-live 播报。 */
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#1059cf;--accent-soft:#e3eff8;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
---radius:16px;--col-w:252px}
+--bg:#ffffff;--surface:#fff;--panel:#f5f5f8;--ink:#242730;--muted:#526671;--line:#e0e1e8;
+--accent:#4b51c4;--accent-soft:#eeeefd;--danger:#c62f3b;--danger-soft:#fdecec;--ok:#137333;
+--radius:12px;--col-w:252px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
+header{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;padding:6px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0 0 6px}.sub{color:var(--muted);margin:0;line-height:1.6;font-size:13px}
+.progress{min-width:196px;max-width:100%;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.progress b{font-size:18px;color:var(--ink);font-weight:650}
+#pointTrack{height:7px;border-radius:4px;background:var(--panel);display:flex;overflow:hidden;gap:2px;margin-top:7px}
+#pointTrack span{background:#b8becd}#pointTrack .done{background:#27956e}#pointTrack .doing{background:#7477dc}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.controls{border-top:1px solid var(--line);padding:8px 0}
 .stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.board{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scrollbar-gutter:stable}
-.column{flex:0 0 var(--col-w);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;max-height:520px}
+.board{display:flex;gap:14px;overflow-x:auto;padding:4px 1px 10px}
+.column{flex:1 0 var(--col-w);min-width:0;background:var(--panel);border:1px solid transparent;border-radius:var(--radius);padding:10px;display:flex;flex-direction:column;max-height:560px}
 .column.is-target{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .column.is-full-target{border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
 .col-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 2px 10px}
-.col-head h3{font-size:13px;margin:0;flex:1}
-.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 8px}
+.col-head h3{font-size:14px;margin:0;flex:1;display:flex;gap:8px;align-items:center}
+.col-head h3::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid #8b92a4}
+[data-col-id="doing"] h3::before{background:linear-gradient(90deg,#7477dc 50%,transparent 50%);border-color:#7477dc}
+[data-col-id="done"] h3::before{background:#27956e;border-color:#27956e}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 7px}
 .count.is-over{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
 .wip{font-size:12px;line-height:1.5;color:var(--muted)}
-.card-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px;min-height:64px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px 11px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:border-color .15s ease,box-shadow .15s ease}
+.card-list{overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px;min-height:64px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:11px 13px;box-shadow:0 1px 3px #2734660b;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:border-color .15s ease,box-shadow .15s ease}
 .card:hover{border-color:var(--accent)}
 .card:active{cursor:grabbing}
 .card.is-source{opacity:.35;border-style:dashed}
 .card.is-carried{border-color:var(--accent);box-shadow:0 6px 18px rgba(15,98,254,.22);transform:rotate(-1deg)}
-.card .title{font-weight:600;line-height:1.45}
+.card-key{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font:550 12px/1.4 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted)}
+.card-key::after{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1.2px,transparent 1.4px) 0 0/5px 5px;opacity:.6}
+.card .title{font-weight:580;line-height:1.55;overflow-wrap:anywhere}
 .card .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;font-size:12px;line-height:1.5;color:var(--muted)}
-.tag{border-radius:999px;padding:1px 7px;background:var(--accent-soft);color:var(--accent)}
+.tag{border-radius:5px;padding:1px 7px;background:var(--accent-soft);color:var(--accent)}
 .tag.warn{background:#fdf0dc;color:#894e00}.tag.done{background:#e5f3e8;color:var(--ok)}
 .pts{margin-left:auto;font-variant-numeric:tabular-nums}
 .indicator{flex:none;border-radius:11px;border:2px dashed var(--accent);background:var(--accent-soft);min-height:44px;display:grid;place-items:center;color:var(--accent);font-size:12px}
@@ -54,7 +62,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .indicator.line.is-invalid{background:var(--danger)}
 .ghost{position:fixed;z-index:50;pointer-events:none;margin:0;box-shadow:0 14px 34px rgba(30,43,52,.28);transform:rotate(2deg)}
 .empty{color:var(--muted);font-size:12px;text-align:center;padding:14px 0;border:1px dashed var(--line);border-radius:11px}
-.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
+.status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 6px;min-height:22px}.status strong{color:var(--ink)}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .ctl{margin-bottom:14px}.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .ctl input[type="range"]{width:100%;accent-color:var(--accent);min-height:44px;min-width:0;margin-inline:0}
@@ -71,7 +79,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 details.controls summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}details.controls[open] summary{margin-bottom:14px}
 .empty[hidden]{display:none}
 @media(prefers-color-scheme:dark){:root{--bg:#19212b;--surface:#222b36;--panel:#293441;--ink:#e5eaf0;--muted:#aab6c7;--line:#3b4655;--accent:#a5bfff;--accent-soft:#314566;--danger:#ffaaa4;--danger-soft:#4a2e30;--ok:#9bdbb3}.tag.warn{background:#493b27;color:#ffd092}.tag.done{background:#263d31;color:var(--ok)}}
-.card .move-trigger{background:var(--panel);border:1px solid var(--line);border-radius:7px;font:inherit;color:var(--accent);padding:0 9px;min-height:26px;cursor:pointer}
+.card .move-trigger{background:transparent;border:1px solid transparent;border-radius:7px;font:inherit;color:var(--accent);padding:0 5px;min-height:26px;cursor:pointer}
+.card .move-trigger::after{content:" →"}
 #move-dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:20px;border-radius:16px;width:min(360px,calc(100% - 24px));max-height:90vh}
 #move-dialog::backdrop{background:rgba(14,23,34,.55)}
 #move-dialog h3,#move-dialog p{margin:0 0 12px}
@@ -121,15 +130,15 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <div class="wrap">
 <header>
   <div>
-    <h1>看板拖拽 · 跨列移动、落点指示与键盘搬运</h1>
-    <p class="sub">三列虚构看板：拖卡片跨列或列内重排，落点有占位指示，拖到边缘自动滚动，Esc 取消；「进行中」列有 WIP 容量上限，超限拒绝落点。也可用每张卡片的「移动」按钮精确选择列和位置。</p>
+    <h1>资产库迭代看板</h1>
+    <p class="sub">拖动任务或点击「移动」调整进度，进行中有容量限制。</p>
   </div>
-  <span class="source">手工精选 · draft</span>
+  <div class="progress"><div id="pointCount"></div><div id="pointTrack" aria-hidden="true"></div></div>
 </header>
 <div class="layout">
 <section class="stage" aria-label="看板拖拽实验舞台">
-  <h2>任务看板（指针拖拽与键盘搬运等价）</h2>
-  <p class="note">指针：按住卡片拖动，影子跟随、原位变虚，蓝色占位是落点，红色表示该列已达 WIP 上限；拖到看板左右边缘或列上下边缘自动滚动；Esc 取消回原位。键盘：Tab 聚焦卡片，空格拿起，←→ 换列、↑↓ 选位置，回车放下，Esc 取消。</p>
+  <h2 class="sr-only">任务看板</h2>
+  <p class="status" id="statusLine">空格拿起任务，方向键选择落点，回车放下，Esc 取消。</p>
   <div class="board" id="board" role="group" aria-label="虚构任务看板"></div>
   <dialog id="move-dialog" aria-labelledby="move-title">
     <h3 id="move-title">移动任务</h3>
@@ -141,10 +150,9 @@ input:disabled{opacity:.6;cursor:not-allowed}
       <button type="button" id="move-confirm">确认移动</button>
     </div>
   </dialog>
-  <p class="status" id="statusLine">尚未移动卡片。</p>
 </section>
 <details class="controls" aria-label="实验参数">
-  <summary>实验参数与状态读数</summary>
+  <summary>容量限制与拖放设置</summary>
   <p class="note">改参数立即生效；WIP 上限只作用于「进行中」列，已在列内的卡片列内重排不受限。</p>
   <div class="ctl"><label for="wipRange">进行中 WIP 上限 <span id="wipVal"></span></label>
     <input id="wipRange" type="range" min="2" max="6" step="1"></div>
@@ -217,6 +225,7 @@ function cardEl(card,col){
   const el=document.createElement('article');
   el.className='card';el.tabIndex=0;el.dataset.cardId=card.id;el.dataset.colId=col.id;
   el.setAttribute('aria-label',card.title+'，位于'+col.title+'列。按空格拿起，方向键选落点，回车放下。');
+  const key=document.createElement('div');key.className='card-key';key.textContent='UI-'+card.id.slice(1).padStart(3,'0');
   const t=document.createElement('div');t.className='title';t.textContent=card.title;
   const m=document.createElement('div');m.className='meta';
   const tag=document.createElement('span');tag.className='tag '+card.tagClass;tag.textContent=card.tag;
@@ -224,13 +233,23 @@ function cardEl(card,col){
   const move=document.createElement('button');
   move.type='button';move.className='move-trigger';move.textContent='移动';
   move.setAttribute('aria-label','移动「'+card.title+'」');
-  m.append(tag,pts,move);el.append(t,m);
+  m.append(tag,pts,move);el.append(key,t,m);
   return el;
 }
 function render(focusCardId){
   const scroll=board.scrollLeft;
   const listScroll=new Map([...board.querySelectorAll(".card-list")].map(el=>[el.dataset.colId,el.scrollTop]));
   board.innerHTML='';
+  const totals=columns.map(col=>({id:col.id,title:col.title,points:col.cards.reduce((sum,c)=>sum+c.pts,0)}));
+  const total=totals.reduce((sum,c)=>sum+c.points,0),done=totals.find(c=>c.id==='done').points;
+  const track=document.getElementById('pointTrack');
+  document.getElementById('pointCount').innerHTML='已完成 <b>'+done+'</b> / '+total+' 点 · '+Math.round(done*100/Math.max(1,total))+'%';
+  track.replaceChildren();
+  for(const col of totals.reverse()){
+    if(!col.points)continue;
+    const segment=document.createElement('span');segment.className=col.id;
+    segment.style.flex=String(col.points);segment.title=col.title+' '+col.points+' 点';track.append(segment);
+  }
   for(const col of columns){
     const section=document.createElement('section');
     section.className='column';section.dataset.colId=col.id;

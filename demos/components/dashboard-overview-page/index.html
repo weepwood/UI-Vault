@@ -1,21 +1,22 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>仪表盘总览页 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef3f1,#191f1e);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--up:light-dark(#1c7c43,#7fd6a4);--down:light-dark(#c0362c,#ff9d94)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f3f5f4,#191f1e);--surface:light-dark(#fff,#262c29);--ink:light-dark(#172923,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#175f4b,#a6d8bd);--up:light-dark(#176c46,#7fd6a4);--down:light-dark(#c0362c,#ff9d94)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.layout{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
+.layout{display:grid;grid-template-columns:196px minmax(0,1fr);min-height:100vh}
 aside{border-right:1px solid var(--rule);padding:20px 14px;background:var(--surface);position:sticky;top:0;height:100vh}
-.logo{font-weight:800;font-size:17px;letter-spacing:-.02em;padding:2px 10px 16px}
-nav{display:grid;gap:2px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em;padding:2px 10px 16px}
+.logo svg{width:30px;height:30px;padding:4px;color:var(--surface);background:var(--accent);border-radius:10px}
+nav{display:grid;gap:4px}
 nav a{min-width:44px;min-height:44px;display:flex;gap:10px;align-items:center;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:9px;font-weight:600;font-size:14px}
 @media (hover: hover){
   nav a:hover{color:var(--ink);background:light-dark(#eef2ec,#2e3833);box-shadow:inset 0 0 0 1px var(--accent)}
 }
 nav a[aria-current="page"]{color:var(--ink);background:light-dark(#e3ede4,#31453a)}
 nav a:active{box-shadow:inset 0 0 0 2px var(--accent)}
-nav a .ic{width:18px;text-align:center;flex:none}
+nav a .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .side-note{margin:18px 10px 0;font-size:12px;color:var(--muted);border-top:1px solid var(--rule);padding-top:12px}
 .wrap{min-width:0}
 section[id]{scroll-margin-top:92px}
@@ -26,22 +27,30 @@ header.top .sub{color:var(--muted);font-size:12.5px}
 header.top .who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600}
 .avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-size:13px;font-weight:700}
 main{padding:clamp(16px,3vw,30px);display:grid;gap:18px;max-width:1180px}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card,.panel{border:1px solid var(--rule);box-shadow:0 2px 5px #182e2604}
+.card:first-child{--ink:#fff;--muted:#e8f3ee;--up:#aeefcc;color:var(--ink);background:#17533f;border-color:#17533f}
 .card{background:var(--surface);border-radius:10px;padding:16px;animation:rise .5s cubic-bezier(.3,1.2,.3,1) backwards}
 .card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .card .k{font-size:12.5px;color:var(--muted);font-weight:600}
-.card .v{font-size:27px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.card .v{font-size:clamp(21px,2.35vw,30px);font-weight:740;letter-spacing:-.03em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .delta{font-size:12.5px;font-weight:700}
 .delta.up{color:var(--up)}.delta.down{color:var(--down)}
 .delta span{color:var(--muted);font-weight:500}
-.grid2{display:grid;grid-template-columns:1.9fr 1fr;gap:14px;align-items:start}
+.grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(232px,1fr);gap:14px;align-items:start}
 .panel{background:var(--surface);border-radius:10px;padding:18px}
 .panel h2{font-size:15px;margin:0 0 4px}
 .panel .hint{font-size:12.5px;color:var(--muted);margin:0 0 12px}
 svg{display:block;width:100%;height:auto}
-.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;line-height:1.5}
-.axis.channels{display:grid;grid-template-columns:repeat(4,1fr);width:85.714%;margin-left:3.93%;text-align:center}
+.axis{display:grid;grid-template-columns:repeat(7,1fr);color:var(--muted);font-size:12px;text-align:center;line-height:1.6;font-variant-numeric:tabular-nums}
+.axis b{display:block;font-size:13px;color:var(--ink)}
+.axis .peak b{color:var(--accent)}
+.axis.channels{grid-template-columns:repeat(4,1fr)}
+.heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.heading span{font-size:12px;color:var(--muted)}
+.heading b{font-variant-numeric:tabular-nums;font-size:16px;color:var(--ink)}
+#channels{border-top:1px solid var(--rule);padding-top:16px;margin-top:14px;scroll-margin-top:92px}
 .tablewrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
@@ -54,30 +63,32 @@ tr:last-child td{border-bottom:0}
 .feed li{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--rule)}
 .feed li:last-child{border-bottom:0}
 .feed .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin-top:7px;flex:none}
+.feed li:nth-child(2) .dot{background:light-dark(#4165a7,#a1bcf2)}
+.feed li:nth-child(3) .dot{border-radius:2px;background:light-dark(#a66013,#ebb36a);transform:rotate(45deg)}
 .feed .t{font-size:13.5px}
 .feed .when{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
 footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
-@media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
-@media (max-width:640px){.layout{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}nav{grid-template-columns:repeat(3,1fr)}.side-note{display:none}header.top{position:static}}
-@media (max-width:400px){.card{padding:12px}.card .v{font-size:clamp(21px,6.5vw,26px)}}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+@media (max-width:640px){.layout{grid-template-columns:minmax(0,1fr)}.logo{padding-bottom:6px}aside{position:static;height:auto;padding:10px 12px 6px;border-right:0;border-bottom:1px solid var(--rule)}nav{grid-template-columns:repeat(5,1fr);gap:0}nav a{flex-direction:column;gap:4px;padding:6px 0;font-size:12px}.side-note{display:none}header.top{position:static}}
+@media (max-width:400px){.card{padding:11px}.card .v{font-size:clamp(20px,6vw,24px)}.panel{padding:14px}.cards{gap:9px}header.top .who{gap:5px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
 <div class="layout">
 <aside>
-  <div class="logo">松果工作台</div>
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v3m-6 8c-7-8 19-8 12 0M5 13c0-2 3-9 7-9s7 7 7 9m-14 0 7 5 7-5m-14 0q0 6 7 9 7-3 7-9M9 11l3 2 3-2"/></svg>松果工作台</div>
   <nav aria-label="主导航">
-    <a href="#overview" aria-current="page"><span class="ic" aria-hidden="true">▦</span>总览</a>
-    <a href="#orders"><span class="ic" aria-hidden="true">≡</span>订单</a>
-    <a href="#activity"><span class="ic" aria-hidden="true">◔</span>动态</a>
-    <a href="#trend"><span class="ic" aria-hidden="true">◈</span>营收</a>
-    <a href="#channels"><span class="ic" aria-hidden="true">▥</span>渠道</a>
+    <a href="#overview" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>总览</a>
+    <a href="#orders"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h4"/></svg>订单</a>
+    <a href="#activity"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>动态</a>
+    <a href="#trend"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-7 4 3 8-10m-6 0h6v6"/></svg>营收</a>
+    <a href="#channels"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7m8 7V3m8 18V8"/></svg>渠道</a>
   </nav>
   <p class="side-note">按栏目查看本月数据，金额单位为人民币。</p>
 </aside>
 <div class="wrap">
 <header class="top">
-  <div><h1>总览</h1><div class="sub">2026 年 12 月 · 本月数据（虚构示例）</div></div>
+  <div><h1>经营总览</h1><div class="sub">2026 年 12 月 · 虚构数据</div></div>
   <div class="who"><span>林小禾</span><span class="avatar" aria-hidden="true">禾</span></div>
 </header>
 <main>
@@ -85,31 +96,33 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
     <article class="card"><div class="k">总营收</div><div class="v">¥ 486,200</div><div class="delta up">▲ 12.4% <span>较上月</span></div></article>
     <article class="card"><div class="k">新增订单</div><div class="v">3,842</div><div class="delta up">▲ 8.1% <span>较上月</span></div></article>
     <article class="card"><div class="k">活跃用户</div><div class="v">12,608</div><div class="delta down">▼ 1.9% <span>较上月</span></div></article>
-    <article class="card"><div class="k">退款率</div><div class="v">0.8%</div><div class="delta up">▼ 0.2pt <span>较上月（下降为好）</span></div></article>
+    <article class="card"><div class="k">退款率</div><div class="v">0.8%</div><div class="delta up">▼ 0.2pt <span>较上月</span></div></article>
   </section>
   <div class="grid2">
     <section class="panel" id="trend" aria-labelledby="chart-h">
-      <h2 id="chart-h">营收趋势</h2><p class="hint">近 7 天营收 · 周三最低 4 万元，周日达到 8.8 万元</p>
-      <svg viewBox="0 0 560 186" role="img" aria-label="折线图：近 7 天营收从 52 千元波动上升到 88 千元，周三为低点 40 千元">
-        <g stroke="var(--rule)" stroke-width="1"><line x1="36" y1="30" x2="536" y2="30"/><line x1="36" y1="80" x2="536" y2="80"/><line x1="36" y1="130" x2="536" y2="130"/><line x1="36" y1="180" x2="536" y2="180"/></g>
-        <path d="M36 96 L119 74 L203 116 L286 60 L369 84 L453 44 L536 34 L536 180 L36 180 Z" fill="var(--accent)" opacity=".14"/>
-        <path d="M36 96 L119 74 L203 116 L286 60 L369 84 L453 44 L536 34" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-        <g fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5">
-          <circle cx="36" cy="96" r="4"/><circle cx="119" cy="74" r="4"/><circle cx="203" cy="116" r="4"/><circle cx="286" cy="60" r="4"/><circle cx="369" cy="84" r="4"/><circle cx="453" cy="44" r="4"/><circle cx="536" cy="34" r="4"/>
+      <div class="heading"><h2 id="chart-h">营收趋势</h2><span>近 7 天合计 <b>45.7</b> 万元</span></div>
+      <p class="hint">周三低至 4 万元，周日回升至本周最高的 8.8 万元。</p>
+      <svg viewBox="0 0 560 184" role="img" aria-label="折线图：周一到周日营收依次为 5.2、6.5、4、7.2、5.8、8.2、8.8 万元">
+        <defs><linearGradient id="income" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".02"/></linearGradient></defs>
+        <path d="M40 20H520M40 60H520M40 100H520M40 140H520M40 180H520" fill="none" stroke="var(--rule)" stroke-dasharray="4 4"/>
+        <path d="M40 96.8 120 76 200 116 280 64.8 360 87.2 440 48.8 520 39.2V180H40Z" fill="url(#income)"/>
+        <path d="M40 96.8 120 76 200 116 280 64.8 360 87.2 440 48.8 520 39.2" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <g fill="var(--surface)" stroke="var(--accent)" stroke-width="3">
+          <circle cx="40" cy="96.8" r="5"/><circle cx="120" cy="76" r="5"/><circle cx="200" cy="116" r="5"/><circle cx="280" cy="64.8" r="5"/><circle cx="360" cy="87.2" r="5"/><circle cx="440" cy="48.8" r="5"/><circle cx="520" cy="39.2" r="5" fill="var(--accent)"/>
         </g>
+        <circle cx="520" cy="39.2" r="14" fill="var(--accent)" opacity=".15"/>
       </svg>
-      <div class="axis"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
-      <h2 id="channels" style="margin-top:20px;scroll-margin-top:92px">渠道订单量</h2>
-      <p class="hint">应用内 1,240 单 · 网页 860 单 · 小程序 690 单 · 线下 310 单</p>
-      <svg viewBox="0 0 560 116" role="img" aria-label="柱状图：各渠道订单量，应用内 1240、网页 860、小程序 690、线下 310" style="margin-top:10px">
+      <div class="axis" aria-hidden="true"><span>周一<b>5.2</b></span><span>周二<b>6.5</b></span><span>周三<b>4.0</b></span><span>周四<b>7.2</b></span><span>周五<b>5.8</b></span><span>周六<b>8.2</b></span><span class="peak">周日<b>8.8</b></span></div>
+      <div class="heading" id="channels"><h2>渠道订单量</h2><span>近 7 天合计 <b>3,100</b> 单</span></div>
+      <svg viewBox="0 0 560 94" role="img" aria-label="柱状图：应用内 1240 单、网页 860 单、小程序 690 单、线下 310 单">
         <g fill="var(--accent)">
-          <rect x="56" y="18" width="52" height="92" rx="5"/><rect x="176" y="46" width="52" height="64" rx="5" opacity=".75"/><rect x="296" y="60" width="52" height="50" rx="5" opacity=".55"/><rect x="416" y="88" width="52" height="22" rx="5" opacity=".4"/>
+          <rect x="40" y="10" width="60" height="80" rx="5"/><rect x="180" y="34.5" width="60" height="55.5" rx="5" opacity=".8"/><rect x="320" y="45.5" width="60" height="44.5" rx="5" opacity=".65"/><rect x="460" y="70" width="60" height="20" rx="5" opacity=".5"/>
         </g>
       </svg>
-      <div class="axis channels"><span>应用内</span><span>网页</span><span>小程序</span><span>线下</span></div>
+      <div class="axis channels" aria-hidden="true"><span>应用内<b>1,240</b></span><span>网页<b>860</b></span><span>小程序<b>690</b></span><span>线下<b>310</b></span></div>
     </section>
     <section class="panel" id="activity" aria-labelledby="feed-h">
-      <h2 id="feed-h">最新动态</h2><p class="hint">团队与系统的近期活动（虚构）</p>
+      <h2 id="feed-h">最新动态</h2><p class="hint">过去 24 小时内的团队和系统消息</p>
       <ul class="feed">
         <li><span class="dot"></span><span class="t">陈默发布了「秋季上新」活动页</span><span class="when">12 分钟前</span></li>
         <li><span class="dot"></span><span class="t">订单 #8841 已完成退款 ¥259</span><span class="when">48 分钟前</span></li>
@@ -120,7 +133,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
     </section>
   </div>
   <section class="panel" id="orders" aria-labelledby="tbl-h">
-    <h2 id="tbl-h">最近订单</h2><p class="hint">最近 5 笔订单（虚构数据），状态用文字徽标而非仅靠颜色区分</p>
+    <h2 id="tbl-h">最近订单</h2><p class="hint">最近 5 笔中，1 笔待付款，1 笔退款中。</p>
     <div class="tablewrap" tabindex="0" role="region" aria-labelledby="tbl-h"><table>
       <thead><tr><th>订单号</th><th>客户</th><th>商品</th><th>状态</th><th class="num">金额</th></tr></thead>
       <tbody>
@@ -132,7 +145,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
       </tbody>
     </table></div>
   </section>
-  <footer>松果工作台为虚构品牌，本页全部数据为演示示例；页面骨架（侧栏 / 顶栏 / 指标卡 / 图表区 / 表格 / 活动流）可整体复制后替换为真实数据。</footer>
+  <footer>松果工作台为虚构品牌，金额单位为人民币。</footer>
 </main>
 </div>
 </div>

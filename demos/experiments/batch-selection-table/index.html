@@ -4,36 +4,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>表格批量选择 · UI Vault</title>
 <style>
-:root{color-scheme:light;--paper:#f3f3ed;--panel:#fffef9;--ink:#1d2621;--muted:#4e5d53;--line:#d5ded3;--accent:#265c48;--soft:#e9f2eb;--alert:#92381e;--on-accent:#fff;--accent-hover:#214a3b;--header:#f8faf6;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+:root{color-scheme:light;--paper:#f3f6f7;--panel:#fff;--ink:#1b2d35;--muted:#526671;--line:#dbe3e7;--accent:#12675e;--soft:#e2f4ef;--alert:#92381e;--on-accent:#fff;--accent-hover:#214a3b;--header:#f6f8fa;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}
-main{width:min(100% - 36px,770px);margin:0 auto;padding:30px 0 34px}
-header{margin-bottom:20px}.series{font:600 11px/1.4 ui-monospace,monospace;color:var(--accent);letter-spacing:.12em}
-h1,h2,p{margin:0}h1{margin:5px 0;font-size:clamp(26px,4vw,38px);letter-spacing:-.035em;line-height:1.2}h2{font-size:18px;line-height:1.3}
-.intro,.source,.muted{color:var(--muted);font-size:13px}.source{padding-top:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+main{width:min(100% - 44px,918px);margin:auto;padding:clamp(20px,4vw,46px) 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3.1vw,29px);letter-spacing:-.03em;line-height:1.3}
+.intro,.source{color:var(--muted);font-size:13px}.intro{margin-top:5px}.source{padding-top:14px;font-size:12px}
+.summary{display:grid;gap:7px;font:540 13px system-ui;color:var(--muted);min-width:174px}
+.summary b{color:var(--ink);font-variant-numeric:tabular-nums}.summary .bar{display:flex;gap:4px}
+.bar i{height:5px;flex:1;border-radius:3px;background:var(--line)}
+.bar i[data-archived=true]{background:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 24px -19px #11273666}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
-button.action,select,input:not([type=checkbox]){min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+button.action,select,input:not([type=checkbox]){min-height:40px;padding:7px 12px;font-weight:540;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 button.action:hover:not(:disabled){background:var(--soft)}button.primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}button.primary:hover:not(:disabled){background:var(--accent-hover)}
+button.action:enabled:active{box-shadow:inset 0 0 0 1px currentColor}
 button:disabled,button[aria-disabled=true]{opacity:.6;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .status{min-height:1.55em;color:var(--muted);font-size:13px}.error{color:var(--alert);font-size:13px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
-.table-wrap{overflow-x:auto}.table-wrap table{width:100%;min-width:286px;border-collapse:collapse;text-align:left;font-size:14px}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:620;background:var(--header)}
-th:first-child,td:first-child:not([colspan]){padding:0;width:44px;position:sticky;left:0;z-index:1;background:var(--panel)}thead th:first-child{background:var(--header)}tbody tr:has(input:checked) td:first-child{background:var(--soft)}.table-wrap td[colspan]{white-space:normal;padding:16px;color:var(--muted)}tbody th[scope=row]{font-weight:550;color:var(--ink);background:transparent}.check-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.row-state{display:inline-flex;align-items:center;gap:5px;font-size:12px}.row-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}.row-state[data-state="已复核"]::before{background:var(--accent)}tbody tr:has(input:checked){background:var(--soft)}
-input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}
-.modebar{display:flex;align-items:center;min-height:58px;padding:9px 13px;background:var(--soft);border-bottom:1px solid var(--line)}
-.modebar .toolbar{width:100%}.modebar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.modebar strong{font-size:14px}
-.scope-line{padding:9px 13px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.scope-line strong{font-weight:600;color:var(--ink)}.undo-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.undo-group small{font-size:12px;color:var(--muted)}.details{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px}.details p{flex:1 1 165px}
+.table-wrap{overflow-x:auto}.table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{padding:12px 15px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-size:13px;font-weight:600;background:var(--header)}
+thead th{padding-block:0}
+th:first-child,td:first-child:not([colspan]){padding:0;width:52px}
+.table-wrap td[colspan]{white-space:normal;padding:28px 18px;color:var(--muted)}
+tbody th[scope=row]{font-weight:570;font-size:14px;color:var(--ink);background:transparent;white-space:normal}
+tbody td{color:var(--muted);font-size:13px}
+.check-hit{display:grid;place-items:center;min-width:44px;min-height:52px;cursor:pointer}
+thead .check-hit{min-height:44px}
+.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.row-state{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:590;color:light-dark(#92510c,#ffd89a)}
+.row-state::before{content:"";width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.row-state[data-state="已复核"]{color:var(--accent)}
+.row-state[data-state="已复核"]::before{border-radius:0;border-width:0 2px 2px 0;width:6px;height:10px;transform:rotate(45deg);background:none;margin:0 3px 2px 0}
+tbody tr:has(input:checked),.modebar:has(#selected:not([hidden])){background:var(--soft)}
+tbody tr:has(input:checked) td:first-child{box-shadow:inset 3px 0 var(--accent)}
+@media(hover:hover){tbody tr:has(input:not(:checked)):hover{background:var(--header)}}
+.symbol{display:inline-grid;place-items:center;vertical-align:middle;width:34px;height:32px;border-radius:7px;margin-right:11px}
+.symbol[data-kind="组件"]{color:light-dark(#335aa3,#a1c4ff);background:light-dark(#e8f0ff,#243755)}
+.symbol[data-kind="布局"]{color:light-dark(#7545a2,#dcb8ff);background:light-dark(#f3eafd,#3f3150)}
+.symbol[data-kind="交互"]{color:light-dark(#18645d,#a6ede6);background:light-dark(#e0f1ec,#213a34)}
+.symbol svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle;cursor:pointer}
+input:disabled{cursor:not-allowed;opacity:.6}
+.modebar{display:flex;align-items:center;min-height:65px;padding:10px 16px}
+.modebar .toolbar{width:100%}.modebar label{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.modebar strong{font-size:14px;color:var(--accent);margin-right:auto}#filters .hint{margin-left:auto;color:var(--muted);font-size:12px}
+#filter{font-size:16px;min-height:44px}
+.scope-line{padding:8px 16px 11px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.scope-line strong{font-weight:600;color:var(--ink)}.undo-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.undo-group small{font-size:12px;color:var(--muted)}.details{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px}.details p{flex:1 1 165px}.details{padding-block:14px}.undo-group:not([hidden]){color:var(--accent)}
 .pager{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+@media(max-width:580px){
+ main{width:calc(100% - 24px)}.summary{width:100%;display:flex;align-items:center;gap:16px}.bar{flex:1}
+ th,td{padding:10px 5px;font-size:12px}
+ th:first-child,td:first-child:not([colspan]){width:44px}
+ tbody th[scope=row]{font-size:13px}.symbol{display:none}
+ .modebar{padding:10px}.modebar strong{width:100%}#filters .hint{display:none}
+ .pager{margin-left:auto}#selected:not([hidden]){gap:6px}
+ .scope-line{padding-inline:12px}
+}
+@media(any-pointer:coarse){button.action{min-height:44px}}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#191e1b;--panel:#222925;--ink:#ecf0ec;--muted:#b1beb4;--line:#414e45;--accent:#a4d3b9;--soft:#304239;--alert:#ffb6a0;--on-accent:#172c21;--accent-hover:#b5dfc7;--header:#29332d}}
 @media(max-width:440px){main{width:calc(100% - 24px);padding-top:24px}h1{font-size:26px}button.action,select,input:not([type=checkbox]){min-height:44px}}
 </style>
 </head><body>
 <main>
-<header><p class="series">02 / BULK WORKFLOW</p><h1>表格批量选择</h1><p class="intro">素材审核队列 · 全选只作用于当前页。批量归档可以撤销，不删除任何条目。</p></header>
+<header>
+ <div><h1>表格批量选择</h1><p class="intro">素材审核队列 · 翻页会清除选择，归档后可撤销</p></div>
+ <div class="summary"><span>已归档 <b id="archived-count">0 / 7</b></span><div id="archive-bar" class="bar" aria-hidden="true"></div></div>
+</header>
 <section class="card" aria-label="示例素材审核表">
-<div class="modebar"><div class="toolbar" id="filters"><label for="filter">筛选状态 <select id="filter"><option value="all">全部状态</option><option>待复核</option><option>已复核</option></select></label></div>
+<div class="modebar"><div class="toolbar" id="filters"><label for="filter">筛选状态 <select id="filter"><option value="all">全部状态</option><option>待复核</option><option>已复核</option></select></label><span class="hint">全选仅限当前页</span></div>
 <div class="toolbar" id="selected" hidden><strong id="count"></strong><button type="button" class="action primary" id="archive">归档所选</button><button type="button" class="action" id="clear">取消选择</button></div></div>
 <div class="scope-line"><strong id="scope-summary"></strong><span id="page-summary"></span></div><div class="table-wrap" tabindex="0" role="region" aria-label="素材审核数据"><table aria-label="素材审核队列">
 <thead><tr><th scope="col"><label class="check-hit"><input type="checkbox" id="all" aria-label="选择本页全部条目"></label></th><th scope="col">名称</th><th scope="col">类型</th><th scope="col">状态</th></tr></thead>
@@ -59,7 +99,22 @@ function updateSelection(announce=false){
  all.indeterminate=count>0&&count<visible.length;
  for(const checkbox of rows.querySelectorAll('input'))checkbox.checked=selected.has(checkbox.value);
 }
+function iconFor(kind){
+ const paths={
+  '组件':'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  '布局':'M3 4h18v16H3zM3 10h18M10 10v10',
+  '交互':'m5 3 15 8-7 2-3 7L5 3Zm9 11 6 6'
+ };
+ const symbol=document.createElement('span');symbol.className='symbol';symbol.dataset.kind=kind;symbol.setAttribute('aria-hidden','true');
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ svg.setAttribute('viewBox','0 0 24 24');path.setAttribute('d',paths[kind]);svg.append(path);symbol.append(svg);return symbol;
+}
 function render(message=''){
+ $('#archived-count').textContent=archived.size+' / '+data.length;
+ $('#archive-bar').replaceChildren(...data.map((_,i)=>{
+  const part=document.createElement('i');part.dataset.archived=String(i<archived.size);return part;
+ }));
  const filtered=data.filter(([id,,,state])=>!archived.has(id)&&(filter.value==='all'||state===filter.value));
  const pages=Math.max(1,Math.ceil(filtered.length/size));
  page=Math.max(0,Math.min(page,pages-1));visible=filtered.slice(page*size,(page+1)*size);
@@ -70,7 +125,7 @@ function render(message=''){
   checkbox.type='checkbox';checkbox.value=id;checkbox.setAttribute('aria-label','选择 '+name);
   checkbox.addEventListener('change',()=>{if(checkbox.checked)selected.add(id);else selected.delete(id);updateSelection(true);});
   const hit=document.createElement('label');hit.className='check-hit';hit.append(checkbox);select.append(hit);
-  const nameCell=document.createElement('th');nameCell.scope='row';nameCell.textContent=name;row.append(nameCell);row.insertCell().textContent=kind;
+  const nameCell=document.createElement('th');nameCell.scope='row';nameCell.append(iconFor(kind),name);row.append(nameCell);row.insertCell().textContent=kind;
   const status=document.createElement('span');status.className='row-state';status.dataset.state=state;status.textContent=state;row.insertCell().append(status);
   rows.append(row);
  }

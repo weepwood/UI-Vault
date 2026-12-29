@@ -6,163 +6,118 @@
 <title>引导巡演 · 目标高亮、步骤状态与跳过口径</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个虚构的小型工作台界面
-   （顶栏、侧栏、主区、操作按钮），巡演时整台罩上暗幕、当前目标被「挖洞」高亮，讲解卡贴着目标出现。
+   主题 Token：--ink 正文、--muted 次级文字、--accent 海蓝、--line 分隔线。
+   布局阈值：单栏，460px 以下读数转为两列；舞台是一个虚构的小型工作台界面
+   （提醒、图表切换、主区、操作按钮），巡演时整台罩上暗幕、当前目标被「挖洞」高亮，讲解卡贴着目标出现。
    高亮口径：洞由目标元素的实测矩形派生（getBoundingClientRect 相对舞台换算 + 6px 外扩），
-   实现为一个定位 div 以巨型 box-shadow 充当暗幕（洞内透明、洞外半透明黑）——矩形只在步进与
+   实现为一个定位 div 以巨型 box-shadow 充当暗幕（洞内透明、洞外半透明黑）——在步进、布局变化与
    resize 时重测，不逐帧量（量测即状态更新点，写明）；目标本体不被克隆、不被提层，洞只是光。
    步进口径：tourStep 是唯一状态（−1 未开始 / 0..n−1 进行中 / n 已结束）；每步 {target 选择器， title， body}；
    前进、后退、跳过（直达结束）、Esc 退出（与跳过分开计数：跳过是主动放弃、Esc 是中断，产品分析里是两种信号）；
    结束后有完成态面板（走了几步、是否跳过），重演复位。
-   讲解卡口径：卡位由洞矩形派生——优先放目标下方，下方空间不足（洞底距舞台底 < 卡高估算 150px）翻到上方，
+   讲解卡口径：卡位由洞矩形派生——优先放目标下方，下方空间不足（洞底距舞台底小于实测卡高及留白）翻到上方，
    水平与洞左对齐并钳制在舞台内；卡内含步数指示（第 x / n 步）、上一步/下一步/跳过按钮，焦点在步进后
    移到讲解卡（键盘用户不丢焦点），这是巡演无障碍的硬口径。
    参数口径：本实验参数是规则不是手感——巡演步数固定 4 步（演示体量）；「允许点透」开关：
    开时洞内目标可点击（巡演不阻塞操作），关时暗幕拦截全部指针（默认关，教学场景先看后做）；
    暂停不适用于巡演（无时钟动画）。
    读数口径：当前步、已完成步数（到达过最远步）、跳过次数、Esc 中断次数在读数区呈现，均可核对。
-   减少动效口径：洞与卡无位移动画（只有显隐），天然友好；CSS 侧 @media (prefers-reduced-motion: reduce)
-   关掉暗幕透明度过渡。
+   减少动效口径：洞与卡无位移动画（只有显隐），CSS 侧 @media (prefers-reduced-motion: reduce) 关闭按钮过渡。
    与 tooltip 的区别：提示是单点、无状态、随悬停；巡演是有序列、有状态机、有跳过语义的教学流程。
    与 spotlight 的区别：聚光是呈现效果；巡演的洞只是手段，主体是步骤状态与讲解内容。
    数据边界：舞台界面与讲解文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--bg:#f3f6f7;--ink:#192d39;--muted:#526877;--surface:white;--line:#d1dde2;--accent:#105a75;--strong:#103e57;--on:white;--hover:#edf6fb;--hl:#d8f2f6}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
-@media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a}}
-button:focus-visible,.tour-card button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.stage{position:relative;border:1px solid var(--line);border-radius:12px;background:#eef0ea;min-height:380px;overflow:hidden;padding:0}
-.mock-app{display:grid;grid-template-rows:46px 1fr;grid-template-columns:120px 1fr;height:380px}
-.mock-top{grid-column:1/-1;background:#26302a;color:#e8f0e6;display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:700}
-.mock-top .dot{width:9px;height:9px;border-radius:50%;background:#8fd18b}
-.mock-side{background:#dde3d8;padding:12px;font-size:13px;color:#43503f}
-.mock-side div{padding:6px 8px;border-radius:7px;margin-bottom:4px}
-.mock-side .on{background:#fff;font-weight:700}
-.mock-main{padding:16px}
-.mock-main h3{font-size:1em;margin:0 0 8px}
-.mock-main p{margin:0 0 10px;color:#5c6a60;font-size:13px}
-.mock-main .mk-btn{border:1px solid #9db29a;background:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:13px;margin-right:8px}
-.tour-hole{position:absolute;border-radius:10px;box-shadow:0 0 0 9999px rgba(10,14,10,.62);z-index:6;pointer-events:none;transition:box-shadow 200ms ease}
-.tour-card{position:absolute;z-index:7;width:276px;background:#fff;border-radius:12px;box-shadow:0 14px 34px rgba(10,16,10,.35);padding:14px}
-.tour-card h4{margin:0 0 5px;font-size:15px}
-.tour-card p{margin:0 0 10px;font-size:13px;color:#43503f}
-.tour-card .trow{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.tour-card .trow .grp{display:flex;gap:6px}
-.tour-card button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:13px}
-.tour-card button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.tour-card .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-footer{margin-top:20px;color:var(--muted);font-size:13px}
-footer a{color:var(--accent)}
-@media (prefers-reduced-motion: reduce){
-  .tour-hole{transition:none}
-}
-
-/* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
-button.act{
-  --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#f3f7ff;--press-fill:#edf3ff;
-  transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
-}
-button.act.primary{--hover-fill:#0d53d5;--press-fill:#0a43aa}
-button.act[aria-pressed="true"]{--hover-fill:#f3f7ff;--press-fill:#edf3ff}
-@media (prefers-color-scheme: dark){button.act[aria-pressed="true"]{--hover-fill:#254a78;--press-fill:#2a5284}}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);box-shadow:0 2px 4px #0002;transform:translateY(-1px);
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);box-shadow:inset 0 1px 3px #0003;
-  transform:translateY(1px) scale(var(--press-scale,.97));transition-duration:var(--motion-fast);
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-slow)}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act,button.act:disabled{transition:none}
-  button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
-}
-button.act{--disabled-fill:#fff}
-button.act.primary{--disabled-fill:var(--accent)}
-button.act[aria-pressed="true"]{--disabled-fill:var(--hl)}
-button.act:disabled,button.act:disabled:hover,button.act:disabled:active{
-  background:var(--disabled-fill);transform:none;transition:opacity var(--motion-slow)
-}
-button.act.primary{--hover-fill:#f3f7ff;--press-fill:#edf3ff;--disabled-fill:#fff}
-button.act{--rest-fill:#fff;--disabled-fill:#fff}
-button.act.primary{--rest-fill:#fff;--disabled-fill:#fff}
-button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
-@media (any-pointer: coarse){
-  button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
-}
-.tour-card{max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto}
-.tour-card .trow,.tour-card .grp{flex-wrap:wrap}
-.mock-main .mk-btn{min-height:44px;margin-bottom:6px}
-.mock-main .mk-btn:disabled{cursor:default}
-#mockResult{margin:8px 0 0;line-height:1.6}
-@media(max-width:640px){
- .grid{grid-template-columns:minmax(0,1fr)}
- .card{padding:10px}
- .mock-app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;height:auto;min-height:415px}
- .mock-top{min-height:48px;padding:8px;font-size:13px;flex-wrap:wrap}
- .mock-side{display:flex;flex-wrap:wrap;padding:4px}
- .mock-side div{padding:5px}
- .tour-card{padding:10px}
- .tour-card button{padding:5px 8px}
- .tour-card .trow .grp{flex-wrap:wrap}
-}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4{line-height:1.35}
+h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em}
+h2{font-size:17px}button,input{font:inherit;color:inherit}button{font-size:14px;cursor:pointer;min-height:40px;padding:7px 13px;border-radius:8px;background:var(--surface);border:1px solid var(--line);transition:background-color 150ms,color 150ms,border-color 150ms,transform 120ms}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:not(:disabled):hover{border-color:var(--accent);background:var(--hover)}
+button:not(:disabled):active{transform:translateY(1px)}
+button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:is([aria-pressed="true"],.primary):not(:disabled):hover{background:var(--strong);color:var(--on)}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus,var(--accent));outline-offset:3px}
+input[type="range"]{height:44px;margin:0;min-width:0;width:100%;accent-color:var(--accent);cursor:pointer}
+input[type="range"]:enabled:hover{outline:1px solid var(--accent);outline-offset:2px}
+input[type="range"]:disabled{opacity:.65;cursor:not-allowed}
+[hidden]{display:none!important}
+.sr,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+summary{cursor:pointer}footer{margin:20px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+footer summary{display:flex;align-items:center;gap:8px;min-height:44px}
+footer summary:before{content:'＋'}
+footer details[open] summary:before{content:'−'}
+footer a{display:inline-flex;min-height:44px;align-items:center;max-width:100%;vertical-align:middle}
+@media(any-pointer:coarse){button,summary{min-height:44px}}
+@media(prefers-reduced-motion:reduce){button,button:disabled{transition:none}button:not(:disabled):active{transform:none}}
+main{width:min(100%,960px);margin:auto;padding:clamp(14px,3vw,36px)}
+header,.tools,.summary,.mock-top,.actions,.trow,.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.summary,.trow{justify-content:space-between}
+header{margin-bottom:20px}
+header p,#feedback{font-size:14px;color:var(--muted);margin-top:4px}
+#passthroughBtn{font-size:13px}
+.stage{position:relative;isolation:isolate;overflow:hidden;background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px #2139490a}
+.mock-top{padding:12px clamp(14px,3vw,30px);background:#122f43;color:#f0fbff;font-size:16px;font-weight:650}
+.mock-top svg{height:28px;width:28px;flex:none}
+#mockBell{margin-left:auto;min-width:82px;color:white;background:#1e445c;border-color:#4f748b;display:flex;align-items:center;gap:7px;justify-content:center}
+#mockBell:not(:disabled):hover{background:#32617d}
+#mockBell span{font-size:12px;background:#b8ece6;color:#0c4149;padding:0 6px;border-radius:10px}
+.mock-main{padding:clamp(14px,3vw,30px)}
+.summary{align-items:flex-start}
+.summary h2{font-size:20px}
+.summary p,.reading,.chart-label,#mockResult{font-size:13px;color:var(--muted)}
+.reading{display:flex;align-items:baseline;gap:7px}
+.reading b{color:var(--ink);font-size:29px;font-variant-numeric:tabular-nums;line-height:1.2}
+#mockNav{display:flex;gap:3px;background:var(--bg);padding:3px;border-radius:10px;flex-wrap:wrap;margin:17px 0 12px;width:fit-content}
+#mockNav button{min-height:38px;border:0;padding:6px 14px;background:none;color:var(--muted)}
+#mockNav button[aria-pressed=true]{background:#fff;color:var(--accent);box-shadow:0 1px 4px #14374929}
+#mockNav button:not(:disabled):hover{color:var(--accent);text-decoration:underline}
+#mockNav button:disabled,.stage .mk-btn:disabled{opacity:1;cursor:default}
+.chart{height:clamp(112px,19vh,175px);display:block;width:100%;background:repeating-linear-gradient(0deg,#dfeaec 0 1px,transparent 1px 25%)}
+.chart-label{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin:4px 0 20px;font-size:12px}
+.actions{padding-top:16px;border-top:1px solid var(--line)}
+#mockResult{margin-top:10px;line-height:1.55}
+#mockPublish,#mockExport{min-height:44px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:19px 0 10px;gap:8px}
+.stats span{font-size:12px;color:var(--muted)}.stats b{display:block;font-size:16px}
+#statStep{color:var(--accent)}
+.progress{display:flex;gap:5px}
+.progress i{height:4px;flex:1;background:#d2dee4;border-radius:4px}
+.progress .done{background:#1a7192}
+.tour-hole{position:absolute;border-radius:11px;box-shadow:0 0 0 9999px #061d31ac,0 0 0 2px #82dbeb inset;z-index:6;pointer-events:none}
+.tour-card{position:absolute;z-index:7;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;background:white;border-radius:13px;box-shadow:0 14px 50px #122a4540;padding:16px}
+.tour-card:focus{outline:3px solid #91e8e8;outline-offset:2px}
+.tour-card h4{font-size:16px}
+.tour-card p{margin:6px 0 12px;font-size:14px;color:#374d60}
+.cnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.trow,.grp{gap:4px}
+.tour-card button{padding:6px 8px;font-size:13px}
+#tourSkip{border-color:transparent}
+@media(max-width:460px){header{margin-bottom:12px}.tools{gap:6px}.tools button{padding-inline:9px}.stats{grid-template-columns:1fr 1fr}.tour-card{padding:12px}.reading b{font-size:24px}#mockNav button{min-height:44px;padding-inline:11px}}
+@media(any-pointer:coarse){#mockNav button{min-height:44px}}
 </style>
 </head>
 <body>
 <main>
-  <h1>引导巡演 · 目标高亮、步骤状态与跳过口径</h1>
-  <p class="sub">新手引导（coach marks）的独立实验：暗幕上为当前目标挖洞，洞的矩形由目标实测派生、只在步进时重测；讲解卡按空间自动翻位。跳过与 Esc 分开计数——在产品分析里，主动放弃和被打断是两种信号。</p>
-  <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
-        <button class="act primary" type="button" id="startBtn">开始巡演（4 步）</button>
-        <button class="act" type="button" id="passthroughBtn" aria-pressed="false">允许点透关</button>
-      </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statStep">未开始</b><span>当前步</span></div>
-        <div><b id="statFurthest">0</b><span>到达过最远步</span></div>
-        <div><b id="statSkip">0</b><span>跳过次数</span></div>
-        <div><b id="statEsc">0</b><span>Esc 中断次数</span></div>
-      </div>
-      <div class="feedback" id="feedback">在第 3、4 步开启「允许点透」，试点高亮的操作。讲解卡会根据留白调整位置，点击只影响当前演示。</div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台 · 虚构工作台</h2>
-      <div class="stage" id="tourStage">
-        <div class="mock-app">
-          <div class="mock-top"><span class="dot"></span>云岭工作台（虚构）<span style="margin-left:auto;font-weight:400;font-size:13px" id="mockBell">提醒 · 3</span></div>
-          <div class="mock-side" id="mockNav"><div class="on">今日简报</div><div>观测记录</div><div>设备状态</div><div>排班表</div></div>
-          <div class="mock-main">
-            <h3>今日简报</h3>
-            <p>上午雾散 09:40，午后风速 6 级。可试用发布与导出预览，均为本地模拟。</p>
-            <button class="mk-btn" type="button" id="mockPublish">发布简报</button>
-            <button class="mk-btn" type="button" id="mockExport">导出记录</button>
-          </div>
-        </div>
+<header><div><h1>工作台引导</h1><p>跟着四个提示，完成一份观测简报。</p></div>
+<div class="tools"><button class="act primary" type="button" id="startBtn">开始巡演</button><button class="act" type="button" id="passthroughBtn" aria-pressed="false">允许点透 · 关</button></div></header>
+<section class="stage" id="tourStage" aria-label="模拟观测工作台">
+ <div class="mock-top">
+  <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#a5e3e6" stroke-width="2.2" stroke-linejoin="round"><path d="M2 24 13 8l10 16H2Zm14-11 5-6 9 17H19"/><path d="m8 16 5 2 4-3"/><circle cx="5" cy="6" r="2" fill="#a5e3e6"/></svg>
+  云岭观测站<button id="mockBell" class="mk-btn" type="button">提醒 <span>3</span></button>
+ </div>
+ <div class="mock-main">
+  <div class="summary"><div><h2>今日简报</h2><p>12 月 7 日 · 18:00 记录</p></div><div class="reading"><b id="value">6 级</b><span id="measure">风速</span></div></div>
+  <div role="group" aria-label="查看观测趋势" id="mockNav"><button type="button" class="mk-btn" aria-pressed="true">风速</button><button type="button" class="mk-btn" aria-pressed="false">气温</button><button type="button" class="mk-btn" aria-pressed="false">湿度</button></div>
+  <svg class="chart" viewBox="0 0 680 150" preserveAspectRatio="none" aria-labelledby="curveTitle" role="img">
+   <title id="curveTitle"></title><defs><linearGradient id="tint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#29a4aa" stop-opacity=".39"/><stop offset="1" stop-color="#29a4aa" stop-opacity=".03"/></linearGradient></defs>
+   <path id="area" fill="url(#tint)"/><path id="curve" fill="none" stroke="#087782" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+  </svg>
+  <div class="chart-label"><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span></div>
+  <div class="actions"><button class="mk-btn primary" type="button" id="mockPublish">发布简报</button><button class="mk-btn" type="button" id="mockExport">导出记录</button></div>
+  <p id="mockResult" role="status">上午雾散，午后风速增至 6 级。简报为本地模拟草稿。</p>
+ </div>
         <div class="tour-hole" id="tourHole" hidden></div>
         <div class="tour-card" role="group" aria-labelledby="tourTitle" aria-describedby="tourBody" id="tourCard" hidden tabindex="-1">
           <h4 id="tourTitle"></h4>
@@ -176,25 +131,30 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
             </span>
           </div>
         </div>
-      </div>
-      <p id="mockResult" role="status">简报为草稿，尚未模拟发布。</p>
-      <p class="muted" style="margin-top:10px">键盘：巡演中 Esc 中断；步进后焦点自动移到讲解卡。</p>
-    </section>
-  </div>
-  <div class="sr-only" aria-live="polite" id="live"></div>
-  <footer>
+
+</section>
+<div class="stats" role="group" aria-label="引导记录">
+ <div><b id="statStep">未开始</b><span>当前步骤</span></div>
+ <div><b id="statFurthest">0</b><span>最远到达</span></div>
+ <div><b id="statSkip">0</b><span>主动跳过</span></div>
+ <div><b id="statEsc">0</b><span>Esc 中断</span></div>
+</div>
+<div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<p class="feedback" id="feedback">开启「允许点透」即可操作高亮区域。按 Esc 可结束引导。</p>
+<div class="sr-only" aria-live="polite" id="live"></div>
+<footer><details><summary>设计参考与来源</summary>
     来源与授权：新手引导巡演（guided tour / coach marks）为通用交互模式，无单一上游组件；本实验由 UI-Vault 独立实现（实测挖洞、卡位派生与跳过/Esc 分开计数口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。舞台界面与讲解为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
-  </footer>
+  </details></footer>
 </main>
 <script>
 'use strict';
 /* 状态：tourStep（−1 未开始 / 0..3 / 4 结束）/ furthest / skipCount / escCount / passthrough / holeRect。
-   洞矩形在步进与 resize 时由目标实测派生；讲解卡位由洞矩形派生（下空不足翻上）。 */
+   洞矩形在步进、布局变化与 resize 时由目标实测派生；讲解卡位由洞矩形派生（下空不足翻上）。 */
 const STEPS=[
-  {sel:'#mockBell',title:'先看提醒',body:'顶栏右侧是提醒入口，数字是未读数。巡演第一站先讲全局信息，再讲局部操作。'},
-  {sel:'#mockNav',title:'左侧导航',body:'这里展示四个分区。白底标记的是当前分区「今日简报」。'},
-  {sel:'#mockPublish',title:'发布简报',body:'主操作按钮在这。默认巡演中暗幕会拦住点击——先看后做；开「允许点透」后洞内可点。'},
-  {sel:'#mockExport',title:'导出记录',body:'次要操作在旁边。最后一步了，点「完成」结束巡演，或随时 Esc 中断（两者分开计数）。'}
+  {sel:'#mockBell',title:'查看未读提醒',body:'数字表示待处理的观测提醒。点开可读到今天的值班摘要。'},
+  {sel:'#mockNav',title:'切换观测指标',body:'切换风速、气温和湿度，比较最近 12 小时的变化趋势。'},
+  {sel:'#mockPublish',title:'发布简报',body:'试着发布这份草稿，再点一次可以撤回。操作仅在本页模拟。'},
+  {sel:'#mockExport',title:'核对导出内容',body:'预览简报的日期、风速与发布状态。演示不会下载任何文件。'}
 ];
 const state={tourStep:-1,furthest:0,skipCount:0,escCount:0,passthrough:false};
 const el=id=>document.getElementById(id);
@@ -221,8 +181,11 @@ function render(){
   const active=state.tourStep>=0&&state.tourStep<STEPS.length;
   hole.hidden=!active;card.hidden=!active;
   for(const btn of stage.querySelectorAll('.mk-btn')){
-    btn.disabled=active&&(!state.passthrough||!btn.matches(STEPS[state.tourStep].sel));
+    btn.disabled=active&&(!state.passthrough||!btn.closest(STEPS[state.tourStep].sel));
   }
+  document.querySelectorAll('.progress i').forEach((bar,i)=>bar.classList.toggle('done',i<(active?state.tourStep+1:state.furthest)));
+  el('startBtn').textContent=active?'重新开始':state.tourStep===STEPS.length?'再次巡演':'开始巡演';
+  if(active)el('feedback').textContent=state.passthrough?'试试点击高亮区域，按 Esc 中断巡演。':'切换「允许点透」后可操作高亮区域，按 Esc 中断巡演。';
   if(!active&&state.tourStep===STEPS.length)el('startBtn').focus();
   if(active){
     const step=STEPS[state.tourStep];
@@ -246,7 +209,33 @@ function goTo(step,focusCard){
   if(step>=STEPS.length)announce('巡演完成，共走 '+state.furthest+' 步');
   else if(step>=0)announce('巡演第 '+(step+1)+' 步：'+STEPS[step].title);
 }
-function announce(text){el('live').textContent=text;}
+function announce(text){
+  el('live').textContent=text;
+  if(state.tourStep===STEPS.length)el('feedback').textContent=text+'。可随时重新开始。';
+}
+const series=[
+ {unit:' 级',values:[2,2,3,2,2,3,3,4,3,5,4,5,6]},
+ {unit:' °C',values:[3,3,4,6,8,11,13,14,13,11,10,8,7]},
+ {unit:'%',values:[94,97,92,86,79,78,75,70,68,62,65,68,69]}
+];
+function chooseSeries(i){
+ const buttons=el('mockNav').querySelectorAll('button');
+ buttons.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)));
+ const label=buttons[i].textContent,{values,unit}=series[i],peak=Math.max(...values),min=Math.min(...values);
+ const line=values.map((v,n)=>(n?'L':'M')+(680*n/(values.length-1))+' '+(132-(v-min)*114/(peak-min))).join(' ');
+ el('value').textContent=values.at(-1)+unit;el('measure').textContent=label;
+ el('area').setAttribute('d',line+'L680 150H0Z');
+ el('curve').setAttribute('d',line);
+ el('curveTitle').textContent=label+'从 06:00 到 18:00 的变化，最低 '+min+unit+'，最高 '+peak+unit+'，当前 '+values.at(-1)+unit;
+ measureHole();
+}
+el('mockNav').querySelectorAll('button').forEach((button,n)=>button.addEventListener('click',()=>chooseSeries(n)));
+chooseSeries(0);
+el('mockBell').addEventListener('click',()=>{
+ el('mockBell').querySelector('span').textContent='0';
+ el('mockResult').textContent='已读 3 条提醒 · 09:40 雾散、午后阵风、18:00 交接班。';
+ measureHole();
+});
 let published=false;
 el('mockPublish').addEventListener('click',()=>{
   published=!published;
@@ -255,13 +244,14 @@ el('mockPublish').addEventListener('click',()=>{
   measureHole();
 });
 el('mockExport').addEventListener('click',()=>{
-  el('mockResult').textContent='导出预览（未保存文件） · 今日简报 / 雾散 09:40 / 风速 6 级 / '+(published?'已发布':'草稿');
+  el('mockResult').textContent='导出预览（未保存文件） · 12 月 7 日 / 雾散 09:40 / 风速 6 级 / '+(published?'已发布':'草稿');
+  measureHole();
 });
 el('startBtn').addEventListener('click',()=>{state.furthest=0;goTo(0,true);});
 el('tourNext').addEventListener('click',()=>goTo(state.tourStep+1,true));
 el('tourPrev').addEventListener('click',()=>goTo(state.tourStep-1,true));
 el('tourSkip').addEventListener('click',()=>{state.skipCount++;state.tourStep=STEPS.length;render();announce('已跳过巡演');});
-el('passthroughBtn').addEventListener('click',()=>{state.passthrough=!state.passthrough;el('passthroughBtn').setAttribute('aria-pressed',String(state.passthrough));el('passthroughBtn').textContent=state.passthrough?'允许点透开':'允许点透关';if(state.tourStep>=0&&state.tourStep<STEPS.length)render();});
+el('passthroughBtn').addEventListener('click',()=>{state.passthrough=!state.passthrough;el('passthroughBtn').setAttribute('aria-pressed',String(state.passthrough));el('passthroughBtn').textContent=state.passthrough?'允许点透 · 开':'允许点透 · 关';if(state.tourStep>=0&&state.tourStep<STEPS.length)render();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.tourStep>=0&&state.tourStep<STEPS.length){
     state.escCount++;state.tourStep=STEPS.length;render();announce('巡演被 Esc 中断');

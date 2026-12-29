@@ -6,28 +6,28 @@
 <title>在线锚点导航 · 粘性定位、滚动监听与阅读进度</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前章节与主操作（蓝）、--ok 已读绿、--line 分隔线、--hl 当前导航项底。
-   布局阈值：>=900px 双栏（左粘性导航/控制，右阅读区），<900px 单栏（导航横排在阅读区上方）；阅读区可视高 VIEWPORT_H=360px（逻辑几何与渲染一致），章节高度由 SECTIONS 数据固定（390–620px），文档总高 3000px、最大滚动 2640px。
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前章节与主操作（深青）、--ok 已读绿、--line 分隔线、--hl 当前导航项底。
+   布局阈值：>=900px 双栏（左粘性导航，右阅读区），<900px 单栏（导航横排在阅读区上方）；阅读区可视高 VIEWPORT_H=360px（逻辑几何与渲染一致），章节高度由 SECTIONS 数据固定（390–620px），文档总高 3000px、最大滚动 2640px。
    可调交互：当前章节判定线 = 滚动位置 + 视口高 × 判定比例（滑杆 0–50%，默认 25%）；滚到最大滚动时强制最后一章（底部规则）；点击锚点定位到章节顶部（钳制到最大滚动）；滚动驱动/手动步进双模式共用同一 setScrollTop 状态机；减少动效时默认手动步进且点击直接跳转。
    与 sticky-scrollytelling-lab 的区别：对方是粘性舞台 + 离散步进叙事（滚动换步、无章节锚点与当前项高亮），本实验是长文档 scrollspy 当前章节判定 + 锚点跳转 + 阅读进度状态机；与 parallax-lab 的区别：对方用滚动进度驱动多层位移（无导航语义），本实验的滚动位置只派生当前章节、已读集合与进度。
-   数据边界：文档章节与正文为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bar:#0f62fe}
+   数据边界：文档章节、正文与观测站插画均为本地虚构示例，状态只在页面内存，不联网、不保存。 */
+:root{--ink:#16364a;--muted:#516675;--accent:#1a647a;--ok:#156548;--line:#cfdcd9;--card:#fff;--bg:#f1f4f2;--soft:#eef3f3;--hl:#e3f2f1;--bar:#197c75}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1030px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}.side{position:sticky;top:16px}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:252px minmax(0,1fr)}.side{position:sticky;top:16px}}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.navitem{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#eff5ff;--press-fill:#dfeaff;
+  --hover-fill:#edf6f5;--press-fill:#dcefee;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#094fc9;--press-fill:#083e9e}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#125469;--press-fill:#0e4657}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
@@ -55,33 +55,51 @@ input[type="range"]{flex:1;min-width:120px;height:44px;margin:0;cursor:pointer;a
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .navlist{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
-@media(max-width:899px){.navlist{flex-direction:row;flex-wrap:wrap}}
+@media(max-width:899px){
+ .navlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .side #nav-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .card.side{background:none;border:none;padding:0}
+ .navlist .navitem{gap:5px;height:100%;padding:7px 4px;font-size:13px}
+ .navlist .navitem .no{padding:2px 5px}
+ .navlist .navitem .done{font-size:0}.navlist .navitem .done::before{content:"✓";font-size:13px}
+}
+@media(max-width:600px){
+ .navlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{padding-inline:12px}.card{padding:11px}
+ .progressrow{flex-wrap:wrap}.progressrow #progress-sec{display:none}
+ .row button.act{font-size:13px;padding:7px 9px}
+}
 .navitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:14px;color:var(--ink)}
 .navitem .no{font-size:12px;background:var(--soft);border-radius:99px;padding:1px 8px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .navitem .done{margin-left:auto;font-size:12px;color:var(--ok);white-space:nowrap}
-.navitem.current{--hover-fill:#deeaff;--press-fill:#d3e3fc;background:var(--hl);border-color:var(--accent);font-weight:600}
+.navitem.current{--hover-fill:#d8eeec;--press-fill:#cbe5e3;background:var(--hl);border-color:var(--accent);font-weight:600}
 .navitem.current .no{background:var(--accent);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:13px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:#b3261e}
 .muted{color:var(--muted);font-size:13px}
-.progresshead{position:sticky;top:0;background:var(--card);padding:10px 2px 8px;z-index:2;border-bottom:1px solid var(--line)}
+.progresshead{padding:0 0 12px;border-bottom:1px solid var(--line)}
 .progressrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .progressrow b{color:var(--ink);font-variant-numeric:tabular-nums}
 .track{flex:1;height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
 .track .fill{display:block;height:100%;background:var(--bar);width:0}
-.scroller{height:360px;overflow-y:auto;padding:0 4px;scroll-behavior:smooth}
-.doc section{border-bottom:1px dashed var(--line);padding:14px 6px 18px;overflow:hidden}
-.doc section:last-child{border-bottom:0}
-.doc h3{font-size:17px;margin:0 0 6px}
-.doc h3 .no{color:var(--accent);font-variant-numeric:tabular-nums}
-.doc p{margin:6px 0;font-size:14px}
-.doc ul{margin:6px 0;padding-left:20px;font-size:14px}
-.doc section.active-sec{background:var(--hl)}
-.doc .skl{height:8px;border-radius:99px;background:var(--soft);margin:7px 0}
+.reader{position:relative}
+.reader::before{content:"";position:absolute;z-index:1;top:var(--mark,25%);left:0;width:10px;height:14px;transform:translateY(-50%);background:var(--accent);clip-path:polygon(0 0,100% 50%,0 100%);pointer-events:none}
+.scroller{height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-behavior:auto}
+.doc section{padding:18px clamp(15px,3vw,26px);border-bottom:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:10px}
+.doc section.active-sec{box-shadow:inset 2px 0 var(--accent)}
+.doc h3{font-size:clamp(19px,2.7vw,25px);letter-spacing:-.02em;margin:0}
+.doc h3 .no{color:var(--accent);font:600 15px ui-monospace,monospace;letter-spacing:.04em;vertical-align:3px}
+.doc p,.doc ul{margin:0;font-size:15px;line-height:1.8}
+.doc ul{padding-left:20px}.doc li::marker{color:var(--accent)}
+.doc .ridge{width:100%;display:block;flex:1 1 145px;min-height:46px;border-radius:7px}
+.reader-settings{margin-top:14px;font-size:14px}
+.reader-settings summary{cursor:pointer;font-weight:650;color:var(--accent);padding:11px 0}
+.reader-settings summary:focus-visible{outline:2px solid var(--accent)}
+@media(max-width:480px){.doc p,.doc ul{font-size:14px;line-height:1.62}.doc section{gap:8px;padding-block:12px}}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -92,18 +110,31 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线锚点导航 · 粘性定位、滚动监听与阅读进度</h1>
-<p class="sub">虚构演示（布局实验）：一篇虚构的《云岭观测站访客手册》共六章。左侧导航粘性停靠，滚动阅读区时按「判定线」同源派生当前章节并高亮（aria-current），顶部阅读进度条与百分比同步；点锚点定位到章节顶部。滚动驱动与手动步进（滑杆/上一章/下一章）共用同一状态机，减少动效时默认手动步进、点击直接跳转。文档与状态均为虚构占位，只在页面内存，不联网。</p>
+<h1 id="doc-title">云岭观测站访客手册</h1>
+<p class="sub">滚动正文或点选目录。章节标题越过左缘指针时，目录高亮随之切换。手册内容为虚构示例。</p>
 <div class="grid">
 <div class="card side">
 <h2 id="nav-title">章节导航</h2>
 <nav aria-labelledby="nav-title"><ul class="navlist" id="navlist"></ul></nav>
-<h2 style="margin-top:18px">阅读控制</h2>
+</div>
+<section class="card" aria-label="阅读区">
+
+<div class="progresshead">
+<div class="progressrow"><span>阅读进度</span><span class="track" role="progressbar" id="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="fill" id="progress-fill"></span></span><b id="progress-text">0%</b><span id="progress-sec">第 1 章</span></div>
+</div>
+<div class="reader" id="reader"><div class="scroller" id="scroller" tabindex="0" role="region" aria-label="手册正文滚动区">
+<div class="doc" id="doc"></div>
+</div>
+</div>
 <div class="row">
 <button class="act" type="button" id="prev-sec">上一章</button>
 <button class="act" type="button" id="next-sec">下一章</button>
 <button class="act" type="button" id="reset-read">回到开头</button>
 </div>
+<div class="feedback" id="feedback">正在载入手册…</div>
+</section>
+</div>
+<details class="reader-settings card"><summary>调节阅读位置、章节判定线与滚动方式</summary>
 <div class="row">
 <label for="pos-slider">位置步进</label>
 <input type="range" id="pos-slider" min="0" max="2640" step="10" value="0" aria-describedby="layout-info">
@@ -120,19 +151,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2 style="margin-top:18px">阅读统计</h2>
 <div class="stats" id="stats"></div>
 <p class="muted" id="layout-info"></p>
-<p class="muted">键盘：Tab 到导航项后回车/空格跳转；阅读区可聚焦，方向键原生滚动，Home/End 跳到首章/末章。当前章节判定口径：判定线 = 滚动位置 + 视口高 × 判定比例，取判定线越过的最后一个章节顶部；滚到最大滚动时强制最后一章（底部规则），避免末章较短时永远高亮不到。章节「已读」指它曾成为当前章节。章节进入经 aria-live 节流播报。</p>
-</div>
-<section class="card" aria-label="阅读区">
-<h2 id="doc-title">云岭观测站访客手册（虚构）</h2>
-<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="手册正文滚动区">
-<div class="progresshead">
-<div class="progressrow"><span>阅读进度</span><span class="track" role="progressbar" id="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="fill" id="progress-fill"></span></span><b id="progress-text">0%</b><span id="progress-sec">第 1 章</span></div>
-</div>
-<div class="doc" id="doc"></div>
-</div>
-<div class="feedback" id="feedback">正在载入手册…</div>
-</section>
-</div>
+<p class="muted">阅读区聚焦后，Home / End 跳至首尾。判定线位置可以调整，滚动到底时自动选中最后一章。曾进入的章节标为已读。</p></details>
 <footer>导航方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 中的 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/global-header">Global header</a> 导航模式（UI Shell 左侧面板持久导航、位置感与地标顺序）与状态反馈方向（Apache-2.0），独立重实现，未复制其源码或图标。手册章节与正文均为自写虚构。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -208,8 +227,25 @@ list.querySelectorAll('.navitem').forEach((button,index)=>{
   button.querySelector('.done').hidden=!state.visited[index];
 });
 }
-function renderDoc(){document.getElementById('doc').innerHTML=SECTIONS.map(function(s,i){let skl='';for(let k=0;k<3;k++)skl+='<div class="skl" style="width:'+(86-k*14)+'%"></div>';return '<section id="sec-'+s.id+'" data-sec="'+i+'" style="height:'+s.height+'px" aria-label="'+escapeHtml(sectionLabel(i))+'"><h3><span class="no">'+(i+1)+'.</span> '+escapeHtml(s.title)+'</h3><p>'+escapeHtml(s.lead)+'</p><ul>'+s.points.map(function(p){return '<li>'+escapeHtml(p)+'</li>';}).join('')+'</ul>'+skl+'</section>';}).join('');}
+function ridge(i){
+ const tone=['#79adae','#568899','#455775','#94a19c','#72949e','#bf9981'][i];
+ return '<svg class="ridge" aria-hidden="true" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">'+
+ '<rect width="600" height="200" fill="'+tone+'"/><circle cx="'+(170+i*55)+'" cy="77" r="34" fill="#fff2d1"/>'+
+ '<path fill="#d6e7de" opacity=".38" d="M0 83l74 20 86-39 87 51 70-19 87 34 132-67 64 25v112H0Z"/>'+
+ '<path fill="#254957" d="M0 74l110 55 68-19 59 23 77-17 82 6 87-30 117 14v94H0Z"/>'+
+ '<g fill="#f5f0da"><path d="M363 109h49v23h-49zm0-3a24.5 24.5 0 0 1 49 0Z"/><path d="M391 94l24-25 5 4-22 26Z"/></g>'+
+ '<path d="M0 133l119 12 150-8 147-12 97 9 87-27v93H0Z" fill="#143341"/>'+
+ '<path d="M300 200Q244 155 345 148T400 130Q462 146 361 153T441 200Z" fill="#94c6ba"/></svg>';
+}
+function renderDoc(){
+ document.getElementById('doc').innerHTML=SECTIONS.map((s,i)=>
+  '<section id="sec-'+s.id+'" data-sec="'+i+'" style="height:'+s.height+'px" aria-label="'+escapeHtml(sectionLabel(i))+'">'+
+  '<h3><span class="no">0'+(i+1)+'</span> '+escapeHtml(s.title)+'</h3>'+ridge(i)+
+  '<p>'+escapeHtml(s.lead)+'</p><ul>'+s.points.map(p=>'<li>'+escapeHtml(p)+'</li>').join('')+'</ul></section>'
+ ).join('');
+}
 function renderChrome(){const s=summary();
+document.getElementById('reader').style.setProperty('--mark',Math.round(s.activation*100)+'%');
 document.getElementById('progress-fill').style.width=s.percent+'%';
 const bar=document.getElementById('progressbar');bar.setAttribute('aria-valuenow',String(s.percent));
 document.getElementById('progress-text').textContent=s.percent+'%';
@@ -241,7 +277,7 @@ document.getElementById('mode-manual').addEventListener('click',function(){setMo
 renderDoc();
 if(reducedMotion)setMode('manual');
 setScrollTop(0,'step');
-setFeedback('手册共 '+SECTIONS.length+' 章、总高 '+totalHeight()+'px，阅读区可视高 '+VIEWPORT_H+'px。滚动阅读区或点左侧锚点开始，当前章节与进度同源派生。','',false);
+setFeedback('共六章。点击「下一章」跳到观测平台，或在下方调节章节判定线。','',false);
 renderAll();
 </script>
 </body>

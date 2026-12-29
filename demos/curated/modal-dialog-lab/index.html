@@ -21,7 +21,7 @@
 */
 :root{
   color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  --bg:#eef1f4;--surface:#ffffff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;
+  --bg:#f5f5f7;--surface:#fff;--panel:#f7f8fb;--ink:#1e2b34;--muted:#526671;
   --line:#d8e0e6;--control-line:#74848e;--pressed:#d4e4f2;--disabled:#e0e7ef;
   --accent:#1059cf;--accent-hover:#094dbd;--accent-active:#073a96;--accent-soft:#e3eff8;
   --danger:#b3261e;--danger-hover:#98201a;--danger-active:#7d1713;--danger-soft:#fdecea;
@@ -52,21 +52,27 @@ button,input,select,[tabindex]{scroll-margin-block:8px}
 a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;color:var(--accent);text-underline-offset:4px}
 @media (hover: hover){a:hover{color:var(--accent-hover);text-decoration-thickness:2px}}
 a:active{color:var(--accent-active);text-decoration:underline double 1px}
-.wrap{width:min(824px,calc(100% - 48px));margin:auto;padding:32px 0;overflow-wrap:anywhere}
-h1{font-size:20px;margin:0}
+.wrap{width:min(738px,calc(100% - 48px));margin:auto;padding:32px 0;overflow-wrap:anywhere}
+h1{font-size:clamp(23px,3.5vw,29px);margin:0;letter-spacing:-.04em}
 .sub,.note,.card p,.status,footer,.readout,.filler{color:var(--muted)}
 .sub{margin:4px 0 20px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:0 20px 16px}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
-.card{padding:20px 0}
-.card:nth-child(n+3),.filler,.readout{border-top:1px solid var(--line)}
-.card h2{font-size:16px;margin:0}
-.card p{margin:4px 0 16px}
-.card-actions,.filler{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.filler{padding-top:12px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:0 24px 16px;box-shadow:0 8px 20px #26334f06}
+.cards{display:grid;grid-template-columns:minmax(0,1fr)}
+.card{padding:19px 0;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.card+.card,.filler,.readout{border-top:1px solid var(--line)}
+.card h2{font-size:15px;margin:0}
+.card p{margin:3px 0 0;font-size:13px}
+.card>div:first-of-type{flex:1 1 215px;min-width:0}
+.member{width:48px;height:48px;flex:none}
+.member+div h2{font-size:17px;overflow-wrap:anywhere}
+.card-actions,.filler{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.filler{padding-top:14px;font-size:13px}
+.filler a{margin-left:auto}
 .status,.readout{font-variant-numeric:tabular-nums}
-.status{margin:12px 0 0}
+.status{margin:12px 0 0;padding:12px 14px;font-size:13px;background:var(--panel);border-radius:8px}
+.card #triggerDelete{color:var(--danger);border-color:currentColor}
+.card #triggerDelete:hover{background:var(--danger-soft)}
 .controls summary{min-height:44px;padding:12px 0;font-weight:600}
 .note{margin:4px 0 12px}
 .ctl{max-width:360px;margin-bottom:8px}
@@ -149,7 +155,10 @@ button.btn:disabled,button.x:disabled{
   .stage{padding-inline:16px}
   .card{padding:16px 0}
   .card+.card{border-top:1px solid var(--line)}
-  .card p{margin-bottom:12px}
+  .card{gap:9px}
+  .card>div:first-of-type{flex-basis:160px}
+  .card-actions{gap:8px}
+  .card .btn{padding-inline:12px}
 }
 @media (min-width:561px){
   .is-nested .dialog{width:min(416px,100%)}
@@ -195,42 +204,47 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 <body>
 <div class="wrap" id="pageWrap">
 <header>
-  <h1 tabindex="-1">模态对话框</h1>
-  <p class="sub">打开一个示例，用 Tab 切换焦点，按 Esc 返回。所有操作只在本页演示。</p>
+  <h1 tabindex="-1">项目设置</h1>
+  <p class="sub">打开编辑或删除对话框，按 Tab 切换焦点，Esc 返回。仅在当前页模拟。</p>
 </header>
 <main class="layout">
 <section class="stage" aria-label="对话框示例">
   <div class="cards">
     <div class="card">
-      <h2>删除确认</h2>
-      <p>先聚焦「取消」，避免误删。</p>
-      <button type="button" class="btn" id="triggerDelete" data-open="confirmDialog" aria-haspopup="dialog">删除项目…</button>
+      <svg class="member" aria-hidden="true" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="24" fill="#e4e8ff"/>
+        <path d="M5 38Q10 26 24 26T43 38A24 24 0 0 1 5 38" fill="#5567bd"/>
+        <path d="M19 24h10v6q-5 6-10 0Z" fill="#d98e73"/>
+        <rect x="14" y="9" width="20" height="19" rx="8" fill="#f5b593"/>
+        <path fill="#312b41" d="M14 22Q7 8 19 8C25 3 39 9 34 22L30 15q-7 4-14 2Z"/>
+        <path d="M22 24h4" stroke="#995640" stroke-linecap="round"/>
+        <circle cx="20" cy="20" r="1"/><circle cx="28" cy="20" r="1"/>
+      </svg>
+      <div><h2 id="memberName">苏青</h2><p>项目成员 · <span id="memberRole">设计</span></p></div>
+      <button type="button" class="btn primary" id="triggerEdit" data-open="formDialog" aria-haspopup="dialog">编辑资料</button>
     </div>
     <div class="card">
-      <h2>编辑资料</h2>
-      <p>编辑名称或角色，试试嵌套确认。</p>
-      <button type="button" class="btn" id="triggerEdit" data-open="formDialog" aria-haspopup="dialog">编辑资料…</button>
+      <div><h2>对话框使用说明</h2><p>试试在长文里用方向键滚动。</p></div>
+      <button type="button" class="btn" id="triggerLong" data-open="longDialog" aria-haspopup="dialog">阅读说明</button>
     </div>
     <div class="card">
-      <h2>长说明</h2>
-      <p>从标题开始阅读，在框内滚动正文。</p>
-      <button type="button" class="btn" id="triggerLong" data-open="longDialog" aria-haspopup="dialog">阅读说明…</button>
+      <div><h2>删除「海岸线图册」</h2><p>先确认再删除。初始焦点停在取消按钮。</p></div>
+      <button type="button" class="btn" id="triggerDelete" data-open="confirmDialog" aria-haspopup="dialog">删除项目</button>
     </div>
     <div class="card">
-      <h2>焦点回退</h2>
-      <p>在确认框中勾选移除按钮，再关闭。</p>
+      <div><h2>触发按钮消失时</h2><p>勾选移除按钮，关闭后焦点会移到备用入口。</p></div>
       <div class="card-actions">
-        <button type="button" class="btn" id="triggerVanish" data-open="confirmDialog" data-vanish="1" aria-haspopup="dialog">测试回退…</button>
+        <button type="button" class="btn" id="triggerVanish" data-open="confirmDialog" data-vanish="1" aria-haspopup="dialog">测试回退</button>
         <button type="button" class="btn" id="fallbackTrigger" data-open="confirmDialog" aria-haspopup="dialog">备用入口</button>
       </div>
     </div>
   </div>
   <div class="filler">
-    <span>背景交互测试</span>
-    <button type="button" class="btn" id="bgButton">背景按钮</button>
+    <span>弹窗开启时，背景应锁定</span>
+    <button type="button" class="btn" id="bgButton">检查背景</button>
     <a href="#pageWrap">回到顶部</a>
   </div>
-  <p class="status" id="statusLine">尚未打开对话框。</p>
+  <p class="status" id="statusLine">试试编辑资料，再选择「放弃修改」查看二次确认。</p>
 </section>
 <details class="controls" aria-label="实验参数">
   <summary>实验参数与焦点读数</summary>
@@ -264,7 +278,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 <div class="backdrop" id="backdrop-confirmDialog" data-backdrop-for="confirmDialog" inert>
   <div class="dialog" id="confirmDialog" role="dialog" tabindex="-1" aria-modal="false" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
     <div class="dialog-head">
-      <h2 id="confirmTitle" tabindex="-1"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2 21h20L12 3ZM12 10v4m0 3v.5"/></svg>删除虚构项目？</h2>
+      <h2 id="confirmTitle" tabindex="-1"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2 21h20L12 3ZM12 10v4m0 3v.5"/></svg>删除「海岸线图册」？</h2>
       <button type="button" class="x" data-close aria-label="关闭确认对话框"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
     </div>
     <div class="dialog-body">
@@ -286,7 +300,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 <div class="backdrop" id="backdrop-formDialog" data-backdrop-for="formDialog" inert>
   <div class="dialog" id="formDialog" role="dialog" tabindex="-1" aria-modal="false" aria-labelledby="formTitle" aria-describedby="formDesc">
     <div class="dialog-head">
-      <h2 id="formTitle" tabindex="-1">编辑虚构资料</h2>
+      <h2 id="formTitle" tabindex="-1">编辑成员资料</h2>
       <button type="button" class="x" data-close aria-label="关闭编辑对话框"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
     </div>
     <div class="dialog-body">
@@ -294,7 +308,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
       <form id="editForm" novalidate>
         <div class="field" id="nameField">
           <label for="nameInput">显示名称（必填）</label>
-          <input id="nameInput" name="name" required value="虚构用户" autocomplete="off">
+          <input id="nameInput" name="name" required value="苏青" autocomplete="off">
           <p class="err" id="nameError" role="alert">名称不能为空，请输入显示名称。</p>
         </div>
         <div class="field">
@@ -556,6 +570,8 @@ function saveProfile(event){
     return;
   }
   savedProfile={name,role:roleSelect.value};
+  document.getElementById("memberName").textContent=savedProfile.name;
+  document.getElementById("memberRole").textContent=savedProfile.role;
   closeTopDialog("保存成功");
 }
 editForm.addEventListener("submit",saveProfile);
@@ -568,7 +584,7 @@ document.getElementById("trapStrict").addEventListener("change",e=>{
 });
 document.getElementById("scrollLock").addEventListener("change",e=>{PARAMS.scrollLock=e.target.checked;});
 document.getElementById("bgButton").addEventListener("click",()=>{
-  statusLine.textContent="背景按钮被点击了——若模态打开时还能点中，说明隔离失效。";
+  statusLine.textContent="当前背景可以交互。打开对话框后，这个按钮应无法聚焦。";
 });
 syncLayers();
 updateReadout();

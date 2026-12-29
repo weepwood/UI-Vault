@@ -6,8 +6,8 @@
 <title>在线标签输入 · 录入解析、去重校验与上限拦截</title>
 <style>
 /* TUNING
-主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；标签字段为可换行的横向流式盒，输入框 flex 占余宽、最小 140px；删除按钮触达区不小于 24px 见方、标签行最小高度 32px。
+主题 Token：--ink 正文与标题、--muted 次级文字、--accent 强调（松绿）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
+布局阈值：690px 以上并列景观插画与关键词编辑，窄屏插画移至上方。标签和输入框可换行，删除键最小 34px，触摸屏最小 44px。
 来源口径：Carbon Design System 的 Tag 用法（四种变体中 dismissible 用于用户生成内容、带关闭图标；关闭图标经 Tab 获得焦点、Enter/Space 删除；标签标题应简短、尽量 20 字符内）与 Text input 用法（自由文本录入、helper text 说明格式、无效内容进入 error 态并给出错误信息、实时校验保持数据干净、计数器到上限后阻止继续录入并给出提示）。本实验的成签与校验口径按这两页落实；分隔符成签、粘贴拆分、四类拦截与上限可调是 Carbon 未规定的本实验自定口径，逐项写在 DESIGN。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与漫游只按通用条目落实，不冒充规范原文。
 核心口径一（成签单入口）：一切成签只经 addTag(raw, source)——先 normalizeTag 规范化（trim、内部连续空白折叠为单个空格），再依次校验 empty（空）/ too-long（超单签长度）/ duplicate（重复，按 keyFor 小写口径判定、不区分大小写）/ full（超总数上限），四类拦截分别计数并播报原因；成功才清空输入框，失败保留原文供修改。回车、逗号、添加按钮、粘贴逐段都走这一条路径，没有第二条成签通道。
 核心口径二（粘贴解析）：parsePaste 按中英文逗号、顿号、分号与换行拆分，逐段 trim 后丢弃空段（分隔符残段不计空拦截），commitPaste 逐段走 addTag 并汇总「成功 X、重复 Y、超长 Z、超上限 W」；粘贴文本不含任何分隔符时不拦截粘贴事件，文本照常进入输入框走普通录入。
@@ -17,90 +17,112 @@
 减少动效：本页无逻辑时钟，prefers-reduced-motion 只关停过渡，成签、拦截与删除口径不变。中文输入法组合态（isComposing）期间 Enter 与逗号不触发成签，避免误吞候选确认。
 与近邻区别：普通资产 multi-select-tags 是从既有候选集中过滤点选成签的成品组件（非 curated、无自由录入解析与分级拦截）；mention-completion-lab 是输入中补全提及「选谁」，本实验是自由文本「成什么签」；faceted-filter-lab 的 chips 是筛选条件状态而非录入结果。
 数据边界：预置与录入的标签文案均为本地虚构占位（云岭观测站观测记录关键词），状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--width:940px;--ink:#1a332c;--muted:#5c7069;--accent:#206653;--card:#fffef9;--bg:#f3f3ec;--soft:#e4eee6;--line:#d4ddd4;--warn:#a44821}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
-button.act:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type="range"]{flex:1;min-width:120px;min-height:44px;accent-color:var(--accent)}
-input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
-input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.range-val{font-variant-numeric:tabular-nums;min-width:76px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
 .stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft);overflow-wrap:anywhere}
-.muted{color:var(--muted);font-size:13px}
-.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;cursor:text}
-.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.field.full{border-color:var(--warn)}
-.chip{display:inline-flex;align-items:center;gap:2px;background:#e8f0fe;border:1px solid #b9d0fb;color:var(--ink);border-radius:999px;padding:2px 4px 2px 12px;font-size:14px;min-height:32px;max-width:100%;overflow-wrap:anywhere}
-#chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
-#chips:empty{display:none}
-.chip.over{border-style:dashed;border-color:var(--warn);background:#fdf0e0}
-.chip .rm{flex:none;width:24px;height:24px;border:none;border-radius:50%;background:transparent;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;padding:0}
-.chip .overmark{color:var(--warn);font-weight:700;font-size:12px}
-#tag-input{flex:1;min-width:140px;border:none;font-size:16px;padding:6px 4px;background:transparent;color:var(--ink);min-height:44px}
-#tag-input::placeholder{color:var(--muted);opacity:1}
-.field:has(#tag-input:enabled:hover){border-color:var(--accent)}
-.field:has(#tag-input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
-#tag-input:focus-visible{outline:none}
-#tag-input:disabled{color:var(--muted);background:var(--soft);outline:1px dashed var(--muted);opacity:1;cursor:not-allowed}
-.full-note{color:var(--warn);font-size:13px;margin:8px 0 0}
-.full-note[hidden]{display:none}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
 
-/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
-button.act{
-  --hover-fill:#f2f6ff;--press-fill:#e6efff;
-  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
-}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);
-    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
-  }
-  button.rm:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink)}
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);
-  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
-}
-button.rm:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
-button.act:disabled{transition:opacity 220ms}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act{transform:none!important;transition:none!important}
-}
+.album{display:grid;grid-template-columns:35% minmax(0,1fr);background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 12px 38px -24px #0d392732}
+figure{margin:0;background:#1a3934;color:#f3f6ed;display:flex;flex-direction:column}
+figure svg{width:100%;height:280px;flex:1}
+figcaption{padding:18px 22px 24px}
+figcaption span{font-size:12px;color:#b6d5c9}
+figcaption h2{font:600 23px/1.5 "Songti SC",serif;letter-spacing:.04em}
+.editor{padding:clamp(18px,3.5vw,36px)}
+h1{font-size:24px}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--line);padding:10px;border-radius:12px;cursor:text}
+.field:hover,.field:focus-within{border-color:var(--accent)}
+.field:focus-within{box-shadow:0 0 0 3px var(--soft)}
+.field.full{border-color:var(--warn)}
+#chips{display:contents}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--accent);padding-left:12px;border-radius:7px;font-size:14px;max-width:100%}
+.chip.over,.full-note{color:var(--warn);background:#ffefe0}
+.full-note{font-size:13px;padding:10px;margin-top:8px}
+.rm{flex:none;border:none;background:transparent;border-radius:7px;width:34px;height:34px;font-size:18px;padding:0}
+.rm:hover{background:#c5dfcc}
+#tag-input{font-size:16px;min-height:44px;padding:6px;flex:1 1 136px;border:0;background:none}
+#tag-input::placeholder{color:var(--muted)}
+#tag-input:focus-visible{outline-offset:-2px;border-radius:6px}
+#tag-input:disabled{cursor:not-allowed;opacity:.55}
+#add-button{background:var(--accent);font-weight:650;color:white;margin-left:auto;min-height:42px;padding-inline:18px}
+#add-button:enabled:hover{background:#124a3b}
+#tag-help{margin:10px 0 22px}
+.suggest{margin:10px 0 14px}
+.suggest button{font-size:13px;border-radius:20px;padding:6px 12px}
+.feedback{font-size:14px;color:var(--accent);min-height:3em}
+.settings{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin:18px 0}
+.settings .row:has(input){display:grid;grid-template-columns:1fr auto;gap:0;flex:1 1 190px}
+.settings input{grid-row:2;grid-column:1/-1;margin:0;width:100%;min-height:40px;cursor:pointer}
+.range-val{font-size:13px;font-weight:600}
+@media(max-width:520px){.settings{gap:6px}.settings .row:has(input){flex-basis:100%}}
+@media(max-width:690px){.album{grid-template-columns:1fr}figure{position:relative;isolation:isolate;min-height:150px;justify-content:flex-end}figure svg{position:absolute;inset:0;height:100%;z-index:-1}figcaption{background:linear-gradient(transparent,#0a201de6);padding-top:40px}figcaption span{color:#fff}}
+
 </style>
 </head>
 <body>
 <main>
-<h1>在线标签输入 · 录入解析、去重校验与上限拦截</h1>
-<p class="sub">虚构演示（组件实验）：给云岭观测站的观测记录录入关键词标签。标签输入的关键不在 chips 样式，而在<strong>录入解析与校验状态机</strong>——分隔符如何成签、粘贴多段如何拆分、空/重复/超长/超上限如何分级拦截、退格与漫游如何删签。本实验把一切成签收进单入口 <code>addTag</code>：规范化后依次校验四类拦截、分别计数播报。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>标签输入参数</h2>
-<div class="row">
+<div class="album">
+<figure>
+<svg viewBox="0 0 360 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#9eccc6"/><stop offset=".43" stop-color="#f5e9c7"/><stop offset=".88" stop-color="#80a8a1"/></linearGradient>
+<linearGradient id="fog" x2="0" y2="1"><stop stop-color="#548d88"/><stop offset="1" stop-color="#f6ebd8"/></linearGradient>
+<path id="fir" d="M0 0l-4 14h2l-6 10h4l-7 12h9v6h4v-6h9l-7-12h4l-6-10h2Z"/>
+</defs>
+<path fill="url(#dawn)" d="M0 0H360V340H0Z"/><circle fill="#fff7d2" cx="233" cy="103" r="34"/>
+<path fill="#8eb5a9" d="M0 129L54 105L89 117L155 87L227 141L282 129L360 106V340H0Z"/>
+<path fill="url(#fog)" d="M0 174L79 135L117 150L142 131L225 161L299 106L360 83V227H0Z"/>
+<path fill="url(#fog)" d="M0 156Q124 185 180 210Q272 227 360 171V281H0Z"/>
+<path fill="#31645d" d="M0 216Q85 181 180 251Q222 259 360 213V340H0Z"/>
+<path fill="#1a3934" d="M0 251Q81 320 152 280T360 243V340H0Z"/>
+<g fill="#1a3934"><use href="#fir" transform="translate(0 231) scale(1.6)"/><use href="#fir" transform="translate(18 236) scale(1.2)"/><use href="#fir" transform="translate(43 235) scale(1.9)"/><use href="#fir" transform="translate(62 241) scale(1.3)"/><use href="#fir" transform="translate(213 236) scale(1.2)"/><use href="#fir" transform="translate(229 239) scale(1.2)"/><use href="#fir" transform="translate(273 231) scale(1)"/><use href="#fir" transform="translate(287 232) scale(0.9)"/><use href="#fir" transform="translate(313 232) scale(1)"/><use href="#fir" transform="translate(348 241) scale(1.6)"/></g>
+<path fill="none" stroke="#264a45" stroke-width="2" d="M63 56l6 3 6-5M85 66l5 2 5-4M91 45l5 3 7-5"/>
+</svg>
+<figcaption><span>云岭观测站　/　观测记录 03</span><h2>山风吹过雾林</h2></figcaption></figure>
+<section class="editor">
+<div class="heading"><h1>观测关键词</h1><span class="muted" id="capacity"></span></div>
+<div class="field" id="field" role="group" aria-label="标签输入字段">
+<span id="chips"></span>
+<input id="tag-input" type="text" placeholder="输入关键词" aria-label="新标签输入框" aria-describedby="tag-help" autocomplete="off">
+<button class="act" type="button" id="add-button">添加</button>
+</div>
+<p class="full-note" id="full-note" hidden>已达标签总数上限，输入已暂停；删除一个标签或调大总数上限后可继续添加。</p>
+
+<p class="muted" id="tag-help">用回车或逗号添加，可粘贴多个词。输入框为空时按退格删除末项。</p>
+<h2>常用关键词</h2>
+<div class="row suggest" id="suggestions"><button type="button" data-suggest="云海">＋ 云海</button><button type="button" data-suggest="日出">＋ 日出</button><button type="button" data-suggest="针叶林">＋ 针叶林</button><button type="button" data-suggest="鸟鸣">＋ 鸟鸣</button><button type="button" data-suggest="山脊">＋ 山脊</button></div>
+<div class="feedback" id="feedback"></div>
+</section></div>
+<div class="settings"><div class="row">
 <label class="muted" for="maxlen-range">单签长度上限</label>
 <input type="range" id="maxlen-range" min="4" max="24" step="1" value="12">
 <span class="range-val" id="maxlen-range-val">12 字符</span>
@@ -113,8 +135,8 @@ button.act:disabled{transition:opacity 220ms}
 <div class="row">
 <button class="act" type="button" id="reset-button">恢复默认</button>
 </div>
-<h2 style="margin-top:18px">标签输入读数</h2>
-<div class="stats">
+</div>
+<details><summary>录入统计与键盘操作</summary><div class="stats">
 <div><b id="stat-count">—</b><span>标签总数</span></div>
 <div><b id="stat-remaining">—</b><span>剩余名额</span></div>
 <div><b id="stat-adds">—</b><span>累计添加</span></div>
@@ -124,28 +146,10 @@ button.act:disabled{transition:opacity 220ms}
 <div><b id="stat-toolong">—</b><span>拦截 · 超长</span></div>
 <div><b id="stat-full">—</b><span>拦截 · 超上限</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">成签：输入后按 Enter 或中英文逗号成签，点「添加」亦可；成签前先规范化（去首尾空白、内部连续空白折叠），再依次校验空 → 超长 → 重复（不区分大小写）→ 超总数上限，四类拦截分别计数，失败时输入框保留原文供修改。粘贴：文本含逗号、顿号、分号或换行时按分隔符拆成多段逐段成签并汇总结果；不含分隔符的粘贴照常进入输入框。删除：点标签上的 ×、输入为空时退格删末签、焦点在标签上时 Delete 删聚焦签。调低上限不追溯删既有标签：超长既有签以虚线橙边标出保留，只拦截新录入；总数已满时输入框禁用，删到上限以下恢复。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>观测记录关键词</h2>
-<div class="field" id="field" role="group" aria-label="标签输入字段">
-<span id="chips"></span>
-<input id="tag-input" type="text" placeholder="输入关键词后回车成签" aria-label="新标签输入框" aria-describedby="tag-help" autocomplete="off">
-<button class="act" type="button" id="add-button">添加</button>
-</div>
-<p class="full-note" id="full-note" hidden>已达标签总数上限，输入已暂停；删除一个标签或调大总数上限后可继续添加。</p>
-<p class="muted" id="tag-help">键盘：Enter 或逗号成签 · 输入为空时 Backspace 删最后一个标签 · ←/→ 在输入框与标签之间移焦 · Delete 删除聚焦的标签 · 每个标签的 × 按钮可 Tab 到达后 Enter/Space 删除。</p>
-</div>
-</div>
-</div>
+
+<p class="muted">用左右键在标签和输入框之间移动，Delete 删除聚焦的标签。调低上限保留原标签，超长项以感叹号标记。虚构记录仅在本页内存中演示。</p></details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/tag/usage/">Tag</a> 用法（Carbon Design System，Apache-2.0：dismissible 变体用于用户生成内容并带关闭图标、关闭图标经 Tab 获得焦点且 Enter/Space 删除、标签标题应简短并尽量在 20 字符内）与 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（自由文本录入、helper text 说明格式、无效内容给出错误信息、实时校验、计数到上限后阻止继续录入并提示）。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与键盘漫游按通用条目落实；分隔符成签、粘贴拆分、四类拦截与上限可调为本实验自定口径。本页为独立重实现，未复制 Carbon 组件源码。标签文案均为虚构占位。</footer>
+<footer><details><summary>设计参考与使用说明</summary>设计参考 Carbon Design System 的 <a href="https://carbondesignsystem.com/components/tag/usage/">Tag</a> 用法（Carbon Design System，Apache-2.0：dismissible 变体用于用户生成内容并带关闭图标、关闭图标经 Tab 获得焦点且 Enter/Space 删除、标签标题应简短并尽量在 20 字符内）与 <a href="https://carbondesignsystem.com/components/text-input/usage/">Text input</a> 用法（自由文本录入、helper text 说明格式、无效内容给出错误信息、实时校验、计数到上限后阻止继续录入并提示）。WAI-ARIA APG 没有标签输入独立模式页，删除按钮与键盘漫游按通用条目落实；分隔符成签、粘贴拆分、四类拦截与上限可调为本实验自定口径。本页为独立重实现，未复制 Carbon 组件源码。标签文案均为虚构占位。</details></footer>
 </main>
 <script>
 'use strict';
@@ -299,6 +303,12 @@ chipsEl.innerHTML=s.per.map(p=>'<span class="chip'+(p.overLen?' over':'')+'">'+e
 function renderAll(){
 const s=summary(state);
 renderChips(s);
+$('capacity').textContent='已用 '+s.count+' / '+s.maxCount;
+document.querySelectorAll('[data-suggest]').forEach(button=>{
+  const selected=s.per.some(item=>item.text===button.dataset.suggest);
+  button.disabled=s.full||selected;
+  button.textContent=(selected?'✓ ':'＋ ')+button.dataset.suggest;
+});
 inputEl.disabled=s.full;
 $('add-button').disabled=s.full;
 $('full-note').hidden=!s.full;
@@ -335,6 +345,13 @@ const r=addTag(inputEl.value,source);
 if(r.ok)inputEl.value='';
 afterChange();
 }
+$('suggestions').addEventListener('click',event=>{
+  const choice=event.target.closest('[data-suggest]');
+  if(!choice||choice.disabled)return;
+  addTag(choice.dataset.suggest,'button');
+  afterChange();
+  if(!inputEl.disabled)inputEl.focus();
+});
 inputEl.addEventListener('keydown',e=>{
 if(e.isComposing||e.keyCode===229)return;
 if(e.key==='Enter'){e.preventDefault();commitInput('enter');}
@@ -388,7 +405,7 @@ $('maxcount-range').addEventListener('input',e=>{setMaxCount(Number(e.target.val
 $('maxcount-range').addEventListener('change',()=>{if(state.lastNote)setFeedback(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();inputEl.value='';afterChange();inputEl.focus();});
 renderAll();
-setFeedback('已就绪：预置 3 个标签（晨雾 / 霜冻 / 山风），单签上限 12 字符、总数上限 10 个。试着粘贴「星空，溪流、鸟鸣」一次成多签，或重复输入「晨雾」看重复拦截。');
+setFeedback('选择常用词即可加入当前记录。');
 </script>
 </body>
 </html>

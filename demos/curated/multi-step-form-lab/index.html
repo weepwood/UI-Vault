@@ -8,7 +8,7 @@
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，进度、错误与完成态由此派生。
-   布局阈值：900px 以下控制栏移到表单下方；560px 以下进度标签只保留当前步文字、按钮全宽堆叠。
+   布局阈值：560px 以下步骤紧凑排列；380px 以下操作区换行。
    交互参数：JS 顶部 PARAMS（校验严格度 strictness、草稿防抖 saveDelayMs、切换动效 transitionMs），
    控制栏只改运行时副本；逐步校验集中在 validateStep，跳步复检在 jumpToStep，
    草稿读写集中在 saveDraft / restoreDraft / discardDraft（localStorage 全程 try/catch）。 */
@@ -26,29 +26,26 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:800px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.source a{color:var(--accent)}
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2{font-size:13px;margin:0 0 4px}
-.stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(18px,5vh,48px) clamp(12px,3vw,28px)}
+header{display:flex;gap:14px;align-items:center;margin:0 0 20px}
+header svg{width:46px;height:46px;flex:none;color:var(--accent)}
+h1{font-size:clamp(22px,3.5vw,28px);margin:0;letter-spacing:-.025em}
+.sub{color:var(--muted);font-size:13px;margin:5px 0 0;line-height:1.6}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+.stage{background:var(--surface);box-shadow:0 8px 34px #1e38500d;border-radius:var(--radius);padding:clamp(16px,3vw,30px)}
 .draft-banner{display:none;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;
   background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6;margin-bottom:14px}
 .draft-banner.is-show{display:flex}
 .draft-banner .acts{display:flex;gap:8px;flex:none}
-.progress{list-style:none;display:flex;margin:4px 0 18px;padding:0}
+.progress{list-style:none;display:flex;margin:0 0 24px;padding:0;gap:12px}
 .progress li{flex:1;position:relative}
-.progress li::before{content:"";position:absolute;top:15px;left:calc(-50% + 18px);right:calc(50% + 18px);height:2px;background:var(--line)}
-.progress li:first-child::before{display:none}
-.progress li.is-done::before{background:var(--accent)}
-.step-btn{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;background:none;border:0;padding:0;color:var(--muted)}
+.progress li::before{content:"";position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:2px;background:var(--line)}
+.progress li.is-done::before,.progress li.is-current::before{background:var(--accent)}
+.progress li.is-invalid::before{background:var(--danger)}
+.step-btn{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0 0 12px;color:var(--muted)}
 .step-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--surface);
   display:grid;place-items:center;font-size:13px;font-weight:650;position:relative;z-index:1;color:var(--muted)}
-.step-label{font-size:12px}
+.step-label{font-size:14px}
 li.is-current .step-dot{border-color:var(--accent);background:var(--accent);color:#fff}
 li.is-current .step-label{color:var(--ink);font-weight:650}
 li.is-done .step-dot{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
@@ -63,9 +60,9 @@ li.is-invalid .step-dot{border-color:var(--danger);background:var(--danger-soft)
 .panel.fade-in{animation:fadeIn var(--step-ms) ease}
 @keyframes slideIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.panel h3{font-size:16px;margin:0 0 4px}
-.panel h3:focus{outline:none}
-.panel .hint{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 14px}
+.panel h3{font-size:20px;margin:0 0 4px}
+.panel h3:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel .hint{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 14px}
 .field{margin-bottom:14px}
 .field label,.field legend{display:block;font-weight:650;font-size:13px;margin-bottom:6px;padding:0}
 fieldset.field{border:0;margin-left:0;margin-right:0;padding:0}
@@ -75,12 +72,16 @@ fieldset.field{border:0;margin-left:0;margin-right:0;padding:0}
 .field textarea{min-height:72px;resize:vertical}
 .field [aria-invalid=true]{border-color:var(--danger);background:var(--danger-soft)}
 .help{color:var(--muted);font-size:12px;line-height:1.6;margin:5px 0 0}
-.error{min-height:1.6em;visibility:hidden;color:var(--danger);font-size:12px;line-height:1.6;margin:5px 0 0}
-.error.is-show{visibility:visible}
+.error{display:none;color:var(--danger);font-size:13px;font-weight:550;line-height:1.6;margin:5px 0 0}
+.error.is-show{display:block}
 .choices{display:flex;flex-wrap:wrap;gap:8px}
-.choice{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;background:var(--panel)}
+.field .choice{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:8px;padding:9px 13px;margin-bottom:0;cursor:pointer;background:var(--panel)}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
-.choice input{accent-color:var(--accent);margin:0}
+.choice input{accent-color:var(--accent);margin:0;width:17px;height:17px;flex:none}
+.field .choice:has(input[aria-invalid=true]){border-color:var(--danger);background:var(--danger-soft)}
+.field .choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+fieldset.field{min-width:0}
+.choices:has(input[name=plan]) .choice{flex:1;min-width:88px;justify-content:center}
 .summary{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
 .summary-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:var(--panel)}
 .summary-row+.summary-row{border-top:1px solid var(--line)}
@@ -90,18 +91,21 @@ fieldset.field{border:0;margin-left:0;margin-right:0;padding:0}
 .link-btn{background:none;border:0;color:var(--accent);padding:4px 2px;font-size:12px;text-decoration:underline}
 .nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
 .nav .right{display:flex;gap:8px;flex-wrap:wrap}
+.nav button{min-height:44px}
+#clearBtn:not(:hover){background:transparent;border-color:transparent;color:var(--muted)}
+#nextBtn{min-width:106px}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 16px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .btn.small{padding:5px 11px;font-size:12px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.draft-status{color:var(--muted);font-size:12px;margin:12px 2px 0;line-height:1.7}
+.draft-status{color:var(--muted);background:var(--panel);font-size:13px;margin:16px 0 0;line-height:1.7;border-radius:8px;padding:9px 12px;overflow-wrap:anywhere}
 .success{display:none;text-align:center;padding:28px 16px}
 .success.is-show{display:block}
 .success .badge{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);
   display:grid;place-items:center;margin:0 auto 12px;font-size:24px;font-weight:700}
 .success h3{margin:0 0 6px;font-size:17px}
 .success p{color:var(--muted);line-height:1.7;margin:0 auto 16px;max-width:46ch}
-.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.controls{padding:6px 4px;color:var(--muted)}
 .controls h2{font-size:13px;margin:0 0 12px}
 .ctl{margin-bottom:14px}
 .ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
@@ -116,12 +120,20 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:1fr}}
 @media (max-width:560px){
-  .step-label{display:none}
-  li.is-current .step-label{display:block}
-  .summary-row{grid-template-columns:84px minmax(0,1fr) auto}
-  .nav .btn{flex:1}
+  header svg{width:32px;height:32px}
+  .progress{gap:8px}
+  .step-btn{gap:6px;justify-content:center}
+  .step-dot{width:25px;height:25px}
+  .step-label{font-size:13px}
+  .summary-row{grid-template-columns:62px minmax(0,1fr) auto}
+  .nav .btn{padding-inline:10px}
+  #nextBtn{min-width:76px}
+}
+@media(max-width:380px){
+  .nav{display:grid;grid-template-columns:1fr 1fr}
+  .nav .right{display:contents}
+  #nextBtn{grid-column:1/-1}
 }
 @media (prefers-reduced-motion: reduce){
   .panel.slide-in,.panel.fade-in{animation:none}
@@ -182,17 +194,17 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 <body>
 <div class="wrap">
 <header>
+  <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 16 21 4l17 12v20H4ZM4 16l17 12 17-12M4 36l12-11m22 11L26 25"/>
+    <path d="M10 19V9h22v10l-11 8Z" fill="var(--surface)"/><path d="M15 14h12m-12 5h8"/>
+  </svg>
   <div>
-    <h1>分步表单 · 逐步校验、回退保留与草稿恢复</h1>
-    <p class="sub">请勿填写真实个人信息；草稿保存在当前浏览器中。三步填完一份虚构的订阅资料：每步前进先校验本步、出错聚焦首错；已完成步可跳回修改、未达步禁用；填写中自动存草稿，刷新或重开可恢复。数据为虚构演示，不真提交。</p>
+    <h1>订阅设计通讯</h1>
+    <p class="sub">请使用虚构资料。草稿保存在本机浏览器，不会发送邮件。</p>
   </div>
-  <span class="source">手工精选 · draft</span>
 </header>
 <div class="layout">
-<section class="stage" aria-label="分步表单实验">
-  <h2>订阅资料（虚构）</h2>
-  <p class="note">试着直接点「下一步」看逐步校验；填一半刷新页面，草稿会提示恢复；跳回已完成步改值后，再前进会复检。</p>
-
+<section class="stage" aria-label="订阅资料">
   <div class="draft-banner" id="draftBanner" role="status">
     <span id="draftBannerText">发现未完成的草稿。</span>
     <span class="acts">
@@ -205,28 +217,28 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 
   <form id="wizard" novalidate>
     <section class="panel" data-panel="0" aria-labelledby="h-step-0">
-      <h3 id="h-step-0" tabindex="-1">第 1 步 · 资料</h3>
-      <p class="hint">先留下联系方式。带 * 为必填，前进时只校验本步。</p>
+      <h3 id="h-step-0" tabindex="-1">联系资料</h3>
+      <p class="hint">带 * 的项目必填。下一步可选择感兴趣的内容。</p>
       <div class="field">
         <label for="f-name">姓名 <span class="req" aria-hidden="true">*</span></label>
-        <input id="f-name" name="name" type="text" autocomplete="name" aria-describedby="e-name">
+        <input id="f-name" name="name" type="text" placeholder="例如，林小禾" autocomplete="off" aria-required="true" aria-describedby="e-name">
         <p class="error" id="e-name" role="alert"></p>
       </div>
       <div class="field">
         <label for="f-email">邮箱 <span class="req" aria-hidden="true">*</span></label>
-        <input id="f-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="help-email e-email">
+        <input id="f-email" name="email" type="email" autocomplete="off" aria-required="true" placeholder="you@example.com" aria-describedby="help-email e-email">
         <p class="help" id="help-email">只用于演示校验，不会发送任何邮件。</p>
         <p class="error" id="e-email" role="alert"></p>
       </div>
       <div class="field">
         <label for="f-phone">手机号（选填）</label>
-        <input id="f-phone" name="phone" type="tel" autocomplete="tel" placeholder="138 0000 0000" aria-describedby="e-phone">
+        <input id="f-phone" name="phone" type="tel" autocomplete="off" placeholder="138 0000 0000" aria-describedby="e-phone">
         <p class="error" id="e-phone" role="alert"></p>
       </div>
     </section>
 
     <section class="panel" data-panel="1" aria-labelledby="h-step-1">
-      <h3 id="h-step-1" tabindex="-1">第 2 步 · 偏好</h3>
+      <h3 id="h-step-1" tabindex="-1">订阅偏好</h3>
       <p class="hint">选一个套餐和感兴趣的方向。回退到上一步不会丢已填内容。</p>
       <fieldset class="field" aria-describedby="e-plan">
         <legend>套餐 <span class="req" aria-hidden="true">*</span></legend>
@@ -238,7 +250,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
         <p class="error" id="e-plan" role="alert"></p>
       </fieldset>
       <fieldset class="field" aria-describedby="e-interests">
-        <legend>感兴趣的方向</legend>
+        <legend>感兴趣的方向 <span id="interestRequired" class="req" aria-hidden="true">*</span></legend>
         <div class="choices">
           <label class="choice"><input type="checkbox" name="interests" value="动效">动效</label>
           <label class="choice"><input type="checkbox" name="interests" value="布局">布局</label>
@@ -263,8 +275,8 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
     </section>
 
     <section class="panel" data-panel="2" aria-labelledby="h-step-2">
-      <h3 id="h-step-2" tabindex="-1">第 3 步 · 确认</h3>
-      <p class="hint">提交前汇总核对。点任意一行的「修改」跳回对应步，改完前进会复检每一步。</p>
+      <h3 id="h-step-2" tabindex="-1">确认资料</h3>
+      <p class="hint">点击「修改」可直接回到对应的输入项。</p>
       <dl class="summary" id="summary"></dl>
       <div class="field">
         <label class="choice" style="display:inline-flex">
@@ -290,12 +302,12 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
       </span>
     </div>
   </form>
-  <p class="draft-status" id="draftStatus">草稿：尚未保存。填写后会自动保存到本机浏览器。</p>
+  <p class="draft-status" id="draftStatus">开始填写后将自动保存草稿。</p>
   <p class="sr-only" aria-live="polite" id="live"></p>
 </section>
 
 <details class="controls" aria-label="调参">
-  <summary>实验参数与状态读数</summary>
+  <summary>校验规则、草稿与切换动效</summary>
   <div class="ctl">
     <label for="ctlStrict">校验严格度</label>
     <select id="ctlStrict">
@@ -429,6 +441,7 @@ function validateStep(step, focusFirst) {
   return !firstBad;
 }
 function renderProgress() {
+  document.getElementById("interestRequired").hidden=PARAMS.strictness!=="strict";
   progressEl.innerHTML = "";
   STEPS.forEach((label, i) => {
     const li = document.createElement("li");
@@ -465,13 +478,13 @@ function renderProgress() {
 function renderSummary() {
   const v = collectValues();
   const rows = [
-    ["姓名", v.name, 0], ["邮箱", v.email, 0], ["手机号", v.phone || "（未填）", 0],
-    ["套餐", v.plan, 1], ["方向", v.interests.join("、"), 1],
-    ["推送频率", v.frequency, 1], ["备注", v.notes || "（未填）", 1]
+    ["姓名", v.name, 0,"name"], ["邮箱", v.email, 0,"email"], ["手机号", v.phone || "（未填）", 0,"phone"],
+    ["套餐", v.plan, 1,"plan"], ["方向", v.interests.join("、") || "（未选）", 1,"interests"],
+    ["推送频率", v.frequency, 1,"frequency"], ["备注", v.notes || "（未填）", 1,"notes"]
   ];
   const dl = document.getElementById("summary");
   dl.innerHTML = "";
-  for (const [k, val, step] of rows) {
+  for (const [k, val, step, name] of rows) {
     const row = document.createElement("div");
     row.className = "summary-row";
     const dt = document.createElement("dt"); dt.textContent = k;
@@ -480,7 +493,12 @@ function renderSummary() {
     const edit = document.createElement("button");
     edit.type = "button"; edit.className = "link-btn"; edit.textContent = "修改";
     edit.setAttribute("aria-label", "修改" + k + "，跳回第 " + (step + 1) + " 步");
-    edit.addEventListener("click", () => jumpToStep(step));
+    edit.addEventListener("click", () => {
+      jumpToStep(step);
+      if(currentStep!==step)return;
+      const target=form.querySelector('[name="'+name+'"]:checked')||form.querySelector('[name="'+name+'"]');
+      target?.focus();
+    });
     row.append(dt, dd, edit);
     dl.appendChild(row);
   }
@@ -543,6 +561,7 @@ function saveDraft() {
 function scheduleSaveDraft() {
   cancelSave();
   if(pendingDraft||submitting||completed)return;
+  draftStatus.textContent = "正在保存草稿…";
   saveTimer = setTimeout(saveDraft, PARAMS.saveDelayMs);
 }
 function readDraft() {

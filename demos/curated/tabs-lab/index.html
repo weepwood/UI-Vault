@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 激活强调（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局：单一数据面板，诊断读数折叠；标签条横向滚动，标签按钮最小宽 96px。系统浅深色。
+布局：单一数据面板，诊断读数折叠；常规标签最小宽 96px，520px 以下压缩成五等分并可换行。系统浅深色。
 语义选型：按 W3C APG Tabs Pattern 实现——容器 role="tablist"（带 aria-label），每个标签 role="tab" + aria-selected，每个面板 role="tabpanel"；tab 以 aria-controls 指向其 tabpanel、tabpanel 以 aria-labelledby 反指其 tab，成对关联；隐藏面板用 hidden 属性；面板内无可聚焦元素时面板本身 tabindex="0" 进入 Tab 顺序（APG 注记）。roving tabindex 的锚点取激活标签（APG：Tab 移入标签列表时焦点落在激活标签上），方向键导航用程序化聚焦，因此手动口径下「已聚焦未激活」的标签 tabindex 仍为 -1、靠 .focus() 到达，口径写在 DESIGN。
 核心口径一（单入口）：唯一激活标签只经 setActive(id, source) 改变——点选、自动口径的移焦同步、手动口径的 Space/Enter 激活、口径切换时的同步都只调它，统一做 id 校验、禁用拦截（计数并播报原因）与同值拦截；不存在第二条改激活值的路径。
 核心口径二（激活口径双值分离）：焦点值 focusId 与激活值 activeId 是两个独立状态。自动口径（APG 推荐、面板预加载无延迟时）：方向键移焦即经 moveFocus 同步激活；手动口径：方向键只移焦（焦点标签以虚线框呈现、面板不切换），Space/Enter 经 activateFocused 才激活。口径可切换对照——切回自动时立即以焦点标签同步激活，切到手动时激活值保持不变。两种口径下点选恒激活（指针没有「只看不激活」的中间态）。
@@ -21,12 +21,10 @@
 @media(prefers-color-scheme:dark){:root{--ink:#e2e8f2;--muted:#aab5c9;--accent:#a7bfff;--warn:#ffc68b;--line:#364151;--card:#222b38;--bg:#19212c;--soft:#2c3748}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1000px;margin:auto;padding:40px clamp(16px,5vw,48px)}
-h1{font-size:28px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
-.eyebrow{font-size:12px;line-height:1.5;letter-spacing:.08em;color:var(--muted);margin:0 0 5px}
-.sub{color:var(--muted);margin:5px 0 24px}
+main{width:min(920px,94%);margin:auto;padding:clamp(16px,4vh,44px) 0}
+h1{font-size:clamp(21px,3vw,28px);letter-spacing:-.025em;margin:0;font-weight:650}
 .card{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
-.stage-heading{padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stage-heading{padding:0 0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .segmented{display:inline-flex;gap:2px;padding:3px;background:var(--soft);border-radius:8px}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -43,12 +41,22 @@ button.tab[aria-selected=true]{color:var(--accent);font-weight:650}
 button.tab[aria-disabled=true]{cursor:not-allowed;opacity:.64}
 button.tab:focus-visible{outline-offset:-4px;border-radius:6px}
 button.tab.focused:focus{outline:2px dashed var(--warn);outline-offset:-4px;border-radius:6px}
-.panel{padding:26px 22px 30px;min-height:214px}
+.panel{padding:clamp(14px,3vw,26px);min-height:300px}
 .panel[hidden]{display:none}
 .panel:focus-visible{outline-offset:-4px}
 .panel h3{margin:0;font-size:18px;font-weight:600}
-.panel p{margin:5px 0 22px}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:18px}
+.panel p{margin:4px 0 0}
+.insight{display:grid;grid-template-columns:minmax(156px,1fr) 1.5fr;align-items:center;gap:14px;padding:clamp(16px,2.6vw,26px);background:#1c3858;color:#fff;margin-bottom:22px;border-radius:10px}
+.insight p{color:#d1e2fa;font-size:13px}
+.insight strong{display:block;margin-top:10px;font-weight:500;letter-spacing:-.04em;font-size:clamp(25px,4vw,38px)}
+.plot{min-width:0}
+.plot svg{display:block;width:100%;height:100px}
+.axis{display:flex;align-items:center;justify-content:space-between;color:#d1e2fa;font:12px/1.5 ui-monospace,monospace}
+#panel-weather .insight{background:#204c56}
+#panel-astro .insight{background:#222846}
+#panel-archive .insight{background:#443952}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:620px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}.panel .kv b{font-size:19px}.insight{grid-template-columns:1fr}.plot svg{height:78px}.insight strong{margin-top:4px}}
 .kv div{padding:6px 0;border-top:1px solid var(--line)}
 .kv b{display:block;font-size:24px;letter-spacing:-.03em;font-weight:550;font-variant-numeric:tabular-nums}
 .kv span{font-size:12px;color:var(--muted)}
@@ -100,14 +108,11 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<p class="eyebrow">TABS / 组件实验</p>
-<h1>观测站数据面板</h1>
-<p class="sub">云岭观测站 · 多面板切换与键盘导航</p>
-<section class="card" aria-label="观测数据">
-<div class="stage-heading"><h2>观测数据</h2><div class="row"><span class="muted" id="mode-label">激活方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
+<header class="stage-heading"><h1>云岭观测站</h1><div class="row"><span class="muted" id="mode-label">激活方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
 <button class="act" type="button" id="mode-auto" aria-pressed="true">自动激活</button>
 <button class="act" type="button" id="mode-manual" aria-pressed="false">手动激活</button>
-</div></div></div>
+</div></div></header>
+<section class="card" aria-label="观测数据">
 <div id="stage"></div>
 </section>
 <div class="feedback" id="feedback">正在初始化…</div>
@@ -122,17 +127,17 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <p class="muted">自动激活：方向键移焦即切换面板，适合预加载内容。手动激活：方向键只移焦，Enter / Space 才切换。Tab 重新进入标签列表时落在激活项，← / → 循环导航并跳过禁用项，Home / End 到首尾可用标签。读数均为虚构数据。</p>
 </details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">W3C APG · Tabs Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的标签页规范（tablist/tab/tabpanel 角色、aria-controls 与 aria-labelledby 成对关联、aria-selected 标记激活、Tab 移入时焦点落在激活标签、方向键首尾循环、自动激活与手动激活两种口径）；本页为独立重实现，未复制或移植 APG 示例源码。面板读数均为虚构占位。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">W3C APG · Tabs Pattern</a>（W3C Software and Document License）。独立实现，读数均为模拟数据。</footer>
 </main>
 <script>
 'use strict';
 // === LOGIC START ===
 const TABS=[
-{id:'overview',label:'总览',title:'今日总览',note:'全站关键读数一览，数据为本地虚构占位。',rows:[['当前气温','18.2 °C'],['相对湿度','57 %'],['风速','3.4 m/s'],['今日降水','2.1 mm']]},
-{id:'weather',label:'气象',title:'气象观测',note:'气象站逐时观测汇总，数据为本地虚构占位。',rows:[['气压','862.4 hPa'],['能见度','24 km'],['露点','9.6 °C'],['紫外线指数','4（中等）']]},
-{id:'astro',label:'天文',title:'天文观测',note:'今夜观测条件评估，数据为本地虚构占位。',rows:[['日落','18:47'],['天文暮光终','20:12'],['月相','盈凸月 78%'],['流星雨','无']]},
+{id:'overview',label:'总览',title:'今日总览',note:'六小时气温变化 · 模拟数据',rows:[['当前气温','18.2 °C'],['相对湿度','57 %'],['风速','3.4 m/s'],['今日降水','2.1 mm']]},
+{id:'weather',label:'气象',title:'气象观测',note:'六小时气压变化 · 模拟数据',rows:[['气压','862.4 hPa'],['能见度','24 km'],['露点','9.6 °C'],['紫外线指数','4（中等）']]},
+{id:'astro',label:'天文',title:'天文观测',note:'今夜月面照明 · 模拟数据',rows:[['日落','18:47'],['天文暮光终','20:12'],['月相','盈凸月 78%'],['流星雨','无']]},
 {id:'maintenance',label:'设备维护',title:'设备维护',disabled:true,note:'该面板的数据源尚未接入，标签暂时禁用。',rows:[['待检设备','—'],['上次巡检','—']]},
-{id:'archive',label:'历史档案',title:'历史档案',note:'历年同日读数摘录，数据为本地虚构占位。',rows:[['去年今日气温','16.8 °C'],['历史最高','29.3 °C'],['历史最低','-11.5 °C'],['档案条数','3,652']]}
+{id:'archive',label:'历史档案',title:'历史档案',note:'历年同日气温 · 模拟数据',rows:[['去年今日气温','16.8 °C'],['历史最高','29.3 °C'],['历史最低','-11.5 °C'],['档案条数','3,652']]}
 ];
 const state={activeId:'overview',focusId:'overview',mode:'auto',
 counts:{activations:0,focusMoves:0,blocked:0,modeSwitches:0},lastNote:''};
@@ -247,6 +252,29 @@ if(now-lastAnnounce<600)return;
 lastAnnounce=now;liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+// 可视化只使用各面板的模拟读数。手动模式下移焦不更新当前面板。
+function insight(t){
+  if(t.disabled)return '';
+  const moon=t.id==='astro',history=t.id==='archive',temperature=t.id==='overview';
+  const metric=t.rows[moon?2:0][1];
+  let headline=metric;
+  let graphic,description='';
+  if(moon){
+    graphic='<svg viewBox="0 0 320 100"><g fill="#d6e2f8"><circle cx="43" cy="40" r="2"/><circle cx="75" cy="76" r="1"/><circle cx="255" cy="59" r="2"/><circle cx="295" cy="17" r="1"/></g><circle cx="160" cy="50" r="46" fill="#444d6b"/><path d="M160 4a46 46 0 0 1 0 92 26 46 0 0 1 0-92" fill="#ffe8bb"/></svg>';
+  }else if(history){
+    graphic='<svg viewBox="0 0 320 100" preserveAspectRatio="none"><path stroke="#867991" stroke-width="8" d="M2 50H318"/><path stroke="#f5cb92" stroke-width="3" d="M221 26v48"/><circle cx="221" cy="50" r="7" fill="#f5cb92"/></svg><div class="axis"><span>最低 −11.5°</span><span>去年 16.8°</span><span>最高 29.3°</span></div>';
+  }else{
+    const values=temperature?[13.8,13.5,14.6,15.8,15.2,16.7]:[864.1,863.0,863.5,862.3,861.7,862.8];
+    values.push(parseFloat(metric));
+    const delta=values[values.length-1]-values[0];
+    headline=(delta>=0?'+':'−')+Math.abs(delta).toFixed(1)+(temperature?' °C':' hPa');
+    description='02 时至 08 时逐时读数为 '+values.join('、')+(temperature?' 摄氏度':' 百帕');
+    const low=Math.min(...values),range=Math.max(...values)-low;
+    const path=values.map((v,i)=>(i?'L':'M')+(4+i*52)+' '+(88-(v-low)/range*76)).join(' ');
+    graphic='<svg viewBox="0 0 320 100" preserveAspectRatio="none"><path d="M4 12H316M4 50H316M4 88H316" fill="none" stroke="#ffffff38" stroke-dasharray="3 4"/><path d="'+path+'V96H4Z" fill="#8be1eb21"/><path d="'+path+'" stroke="#a6edf3" stroke-width="3" stroke-linejoin="round" fill="none"/></svg><div class="axis"><span>02:00 · '+values[0]+'</span><span>05:00</span><span>08:00</span></div>';
+  }
+  return '<div class="insight"><div><h3>'+escapeHtml(t.title)+'</h3><p>'+escapeHtml(t.note)+'</p><strong>'+escapeHtml(headline)+'</strong><span class="sr">'+escapeHtml(description)+'</span></div><div class="plot" aria-hidden="true">'+graphic+'</div></div>';
+}
 function renderAll(){
 const s=summary(state);
 if(!stageEl.firstElementChild){
@@ -256,7 +284,7 @@ html+='<button type="button" class="tab" role="tab" id="tab-'+t.id+'" data-kind=
 }
 html+='</div></div>';
 for(const t of TABS){
-html+='<section class="panel" role="tabpanel" id="panel-'+t.id+'" aria-labelledby="tab-'+t.id+'" tabindex="0" hidden><h3>'+escapeHtml(t.title)+'</h3><p class="muted">'+escapeHtml(t.note)+'</p><div class="kv">'+t.rows.map(r=>'<div><b>'+escapeHtml(r[1])+'</b><span>'+escapeHtml(r[0])+'</span></div>').join('')+'</div></section>';
+html+='<section class="panel" role="tabpanel" id="panel-'+t.id+'" aria-labelledby="tab-'+t.id+'" tabindex="0" hidden>'+insight(t)+'<div class="kv">'+t.rows.map(r=>'<div><b>'+escapeHtml(r[1])+'</b><span>'+escapeHtml(r[0])+'</span></div>').join('')+'</div></section>';
 }
 stageEl.innerHTML=html;
 }

@@ -14,18 +14,23 @@
 :root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d2420;--muted:#56625b;--line:#ddd5c6;--accent:#17604a;--accent-soft:#e2efe8;--mark:#ffe08a;--danger:#b3402e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
-header h1{font-size:26px;margin:0 0 6px}
-header p{color:var(--muted);margin:0 0 20px;max-width:72ch}
-.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:18px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
-.race{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:16px}
-.race span{flex:1 1 180px;min-height:3.1em;display:grid;align-items:center;font-size:13px;color:var(--muted)}
-.race button{font-weight:600;color:var(--accent)}
+.wrap{max-width:1020px;margin:0 auto;padding:clamp(20px,5vh,52px) clamp(14px,3vw,26px) 32px}
+header h1{font-size:clamp(24px,3.4vw,30px);margin:0 0 4px;font-weight:680;letter-spacing:-.02em}
+header p{color:var(--muted);margin:0 0 20px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(260px,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(16px,2.5vw,24px)}
+.race{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding-top:12px;border-top:1px solid var(--line)}
+.race span{flex:1 1 160px;font-size:13px;color:var(--muted)}
+.race button{font-weight:600;color:var(--accent);font-size:13px}
 .result,.empty{overflow-wrap:anywhere}
 .searchbox{position:relative}
-.searchbox label{font-weight:600;display:block;margin-bottom:8px}
-.inputrow{display:flex;gap:8px}
+.searchbox label{font-size:13px;font-weight:600;display:block;margin-bottom:8px}
+.inputrow{position:relative;display:flex;gap:8px}
+.inputrow svg{position:absolute;left:14px;top:15px;color:var(--muted)}
+.inputrow #q{padding-left:42px;min-height:50px}
+#go{font-weight:650;padding-inline:18px}
+.quick{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.quick button{font-size:13px;color:var(--accent);padding:5px 11px;border-radius:8px;background:var(--accent-soft);border-color:transparent}
 .inputrow input{flex:1;min-width:0;padding:12px 14px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:44px}
 .inputrow input::placeholder{color:var(--muted);opacity:1}
 .inputrow input:enabled:hover{border-color:var(--accent)}
@@ -38,30 +43,38 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .popup[hidden]{display:none}
 .group-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px;color:var(--muted);font-size:12.5px;font-weight:600;letter-spacing:.04em}
 .group-head button{border:0;padding:2px 6px;color:var(--muted);font-size:12.5px;background:none}
-.option{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;cursor:pointer}
+.option{display:flex;align-items:center;gap:10px;min-height:44px;padding:9px 10px;border-radius:9px;cursor:pointer}
 .option.active{background:var(--accent-soft)}
 .option .kind{flex:none;font-size:11.5px;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 7px;line-height:1.7}
 .option .main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .option .meta{flex:none;color:var(--muted);font-size:12.5px}
-.option mark{background:var(--mark);color:inherit;font-weight:700;border-radius:2px;padding:0 1px}
+.option mark,.result mark{background:var(--mark);color:inherit;font-weight:700;border-radius:2px;padding:0 1px}
 .option .del{flex:none;border:0;background:none;color:var(--muted);padding:2px 6px;border-radius:6px}
 .empty{padding:16px 12px;color:var(--muted)}
 .empty button{margin-top:8px}
 .hint{color:var(--muted);font-size:13px;margin-top:10px}
 kbd{background:#eee7d8;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace}
-.result{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
+.result{margin-top:20px}
 .result h2{font-size:16px;margin:0 0 8px}
-.result ul{margin:0;padding-left:18px;color:var(--muted)}
-.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.result ul{margin:0;padding:0;color:var(--muted);list-style:none}
+.result li{padding:12px 0;border-top:1px solid var(--line);font-size:13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px}
+.result strong{font-size:15px;color:var(--ink)}
+.result .tags{grid-column:1;line-height:1.5}
+.result .heat{grid-column:2;grid-row:1/3;align-self:center;text-align:right;font:600 12px ui-monospace,monospace;color:var(--accent)}
+.result .meter{display:block;width:58px;height:4px;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--heat),#dce8df var(--heat));margin-top:6px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:12px 0;background:none;border:0}
 .controls h2{font-size:16px;margin:0}
-.ctl label{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:4px}
-.ctl input[type=range]{width:100%;min-width:0;margin-inline:0;min-height:44px;accent-color:var(--accent)}
-.ctl .check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:44px;cursor:pointer}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:0}
+.ctl label span{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{width:100%;min-width:0;margin:0;min-height:36px;accent-color:var(--accent)}
+.ctl .check{display:flex;justify-content:flex-start;gap:8px;align-items:center;color:var(--ink);font-size:13px;min-height:32px;cursor:pointer}
+.ctl .check input{width:16px;height:16px;accent-color:var(--accent)}
+@media(any-pointer:coarse){.ctl .check,.ctl input[type=range]{min-height:44px}}
 .ctl .check:hover input[type=checkbox]:where(:enabled:not(:focus-visible)),
 .ctl input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 .ctl input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .ctl input:disabled{opacity:.6;cursor:not-allowed}
-.readout{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:13.5px;border-top:1px dashed var(--line);padding-top:12px}
+.readout{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:13.5px;border-top:1px dashed var(--line);padding-top:12px}
 .readout dt{color:var(--muted)}.readout dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
 .pending{color:var(--accent);font-weight:600}
 footer{color:var(--muted);font-size:13px;margin-top:22px}
@@ -104,36 +117,30 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <div class="wrap">
 <header>
-<h1>搜索建议</h1>
-<p>可以直接搜索任意词。试着用中文输入法选出「表格」，再按回车搜索。输入名录里没有的「月球基地」也能提交。</p>
+<h1>搜索交互案例</h1>
+<p>按名称、分类或标签检索 30 个本地示例，多个词用空格分隔。</p>
 </header>
 <div class="layout">
 <section class="card">
-<div class="race">
-<button id="race" type="button" aria-describedby="race-status">演示乱序</button>
-<span id="race-status" role="status">将搜索词从 A「拖拽」换成 B「表格」，看谁先返回。</span>
-</div>
 <div class="searchbox">
-<label for="q">搜索资产</label>
+<label for="q">关键词</label>
 <div class="inputrow">
-<input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="popup" aria-autocomplete="list" autocomplete="off" placeholder="试试输入：拖拽 / 表格 公式 / 光标">
+<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="popup" aria-autocomplete="list" autocomplete="off" placeholder="例如：表格 公式">
 <button id="go" class="primary" type="button">搜索</button>
 </div>
 <div id="popup" class="popup" role="listbox" aria-label="搜索建议" hidden></div>
 </div>
-<p class="hint"><kbd>↑</kbd><kbd>↓</kbd> 选建议 · <kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 关闭建议，再按清空 · <kbd>Delete</kbd> 删除选中的最近搜索</p>
-<section class="result" id="result" aria-label="搜索结果">
-<h2>尚未搜索</h2>
-<ul><li>确认一条建议或直接回车后，这里显示命中的虚构资产。</li></ul>
-</section>
+<div class="quick" id="quick" role="group" aria-label="常用关键词"></div>
+<section class="result" id="result" aria-label="搜索结果"></section>
+<p class="hint"><kbd>↑ ↓</kbd> 选建议 · <kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 关闭 · <kbd>Delete</kbd> 移除最近搜索</p>
 </section>
 <aside class="card controls" aria-label="调节与读数">
-<h2>调节</h2>
-<div class="ctl"><label for="debounce">防抖 <span id="debounceVal"></span></label><input id="debounce" type="range" min="0" max="400" step="20" value="120"></div>
-<div class="ctl"><label for="latency">模拟异步延迟 <span id="latencyVal"></span></label><input id="latency" type="range" min="0" max="900" step="50" value="250"></div>
-<div class="ctl"><label for="limit">结果上限 <span id="limitVal"></span></label><input id="limit" type="range" min="3" max="12" step="1" value="8"></div>
-<div class="ctl"><label class="check"><input id="jitter" type="checkbox" checked> 延迟带随机抖动（制造乱序）</label></div>
-<div class="ctl"><label class="check"><input id="highlight" type="checkbox" checked> 命中片段高亮</label></div>
+<h2>建议与请求</h2>
+<div class="race">
+<button id="race" type="button" aria-describedby="race-status">演示乱序</button>
+<span id="race-status" role="status">将搜索词从 A「拖拽」换成 B「表格」，看谁先返回。</span>
+</div>
 <dl class="readout">
 <dt>状态</dt><dd id="roState">空闲</dd>
 <dt>请求序号</dt><dd id="roSeq">0</dd>
@@ -142,6 +149,12 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <dt>当前建议数</dt><dd id="roCount">0</dd>
 <dt>最近搜索条数</dt><dd id="roRecent">0</dd>
 </dl>
+<h2>搜索设置</h2>
+<div class="ctl"><label for="debounce">防抖 <span id="debounceVal"></span></label><input id="debounce" type="range" min="0" max="400" step="20" value="120"></div>
+<div class="ctl"><label for="latency">模拟异步延迟 <span id="latencyVal"></span></label><input id="latency" type="range" min="0" max="900" step="50" value="250"></div>
+<div class="ctl"><label for="limit">结果上限 <span id="limitVal"></span></label><input id="limit" type="range" min="3" max="12" step="1" value="8"></div>
+<div class="ctl"><label class="check"><input id="jitter" type="checkbox" checked> 延迟带随机抖动（制造乱序）</label></div>
+<div class="ctl"><label class="check"><input id="highlight" type="checkbox" checked> 命中片段高亮</label></div>
 </aside>
 </div>
 <footer>交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/combobox/">WAI-ARIA APG Combobox Pattern</a>（W3C Software and Document License）：可编辑 combobox、listbox 浮层、焦点留在输入框并以 aria-activedescendant 导航、Esc 关闭不改输入。本实验为独立重实现，未复制 APG 示例源码；名录为虚构演示数据，不联网、不保存。</footer>
@@ -357,16 +370,37 @@ function clearRecent(){
   state.groups=buildGroups(input.value);state.active=-1;renderPopup();renderReadout();input.focus();
 }
 function confirmEntry(entry){confirmSearch(entry?entry.text:input.value);}
+function showMatches(title,items,kws){
+  const box=$('result'),heading=document.createElement('h2'),list=document.createElement('ul');
+  heading.textContent=title;
+  if(!items.length){
+    const empty=document.createElement('li');
+    empty.textContent='没有匹配项，试试缩短关键词或点击上方常用词。';
+    list.append(empty);
+  }
+  for(const item of items){
+    const row=document.createElement('li'),name=document.createElement('strong');
+    const tags=document.createElement('span'),heat=document.createElement('span'),meter=document.createElement('i');
+    name.append(highlightMatches(item.name,kws));
+    tags.className='tags';tags.append(highlightMatches(item.category+' · '+item.tags,kws));
+    heat.className='heat';heat.textContent='热度 '+item.heat;
+    meter.className='meter';meter.style.setProperty('--heat',item.heat+'%');
+    heat.append(meter);row.append(name,tags,heat);list.append(row);
+  }
+  box.replaceChildren(heading,list);
+}
+for(const word of PARAMS.hotWords){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=word;
+  button.addEventListener('click',()=>confirmSearch(word));
+  $('quick').append(button);
+}
+showMatches('热门案例',[...CATALOG].sort((a,b)=>b.heat-a.heat).slice(0,4),[]);
 function confirmSearch(text){
   const t=text.trim();if(!t){input.focus();openPopup();return;}
   input.value=t;state.query=t;pushRecent(t);closePopup();
   const kws=keywords(t),hits=CATALOG.filter(it=>matchItem(it,kws)).sort((a,b)=>b.heat-a.heat);
-  const box=$('result');box.replaceChildren();
-  const h=document.createElement('h2');h.textContent='「'+t+'」命中 '+hits.length+' 条'+(hits.length>8?'，按热度展示前 8 条':'');box.append(h);
-  const ul=document.createElement('ul');
-  if(!hits.length){const li=document.createElement('li');li.textContent='没有命中，已记入最近搜索，可减少关键词重试。';ul.append(li);}
-  for(const it of hits.slice(0,8)){const li=document.createElement('li');li.textContent=it.name+' · '+it.category+' · '+it.tags;ul.append(li);}
-  box.append(ul);
+  showMatches('「'+t+'」命中 '+hits.length+' 条'+(hits.length>8?'，按热度展示前 8 条':''),hits.slice(0,8),kws);
   announce('已搜索 '+t+'，命中 '+hits.length+' 条');
   renderReadout();
 }

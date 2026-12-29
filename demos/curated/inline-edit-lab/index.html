@@ -23,26 +23,36 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wrap{max-width:900px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:68ch}
-.source{flex:none;max-width:100%;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:0 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2{font-size:13px;margin:0 0 4px}
-.stage .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
+.wrap{max-width:1120px;margin:0 auto;padding:clamp(12px,3vw,32px)}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+header svg{flex:none;color:var(--accent);background:var(--accent-soft);border-radius:12px;width:48px;height:48px;padding:10px}
+h1{font-size:clamp(21px,3vw,28px);margin:3px 0 0;overflow-wrap:anywhere}
+header small{color:var(--muted);font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 284px;gap:18px;align-items:start}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.stage h2{font-size:16px;margin:0 0 6px}
+.stage .note{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 12px}
+.rail{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .fields{display:grid;grid-template-columns:minmax(0,1fr)}
-.field{display:grid;grid-template-columns:128px minmax(0,1fr);gap:6px 16px;align-items:start;padding:13px 10px;border-top:1px solid var(--line);border-radius:10px}
+.field{display:grid;grid-template-columns:128px minmax(0,1fr);gap:4px 12px;align-items:start;padding:12px 4px;border-top:1px solid var(--line)}
 .field:first-of-type{border-top:0}
-.field.is-editing{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.field:not(.is-editing) .hint-line{display:none}
+.field:not(.is-editing):hover{background:var(--panel)}
+.field.is-editing{padding-inline:10px}
+#view-status{color:var(--ok);background:var(--ok-soft);border-radius:6px}
+#view-status[data-value="已暂停"]{color:var(--muted);background:var(--panel)}
+#view-status[data-value="已完成"]{color:var(--accent);background:var(--accent-soft)}
+#view-priority::before{content:"";display:inline-block;background:currentColor;width:12px;height:12px;margin-right:8px;clip-path:polygon(0 100%,0 66%,24% 66%,24% 100%,38% 100%,38% 33%,62% 33%,62% 100%,76% 100%,76% 0,100% 0,100% 100%)}
+#view-priority[data-value="高"]{color:var(--danger)}
+#view-budget{font-variant-numeric:tabular-nums}
+
 .field.is-saved{animation:savedFlash 1.1s ease}
 @keyframes savedFlash{0%{background:var(--ok-soft)}100%{background:transparent}}
 .field label,.field .flabel{color:var(--muted);font-size:13px;padding-top:8px}
 .view{display:flex;align-items:center;gap:8px;min-height:36px}
 .view-value{border:1px solid transparent;background:transparent;color:var(--ink);border-radius:8px;padding:7px 10px;margin-left:-10px;text-align:left;font-weight:600;overflow-wrap:anywhere}
 .view-value:hover{border-color:var(--line);background:var(--panel)}
-.edit-btn{flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:12px}
+.edit-btn{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:transparent;color:var(--accent);border-radius:6px;padding:6px 10px;font-size:12px}
 .edit-btn svg{width:13px;height:13px}
 .editor{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .editor input,.editor select{flex:1 1 200px;min-height:38px;border:1px solid var(--accent);border-radius:9px;padding:8px 11px;background:var(--surface);color:var(--ink)}
@@ -61,7 +71,7 @@ h1{font-size:20px;margin:0}
 .undo-track i{display:block;height:100%;background:var(--ok);border-radius:inherit}
 .keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel,.history{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 .panel h2{font-size:13px;margin:0}
 .group{display:grid;gap:6px}
 .group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
@@ -69,19 +79,21 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;backg
 .group input[type="range"]{width:100%;accent-color:var(--accent)}
 .check{display:flex;gap:8px;align-items:center;font-size:13px;min-height:36px;cursor:pointer}
 .check input{accent-color:var(--accent);width:20px;height:20px;flex:none;margin:0}
-.history{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.history{gap:6px}.history h2{margin:0;font-size:15px}
 .history h3{font-size:13px;margin:0}
-.history-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px;display:grid;gap:2px}
-.history-row{padding:7px 9px;border-radius:8px;color:var(--muted);font-size:12px;line-height:1.6}
+.history-list{max-height:300px;overflow:auto;display:grid;gap:4px}
+.history-row+.history-row{border-top:1px solid var(--line)}
+
+.history-row{padding:10px 0;color:var(--muted);font-size:12px;line-height:1.6}
 .history-row strong{color:var(--ink)}
-.empty{color:var(--muted);line-height:1.7;padding:8px;font-size:12px}
+.empty{color:var(--muted);line-height:1.7;padding:4px 0;margin:0;font-size:12px}
 footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);line-height:1.75}
 :is(.source,footer) a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){:is(.source,footer) a:hover{text-decoration-thickness:2px}}
 :is(.source,footer) a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){
-  .panel{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .layout{grid-template-columns:minmax(0,1fr)}.panel{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
   .panel h2,.history{grid-column:1/-1}
 }
 @media (max-width:520px){
@@ -148,17 +160,13 @@ body:has(#reduce-motion:checked) .editor :is(input,select){transition:none}
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>内联编辑 · 就地改值与撤销恢复</h1>
-      <p class="sub">字段在查看态与编辑态之间就地切换：点值或按回车进入编辑，Enter / 失焦保存，Esc 取消，校验失败留在原地报错；保存后有一段撤销窗口可以恢复上一值。下方资料为虚构演示数据。</p>
-    </div>
-    <span class="source">参考 <a href="https://v10.carbondesignsystem.com/patterns/forms-pattern/" target="_blank" rel="noreferrer">Carbon 表单模式</a></span>
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+    <div><small>项目设置　/　仅本页演示</small><h1 id="project-name"></h1></div>
   </header>
-
   <div class="layout">
     <section class="stage" aria-labelledby="stage-title">
-      <h2 id="stage-title">项目资料（虚构）</h2>
-      <p class="note">一次只编辑一个字段。切换到另一个字段时，会先尝试保存当前字段；校验不过就留在原地。</p>
+      <h2 id="stage-title">基本资料</h2>
+      <p class="note">点击字段值就地修改。按回车或移开焦点保存，Esc 取消。</p>
       <div class="fields" id="fields"></div>
 
       <div class="undo-bar" id="undo-bar" role="status">
@@ -172,8 +180,13 @@ body:has(#reduce-motion:checked) .editor :is(input,select){transition:none}
       <p class="keys">键盘：<kbd>Tab</kbd> 到字段值，<kbd>Enter</kbd> / <kbd>F2</kbd> 开始编辑；编辑中 <kbd>Enter</kbd> 保存、<kbd>Esc</kbd> 取消；保存后 <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> 撤销（非编辑状态时）。</p>
     </section>
 
+    <aside class="rail">
+    <section class="history" aria-labelledby="history-title">
+      <h2 id="history-title">变更记录</h2>
+      <div class="history-list" id="history-list"><p class="empty">修改后，这里会保留每次保存前后的值。</p></div>
+    </section>
     <details class="panel" aria-labelledby="panel-title">
-      <summary id="panel-title">实验参数与变更记录</summary>
+      <summary id="panel-title">保存与校验设置</summary>
       <div class="group">
         <label for="save-delay">模拟保存延迟 <output id="save-delay-out">450ms</output></label>
         <input id="save-delay" type="range" min="0" max="1200" step="50" value="450">
@@ -185,11 +198,8 @@ body:has(#reduce-motion:checked) .editor :is(input,select){transition:none}
       <label class="check"><input id="strict" type="checkbox" checked> 严格校验（邮箱格式、长度与范围）</label>
       <label class="check"><input id="reduce-motion" type="checkbox"> 减少动效（关掉保存闪烁）</label>
       <button class="btn" id="reset" type="button">恢复演示数据</button>
-      <div class="history">
-        <h3>变更记录</h3>
-        <div class="history-list" id="history-list"><p class="empty">还没有变更。改任意一个字段试试。</p></div>
-      </div>
     </details>
+    </aside>
   </div>
 
   <footer>
@@ -230,6 +240,7 @@ function validateField(field,raw){
 }
 
 function render(){
+  $('project-name').textContent=fieldById('name').value;
   $('undo-btn').disabled=!!editingId||saving;
   for(const field of fields){
     const key=JSON.stringify([field.value,editingId===field.id,saving&&editingId===field.id]);
@@ -257,6 +268,7 @@ function viewNode(field){
   const value=document.createElement('button');
   value.type='button';value.className='view-value';value.id='view-'+field.id;
   value.textContent=field.format(field.value);
+  if(field.kind==='select')value.dataset.value=field.value;
   value.setAttribute('aria-labelledby','label-'+field.id+' view-'+field.id);
   value.title='点击编辑'+field.label;
   value.addEventListener('click',()=>startEdit(field.id));

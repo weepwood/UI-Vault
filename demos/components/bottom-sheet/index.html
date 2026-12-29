@@ -1,25 +1,44 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>底部抽屉 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{
+ color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
+ --bg:light-dark(#edf1f7,#131a27);--surface:light-dark(#fff,#202a3d);--ink:light-dark(#192748,#f1f5ff);
+ --muted:light-dark(#5f6c83,#becada);--rule:light-dark(#cfd7e4,#40506a);--accent:light-dark(#244b9a,#b6caff);
+ --on:light-dark(#fff,#142d58);--soft:light-dark(#e5edff,#32446a)
+}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+body,h1,h2,p{margin:0}
+body{background:var(--bg);color:var(--ink)}
+main{width:min(800px,100% - 28px);margin:auto;padding:clamp(20px,7vh,70px) 0}
+.panel{display:grid;align-items:center;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:clamp(22px,4vw,48px)}
+h1{font-size:clamp(24px,3.6vw,30px);font-weight:680;line-height:1.35;letter-spacing:-.025em}
+h2{font-size:18px}
+.muted{color:var(--muted);font-size:14px}
+header{padding:20px 24px 24px}
+header p{margin-top:6px}
+header button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px}
+header button svg{width:18px;height:18px}
+.poster{display:block;width:100%;height:216px;background:#b6d2f9}
+.title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#bookmarked{font-size:13px;color:var(--accent)}
+.guide p{margin-top:8px}
+#favorite[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:var(--accent)}
+@media(max-width:665px){
+ .panel{grid-template-columns:minmax(0,1fr);max-width:460px;margin:auto;gap:18px}
+ .guide h2{font-size:16px}.guide p{margin-top:4px}
+ header{padding:16px 18px 20px}
+}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#e6efff,#344462);--press-fill:light-dark(#d6e2f5,#283e65);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),opacity var(--motion-slow);
 }
-button.primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:var(--on);border-color:transparent}
+button.primary{--hover-fill:light-dark(#163a80,#c9dcff);--press-fill:light-dark(#142e5e,#d7e5ff);background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
-.detents button[aria-pressed=true]{background:var(--accent);color:var(--on);--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+.detents button[aria-pressed=true]{background:var(--accent);color:var(--on);--hover-fill:light-dark(#163a80,#c9dcff);--press-fill:light-dark(#142e5e,#d7e5ff)}
 .grab:focus-visible{outline-offset:-3px}
 .grab:not(:disabled):active{cursor:grabbing;transform:none;box-shadow:inset 0 2px 3px rgb(0 0 0/.16)}
 .grab:not(:disabled):active::before{background:var(--accent)}
@@ -34,9 +53,10 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
-.stage{position:relative;height:400px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden;padding:16px}
+.stage{position:relative;background:var(--surface);border-radius:22px;box-shadow:0 2px 4px #182c4708,0 16px 48px -24px #12285350;overflow:hidden;min-height:396px}
 .backdrop{position:absolute;inset:0;background:rgb(10 15 12/.45);opacity:0;pointer-events:none;transition:opacity .3s}
 .stage.open .backdrop{opacity:1;pointer-events:auto}
+.stage:not(.open) .sheet{box-shadow:none}
 .sheet{position:absolute;left:0;right:0;bottom:0;height:86%;background:var(--surface);border-radius:16px 16px 0 0;border-top:1px solid var(--rule);box-shadow:0 -14px 34px rgb(0 0 0/.22);transform:translateY(102%);transition:transform .38s cubic-bezier(.32,.9,.3,1);display:flex;flex-direction:column}
 .sheet.dragging{transition:none}
 .grab{display:flex;justify-content:center;padding:10px 0 4px;background:none;border:0;width:100%;min-height:28px;cursor:grab;touch-action:none}
@@ -44,8 +64,10 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .sheet-head{display:flex;align-items:center;gap:8px;padding:2px 18px 10px;border-bottom:1px solid var(--rule)}
 .sheet-head b{font-size:15px}
 .sheet-head .x{margin-left:auto;min-height:34px;width:34px;padding:0;border-radius:8px}
-.sheet-body{padding:14px 18px;overflow:auto}
-.sheet-body li{margin:6px 0}
+.sheet-body{padding:12px 18px;overflow:auto;overscroll-behavior:contain}
+.sheet-body p{margin-top:12px;font-size:13px}
+.sheet-body .controls button{flex:1;padding-inline:5px;white-space:nowrap}
+.action-note{padding:12px 0 0;border-top:1px solid var(--rule)}
 .detents{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .sheet-body:focus-visible{outline-offset:-4px}
@@ -56,32 +78,56 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 }
 </style></head>
 <body><main>
-<header>
-  <h1>底部抽屉</h1>
-  <p class="muted">打开分享菜单，拖动把手切换抽屉高度，也可以复制示例链接。</p>
-</header>
 <section class="panel">
   <div class="stage" id="stage">
-    <p class="muted" style="margin:0 0 10px">演示舞台：抽屉只在这块区域内升降。点「打开抽屉」后，拖动顶部把手可在半屏 / 全屏 / 窥视三档之间吸附；拖过窥视档继续下拉即关闭。</p>
-    <button type="button" class="primary" id="openBtn" aria-controls="sheet" aria-expanded="false">打开底部抽屉</button>
+    <svg class="poster" aria-hidden="true" viewBox="0 0 460 216" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <pattern id="paper" width="16" height="16" patternUnits="userSpaceOnUse"><circle fill="#3469bb" opacity=".3" cx="4" cy="4" r=".9"/></pattern>
+        <linearGradient id="blue" x2=".9" y2=".9"><stop stop-color="#23409c"/><stop offset="1" stop-color="#5677ea"/></linearGradient>
+      </defs>
+      <path fill="url(#paper)" d="M0 0h460v216H0Z"/>
+      <g transform="translate(120 20) rotate(-7 110 125)">
+        <rect width="230" height="245" rx="22" fill="url(#blue)"/>
+        <circle cx="34" cy="31" r="12" fill="#fdc86f"/>
+        <path stroke="#b9cefa" stroke-linecap="round" stroke-width="7" d="M58 25h65m-65 12h42"/>
+        <rect x="13" y="90" width="204" height="164" rx="19" fill="#90adff"/>
+        <rect x="13" y="108" width="204" height="164" rx="19" fill="#d2dfff"/>
+        <rect x="13" y="128" width="204" height="164" rx="19" fill="#fff"/>
+        <rect x="88" y="141" width="54" height="5" rx="2.5" fill="#a9b6d7"/>
+        <g fill="#e0eaff"><circle cx="51" cy="179" r="16"/><circle cx="94" cy="179" r="16"/><circle cx="137" cy="179" r="16"/><circle cx="180" cy="179" r="16"/></g>
+        <path d="M115 119V63m-16 16 16-16 16 16" fill="none" stroke="#ffb957" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <header>
+      <div class="title"><h1>底部抽屉</h1><span id="bookmarked" hidden>已收藏</span></div>
+      <p class="muted">通过分享面板体验三档吸附和拖动关闭。</p>
+      <button type="button" class="primary" id="openBtn" aria-controls="sheet" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 12v8h16v-8"/></svg>分享案例
+      </button>
+    </header>
     <div class="backdrop" id="backdrop"></div>
-    <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="演示底部抽屉" aria-hidden="true" inert>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="分享底部抽屉案例" aria-hidden="true" inert>
       <button type="button" class="grab" id="grab" aria-label="拖动调整抽屉高度，点击切换档位"></button>
-      <div class="sheet-head"><b>分享样例</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
+      <div class="sheet-head"><b>分享这个案例</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
       <div class="sheet-body" id="sheetBody" role="region" aria-label="分享选项示例" tabindex="0">
         <div class="controls">
-          <button id="copyLink" type="button">复制示例链接</button>
+          <button id="copyLink" type="button" class="primary">复制链接</button>
           <button id="favorite" type="button" aria-pressed="false">收藏到本页</button>
         </div>
-        <p class="muted" id="actionStatus" role="status" style="overflow-wrap:anywhere">链接指向 UI Vault 的底部抽屉案例。收藏状态刷新后清除。</p>
-        <p class="muted">抽屉内容可滚动；把手与下方档位按钮提供等价的键盘操作路径。</p>
+        <p class="muted" id="actionStatus" role="status" style="overflow-wrap:anywhere">链接指向本案例，收藏仅在本页生效。</p>
+        <p class="muted action-note">底部抽屉 · UI Vault</p>
+        <p class="muted">向下拖动把手可缩小面板，越过窥视档继续下拉可关闭。也可以点背景、按 Esc 或使用关闭按钮。</p>
       </div>
     </div>
   </div>
+  <div class="guide">
+  <h2>调整抽屉高度</h2>
+  <p class="muted">选择一档直接查看，或打开分享面板后拖动顶部把手。点击把手也能切换。</p>
   <div class="detents" role="group" aria-label="抽屉档位">
     <button type="button" data-detent="peek">窥视档</button>
     <button type="button" data-detent="half">半屏档</button>
     <button type="button" data-detent="full">全屏档</button>
+  </div>
   </div>
   <p class="sr-only" id="live" role="status"></p>
 </section>
@@ -95,6 +141,7 @@ favorite.addEventListener('click',()=>{
   ++request;
   const saved=favorite.getAttribute('aria-pressed')!=='true';
   favorite.setAttribute('aria-pressed',String(saved));
+  document.getElementById('bookmarked').hidden=!saved;
   favorite.textContent=saved?'取消收藏':'收藏到本页';
   actionStatus.textContent=saved?'已收藏到当前页，刷新后清除。':'已取消收藏。';
 });
@@ -116,6 +163,7 @@ function apply(name,announce=true){
   sheet.style.transform=name==='closed'?'translateY(102%)':`translateY(${off[name]}px)`;
   const open=name!=='closed';
   stage.classList.toggle('open',open);
+  openBtn.inert=open;
   if(!open&&sheet.contains(document.activeElement))openBtn.focus({preventScroll:true});
   const body=document.getElementById('sheetBody');
   if(name==='peek'&&body.contains(document.activeElement))grab.focus();
@@ -131,7 +179,7 @@ function openSheet(){apply('half');document.getElementById('closeBtn').focus({pr
 function closeSheet(){
   ++request;
   drag=null;sheet.classList.remove('dragging');
-  openBtn.focus({preventScroll:true});apply('closed');
+  apply('closed');openBtn.focus({preventScroll:true});
 }
 openBtn.addEventListener('click',openSheet);
 document.getElementById('closeBtn').addEventListener('click',closeSheet);
@@ -169,5 +217,8 @@ grab.addEventListener('pointercancel',cancelDrag);
 grab.addEventListener('lostpointercapture',cancelDrag);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detent!=='closed')closeSheet();});
 apply('closed',false);
+new ResizeObserver(()=>{
+  if(!drag)apply(detent,false);
+}).observe(sheet);
 
 </script></body></html>

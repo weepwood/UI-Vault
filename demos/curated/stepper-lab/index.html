@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 钳制/库存提示（橙）、--line 分隔线、--soft 弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右步进舞台），<900px 单栏；步进按钮 48px 见方，输入框宽 96px、字号 20px。
+   布局阈值：>=820px 双栏（左选票，右参数），<820px 单栏；步进按钮 52px 见方，输入框宽 92px、字号 22px。
    步进语义（按 W3C APG Spinbutton Pattern 复刻为逻辑状态机）：可聚焦的文本框即 spinbutton 本体（role="spinbutton"），加/减按钮不进 Tab 顺序（APG：文本框通常是唯一可聚焦部件，加减功能由方向键提供）；aria-valuemin/max/now/valuetext 同源更新，valuetext 写「N 张，合计 ¥X」的可读形式而非裸数字；输入越界时先置 aria-invalid="true" 再在提交时钳制并注明。
    单入口口径：一切改值都汇入 setValue(next, source)——按钮步进、键盘（↑/↓ 小步 step、PageUp/PageDown 大步 bigStep、Home/End 到边界）、直接输入提交、长按连发都只调它；setValue 统一做整数校验、[min, 有效上限] 钳制、钳制计数与同值拦截，调用方不得各自判界。
    有效上限口径：maxFor = min(硬上限 HARD_MAX, 当前库存 stock)——库存是会变的业务约束，库存调低到现值以下时现值立即被 setStock 经 setValue 收紧，并呈现原因（上限由库存决定/由硬上限决定）；这与静态 aria-valuemax 的常见实现不同，理由与取舍写在 DESIGN。
@@ -18,43 +18,47 @@
    减少动效：prefers-reduced-motion 或页内开关开启时，长按连发整体禁用（按住只步进最初一次），改点按步进同一 setValue 状态机；过渡关停。
    与近邻区别：rating-lab 是离散档位单选（radiogroup、无任意数值输入），price-range-lab 是双拇指滑杆（连续范围、无文本输入），split-pane-lab 的 separator valuenow 是比例而非数量；本实验核心是 spinbutton 的文本输入解析 + 边界钳制 + 连发加速状态机。
    数据边界：商品、单价与库存均为本地虚构占位，状态只在页面内存，不联网、不保存、不下单。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#152a39;--muted:#526773;--accent:#185e78;--warn:#993c0a;--line:#d1dce0;--card:#fff;--bg:#eef3f4;--soft:#e7f3f6}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-@media(min-width:900px){.side{position:sticky;top:16px}}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+body{margin:0;font:16px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1010px;margin:0 auto;padding:clamp(16px,7vh,72px) 16px 24px}
+h1{font-size:clamp(23px,3.2vw,31px);margin:0;letter-spacing:-.025em;line-height:1.32}h2{font-size:17px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:clamp(20px,4vw,44px);align-items:start}
+.ticket{background:var(--card);border-radius:16px;box-shadow:0 10px 28px #192e410f;overflow:hidden}
+.side{padding-block:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+@media(max-width:819px){.grid{grid-template-columns:minmax(0,1fr)}main{max-width:640px}.side{padding:0 4px}}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 12px;cursor:pointer;color:var(--ink);min-height:42px;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.stats{display:grid;gap:6px;margin-top:12px}
+.stats div{display:flex;align-items:baseline;flex-direction:row-reverse;justify-content:space-between}
+.stats b{font-size:14px;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--muted)}
+.feedback{margin-top:14px;font-size:14px;color:var(--accent);min-height:22px}
 .muted{color:var(--muted);font-size:13px}
-.warn{color:var(--warn)}
-.product{display:flex;gap:14px;align-items:flex-start}
-.product-badge{flex:none;width:64px;height:64px;border-radius:12px;background:hsl(160,40%,28%);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
-.product h3{margin:0 0 2px;font-size:18px}
-.price{font-size:15px;color:var(--muted)}
-.price b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
-.stepper{display:flex;align-items:stretch;gap:8px;margin:18px 0 6px}
-.step-btn{width:52px;height:52px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:24px;cursor:pointer;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}
+.warn,.selection:has(.qty[aria-invalid="true"]) .feedback{color:var(--warn)}
+.product{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#142f45;color:white;padding:clamp(20px,3vw,32px)}
+.product svg{width:27%;max-width:148px;flex:none}
+.product p{margin:0 0 8px;font-size:14px;color:#b8dded}
+.selection{padding:clamp(16px,3vw,32px)}
+.price,.total{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:0;font-size:15px}
+.price b{font-size:18px;font-variant-numeric:tabular-nums}
+.quantity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:22px 0 12px;font-size:15px}
+.stepper{display:flex;align-items:center;gap:6px}
+.step-btn{color:var(--accent);width:52px;height:52px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:24px;cursor:pointer;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}
 .step-btn:disabled{opacity:.38;cursor:not-allowed}
 .step-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.qty{width:104px;height:52px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink);background:#fff}
+.qty{width:92px;height:52px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink);background:#fff}
 .qty:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .qty[aria-invalid="true"]{border-color:#c62f3b;background:#fdf1f1}
 .unit{font-size:15px;color:var(--muted);align-self:center}
-.total{font-size:17px;margin:8px 0}
-.total b{font-size:24px;font-variant-numeric:tabular-nums}
-.range-note{font-size:14px;margin:4px 0}
+.total{padding:20px clamp(16px,3vw,32px);border-top:1px dashed #bed0d7;background:#fbfdfd}
+.total b{font-size:28px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.total .muted{display:block}
+.range-note{font-size:14px;color:var(--muted);margin:0}
+.range-note b{color:var(--ink)}
+@media(max-width:430px){.product svg{width:22%}.total b{font-size:24px}.quantity{margin-top:16px}.stats{gap:4px}}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -102,11 +106,32 @@ body:has(#reduced-toggle[aria-pressed="true"]) .qty{transition:none}
 </head>
 <body>
 <main>
-<h1>在线步进器 · 数值步进、边界钳制与长按连发</h1>
-<p class="sub">虚构演示（组件实验）：为虚构商品选购数量。按钮步进、键盘、直接输入与长按连发全部汇入同一个 <code>setValue</code> 入口统一钳制；最大值与虚构库存联动收紧并呈现原因；总价以整数分同源派生。状态只在页面内存，不联网、不下单。</p>
 <div class="grid">
-<div class="card side">
-<h2>步进参数</h2>
+<section class="ticket" aria-label="模拟选票">
+  <header class="product">
+    <div><p>云岭观测站</p><h1>星空露营双人套票</h1></div>
+    <svg viewBox="0 0 160 106" fill="none" aria-hidden="true">
+      <g stroke="#63889f" stroke-width="1.2"><path d="M6 35 39 23 65 43 88 47 120 31 151 51 125 73 88 47"/><path d="M15 86 44 72 62 91" stroke-dasharray="3 4"/></g>
+      <g fill="#d7f2ff"><circle cx="6" cy="35" r="3"/><circle cx="39" cy="23" r="3.5"/><circle cx="65" cy="43" r="3"/><circle cx="88" cy="47" r="4"/><circle cx="120" cy="31" r="3"/><circle cx="151" cy="51" r="3"/><circle cx="125" cy="73" r="3.5"/><circle cx="15" cy="86" r="1.5"/><circle cx="44" cy="72" r="2"/><circle cx="62" cy="91" r="2"/><path d="M87 6v12m-6-6h12M29 45v10m-5-5h10m72 29v14m-7-7h14" stroke="#deeff9" stroke-width="1.5"/></g>
+      <circle cx="88" cy="47" r="10" stroke="#94c9e2"/>
+    </svg>
+  </header>
+  <div class="selection">
+    <p class="price">单张票价 <span><b id="unit-price"></b> / 张</span></p>
+    <div class="quantity"><label for="qty">购买数量</label>
+<div class="stepper">
+<button class="step-btn" type="button" id="btn-dec" tabindex="-1" aria-label="减少数量">−</button>
+<input class="qty" id="qty" type="text" inputmode="numeric" autocomplete="off" role="spinbutton" aria-label="购买数量（张）" aria-describedby="range-note feedback" aria-valuemin="1" aria-valuemax="8" aria-valuenow="2" aria-valuetext="">
+<button class="step-btn" type="button" id="btn-inc" tabindex="-1" aria-label="增加数量">＋</button>
+<span class="unit">张</span>
+</div></div>
+<p class="range-note" id="range-note"></p>
+<div class="feedback" id="feedback"></div>
+</div>
+<div class="total"><div>合计<span class="muted" id="total-note"></span></div><b id="total"></b></div>
+</section>
+<aside class="side">
+<h2>调整步长与库存</h2>
 <div class="row">
 <button class="act" type="button" id="step-toggle" aria-pressed="false">小步步长：1</button>
 <button class="act" type="button" id="bigstep-toggle" aria-pressed="false">大步步长：5</button>
@@ -116,34 +141,10 @@ body:has(#reduced-toggle[aria-pressed="true"]) .qty{transition:none}
 <button class="act" type="button" id="stock-inc">库存 ＋</button>
 <button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
 </div>
-<h2 style="margin-top:18px">步进读数</h2>
+<p class="muted">长按加减可连续选票。用 ↑ / ↓ 小步调整，PageUp / PageDown 大步调整，Home / End 直达边界。每单限购 20 张。</p>
+<h2>操作记录</h2>
 <div class="stats" id="stats"></div>
-<div class="feedback" id="feedback">正在载入步进器…</div>
-<p class="muted">键盘（焦点在输入框）：↑/↓ 小步、PageUp/PageDown 大步、Home/End 到下限/上限；直接键入数字后 Enter 或移开焦点提交，非法输入回退并说明原因。按住 − / ＋ 按钮连发（先慢后快），减少动效时连发禁用、改点按步进。</p>
-</div>
-<div class="stack">
-<div class="card">
-<div class="product">
-<div class="product-badge" aria-hidden="true">票</div>
-<div>
-<h3>云岭观测站 · 星空露营双人套票</h3>
-<p class="price">单价 <b id="unit-price"></b> / 张 · 每单最少 1 张，硬上限 20 张</p>
-</div>
-</div>
-<div class="stepper">
-<button class="step-btn" type="button" id="btn-dec" tabindex="-1" aria-label="减少数量">−</button>
-<input class="qty" id="qty" type="text" inputmode="numeric" autocomplete="off" role="spinbutton" aria-label="购买数量（张）" aria-valuemin="1" aria-valuemax="8" aria-valuenow="2" aria-valuetext="">
-<button class="step-btn" type="button" id="btn-inc" tabindex="-1" aria-label="增加数量">＋</button>
-<span class="unit">张</span>
-</div>
-<p class="range-note" id="range-note"></p>
-<p class="total">合计 <b id="total"></b> <span class="muted" id="total-note"></span></p>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">有效上限 = min（硬上限 20，当前库存）。库存不足时上限由库存决定并在此注明；库存调到现值以下，现值会立即收紧到新上限。直接输入只接受整数：空、带小数或混入其他字符都会回退到原值并播报原因，超界则钳制落位并注明。长按连发分三段加速（400ms 起步延迟，之后 160 → 90 → 45ms 一步），到界后空转不再计数。</p>
-</div>
-</div>
+</aside>
 </div>
 <div class="sr" aria-live="polite" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/">W3C APG · Spinbutton Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的 spinbutton 语义、方向键/PageUp/PageDown/Home/End 键盘口径与 aria-value* 条目；本页为独立重实现，未复制或移植 APG 示例源码。商品、单价与库存均为虚构占位。</footer>
@@ -306,9 +307,9 @@ function renderAll(){
   $('btn-inc').disabled=!s.canInc;
   $('unit-price').textContent=formatYuan(UNIT_PRICE_CENTS);
   $('total').textContent=s.totalText;
-  $('total-note').textContent='（'+state.value+' × '+formatYuan(UNIT_PRICE_CENTS)+'，整数分计算）';
+  $('total-note').textContent=state.value+' 张 × '+formatYuan(UNIT_PRICE_CENTS);
   const note=$('range-note');
-  note.innerHTML=!s.stock?'暂时缺货。点击「库存 ＋」补充示例库存。':'当前可买 <b>'+s.min+'–'+s.max+' '+PRODUCT.unit+'</b>，库存 '+s.stock+' '+PRODUCT.unit+'；上限由<b>'+escapeHtml(s.maxReason)+'</b>决定。'+(state.lastClamp?' <span class="warn">'+escapeHtml(state.lastClamp)+'</span>':'');
+  note.innerHTML=!s.stock?'暂时缺货。点击「库存 ＋」补充示例库存。':'剩余 <b>'+s.stock+' 张</b> · 可选 '+s.min+'–'+s.max+' 张（受'+escapeHtml(s.maxReason)+'限制）';
   $('stats').innerHTML=
     '<div><b>'+s.value+'</b><span>当前数量</span></div>'+
     '<div><b>'+s.max+'</b><span>有效上限（'+escapeHtml(s.maxReason)+'）</span></div>'+
@@ -335,7 +336,9 @@ function afterChange(r,verb){
 }
 function loop(ts){
   if(state.hold.dir===0){rafId=0;lastTs=0;return;}
+  const previous=state.value;
   if(lastTs)stepFrame(ts-lastTs);
+  if(state.value!==previous)setFeedback('连续选择了 '+state.value+' 张');
   lastTs=ts;
   renderAll();
   rafId=requestAnimationFrame(loop);
@@ -369,8 +372,7 @@ qtyEl.addEventListener('blur',()=>{
   qtyEl.toggleAttribute('data-valid',r.ok);
   qtyEl.setAttribute('aria-invalid',String(!r.ok));
   renderAll();
-  if(!r.ok)setFeedback(state.lastNote);
-  else if(state.lastClamp)setFeedback(state.lastClamp);
+  setFeedback(state.lastNote);
 });
 qtyEl.addEventListener('keydown',e=>{
   if(e.isComposing)return;
@@ -406,7 +408,7 @@ $('reduced-toggle').addEventListener('click',()=>{
 });
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)state.reduced=true;
 renderAll();
-setFeedback('当前 '+valueText(state)+'；上限 '+maxFor(state)+'（'+maxReason(state)+'）');
+setFeedback('可直接输入数量，按回车确认。仅演示，不下单。');
 </script>
 </body>
 </html>

@@ -6,8 +6,7 @@
 <title>在线浮动面板 · 拖拽缩放与层叠次序</title>
 <style>
 /* TUNING
-   主题：暖纸面 + 深青强调，与 timer-lab / navigation-menu-lab
-   同族；--accent 标记当前激活面板与标题栏，--warn 标记钳制
+   主题：灰蓝点阵桌面与雾港值班窗口；--accent 标记当前激活面板与标题栏，--warn 标记钳制
    生效读数，--focus 是键盘焦点环。
    状态：state.panels[] 每项的矩形 {x,y,w,h} 与 z 序是唯一
    事实源，state.activeId 记激活面板；显示矩形（舞台边界钳制
@@ -29,39 +28,42 @@
    或手动）取消最小化/还原过渡，几何口径保留。
 */
 :root{
-  --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
-  --muted:#5f5a4c; --line:#d8d2c2; --accent:#0f766e;
-  --accent-soft:#d9efec; --warn:#9a5b13; --warn-soft:#fdf0dc;
+  --bg:#f2f5f8; --panel:#fff; --panel-2:#f4f7fa; --ink:#172d40;
+  --muted:#53697b; --line:#ced9e2; --accent:#12649a;
+  --accent-soft:#e1f1fb; --warn:#9a5b13; --warn-soft:#fdf0dc;
   --danger:#b3261e; --focus:#b45309;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
-.page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
+.page{width:min(1100px,calc(100% - 28px));margin:auto;padding:clamp(16px,3vw,32px) 0}
+h1{margin:0;font-size:clamp(22px,3vw,28px);letter-spacing:-.025em}
+.intro{margin:5px 0 18px;color:var(--muted);font-size:14px;line-height:1.65}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,29%);gap:16px;align-items:start}
+.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.switcher{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+.switcher button{flex:1;min-height:36px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer;padding:6px}
+.switcher button:hover{background:var(--panel-2);color:var(--ink)}
+.switcher button:focus-visible,summary:focus-visible{outline:2px solid var(--focus)}
+.switcher button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:#b9d8f0}
+.switcher button[data-minimized=true]::after{content:" −"}
+summary{cursor:pointer;padding:12px 0;border-top:1px solid var(--line);font-size:13px;font-weight:650}
+#readActive{color:var(--accent)}
+@media(max-width:460px){.switcher{display:grid;grid-template-columns:1fr 1fr}.card{padding:9px}}
 /* 舞台：虚构值班台，四个浮动面板自由矩形 + 层叠 */
 #panelStage{
-  position:relative;height:480px;border:1.5px solid var(--line);border-radius:16px;
-  background:
-    linear-gradient(var(--panel-2) 1px,transparent 1px),
-    linear-gradient(90deg,var(--panel-2) 1px,transparent 1px),
-    #fff;
-  background-size:24px 24px;overflow:hidden;touch-action:none;
+  position:relative;height:476px;border:1px solid #b9c9d9;border-radius:10px;
+  background:radial-gradient(#b8cddc 1px,transparent 1px) 0 0/16px 16px,#eaf1f7;
+  overflow:hidden;touch-action:pan-y;isolation:isolate
 }
+#panelStage[data-snap=true]{background-size:8px 8px}
 .fpanel{
   position:absolute;display:flex;flex-direction:column;background:#fff;
-  border:1.5px solid var(--line);border-radius:14px;
-  box-shadow:0 10px 28px rgba(38,36,29,.14);overflow:hidden;
+  border:1px solid #c2d0dc;border-radius:10px;
+  box-shadow:0 10px 28px rgba(31,66,94,.13);overflow:hidden;
 }
-.fpanel.is-active{border-color:var(--accent);box-shadow:0 14px 34px rgba(15,118,110,.22)}
+.fpanel.is-active{border-color:var(--accent);box-shadow:0 14px 34px rgba(25,90,145,.18)}
 .fpanel:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .fpanel.animating{transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease}
 .fpanel-bar{
@@ -71,6 +73,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 .fpanel.is-active .fpanel-bar{background:var(--accent-soft)}
 .fpanel-bar:active{cursor:grabbing}
+.fpanel-bar::before{content:"";width:7px;flex:none;height:14px;background:radial-gradient(circle,#718b9e 1px,transparent 1.2px) 0 0/4px 4px}
 .fpanel-title{flex:1;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fpanel-z{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fpanel-min{
@@ -79,9 +82,18 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 .fpanel-min:hover{border-color:var(--accent);color:var(--accent)}
 .fpanel-min:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
-.fpanel-body{flex:1;padding:12px 14px;font-size:13.5px;line-height:1.75;color:var(--ink);overflow:auto}
+.fpanel-body{flex:1;padding:10px 13px;font-size:13px;line-height:1.58;color:var(--ink);overflow:auto}
 .fpanel-body table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.fpanel-body td{padding:3px 0;border-bottom:1px dashed var(--line)}
+.fpanel-body td{padding:3px 0;border-bottom:1px solid #e6edf4}
+.fpanel-body tr:last-child td{border:none}
+.tide-curve{display:block;width:100%;height:53px}
+.station{display:flex;align-items:center;justify-content:space-between;font-weight:650}
+.station strong{font-size:23px;font-weight:650;letter-spacing:-.03em}
+[data-id=notes] .fpanel-body{background:#fffbed;line-height:1.8}
+.fpanel-body .working{color:#126953}.fpanel-body .pending{color:#935411}
+.fpanel-body .working::before,.fpanel-body .pending::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px}
+.handle[data-dir=se]::after{content:"";position:absolute;inset:2px;background:repeating-linear-gradient(135deg,transparent 0 2px,#7591a4 2px 3px);clip-path:polygon(0 100%,100% 0,100% 100%)}
+
 .fpanel-body td:last-child{text-align:right;font-weight:650}
 .fpanel-body p{margin:0 0 8px}
 .fpanel.is-minimized .fpanel-body{display:none}
@@ -99,7 +111,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .btn{
-  border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;
+  border:1.5px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;
   padding:9px 18px;font-size:14px;color:var(--ink);
 }
 .btn:focus-visible,.segmented button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -113,7 +125,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .control-label{display:block;margin:0 0 7px;font-size:13px;font-weight:700}
 .segmented{display:flex;flex-wrap:wrap;gap:6px}
 .segmented button{
-  border:1.5px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;
+  border:1.5px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;min-height:36px;flex:auto;
   padding:6px 13px;font-size:13px;color:var(--ink);
 }
 .segmented button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
@@ -129,7 +141,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:860px){
-  .layout{grid-template-columns:1fr}
+  .layout{grid-template-columns:minmax(0,1fr)}
   #panelStage{height:420px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -165,29 +177,25 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </head>
 <body>
 <div class="page">
-  <p class="eyebrow">Curated Lab · Floating Panel</p>
-  <h1>在线浮动面板 · 拖拽缩放与层叠次序</h1>
-  <p class="intro">四个面板各存一份矩形与 z 序，显示位置、最小化高度、层叠排名全部同源派生。拖标题栏移动、拖八个方向的边缘缩放、点任意面板置顶；关掉边界钳制可以把面板拖出舞台一半——但标题栏永远留得住。内容为虚构值班台，不保存。</p>
-
+  <h1>雾港值班台</h1>
+  <p class="intro">拖动标题栏排列浮窗，拖动边角调整大小。窗口被遮挡时，点击下方名称即可调到最前。数据为模拟记录。</p>
   <div class="layout">
     <section class="card" aria-label="浮动面板舞台">
-      <h2 class="card-title">雾港值班台（虚构）</h2>
-      <p class="card-sub">试着把「潮汐观测」拖到右下角顶住边界，看右侧「钳制生效」计数；再关掉边界钳制拖一次，对比两种口径。</p>
-
+      <div class="switcher" role="group" id="panelSwitcher" aria-label="置顶并还原面板"></div>
       <div id="panelStage"></div>
       <div class="controls">
         <button class="btn" id="resetLayoutBtn" type="button">重置布局</button>
         <button class="btn" id="restoreAllBtn" type="button">全部还原</button>
       </div>
-      <p class="stage-hint" id="keyboardHint">键盘：Tab 聚焦面板（聚焦即置顶），方向键移动 8px（Alt + 方向键微调 1px），Shift + 方向键缩放宽高，M 最小化/还原。置顶、最小化、还原经 aria-live 播报，拖动过程不播报。</p>
+      <p class="stage-hint" id="keyboardHint">Tab 聚焦并置顶，方向键移动 8 px，按住 Alt 微调 1 px，按住 Shift 缩放。按 M 最小化或还原。</p>
     </section>
 
     <aside class="side" aria-label="状态读数与调节">
-      <h2>派生读数</h2>
+      <h2>当前窗口</h2>
       <dl class="readout">
         <dt>激活面板</dt><dd id="readActive">—</dd>
-        <dt>显示矩形</dt><dd id="readRect">—</dd>
-        <dt>状态矩形</dt><dd id="readStateRect">—</dd>
+        <dt>位置与尺寸</dt><dd id="readRect">—</dd>
+        <dt>记录位置</dt><dd id="readStateRect">—</dd>
         <dt>层叠顺序</dt><dd id="readOrder">—</dd>
         <dt>舞台尺寸</dt><dd id="readStage">—</dd>
         <dt>钳制状态</dt><dd id="readClamp">—</dd>
@@ -206,9 +214,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
         <div class="segmented" role="group" aria-labelledby="labelReduce" id="reduceGroup"></div>
       </div>
 
-      <h2>计数</h2>
+      <details><summary>操作次数与边界记录</summary>
       <div class="counters" id="counters"></div>
-      <button class="btn" id="resetCountersBtn" type="button">重置计数</button>
+      <button class="btn" id="resetCountersBtn" type="button">重置计数</button></details>
     </aside>
   </div>
 
@@ -302,10 +310,10 @@ const INITIAL_PANELS=[
   {id:'devices',title:'设备清单',x:368,y:252,w:236,h:188,z:4,minimized:false},
 ];
 const PANEL_BODY={
-  tide:'<table><tr><td>高潮（虚构）</td><td>03:42 · 4.6m</td></tr><tr><td>低潮（虚构）</td><td>09:58 · 1.2m</td></tr><tr><td>潮差</td><td>3.4m</td></tr><tr><td>流速</td><td>1.8 节</td></tr></table>',
-  weather:'<table><tr><td>能见度</td><td>雾 · 800m</td></tr><tr><td>风</td><td>东北 4 级</td></tr><tr><td>气温</td><td>9°C</td></tr><tr><td>气压</td><td>1018 hPa</td></tr></table>',
-  notes:'<p>夜班交接（虚构）：三号码头灯塔光源已换，雾笛间隔改为 30 秒。</p><p>凌晨巡检请带对讲机，北堤浪高时勿靠近护栏。</p>',
-  devices:'<table><tr><td>雾笛 A</td><td>运行中</td></tr><tr><td>潮位计</td><td>运行中</td></tr><tr><td>能见度仪</td><td>待校准</td></tr><tr><td>备用电源</td><td>92%</td></tr></table>',
+  tide:'<svg aria-hidden="true" class="tide-curve" viewBox="0 0 260 53" preserveAspectRatio="none"><path fill="#def3fa" d="M0 35Q35 -5 75 15T150 44Q176 52 221 19T260 14V53H0Z"/><path fill="none" stroke="#2074a8" stroke-width="2.2" d="M0 35Q35 -5 75 15T150 44Q176 52 221 19T260 14"/><g fill="#2074a8"><circle cx="48" cy="8" r="3.4"/><circle cx="163" cy="46" r="3.4"/></g></svg><table><tr><td>高潮</td><td>03:42 · 4.6 m</td></tr><tr><td>低潮</td><td>09:58 · 1.2 m</td></tr><tr><td>潮差 3.4 m</td><td>流速 1.8 节</td></tr></table>',
+  weather:'<div class="station"><strong>9 °C</strong><span>沿海有雾</span></div><table><tr><td>风向风力</td><td>东北 4 级</td></tr><tr><td>气压</td><td>1018 hPa</td></tr><tr><td>能见度</td><td>800 m</td></tr></table>',
+  notes:'<p><b>夜班交接</b></p><p>三号码头灯塔光源已换，雾笛间隔改为 30 秒。</p><p>凌晨巡检请带对讲机，北堤浪高时勿靠近护栏。</p>',
+  devices:'<table><tr><td>雾笛 A</td><td class="working">运行中</td></tr><tr><td>潮位计</td><td class="working">运行中</td></tr><tr><td>能见度仪</td><td class="pending">待校准</td></tr><tr><td>备用电源</td><td>92%</td></tr></table>',
 };
 
 const state={
@@ -385,8 +393,20 @@ function buildPanels(){
     el.addEventListener('pointerdown',()=>{raisePanel(p.id,true);render();});
     el.addEventListener('focus',()=>{if(raisePanel(p.id,true))render();else{state.activeId=p.id;render();}});
     el.addEventListener('keydown',ev=>onPanelKeydown(ev,p.id));
+    const shortcut=document.createElement('button');
+    shortcut.type='button';
+    shortcut.textContent=p.title;
+    el.id='window-'+p.id;
+    shortcut.setAttribute('aria-controls',el.id);
+    shortcut.addEventListener('click',()=>{
+      if(panelById(p.id).minimized)toggleMinimize(p.id);
+      raisePanel(p.id,true);
+      render();
+      el.focus({preventScroll:true});
+    });
+    document.getElementById('panelSwitcher').append(shortcut);
     stageEl.append(el);
-    panelEls.set(p.id,{el,bar,zLabel,minBtn});
+    panelEls.set(p.id,{el,bar,zLabel,minBtn,shortcut});
   }
 }
 
@@ -511,7 +531,7 @@ function buildSegmented(elId,options,getValue,onPick){
   return()=>{for(const{b,value}of buttons)b.setAttribute('aria-pressed',String(getValue()===value));};
 }
 const syncClamp=buildSegmented('clampGroup',
-  [{value:true,label:'开启（整块不出舞台）'},{value:false,label:'关闭（只留标题栏）'}],
+  [{value:true,label:'限制在画布内'},{value:false,label:'允许移出'}],
   ()=>state.clampBounds,v=>{state.clampBounds=v;});
 const syncSnap=buildSegmented('snapGroup',
   [{value:false,label:'关闭'},{value:true,label:'8px 网格 + 贴边'}],
@@ -528,7 +548,10 @@ function render(){
   const stage=stageSize();
   const derived=deriveFloatingPanelState(state,stage);
   for(const dp of derived.panels){
-    const{el,zLabel,minBtn}=panelEls.get(dp.id);
+    const{el,zLabel,minBtn,shortcut}=panelEls.get(dp.id);
+    shortcut.dataset.minimized=String(dp.minimized);
+    shortcut.setAttribute('aria-label',(dp.minimized?'还原并置顶 ':'置顶 ')+dp.title);
+    shortcut.setAttribute('aria-pressed',String(dp.id===state.activeId&&!dp.minimized));
     el.style.left=dp.displayRect.x+'px';
     el.style.top=dp.displayRect.y+'px';
     el.style.width=dp.displayRect.w+'px';
@@ -553,6 +576,8 @@ function render(){
     :(a&&a.clamped?'显示矩形已被舞台钳制':'未触发钳制');
   clampEl.classList.toggle('is-warn',Boolean(state.clampBounds&&a&&a.clamped));
   for(const[key]of COUNTER_LABELS) counterEls.get(key).textContent=state.counters[key];
+  stageEl.dataset.snap=String(state.snap);
+  document.getElementById('restoreAllBtn').disabled=!state.panels.some(p=>p.minimized);
   syncClamp();syncSnap();syncReduce();
 }
 

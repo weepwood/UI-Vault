@@ -24,25 +24,30 @@
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1120px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.thread{display:grid;gap:10px;margin-bottom:14px}
+.wrap{max-width:1070px;margin:0 auto;padding:clamp(10px,3vw,28px)}
+header{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+header svg{color:var(--accent)}header small{font-size:12px;color:var(--muted);margin-left:auto}
+h1{font-size:17px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 244px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.stage{padding:clamp(14px,3vw,28px);min-width:0}
+.controls{padding:20px 18px;min-width:0;background:var(--panel);border-left:1px solid var(--line);border-radius:0 12px 12px 0;align-self:stretch}
+.stage h2{font-size:18px;margin:0 0 24px}
+.controls h2{font-size:14px;margin:0 0 16px}
+.note{color:var(--muted);font-size:12px;line-height:1.75;margin:0 0 12px}
+.thread{display:grid;gap:22px;margin-bottom:24px}
 .msg{display:flex;gap:10px;align-items:flex-start}
 .avatar{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600}
-.msg .body{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;line-height:1.6}
-.msg .who{font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg .body{line-height:1.7;min-width:0}
+.msg .who{font-size:13px;font-weight:650;margin-bottom:3px}
+.msg .who small{color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
 .composer{position:relative}
+.composer-label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font-size:13px}
 .editor{min-height:96px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:1.9;background:var(--surface);white-space:pre-wrap;word-break:break-word}
 .editor:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .editor:empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
 .chip{display:inline-flex;align-items:center;gap:2px;background:var(--chip-bg);color:var(--chip-ink);
 border-radius:999px;padding:0 8px;margin:0 1px;font-weight:600;line-height:1.7;user-select:none;white-space:nowrap}
-.popup{position:absolute;z-index:20;width:min(300px,100%);background:var(--surface);border:1px solid var(--line);
+.popup{position:absolute;max-height:320px;overflow:auto;overscroll-behavior:contain;z-index:20;width:min(300px,100%);background:var(--surface);border:1px solid var(--line);
 border-radius:12px;box-shadow:0 12px 32px rgba(20,40,60,.18);padding:6px;display:none}
 .popup.open{display:block;animation:pop .12s ease}
 @keyframes pop{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
@@ -57,7 +62,11 @@ border-radius:8px;padding:8px;line-height:1.45;color:var(--ink)}
 .opt[aria-selected="true"]{background:var(--accent-soft)}
 .empty{padding:10px 8px;color:var(--muted);font-size:12px;line-height:1.6}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:8px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+#sendBtn{margin-left:auto}
+#mentionBtn{background:var(--accent-soft);color:var(--chip-ink);border-color:transparent;font-weight:650}
+#clearBtn{color:var(--muted);border-color:transparent}
+
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .readout{color:var(--muted);font-size:12px;line-height:1.8}
 .summary{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
@@ -77,7 +86,8 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.controls{border-left:0;border-top:1px solid var(--line);border-radius:0 0 12px 12px}.ctrl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.bar{gap:6px}.btn{font-size:12px;padding-inline:8px}.editor{font-size:16px}.composer-label{flex-wrap:wrap}.opt .role{display:block}.opt{padding:7px;gap:6px}#sendBtn{margin-left:0}.controls{padding:14px}}
 @media (prefers-reduced-motion:reduce){.popup.open{animation:none}*{transition:none!important}}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
@@ -121,18 +131,14 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <div class="wrap">
-<header>
-<div>
-<h1>提及补全 · @触发、候选导航与标签芯片</h1>
-<p class="sub">在评论框里输入 <b>@</b>，按姓名或拼音首字母过滤虚构成员，↑↓ 导航、Enter/Tab 确认、Esc 关闭保留文本；确认后插入不可拆分的提及芯片，退格整删，已提及自动汇总去重。</p>
-</div>
-<span class="source">参考 W3C APG Combobox Pattern · 独立重实现</span>
+<header><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v13H9l-6 4zM8 9h8M8 13h5"/></svg>
+<h1>设计评审</h1><small>内部讨论　·　模拟发送</small>
 </header>
 <div class="layout">
 <section class="stage" aria-labelledby="stage-title">
-<h2 id="stage-title">评论串（虚构）</h2>
-<p class="note">试试输入「@林」「@lxm」「@c」或只输入 @ 看全部候选；也可以点「插入示例」一键放一段带触发词的草稿。</p>
+<h2 id="stage-title">首次使用时，空状态应该怎么引导？</h2>
 <div class="thread" id="thread"></div>
+<div class="composer-label"><b>回复讨论</b><span class="readout" id="readout"></span></div>
 <div class="composer" id="composer">
 <div class="editor" id="editor" contenteditable="true" role="textbox" aria-multiline="true"
 aria-label="评论输入框，输入触发字符提及成员" aria-haspopup="listbox" aria-controls="popup"
@@ -140,17 +146,16 @@ aria-autocomplete="list" data-placeholder="写下你的回复，输入 @ 提及�
 <div class="popup" id="popup" role="listbox" aria-label="提及候选成员"></div>
 </div>
 <div class="bar">
-<button class="btn primary" id="sendBtn" type="button">发送（模拟）</button>
-<button class="btn" id="sampleBtn" type="button">插入示例草稿</button>
+<button class="btn" id="mentionBtn" type="button">@ 提及</button>
+<button class="btn" id="sampleBtn" type="button">示例草稿</button>
 <button class="btn" id="clearBtn" type="button">清空</button>
-<span class="readout" id="readout"></span>
+<button class="btn primary" id="sendBtn" type="button"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4l18 8-18 8 4-8zM7 12h14"/></svg>发送</button>
 </div>
 <div class="summary" id="summary" role="group" aria-label="已提及成员汇总"></div>
 <div class="sent" id="sent"></div>
 </section>
 <aside class="controls" aria-labelledby="ctrl-title">
-<h2 id="ctrl-title">精调参数</h2>
-<p class="note">改参数后立刻生效；触发字符切换后，已插入芯片的显示前缀随之更新。</p>
+<h2 id="ctrl-title">提及设置</h2>
 <div class="ctrl">
 <label>触发字符
 <select id="triggerSel">
@@ -162,7 +167,7 @@ aria-autocomplete="list" data-placeholder="写下你的回复，输入 @ 提及�
 <label class="check"><input type="checkbox" id="repeatChk"> 允许重复提及同一人</label>
 <label class="check"><input type="checkbox" id="initialsChk" checked> 拼音首字母匹配</label>
 </div>
-<p class="note" style="margin-top:14px">键盘：↑↓ 在候选间移动（循环），Enter / Tab 确认，Esc 关闭且保留已输入文本；焦点始终留在编辑区，候选通过 aria-activedescendant 播报。芯片前后退格/删除整删。</p>
+<p class="note" style="margin-top:14px">输入姓名或首字母（如 lxm），用 ↑ ↓ 选人。按 Enter 或 Tab 确认，Esc 保留草稿并收起候选。</p>
 </aside>
 </div>
 <footer>
@@ -284,7 +289,10 @@ function positionPopup(){
   let left=rect.left-host.left;
   left=Math.max(0,Math.min(left,composer.clientWidth-width));
   popup.style.left=left+'px';
-  popup.style.top=(rect.bottom-host.top+6)+'px';
+  const above=rect.top-12,below=window.innerHeight-rect.bottom-12;
+  const up=below<Math.min(260,popup.scrollHeight)&&above>below;
+  popup.style.maxHeight=Math.max(110,Math.min(320,up?above:below))+'px';
+  popup.style.top=(up?rect.top-host.top-popup.offsetHeight-6:rect.bottom-host.top+6)+'px';
 }
 function renderPopup(){
   popup.textContent='';
@@ -295,7 +303,7 @@ function renderPopup(){
   popup.append(hint);
   if(!candidates.length){
     const empty=document.createElement('div');empty.className='empty';
-    empty.textContent=PARAMS.allowRepeat?'换个姓名或拼音首字母试试。':'已提及的成员不会重复出现，可在右侧打开「允许重复提及」。';
+    empty.textContent=PARAMS.allowRepeat?'换个姓名或拼音首字母试试。':'已提及的成员不会重复出现，可在设置里打开「允许重复提及」。';
     popup.append(empty);
   }
   candidates.forEach((m,i)=>{
@@ -358,6 +366,12 @@ function moveActive(delta){
   if(!candidates.length)return;
   activeIndex=(activeIndex+delta+candidates.length)%candidates.length;
   syncActive();
+  const option=popup.querySelector('[aria-selected=true]');
+  if(option){
+    const end=option.offsetTop+option.offsetHeight;
+    if(option.offsetTop<popup.scrollTop)popup.scrollTop=option.offsetTop;
+    else if(end>popup.scrollTop+popup.clientHeight)popup.scrollTop=end-popup.clientHeight;
+  }
   announce(candidates[activeIndex].name+'，'+candidates[activeIndex].role);
 }
 
@@ -482,7 +496,7 @@ function onEditorKeydown(e){
   }
 }
 editor.addEventListener('keydown',onEditorKeydown);
-editor.addEventListener('input',refreshPopup);
+editor.addEventListener('input',()=>{refreshSummary();refreshPopup();});
 editor.addEventListener('click',refreshPopup);
 editor.addEventListener('compositionstart',()=>{composing=true;});
 editor.addEventListener('compositionend',()=>{composing=false;refreshPopup();});
@@ -505,19 +519,22 @@ document.getElementById('sendBtn').addEventListener('click',()=>{
     '\n提及成员 ID：'+(ids.length?ids.join('、'):'无');
   announce('已模拟发送，提及 '+ids.length+' 人');
 });
-document.getElementById('sampleBtn').addEventListener('click',()=>{
+document.getElementById('mentionBtn').addEventListener('click',()=>appendDraft(PARAMS.triggerChar));
+document.getElementById('sampleBtn').addEventListener('click',()=>appendDraft('这个顺序我确认一下，'+PARAMS.triggerChar+(PARAMS.matchInitials?'lx':'林')));
+function appendDraft(text){
+  suppressedKey=null;
   editor.focus();
   const sel=window.getSelection();
   const range=document.createRange();
   range.selectNodeContents(editor);range.collapse(false);
   sel.removeAllRanges();sel.addRange(range);
-  const node=document.createTextNode('这个顺序我确认一下，'+PARAMS.triggerChar+'lx');
+  const node=document.createTextNode((editor.textContent?' ':'')+text);
   range.insertNode(node);
   const after=document.createRange();
-  after.setStartAfter(node);after.collapse(true);
+  after.setStart(node,node.length);after.collapse(true);
   sel.removeAllRanges();sel.addRange(after);
   refreshPopup();
-});
+}
 document.getElementById('clearBtn').addEventListener('click',()=>{
   editor.textContent='';closePopup();refreshSummary();
   sent.classList.remove('show');sent.textContent='';
@@ -527,6 +544,7 @@ document.getElementById('clearBtn').addEventListener('click',()=>{
 /* ---------- 控制栏 ---------- */
 document.getElementById('triggerSel').addEventListener('change',e=>{
   PARAMS.triggerChar=e.target.value;
+  document.getElementById('mentionBtn').textContent=PARAMS.triggerChar+' 提及';
   editor.querySelectorAll('.chip').forEach(chip=>{
     const m=memberById(chip.dataset.mentionId);
     if(m)chip.textContent=PARAMS.triggerChar+m.name;
@@ -557,7 +575,8 @@ for(const msg of THREAD){
   const av=document.createElement('span');av.className='avatar';
   av.style.background=msg.color;av.textContent=msg.who[0];av.setAttribute('aria-hidden','true');
   const body=document.createElement('div');body.className='body';
-  const who=document.createElement('div');who.className='who';who.textContent=msg.who;
+  const who=document.createElement('div');who.className='who';const [name,role]=msg.who.split(' · ');who.textContent=name;
+  const job=document.createElement('small');job.textContent=role;who.append(job);
   const text=document.createElement('div');text.textContent=msg.text;
   body.append(who,text);row.append(av,body);thread.append(row);
 }

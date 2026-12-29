@@ -17,17 +17,21 @@
 减少动效：本页无逻辑时钟，菜单开合为直接显隐；prefers-reduced-motion 时关停全部过渡。状态机口径与动效无关。
 与近邻区别：rich-text-toolbar-lab 是工具栏内的按钮组（无弹出菜单、焦点在工具栏内漫游），本实验是按钮弹出的瞬时菜单（打开即移焦入菜单、关闭即退出）；breadcrumb-lab 的省略菜单是路径层级点选（选中即记导航意图并改路径呈现），本实验是命令菜单（激活记意图后收起、按钮标签不变）；mention-completion-lab 是输入补全的 listbox（选中把文本写回输入框），本实验不写回任何输入。
 数据边界：菜单项与意图记录均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--danger:#b3261e;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#163a40;--muted:#4b666b;--accent:#06676e;--warn:#b35c00;--danger:#b3261e;--line:#ccdcda;--card:#fff;--bg:#f0f5f2;--soft:#eaf3f0}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.stack{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{max-width:864px;margin:auto;padding:clamp(20px,6vh,58px) 16px 34px}
+h1{font-size:clamp(22px,3.4vw,28px);margin:0 0 4px;letter-spacing:-.03em}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,3vw,24px);box-shadow:0 5px 20px #13383907}
+.side{margin-top:15px;font-size:14px}
+.side summary{padding-block:12px;min-height:44px;cursor:pointer;font-weight:600}
+.readings{display:grid;grid-template-columns:1fr 1fr 1.5fr;align-items:center;gap:12px;background:var(--soft);border-radius:10px;margin:14px 0 18px;overflow:hidden}
+.readings p{margin:0;padding-left:16px;color:var(--muted);font-size:13px}
+.readings b{display:block;color:var(--ink);font:600 clamp(20px,3.5vw,30px)/1.5 ui-monospace,monospace;letter-spacing:-.04em}
+.readings svg{width:100%;min-height:114px}
+@media(max-width:560px){.readings{grid-template-columns:1fr 1fr;padding-top:14px}.readings svg{min-height:0;height:68px;grid-column:1/-1}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink);text-decoration:underline 2px;text-underline-offset:3px}
@@ -35,14 +39,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{color:var(--muted);font-size:13px;line-height:1.6;margin-top:14px}
 .muted{color:var(--muted);font-size:13px}
-.record-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
-.record-head b{font-size:15px}
+.record-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.record-head b{font-size:17px}
 .menu-wrap{position:relative;display:inline-block}
 button.menu-button{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px}
 button.menu-button .caret{font-size:12px;line-height:1.35;margin-left:6px}
-.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:264px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,22,26,.18);padding:6px}
+.menu{max-height:min(470px,65dvh);overflow:auto;overscroll-behavior:contain;position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:264px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,22,26,.18);padding:6px}
 .menu[hidden]{display:none}
 @media(max-width:560px){
   .menu-wrap{flex:1 0 100%;min-width:0}
@@ -58,7 +62,7 @@ button.mi[aria-disabled="true"]{color:#a8abb0;cursor:not-allowed}
 button.mi[aria-disabled="true"] .hint{color:#c3c6ca}
 .menu hr.sep{border:0;border-top:1px solid var(--line);margin:6px 4px}
 .intents{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.intents li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:#fff}
+.intents li{border-top:1px solid var(--line);padding:10px 0 0;font-size:13px}
 .intents li b{font-variant-numeric:tabular-nums}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -111,12 +115,36 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 </head>
 <body>
 <main>
-<h1>在线菜单按钮 · 展开收起、键盘导航与首字母定位</h1>
-<p class="sub">虚构演示（组件实验）：云岭观测站一条观测记录的「记录操作」菜单。菜单按钮的关键不在下拉样式，而在<strong>弹出菜单状态机</strong>——开合只经单入口 <code>setOpen</code>（打开落首项或末项、关闭原因分开记录），激活只经 <code>activateItem</code> 记意图不真执行，方向键跳过禁用项循环，首字母定位带缓冲超时与同字母循环。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>菜单参数</h2>
+<h1>云岭观测站</h1>
+<p class="sub">选择一条记录操作，查看操作日志。这里仅记录选择，不执行导出或删除。</p>
+<section class="card" aria-label="观测记录">
+<div class="record-head">
+<div><b>晨间巡检</b><div class="muted">观测记录 #2026-1207</div></div>
+<div class="menu-wrap" id="menu-wrap">
+<button type="button" class="menu-button" id="menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-list">记录操作<span class="caret" aria-hidden="true">▾</span></button>
+<div class="menu" id="menu-list" role="menu" aria-labelledby="menu-button" hidden></div>
+</div>
+</div>
+
+<div class="readings">
+  <p>气温<b>18.2°<small>C</small></b></p>
+  <p>相对湿度<b>57%</b></p>
+  <svg aria-hidden="true" viewBox="0 0 300 120" preserveAspectRatio="xMidYMax slice">
+    <circle cx="188" cy="41" r="23" fill="#f4bd64"/>
+    <path d="M0 99 54 64 85 74 128 43 154 59 213 31 239 49 272 26 300 53V120H0Z" fill="#99c2b9"/>
+    <path d="M0 90 40 81 79 90 150 61 199 74 264 52 300 63V120H0Z" fill="#528f83"/>
+    <path d="M0 112Q55 85 127 92T300 64V120H0Z" fill="#266455"/>
+    <path d="M241 43v42m-10-41h20m-20 0 9-5m-9 5 9 5m0-11V27m-6 0h13m-7 16-11 43m11-43 12 42" stroke="#173d3f" stroke-width="2.5" fill="none"/>
+    <path d="M0 119q60-21 107-16t107-11 86-10v38Z" fill="#163e41"/>
+  </svg>
+</div>
+<h2>操作日志</h2>
+<ul class="intents" id="intents"></ul>
+<div class="feedback" id="feedback">正在初始化…</div>
+</section>
+<details class="side">
+<summary>键盘定位与菜单读数</summary>
+<p class="muted">按 ↑ 或 ↓ 从末项或首项打开。菜单内按 Home、End 快速跳转，连按同一个首字循环定位，Esc 返回。方向键跳过禁用项。</p>
 <div class="row">
 <span class="muted">首字母定位超时：</span>
 <button class="act" type="button" data-kind="timeout" data-ms="500" aria-pressed="false">500ms</button>
@@ -135,31 +163,10 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 <div><b id="stat-counts">—</b><span>打开 / 关闭 / 激活 / 移焦</span></div>
 <div><b id="stat-ta">—</b><span>定位命中 / 未命中 / 拦截</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">按 APG：按钮上 Enter、空格或点击打开菜单并把焦点放到第一项，↓ 打开落首项、↑ 打开落末项（均为模式页条目，后两条标注为可选）；菜单内 ↑/↓ 在可用项间首尾循环，Home/End 到首尾可用项，Enter/空格激活并收起，Esc 收起并把焦点归还按钮，Tab 收起且焦点自然离开（不归还）。可打印字符走首字母定位：连续输入构成缓冲前缀，超时清空；同一字符连按则在同首项间循环。本实验与 APG 的一处自觉差异：模式页注记说禁用项「可聚焦但不可激活」，本实验取产品通行口径——方向键与定位跳过禁用项、点选禁用项被拦截并说明原因（同步服务尚未接入），菜单保持打开。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>观测记录</h2>
-<div class="record-head">
-<div><b>观测记录 #2026-1207</b><div class="muted">云岭站 · 晨间巡检 · 气温 18.2 °C / 湿度 57%（虚构占位）</div></div>
-<div class="menu-wrap" id="menu-wrap">
-<button type="button" class="menu-button" id="menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-list">记录操作<span class="caret" aria-hidden="true">▾</span></button>
-<div class="menu" id="menu-list" role="menu" aria-labelledby="menu-button" hidden></div>
-</div>
-</div>
-<p class="muted">键盘：按钮上 Enter/空格/点击打开（落首项）· ↓ 打开落首项 · ↑ 打开落末项；菜单内 ↑/↓ 循环（跳过禁用）· Home/End 到首尾 · 输入首字定位 · Enter/空格激活 · Esc 收起归还焦点 · Tab 收起离开；点菜单外区域收起。</p>
-<h2 style="margin-top:18px">操作意图记录（不真执行）</h2>
-<ul class="intents" id="intents"></ul>
-</div>
-</div>
-</div>
+
+</details>
 <div class="sr" aria-live="polite" id="live"></div>
-<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">W3C APG · Menu Button Pattern</a> 与 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menubar/">Menu and Menubar Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的菜单规范（按钮 aria-haspopup/aria-expanded/aria-controls、菜单 role="menu" 与菜单项 role="menuitem"、打开落首项/末项、方向键循环、Home/End、Esc 归还焦点、Tab 收起离开、可打印字符首字母定位、分隔符 role="separator"）；本页为独立重实现，未复制或移植 APG 示例源码。菜单项与记录均为虚构占位，激活只记意图、不执行任何命令。</footer>
+<footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">W3C APG · Menu Button</a> 与 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menubar/">Menu and Menubar</a> · W3C Software and Document License，独立实现。</footer>
 </main>
 <script>
 'use strict';
@@ -366,7 +373,7 @@ $('stat-close').textContent=CLOSE_LABELS[s.lastCloseReason];
 $('stat-buffer').textContent=s.buffer?s.buffer:'（空）';
 $('stat-counts').textContent=s.counts.opens+' / '+s.counts.closes+' / '+s.counts.activations+' / '+s.counts.focusMoves;
 $('stat-ta').textContent=s.counts.typeaheadHits+' / '+s.counts.typeaheadMisses+' / '+s.counts.blocked;
-intentsEl.innerHTML=s.intents.length?s.intents.map(x=>'<li><b>#'+x.seq+'</b> '+escapeHtml(x.label)+' <span class="muted">（意图，未执行）</span></li>').join(''):'<li class="muted">暂无记录：在菜单里激活任意可用项，这里只记意图、不真执行。</li>';
+intentsEl.innerHTML=s.intents.length?s.intents.map(x=>'<li><b>#'+x.seq+'</b> '+escapeHtml(x.label)+' <span class="muted">（意图，未执行）</span></li>').join(''):'<li class="muted">还没有操作。试试在菜单中选择「查看趋势」。</li>';
 }
 function focusItemEl(id){
 const el=menuEl.querySelector('[data-kind="item"][data-id="'+id+'"]');
@@ -430,7 +437,7 @@ afterChange(state.lastNote,null);
 });
 buildMenu();
 renderAll();
-setFeedback('已就绪：点「记录操作」或在按钮上按 ↓ 打开菜单（焦点落首项），↑ 打开落末项；「同步云端」已禁用。');
+setFeedback('按 ↑ 或 ↓ 打开菜单，输入首字可直接定位。');
 </script>
 </body>
 </html>

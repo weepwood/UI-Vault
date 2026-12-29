@@ -6,8 +6,8 @@
 <title>在线计量表 · 区间分段、阈值着色与数值派生</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 最优（绿）、--mid 可接受（琥珀）、--warn 警戒（红）、--line 分隔线、--hl 高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；计量条高 18px，段背景按 (low-min)/(high-low)/(max-high) 占全程比例派生宽度，填充宽度与段界/最优值标记位置一律由 percentOf 按 (值-min)/(max-min) 派生百分比定位，不靠实测回填。
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（青色）、--ok 最优（绿）、--mid 可接受（琥珀）、--warn 警戒（红）、--line 分隔线、--soft 高亮底。
+   布局阈值：680px 以上双列，窄屏单列。计量条高 24px，分段背景、读数填充与目标位置均由 percentOf 按量程派生。
    状态口径：每个计量表只存当前值（state.values[id]）与分段配置（min/max/low/high/optimum，储水量另有两套口径预设）；一切读数只经单入口 applyReading 汇入——步进按钮、模拟读数全部走同一条校验与钳制路径；bad-id / bad-value / bad-config 三类拦截分别计数，超界钳制计 clamps 并在反馈中注明。
    分段口径：zoneOf 纯函数派生——值按 low/high 落入低/中/高段，优劣等级由 optimum 所在段决定（同段为最优；optimum 在中段时两外段均为可接受；optimum 在外段时相邻中段可接受、最远外段警戒），与 HTML meter 元素的三段着色语义一致。同一数值在不同分段配置下结论可相反：储水量 78% 在丰水口径（optimum 85、高段）为最优，切到节水口径（optimum 15、低段）即为警戒。
    播报口径：role=meter 落 aria-valuemin/max/now，aria-valuetext 呈现「数值 + 所在段 + 等级结论」的可读文本（APG：仅报百分比对使用者不友好时应给 valuetext）；aria-live 只在区间跨越（段或等级变化）时播报一次，同段内变化不播报；口径切换导致结论变化时同样播报。
@@ -15,109 +15,81 @@
    减少动效口径：本实验无逻辑时钟，prefers-reduced-motion 只关填充条的宽度过渡，状态机不变。
    与 progress-bar-lab 的区别：对方是任务进度随时间推进（进度未知用 progressbar 的不确定式），APG 明确 meter 不得用于表示进度；本实验是静态资源量的区间语义。与 activity-rings-lab 的区别：对方是目标完成比例环，本实验是 low/high/optimum 三分段的优劣判定。与 slider-lab 的区别：对方是可拖动输入的连续量（role=slider），本实验是只读呈现（role=meter），值只能经按钮汇入。
    数据边界：计量场景与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--mid:#b54708;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{color-scheme:dark;--bg:#101719;--card:#172225;--line:#314045;--ink:#f4faf8;--muted:#a8bbbd;--accent:#85e2da;--soft:#243637;--ok:#7cdcc2;--mid:#f3c379;--warn:#ff958b}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
-button.act[aria-pressed="true"]{border-color:var(--accent);background:var(--hl);color:var(--accent);font-weight:600}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(var(--width,960px),100% - clamp(28px,7vw,88px));margin:auto;padding:clamp(24px,6vh,64px) 0 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,33px);line-height:1.25;letter-spacing:-.035em}
+h2{font-size:16px}
+.muted,footer{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;accent-color:var(--accent);min-width:0;max-width:100%}
+button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;cursor:pointer;font-size:14px;transition:background-color 160ms,border-color 120ms,transform 120ms}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:650}
+@media(hover:hover){button:enabled:hover{border-color:var(--accent);background:var(--soft)}summary:hover{color:var(--accent)}}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 2px 3px #0002}
+button:disabled{cursor:not-allowed;opacity:.52}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(any-pointer:coarse){button{min-height:44px;min-width:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}button:enabled:active{transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+details{border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;min-height:44px;padding:13px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:14px;margin:12px 0}
+.stats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
-table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
-.tag{display:inline-block;font-size:12px;line-height:1.4;border-radius:99px;padding:2px 8px;background:var(--soft);color:var(--muted)}
-.tag.ok{background:#e6f4ea;color:var(--ok)}
-.tag.mid{background:#fef0c7;color:var(--mid)}
-.tag.warn{background:#fce8e6;color:var(--warn)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:#137333}
-.feedback.warn{background:#fce8e6;color:#a50e0e}
-.muted{color:var(--muted);font-size:13px}
-.meter-block{padding:14px 4px 10px;border-bottom:1px dashed var(--line)}
-.meter-block:last-child{border-bottom:none}
-.m-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
-.m-label{font-size:15px;font-weight:600}
-.m-value{font-size:18px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
-.meter{position:relative;height:18px;border-radius:99px;overflow:hidden;background:var(--soft)}
-.meter .seg{position:absolute;top:0;bottom:0}
-.meter .seg[data-grade=warning]{background:#f3d9d7}
-.meter .seg[data-grade=acceptable]{background:#f7e8c3}
-.meter .seg[data-grade=optimal]{background:#d3e8d2}
-.meter::after{content:'';position:absolute;left:var(--opt);top:0;bottom:0;width:2px;transform:translateX(-1px);background:var(--ink);box-shadow:0 0 0 1px white}
-.meter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;transition:width .25s ease}
-.meter .fill.ok{background:var(--ok)}
-.meter .fill.mid{background:#e8a33d}
-.meter .fill.warn{background:var(--warn)}
-.m-scale{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 7px;margin-top:4px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.m-scale span{white-space:nowrap}
-.m-scale .edge-r{order:1}
-@media(max-width:520px){.m-scale .opt{order:2;flex:0 0 100%;text-align:center}}
-.m-scale .opt{color:var(--ok);font-weight:600}
-.m-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center}
-.m-btns .sep{flex:0 0 100%;height:0}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
-@media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
-footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.items{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.items td,.items th{border-bottom:1px solid var(--line);padding:8px 4px}
+.items .num{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12px}
+footer summary{color:var(--muted);font-size:13px;font-weight:500}
+footer a{color:var(--accent);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+footer a:hover{text-decoration-thickness:2px}
+footer a:active{color:var(--ink)}
 
-/* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
-button.act{
-  --hover-fill:#f2f6ff;--press-fill:#e6efff;
-  transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
-}
-button.act[aria-pressed="true"]{--hover-fill:#deebff;--press-fill:#d2e5ff}
-@media (hover: hover){
-  button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);
-    transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
-  }
-}
-button.act:not(:disabled):active{
-  background-color:var(--press-fill);border-color:var(--accent);
-  transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
-}
-button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
-@media (any-pointer: coarse){
-  button.act{min-width:44px;min-height:44px;--press-scale:1}
-}
-@media (prefers-reduced-motion: reduce){
-  button.act{transform:none!important;transition:none!important}
-}
+header,.m-head,.reading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header p{font-size:13px;color:var(--muted);margin-top:6px}
+#stage{margin:22px 0 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);background:var(--line);gap:1px;overflow:hidden;border-radius:16px}
+.meter-block{padding:clamp(16px,2.3vw,25px);background:var(--card)}
+.m-label{display:flex;gap:9px;align-items:center;font-weight:650}
+.m-label svg{width:22px;height:22px;stroke:var(--accent);stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-value{font:600 clamp(30px,4vw,38px)/1.25 ui-monospace,monospace;letter-spacing:-.06em}
+.reading{margin:14px 0 10px}
+.grade{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--signal)}
+.grade::before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.meter-block[data-grade=optimal]{--signal:var(--ok)}
+.meter-block[data-grade=acceptable]{--signal:var(--mid)}
+.meter-block[data-grade=warning]{--signal:var(--warn)}
+.meter{position:relative;height:24px;background:#0d1517;border-radius:3px}
+.seg,.fill{position:absolute;top:0;bottom:0}
+.seg{opacity:.27;border-right:2px solid var(--bg)}
+.seg[data-grade=warning]{background:var(--warn)}.seg[data-grade=acceptable]{background:var(--mid)}.seg[data-grade=optimal]{background:var(--ok)}
+.meter::after{content:'';position:absolute;inset:-4px auto -4px var(--opt);width:2px;background:#fff;box-shadow:0 0 0 1px #101719}
+.fill{left:0;background:var(--signal);mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);transition:width 180ms}
+.m-scale{margin:8px 0 16px;display:flex;gap:6px;justify-content:space-between;font:12px/1.5 system-ui;color:var(--muted);flex-wrap:wrap}
+.m-scale .opt{color:#fff}
+.m-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button{font-size:13px;min-height:36px;padding:6px 10px}
+button[data-step]{min-width:44px;font-variant-numeric:tabular-nums}
+button[data-sim]{margin-left:auto}
+#feedback{font-size:14px;padding:8px 0 20px;color:var(--muted)}
+#feedback.warn{color:var(--warn)}
+@media(max-width:680px){#stage{grid-template-columns:minmax(0,1fr)}}
+@media(any-pointer:coarse){button{min-height:44px}}
+
 </style>
 </head>
 <body>
 <main>
-<h1>在线计量表 · 区间分段、阈值着色与数值派生</h1>
-<p class="sub">虚构演示（组件实验）：右侧是云岭观测站的四个资源计量表（储水量、电池电量、机柜温度、舱内气压）。每个表只存当前值，所在区间与优劣等级由 low / high / optimum 三个分段点纯函数派生——判定方向由 optimum 所在段决定，所以同一数值换一套分段口径，结论可以反过来。试着把储水量从「丰水口径」切到「节水口径」：数值没动，结论从最优变成警戒。状态只在页面内存，不联网。</p>
-<div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>全局</h2>
-<div class="row">
-<button class="act" type="button" id="reset-all">全部复位</button>
-</div>
-<h2 style="margin-top:18px">状态读数</h2>
-<div class="stats" id="stats"></div>
+<header><div><h1>站内资源</h1><p>云岭观测站 · 模拟读数　白线标记目标值</p></div>
+<button class="act" type="button" id="reset-all">全部复位</button></header>
+<section id="stage" aria-label="资源计量表"></section>
+<div class="feedback" id="feedback"></div>
+<details><summary>阈值与变更记录</summary><div class="stats" id="stats"></div>
 <table class="items" id="item-table" aria-label="逐表读数"></table>
-<div class="feedback" id="feedback">正在初始化计量表…</div>
-</section>
-<section class="card" aria-label="计量表舞台">
-<h2>舞台 · 云岭观测站资源计量</h2>
-<div id="stage"></div>
-<p class="muted">试法：用每块表下方的步进按钮或「模拟读数」改变读数，观察填充颜色与读数表中的段/等级如何随分段点派生；同段内变化不会触发播报，只有跨段或等级变化时才播报一次。储水量的两套口径 low / high 相同、只有 optimum 不同，正好对照「判定方向由 optimum 所在段决定」。</p>
-</section>
-</div>
-<footer>无障碍口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/meter/">W3C APG · Meter Pattern</a>（计量表是在确定范围内变化的数值的图形呈现，如电池电量、油量；不得用来表示任务进度，进度应用 progressbar；键盘交互不适用；呈现元素 role=meter，带 aria-valuenow（介于 aria-valuemin 与 aria-valuemax 之间的小数）、aria-valuemin、aria-valuemax；辅助技术常把 valuenow 呈现为百分比，若仅报百分比对使用者不友好，应以 aria-valuetext 给出可理解的文本，如电池示例「50% (6 hours) remaining」；有可见标签时以 aria-labelledby 引用），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。low / high / optimum 三分段与按 optimum 所在段定优劣的着色语义对照 HTML meter 元素（MDN 文档，CC-BY-SA 2.5）。自觉差异如实标注：读数单入口与三类拦截计数、储水量双口径预设、模拟读数的确定性漂移序列、区间跨越单次播报均为 APG 未规定的自定口径。独立重实现，未复制 APG 示例源码，未引入依赖。数值均为自写虚构。</footer>
+</details>
+<footer><details><summary>设计参考与使用说明</summary>无障碍口径参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/meter/">W3C APG · Meter Pattern</a>（计量表是在确定范围内变化的数值的图形呈现，如电池电量、油量；不得用来表示任务进度，进度应用 progressbar；键盘交互不适用；呈现元素 role=meter，带 aria-valuenow（介于 aria-valuemin 与 aria-valuemax 之间的小数）、aria-valuemin、aria-valuemax；辅助技术常把 valuenow 呈现为百分比，若仅报百分比对使用者不友好，应以 aria-valuetext 给出可理解的文本，如电池示例「50% (6 hours) remaining」；有可见标签时以 aria-labelledby 引用），上游 WAI-ARIA Authoring Practices Guide 为 W3C Software and Document License，复用已注册参考项目 WAI-ARIA Authoring Practices Guide。low / high / optimum 三分段与按 optimum 所在段定优劣的着色语义对照 HTML meter 元素（MDN 文档，CC-BY-SA 2.5）。自觉差异如实标注：读数单入口与三类拦截计数、储水量双口径预设、模拟读数的确定性漂移序列、区间跨越单次播报均为 APG 未规定的自定口径。独立重实现，未复制 APG 示例源码，未引入依赖。数值均为自写虚构。</details></footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -188,14 +160,21 @@ setFeedback('已全部复位：四个计量表回到初始值，储水量回到�
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const stage=document.getElementById('stage');
 const els={};
+const symbols={
+  water:'M12 2Q4 12 5 16a7 7 0 0 0 14 0Q20 12 12 2ZM9 15q0 3 3 3',
+  battery:'M2 7h17v10H2ZM22 10v4M6 10v4M10 10v4',
+  cabinet:'M9 4a3 3 0 0 1 6 0v10a5 5 0 1 1-6 0ZM12 8v10M18 6h3M18 10h2',
+  pressure:'M4 18a10 10 0 1 1 16 0H4ZM12 14l5-5M5 12h1M12 5v1'
+};
 METERS.forEach(function(m){
 const block=document.createElement('div');block.className='meter-block';
 let btns='<button class="act" type="button" data-step="'+m.id+'" data-dir="-1" aria-label="'+escapeHtml(m.label)+'减小一步">−'+trimNum(m.step)+'</button>'
 +'<button class="act" type="button" data-step="'+m.id+'" data-dir="1" aria-label="'+escapeHtml(m.label)+'增大一步">+'+trimNum(m.step)+'</button>'
 +'<button class="act" type="button" data-sim="'+m.id+'" aria-label="模拟读数 · '+escapeHtml(m.label)+'">模拟读数</button>';
-if(m.configs){btns+='<span class="sep"></span>'+Object.keys(m.configs).map(function(k){
+let modes='';
+if(m.configs){modes=Object.keys(m.configs).map(function(k){
 return '<button class="act" type="button" data-config="'+m.id+'" data-mode="'+k+'" aria-pressed="false">'+escapeHtml(m.configs[k].label)+'</button>';}).join('');}
-block.innerHTML='<div class="m-head"><span class="m-label" id="label-'+m.id+'">'+escapeHtml(m.label)+'</span><span class="m-value" id="value-'+m.id+'"></span></div>'
+block.innerHTML='<div class="m-head"><span class="m-label" id="label-'+m.id+'">'+'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+symbols[m.id]+'"/></svg>'+escapeHtml(m.label)+'</span><div class="row">'+modes+'</div></div><div class="reading"><span class="m-value" id="value-'+m.id+'"></span><span class="grade"></span></div>'
 +'<div class="meter" id="meter-'+m.id+'" role="meter" aria-labelledby="label-'+m.id+'" aria-valuemin="'+m.min+'" aria-valuemax="'+m.max+'" aria-valuenow="'+m.initial+'">'
 +'<span class="seg low"></span><span class="seg mid"></span><span class="seg high"></span><div class="fill" id="fill-'+m.id+'"></div></div>'
 +'<div class="m-scale" id="scale-'+m.id+'"></div>'
@@ -214,7 +193,9 @@ function renderAll(){const sm=summary();
 METERS.forEach(function(m){const r=meterReadout(m.id);const e=els[m.id];const cfg=configOf(m);
 e.meter.setAttribute('aria-valuenow',String(r.value));e.meter.setAttribute('aria-valuetext',r.valueText);
 e.fill.style.width=r.percent+'%';e.fill.className='fill '+(r.grade==='optimal'?'ok':(r.grade==='acceptable'?'mid':'warn'));
-e.value.textContent=r.formatted+' · '+r.segmentLabel+'·'+r.gradeLabel;
+e.value.textContent=r.formatted;
+e.value.nextElementSibling.textContent=r.segmentLabel+' · '+r.gradeLabel;
+e.meter.parentElement.dataset.grade=r.grade;
 const wLow=percentOf(m,cfg.low),wHigh=percentOf(m,cfg.high);
 e.segs[0].style.left='0%';e.segs[0].style.width=wLow+'%';
 e.segs[1].style.left=wLow+'%';e.segs[1].style.width=(wHigh-wLow)+'%';
@@ -224,8 +205,8 @@ const grades=[m.min,(cfg.low+cfg.high)/2,m.max].map(v=>zoneOf(m,v).grade);
 e.segs.forEach((seg,i)=>{seg.dataset.grade=grades[i];});
 e.meter.style.setProperty('--opt',percentOf(m,cfg.optimum)+'%');
 e.scale.innerHTML='<span class="edge-l">'+trimNum(m.min)+'</span>'
-+'<span>low '+trimNum(cfg.low)+'</span><span>high '+trimNum(cfg.high)+'</span>'
-+'<span class="opt">optimum '+trimNum(cfg.optimum)+'</span>'
++'<span>低界 '+trimNum(cfg.low)+'</span><span>高界 '+trimNum(cfg.high)+'</span>'
++'<span class="opt">目标 '+trimNum(cfg.optimum)+'</span>'
 +'<span class="edge-r">'+trimNum(m.max)+'</span>';
 });
 document.querySelectorAll('[data-config]').forEach(function(b){b.setAttribute('aria-pressed',state.configs[b.getAttribute('data-config')]===b.getAttribute('data-mode')?'true':'false');});
@@ -244,6 +225,5 @@ document.getElementById('reset-all').addEventListener('click',function(){resetAl
 setFeedback('计量表就绪：储水量 78% 在丰水口径下为高段·最优；切到节水口径可看到同一数值变为警戒。','',false);
 renderAll();
 </script>
-</main>
 </body>
 </html>

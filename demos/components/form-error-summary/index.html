@@ -14,29 +14,41 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,p,ul{margin:0}
-body{background:var(--canvas);color:var(--ink)}
-main{width:min(576px,100% - 32px);margin:auto;padding:clamp(24px,7vh,76px) 0}
-header{padding:0 3px;margin-bottom:24px}
-.context{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--accent)}
-.context svg{width:18px;height:18px}
-h1{font-size:clamp(26px,4vw,32px);line-height:1.25;letter-spacing:-.035em;margin:12px 0 7px}
+body{background:var(--canvas);color:var(--ink);min-height:100svh;display:grid;align-items:center}
+main{width:min(824px,100% - 32px);margin:auto;padding:28px 0}
+h1{font-size:clamp(25px,4vw,30px);line-height:1.28;letter-spacing:-.025em}
 .muted,.problem{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
-header .muted{font-size:14px}
-.panel{background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:clamp(18px,4.2vw,32px);box-shadow:0 1px 2px #25211608,0 12px 32px #25211606}
-.stack{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
-.field{display:grid;gap:7px;min-width:0}
+header .muted{margin-top:6px}
+.panel{background:var(--paper);border-radius:16px;box-shadow:0 8px 28px #2521160a;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(230px,1fr)}
+.review{grid-column:2;grid-row:1;min-width:0;padding:32px 22px;border-radius:0 16px 16px 0;background:var(--soft);color:var(--accent)}
+.review:has(#summary:not([hidden])){background:var(--wash);color:var(--error)}
+.review h2{font-size:16px}
+.review .muted{margin-top:10px}
+.review .checks{padding:0;margin-top:16px;list-style:none}
+.checks li{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);padding:12px 0;font-size:14px}
+.checks small{font-size:13px}
+#notice:not(:empty){padding-top:12px;margin-top:12px;border-top:1px solid currentColor;color:inherit}
+@media(max-width:680px){
+  .panel{grid-template-columns:minmax(0,1fr)}
+  .review{grid-column:1;grid-row:1;padding:18px;border-radius:16px 16px 0 0}
+  .review .checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px}
+  .checks li{padding:0;border:none}
+  .review .muted{margin-top:4px}
+}
+.stack{display:grid;grid-column:1;padding:clamp(20px,4vw,36px);gap:22px;grid-template-columns:minmax(0,1fr)}
+.field{display:grid;scroll-margin-block:20px;gap:7px;min-width:0}
 label{font-weight:600;font-size:14px}
 input,button{font:inherit;min-height:46px;border-radius:9px}
 input{width:100%;min-width:0;padding:8px 13px;color:inherit;background:var(--field);border:1px solid var(--edge)}
 input:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
 input[aria-invalid=true]{border-color:var(--error)}
 .problem{font-weight:550;color:var(--error)}
-#summary{background:var(--wash);color:var(--error);border:1px solid currentColor;border-radius:10px;padding:14px 16px;overflow-wrap:anywhere;scroll-margin-block:16px}
+#summary{border-radius:6px;overflow-wrap:anywhere;scroll-margin-block:16px}
 #summary:focus{outline:2px solid currentColor;outline-offset:3px}
 #summary h2{font-size:15px;line-height:1.5;display:flex;align-items:center;gap:8px}
 #summary h2::before{content:"!";display:grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.5px solid;font:700 12px/1 system-ui}
-#errors{list-style:none;padding:5px 0 0 25px;font-size:14px}
-#errors a{display:inline-block;padding:3px 0;color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+#errors{list-style:none;padding:10px 0 0;font-size:14px}
+#errors a{display:inline-block;padding:10px 0;min-height:44px;color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
 @media (hover: hover){#errors a:hover{text-decoration-thickness:2px}}
 #errors a:active{text-decoration:underline double 1px}
 .line{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:20px;border-top:1px solid var(--rule)}
@@ -44,7 +56,7 @@ button{padding:9px 20px;background:var(--accent);color:var(--on);font-size:14px;
 button:hover{box-shadow:inset 0 0 0 60px #ffffff12}
 button:active{box-shadow:inset 0 0 0 60px #0002}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#notice:not(:empty){background:var(--soft);color:var(--accent);padding:8px 12px;border-radius:8px}
+.line .muted{flex:1;min-width:120px}
 @media(max-width:440px){.line>*{width:100%}#errors{padding-left:0}.stack{gap:18px}}
 
 input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0}
@@ -55,17 +67,29 @@ input[aria-invalid=true]:enabled{border-color:var(--error);box-shadow:inset 0 0 
 input:disabled{border:1px dashed var(--ink);color:var(--ink);-webkit-text-fill-color:currentColor;opacity:1;cursor:not-allowed}
 @media(prefers-reduced-motion:no-preference){input{transition:border-color 120ms ease,box-shadow 160ms ease}}
 </style></head><body><main>
-<header>
-  <p class="context"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10ZM13 3v7h7M8 15l2 2 5-5"/></svg>资产登记</p>
-  <h1>表单错误摘要</h1>
-  <p class="muted">试着直接提交，再从错误摘要跳到需要修改的字段。</p>
-</header>
-
-<form class="panel stack" id="form" novalidate>
- <section id="summary" aria-labelledby="problem" tabindex="-1" hidden><h2 id="problem">请修正下面的问题</h2><ul id="errors"></ul></section>
- <div class="field"><label for="name">资产名称</label><input id="name" autocomplete="off" required><p id="name-error" class="problem" hidden></p></div>
- <div class="field"><label for="contact">联系邮箱</label><input id="contact" type="email" autocomplete="email" required aria-describedby="hint"><p id="hint" class="muted">例如 design@example.com。仅在本地校验，不会发送或保存。</p><p id="contact-error" class="problem" hidden></p></div>
- <div class="line"><button class="primary" id="action" type="button">检查并提交</button><p id="notice" role="status" class="muted"></p></div>
+<form class="panel" id="form" novalidate>
+ <aside class="review" aria-label="登记检查">
+   <div id="waiting">
+     <h2 id="review-title">登记前检查</h2>
+     <p class="muted" id="review-hint">两项均为必填。先点「检查并提交」，再点错误提示回到对应输入框。</p>
+     <ul class="checks">
+       <li>资产名称<small id="name-state">未填写</small></li>
+       <li>联系邮箱<small id="contact-state">未填写</small></li>
+     </ul>
+   </div>
+   <section id="summary" aria-labelledby="problem" tabindex="-1" hidden>
+     <h2 id="problem">请修正下面的问题</h2>
+     <p class="muted">点击问题可定位到对应字段。</p>
+     <ul id="errors"></ul>
+   </section>
+   <p id="notice" role="status" class="muted"></p>
+ </aside>
+ <div class="stack">
+ <header><h1>登记设计资产</h1><p class="muted">填写资产名称和负责人的联系邮箱。</p></header>
+ <div class="field"><label for="name">资产名称</label><input id="name" placeholder="例如，移动端图标集" autocomplete="off" required><p id="name-error" class="problem" hidden></p></div>
+ <div class="field"><label for="contact">联系邮箱</label><input id="contact" type="email" placeholder="design@example.com" autocomplete="email" required aria-describedby="hint"><p id="hint" class="muted">用于确认这份资产的负责人。</p><p id="contact-error" class="problem" hidden></p></div>
+ <div class="line"><button class="primary" id="action" type="button">检查并提交</button><p class="muted">仅本地校验，不保存或发送。</p></div>
+ </div>
 </form>
 </main><script>
 
@@ -92,6 +116,12 @@ function validate(){
  }
  const count=errors.childElementCount;
  summary.hidden=!count;
+ get('waiting').hidden=!!count;
+ if(!count){
+  get('review-title').textContent='信息已补齐';
+  get('review-hint').textContent='两项均已通过检查。';
+  for(const field of fields)get(field.id+'-state').textContent='已通过';
+ }
  get('problem').textContent='请修正 '+count+' 处问题';
  return !errors.childElementCount;
 }
@@ -99,7 +129,11 @@ summary.addEventListener('click',event=>{
  const link=event.target.closest('a');if(!link)return;
  event.preventDefault();get(link.hash.slice(1)).focus();
 });
-form.addEventListener('input',()=>{notice.textContent='';if(attempted)validate();});
+form.addEventListener('input',()=>{
+ notice.textContent='';
+ if(attempted)validate();
+ else for(const field of fields)get(field.id+'-state').textContent=field.value.trim()?'待检查':'未填写';
+});
 function check(){
  attempted=true;notice.textContent='';
  if(!validate()){summary.focus();return;}

@@ -16,66 +16,79 @@
    expandedQuotes 两个 Set，渲染不写回数据。批量操作与单条操作共用 applyChange
    单入口并记录定向逆操作，撤销恢复原归档/已读态与原位置（列表顺序不变）。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
---accent:#0f62fe;--accent-soft:#e3eff8;--unread:#0f62fe;--unread-soft:#eef5ff;--quote:#9db8c6;
---radius:16px}
+--bg:#f7f8fa;--surface:#fff;--panel:#f5f7fb;--ink:#1f2939;--muted:#566478;--line:#e0e5ec;
+--accent:#205bc7;--accent-soft:#e7eefc;--unread:#1c57c3;--unread-soft:#f1f6ff;--quote:#b0c6e4;
+--radius:12px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:920px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:72ch}
-.counts{display:flex;gap:8px;flex-wrap:wrap}
-.count{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--muted)}
-.count strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(16px,3vw,30px) clamp(12px,3vw,28px)}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:24px}
+h1{font-size:23px;display:flex;gap:12px;align-items:center;margin:0}
+h1 svg{color:var(--accent)}
+.sub{color:var(--muted);margin:5px 0 0;line-height:1.6;font-size:13px}
+.counts{display:flex;gap:14px;flex-wrap:wrap}
+.count{font-size:13px;color:var(--muted)}
+.count strong{font-weight:650;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
 .count.hot strong{color:var(--unread)}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);
-border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:12px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;background:var(--surface);padding:7px 12px;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:650}
-.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 12px;color:var(--ink)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:13px}
+.seg{display:inline-flex;border-radius:9px;background:#e8ebf1;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:7px;padding:7px 14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:650;box-shadow:0 1px 3px #14294f20}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;color:var(--ink);font-size:13px}
+.view-tools{display:flex;gap:3px;align-items:center;font-size:13px;color:var(--muted)}
+.view-tools .btn{border:none;background:none;color:var(--accent);padding:7px 6px}
+.view-tools .btn:disabled{color:var(--muted);opacity:.65}
+.view-tools+.view-tools{padding-left:12px;border-left:1px solid var(--line)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .btn:disabled{color:var(--muted);cursor:not-allowed;opacity:.6}
 .spacer{flex:1}
 .batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--accent-soft);
 border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:12px}
 .batch[hidden]{display:none}.batch strong{font-size:13px}
-.threads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.thread{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.thread.is-unread{border-color:#c4dcfb}
-.thread-head{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px}
+.threads{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.threads:empty{display:none}.thread+.thread{border-top:1px solid var(--line)}
+.thread:first-child .thread-head{border-radius:var(--radius) var(--radius) 0 0}
+.thread-head{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:15px 18px 15px 8px}
+.thread:has(.thread-toggle[aria-expanded=true]) .thread-head{background:var(--panel)}
+.thread:has(input:checked) .thread-head{background:var(--accent-soft)}
+.snippet{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px}
 .thread-head input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent)}
 .thread-check{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}
 .thread-check:hover input:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
 .thread-check input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .thread-check:has(input:disabled){cursor:not-allowed}
 .thread-check input:disabled{opacity:.6;cursor:not-allowed}
-.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;
-font-size:13px;color:#fff;flex:none;background:#007d79}
-.avatar.alt{background:#8a3ffc}.avatar.alt2{background:#b26a00}.avatar.alt3{background:#525252}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:15px;color:#195c55;background:#d8f0eb}
+.avatar.alt{color:#65428a;background:#ece2f8}.avatar.alt2{background:#f9e9d6;color:#865317}.avatar.alt3{background:#e4ecfe;color:#2a4c88}
 .thread-main{min-width:0}
 .thread-toggle{display:flex;align-items:center;gap:8px;border:0;background:none;padding:2px 0;
-text-align:left;color:var(--ink);font-weight:650;font-size:14px;max-width:100%}
+text-align:left;color:var(--ink);font-weight:550;font-size:15px;width:100%;line-height:1.45}
+.thread.is-unread .thread-toggle{font-weight:700}.thread-toggle:hover .subject{color:var(--accent)}
 .thread-toggle .chev{transition:transform .18s ease;color:var(--muted);flex:none}
 .thread-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
 .thread-toggle .subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thread-meta{color:var(--muted);font-size:12px;margin-top:3px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .badge{background:var(--unread);color:#fff;border-radius:999px;min-width:22px;min-height:22px;padding:2px 6px;
 display:inline-grid;place-items:center;font-size:12px;line-height:1.4;font-weight:700}
-.thread-actions{display:flex;gap:6px}
-.mini{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 9px;font-size:12px;color:var(--ink)}
-.thread-panel{border-top:1px solid var(--line);background:var(--panel);padding:6px 14px 14px}
+.thread-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mini{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 10px;font-size:13px;color:var(--ink)}
+.mini:hover,.quote-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.thread-panel{border-top:1px solid var(--line);padding-inline:clamp(14px,4vw,44px)}
 .thread-panel[hidden]{display:none}
-.message{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:11px 13px;margin-top:10px}
-.message.is-unread{border-left:3px solid var(--unread)}
-.msg-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
-.msg-from{font-weight:650}.msg-time{color:var(--muted);font-size:12px}
-.unread-dot{width:8px;height:8px;border-radius:50%;background:var(--unread);display:inline-block}
-.msg-body{line-height:1.65;margin:6px 0 0;overflow-wrap:anywhere}
-.quote{margin:10px 0 0 10px;border-left:3px solid var(--quote);padding:2px 0 2px 12px}
+.message{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:14px;padding:18px 0}
+.message+.message{border-top:1px solid var(--line)}
+.message .avatar{grid-column:1;grid-row:1/3;width:32px;height:32px;font-size:13px}
+.message>*:not(.avatar){grid-column:2}
+.msg-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.msg-from{font-weight:660}.msg-time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.msg-time:last-child{margin-left:auto}
+.message.is-unread .msg-time:last-child{color:var(--unread);font-weight:600}
+.unread-dot{width:7px;height:7px;border-radius:50%;background:var(--unread);display:inline-block}
+.msg-body{line-height:1.75;margin:6px 0 0;overflow-wrap:anywhere}
+.quote{margin:10px 0 0;border-left:2px solid var(--quote);padding:2px 0 2px 12px}
 .quote .quote{margin-left:8px}
-.quote-toggle{display:flex;align-items:center;gap:7px;border:1px dashed var(--line);background:var(--panel);
+.quote-toggle{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);
 border-radius:8px;padding:5px 10px;color:var(--muted);font-size:12px;max-width:100%;text-align:left}
 .quote-toggle .chev{transition:transform .18s ease;flex:none}
 .quote-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
@@ -97,9 +110,12 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:760px){
-  .thread-head{grid-template-columns:auto auto minmax(0,1fr)}
-  .thread-actions{grid-column:3;justify-content:flex-start}
-  .quote{margin-left:4px;padding-left:8px}
+  .thread-head{grid-template-columns:44px minmax(0,1fr);gap:6px;padding:12px 10px 12px 0}
+  .thread-head>.avatar{display:none}.thread-actions{grid-column:2}
+  .thread-toggle .subject{white-space:normal}
+  .quote{margin-left:0;padding-left:7px}
+  .message{column-gap:9px}.message>.quote{grid-column:1/-1}
+  .toolbar .seg{order:-2}.toolbar #reset{order:-1;margin-left:auto}.spacer{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .thread-toggle .chev,.quote-toggle .chev{transition:none}
@@ -129,7 +145,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .seg button:disabled{opacity:.45;cursor:not-allowed}
 .btn:disabled,.seg button:disabled{transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .btn,.seg button{min-width:44px;min-height:44px;--press-scale:1}
+  .btn,.seg button,.mini,.quote-toggle,.thread-toggle{min-width:44px;min-height:44px;--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   .btn,.seg button{transform:none!important;transition:none!important}
@@ -140,8 +156,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="wrap">
   <header>
     <div>
-      <h1>邮件线程 · 引用折叠、已读状态与批量归档</h1>
-      <p class="sub">虚构邮件线程：多层引用默认折叠为一行摘要，点击展开；未读计数、勾选批量归档/标已读都可撤销恢复。展开与折叠遵循 Disclosure 模式（按钮 + <code>aria-expanded</code>）。数据为虚构演示，不真发送、不保存。</p>
+      <h1><svg width="25" height="24" viewBox="0 0 25 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><rect x="2" y="4" width="21" height="16" rx="3"/><path d="m3 6 9.5 7L22 6"/></svg>团队邮件</h1>
+      <p class="sub">展开会话查看回复与引用，勾选多个会话可一起归档。仅使用模拟邮件。</p>
     </div>
     <div class="counts" role="group" aria-label="计数">
       <span class="count hot">未读邮件 <strong id="cnt-unread">0</strong></span>
@@ -156,11 +172,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       <button type="button" data-view="archived" aria-pressed="false">已归档</button>
       <button type="button" data-view="all" aria-pressed="false">全部</button>
     </div>
-    <button type="button" class="btn" id="expand-threads">展开全部线程</button>
-    <button type="button" class="btn" id="collapse-threads">收起全部线程</button>
-    <button type="button" class="btn" id="expand-quotes">展开全部引用</button>
-    <button type="button" class="btn" id="collapse-quotes">折叠全部引用</button>
     <span class="spacer"></span>
+    <div class="view-tools">全部会话
+      <button type="button" class="btn" id="expand-threads" aria-label="展开全部线程">展开</button>
+      <button type="button" class="btn" id="collapse-threads" aria-label="收起全部线程">收起</button>
+    </div>
+    <div class="view-tools">全部引用
+      <button type="button" class="btn" id="expand-quotes" aria-label="展开全部引用">展开</button>
+      <button type="button" class="btn" id="collapse-quotes" aria-label="折叠全部引用">折叠</button>
+    </div>
     <button type="button" class="btn" id="reset">重置演示</button>
   </div>
 
@@ -298,6 +318,9 @@ function setAllThreads(open){
   announce(open?'已展开当前视图全部线程。':'已收起当前视图全部线程。');
 }
 function setAllQuotes(open){
+  if(open)for(const thread of visibleThreads()){
+    if(allQuoteIds([thread]).length)expandedThreads.add(thread.id);
+  }
   allQuoteIds(visibleThreads()).forEach(id=>{
     if(open)expandedQuotes.add(id);else expandedQuotes.delete(id);
   });
@@ -396,13 +419,18 @@ function renderQuote(quote){
   wrap.append(btn,body);
   return wrap;
 }
+function senderMark(name){
+  const avatar=el('span',AVATAR_CLASSES[name.charCodeAt(0)%AVATAR_CLASSES.length],name.slice(0,1));
+  avatar.setAttribute('aria-hidden','true');
+  return avatar;
+}
 function renderMessage(msg){
   const card=el('article','message'+(msg.unread?' is-unread':''));
   const head=el('div','msg-head');
   if(msg.unread)head.append(el('span','unread-dot'));
   head.append(el('span','msg-from',msg.from),el('span','msg-time',msg.time));
   if(msg.unread)head.append(el('span','msg-time','未读'));
-  card.append(head);
+  card.append(senderMark(msg.from),head);
   msg.body.forEach(p=>card.append(el('p','msg-body',p)));
   msg.quotes.forEach(qt=>card.append(renderQuote(qt)));
   return card;
@@ -430,12 +458,21 @@ function renderThreads(){
   const focusId=focused?.dataset.focusId||focused?.getAttribute('aria-controls');
   const previous=[...list.children].findIndex(item=>item.contains(focused));
   const visible=visibleThreads();
+  const quotes=allQuoteIds(visible);
+  $('expand-threads').disabled=visible.every(t=>expandedThreads.has(t.id));
+  $('collapse-threads').disabled=visible.every(t=>!expandedThreads.has(t.id));
+  $('expand-quotes').disabled=quotes.every(id=>expandedQuotes.has(id))
+    &&visible.every(t=>expandedThreads.has(t.id)||!allQuoteIds([t]).length);
+  $('collapse-quotes').disabled=quotes.every(id=>!expandedQuotes.has(id));
+  if(focused?.disabled&&focused.closest('.view-tools')){
+    focused.parentElement.querySelector('button:enabled')?.focus({preventScroll:true});
+  }
   const visibleIds=new Set(visible.map(thread=>thread.id));
   for(const id of selected)if(!visibleIds.has(id))selected.delete(id);
   renderCounts();renderBatch();
   list.textContent='';
   $('empty').hidden=visible.length>0;
-  visible.forEach((thread,index)=>{
+  visible.forEach((thread)=>{
     const unread=threadUnread(thread);
     const open=expandedThreads.has(thread.id);
     const item=el('li','thread'+(unread?' is-unread':''));
@@ -448,8 +485,7 @@ function renderThreads(){
     box.addEventListener('change',()=>toggleSelect(thread.id,box.checked));
     check.append(box);
     const latest=thread.messages[thread.messages.length-1];
-    const avatar=el('span',AVATAR_CLASSES[index%AVATAR_CLASSES.length],latest.from.slice(0,1));
-    avatar.setAttribute('aria-hidden','true');
+    const avatar=senderMark(latest.from);
     const main=el('div','thread-main');
     const toggle=el('button','thread-toggle');
     toggle.type='button';
@@ -459,10 +495,12 @@ function renderThreads(){
     toggle.addEventListener('click',()=>toggleThread(thread.id));
     toggle.addEventListener('keydown',event=>onThreadKeydown(event,thread.id));
     const meta=el('div','thread-meta');
-    meta.append(el('span',null,latest.from+' 等 · '+thread.messages.length+' 封 · 最新 '+latest.time));
+    const authors=[...new Set(thread.messages.map(msg=>msg.from))];
+    meta.append(el('span',null,authors.join('、')+' · '+thread.messages.length+' 封 · '+latest.time));
     if(unread)meta.append(el('span','badge',String(unread)));
     if(thread.archived)meta.append(el('span',null,'已归档'));
     main.append(toggle,meta);
+    if(!open)main.append(el('div','snippet',latest.body.join(' ')));
     const actions=el('div','thread-actions');
     const readBtn=el('button','mini',unread?'标已读':'标未读');
     readBtn.type='button';

@@ -6,8 +6,8 @@
 <title>在线分段选择 · 单选分段、指示器几何与激活口径</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--track 分段轨道底。
-   布局阈值：>=900px 双栏（左控制/读数，右分段舞台），<900px 单栏；分段轨道内边距 PAD=4、段间距 GAP=4，段高 40px，段宽由 SEGMENTS 数据固定（渲染与几何派生共用同一数据）。
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝绿）、--warn 禁用/拦截提示（橙）、--line 分隔线、--soft 弱底、--track 分段轨道底。
+   布局阈值：单栏，分段宽于可用空间时仅轨道横向滚动；分段轨道内边距 PAD=4、段间距 GAP=4，段高 40px，段宽由 SEGMENTS 数据固定（渲染与几何派生共用同一数据）。
    语义选型（本实验的核心取舍）：aria 采用 APG Radio Group 口径——容器 role="radiogroup"、每段 role="radio" + aria-checked、roving tabindex（Tab 只进出组一次，tabindex=0 落在聚焦段）。不采用 tablist 口径的理由：本控件切换的是同一份观测数据的呈现粒度（一个「值」），内容区是单一读数区而非各自独立的 tabpanel；Carbon Content Switcher 用法页也明确区分——切换不同内容区（子页面）应用 tabs，分段切换用于同一内容的不同视图。Carbon React 版 ContentSwitcher 实际用 tablist/tab 实现，本实验不跟随其 aria、改用 radiogroup 并在 DESIGN 写明分歧与理由。禁用段用 aria-disabled 而非 disabled 属性，以便点选时能拦截并播报原因。
    单入口口径：一切改「已提交值」都汇入 setSelected(index, source)——点选、自动口径下焦点移动、手动口径下 Space/Enter 激活、段数增减后的回退都只调它；setSelected 统一做下标校验、在场校验、禁用拦截（计 blocked 并给原因）与同值拦截。焦点移动只走 moveFocus/stepFocus/goBoundary，与已提交值严格分离：手动口径下方向键只移焦点（focusIndex 变、selectedIndex 不变，内容区不切换），Space/Enter 经 activateFocused 才提交。
    激活口径对照：activation='auto'（选中跟随焦点，APG 单选组默认口径，也是 Carbon 用法页所述「焦点即选中」）与 'manual'（手动激活，Carbon 用法页所述另一种选择）可切换对照；由 manual 切回 auto 时立即以当前聚焦段同步提交（setActivation 内处理），避免双值长期不一致。
@@ -18,19 +18,17 @@
    减少动效：prefers-reduced-motion 或页内开关开启时，指示器滑动过渡关停、直接落位；状态机口径完全一致。
    与近邻区别：rating-lab 是评分档位单选（同为 radiogroup，但值是评分、无指示器几何与激活口径对照），carousel-lab 的指示器是轮播页码（非值选择、无 roving 单选组语义），split-pane-lab 是 separator 的比例 valuenow；普通资产 magnetic-view-switcher 是磁吸装饰层的视图切换成品组件（非 curated、无语义/激活口径对照）。
    数据边界：观测读数与段文案均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--track:#e8e8e6}
+:root{--ink:#142d43;--muted:#496077;--accent:#036887;--warn:#994b12;--line:#cedbe0;--card:#fff;--bg:#eef4f6;--soft:#e6f1f4;--track:#e8eff2}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px minmax(0,1fr)}}
-.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{width:min(880px,94%);margin:auto;padding:clamp(12px,4vh,42px) 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(19px,3vw,25px);margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,3.4vw,32px)}
+details{margin-top:14px;border-top:1px solid var(--line)}
+summary{cursor:pointer;min-height:44px;padding:11px 0;color:var(--muted);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{color:var(--ink);min-height:40px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
@@ -47,10 +45,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .seg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .seg-indicator{position:absolute;top:4px;height:40px;background:#fff;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:left .22s ease,width .22s ease;z-index:0}
 .seg-focusring{position:absolute;top:4px;height:40px;border:1.5px dashed var(--accent);border-radius:7px;transition:left .22s ease,width .22s ease;z-index:0;pointer-events:none}
-.content-view{border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px;background:#fff}
-.content-view h3{margin:0 0 4px;font-size:17px}
-.metric{font-size:15px;color:var(--muted)}
-.metric b{color:var(--ink);font-size:26px;font-variant-numeric:tabular-nums}
+.metric{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin:14px 0;color:var(--muted);font-size:14px}
+.metric b{color:var(--ink);font:650 clamp(27px,4vw,38px)/1.2 system-ui;font-variant-numeric:tabular-nums}
+.wind{height:clamp(118px,22vh,200px);display:flex;align-items:end;justify-content:space-between;gap:clamp(2px,.85vw,8px);border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),var(--track) calc(25% - 1px) 25%);padding:0 1%}
+.wind i{flex:1;max-width:62px;background:var(--accent);border-radius:4px 4px 0 0}
+.wind i.peak{background:#bb5a29}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:7px}
+.peak-value{color:var(--warn);font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -104,42 +105,28 @@ button.act[aria-pressed="true"]{--rest-fill:var(--ink);--disabled-fill:var(--ink
 </head>
 <body>
 <main>
-<h1>在线分段选择 · 单选分段、指示器几何与激活口径</h1>
-<p class="sub">虚构演示（组件实验）：为虚构观测数据切换呈现粒度。点选与键盘全部汇入单入口 <code>setSelected</code>；激活口径可在「选中跟随焦点」与「手动激活」之间对照，焦点值与已提交值双值分离呈现；选中指示器的位置与宽度由选中段几何同源派生。状态只在页面内存，不联网、不保存。</p>
-<div class="grid">
-<div class="stack">
-<div class="card side">
-<h2>分段参数</h2>
+<section class="card">
+<header><h1>云岭风速记录</h1><span class="muted">观测站 03 · 模拟数据</span></header>
+<div class="seg-wrap">
+<div class="seg-track" role="radiogroup" aria-label="观测数据呈现粒度" id="seg-track"></div>
+</div>
+<div class="content-view" id="content-view"></div>
+</section>
+<div class="feedback" id="feedback">正在初始化…</div>
 <div class="row">
 <button class="act" type="button" id="activation-toggle" aria-pressed="false">激活口径：跟随焦点</button>
 <button class="act" type="button" id="custom-toggle" aria-pressed="false">「自定义」段：隐藏</button>
 <button class="act" type="button" id="reduced-toggle" aria-pressed="false">减少动效：关</button>
 </div>
-<h2 style="margin-top:18px">选择读数</h2>
+<details><summary>键盘操作与指示器读数</summary>
 <div class="stats">
 <div><b id="stat-selected">—</b><span>已提交（选中段）</span></div>
 <div><b id="stat-focused">—</b><span>焦点段</span></div>
 <div><b id="stat-geo">—</b><span>指示器 left / width（px）</span></div>
 <div><b id="stat-counts">—</b><span>提交 / 焦点移动 / 拦截</span></div>
 </div>
-<div class="feedback" id="feedback">正在初始化…</div>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">语义采用单选组（radiogroup / radio）而非标签页（tablist）：切换的是同一份数据的呈现粒度，内容区是单一读数区。跟随焦点口径下方向键移动即提交；手动激活口径下方向键只移焦点（虚线框），需按 Space 或 Enter 才提交，内容区随已提交值切换。「季度」段为禁用段：方向键自动跳过，点选会被拦截并说明原因。段宽写在数据里，指示器几何由选中段位置同源派生。</p>
-</div>
-</div>
-<div class="stack">
-<div class="card">
-<h2>观测粒度</h2>
-<div class="seg-wrap">
-<div class="seg-track" role="radiogroup" aria-label="观测数据呈现粒度" id="seg-track"></div>
-</div>
-<p class="muted">键盘：← → ↑ ↓ 移动焦点（跳过禁用段）· Home / End 到首尾可用段 · Space / Enter 激活聚焦段（手动口径）· Tab 只进出本组一次。</p>
-<div class="content-view" id="content-view"></div>
-</div>
-</div>
-</div>
+<p class="muted">方向键移动并跳过季度，Home / End 到两端。手动激活时虚线只标记焦点，按空格或回车才会更新图表。可显示自定义段查看无数据状态。</p>
+</details>
 <div class="sr" aria-live="polite" id="live"></div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/components/content-switcher/usage/">Carbon Design System · Content Switcher</a>（IBM Carbon Design System，Apache-2.0）的单选切换用法（同一内容的不同视图、恒有一项选中、两种激活口径），键盘与单选组语义按 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">W3C APG · Radio Group Pattern</a>（W3C Software and Document License）实现；本页为独立重实现，未复制 Carbon 组件或 APG 示例源码。观测读数与段文案均为虚构占位。</footer>
 </main>
@@ -154,7 +141,7 @@ const SEGMENTS=[
   {id:'month',label:'月视图',width:88,disabled:false,metricLabel:'平均风速',metricValue:'3.8 米/秒',note:'逐日记录 30 条，月中有一段静稳期。'},
   {id:'quarter',label:'季度',width:80,disabled:true,metricLabel:'平均风速',metricValue:'—',note:'季度数据源维护中，暂不可选。'},
   {id:'year',label:'年视图',width:88,disabled:false,metricLabel:'平均风速',metricValue:'3.6 米/秒',note:'逐月记录 12 条，冬季均值最高。'},
-  {id:'custom',label:'自定义',width:96,disabled:false,metricLabel:'平均风速',metricValue:'—',note:'自选起止日期后生成，本演示不取数。'}
+  {id:'custom',label:'自定义',width:96,disabled:false,metricLabel:'平均风速',metricValue:'—',note:'尚未配置自定义区间，请选择日、周、月或年视图。'}
 ];
 const OPTIONAL_INDEX=5;
 const state={segments:[0,1,2,3,4],selected:0,focused:0,activation:'auto',reduced:false,
@@ -274,6 +261,28 @@ function announce(msg){
   lastAnnounce=now;liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+// 按选中段取一条相对风速曲线，以该段平均值为中心缩放。
+const series={
+  day:   {axis:['09时','15时','21时','03时','08时'], shape:[5,6,8,7,10,11,14,12,10,9,6,5,6,5,4,3,4,3,5,6,7,6,5,7]},
+  week:  {axis:['周一','周二','周三','周四','周五','周六','周日'], shape:[6,8,12,9,5,7,6]},
+  month: {axis:['1日','8日','15日','22日','30日'], shape:[7,9,11,7,9,8,6,7,8,6,7,6,5,4,2,3,2,3,6,7,6,8,10,11,9,6,8,7,9,6]},
+  year:  {axis:['1月','4月','7月','10月','12月'], shape:[10,12,8,9,6,4,5,6,5,7,9,11]}
+};
+function renderWind(s){
+  const id=SEGMENTS[s.selected].id;
+  if(contentEl.dataset.period===id)return;
+  contentEl.dataset.period=id;
+  const metric='<p class="metric">'+escapeHtml(s.content.metricLabel)+'<b>'+escapeHtml(s.content.metricValue)+'</b></p>';
+  const note='<p class="muted">'+escapeHtml(s.content.note)+'</p>';
+  if(!series[id]){contentEl.innerHTML=metric+note;return;}
+  const {shape,axis}=series[id];
+  const scale=parseFloat(s.content.metricValue)*shape.length/shape.reduce((n,v)=>n+v,0);
+  const peak=Math.max(...shape);
+  const peakIndex=shape.indexOf(peak);
+  const when={day:((9+peakIndex)%24)+' 时',week:axis[peakIndex],month:(peakIndex+1)+' 日',year:(peakIndex+1)+' 月'}[id];
+  const bars=shape.map(v=>'<i class="'+(v===peak?'peak':'')+'" style="height:'+(v*scale/8*100)+'%"></i>').join('');
+  contentEl.innerHTML=metric+'<div class="wind" aria-hidden="true">'+bars+'</div><div class="axis">'+axis.map(t=>'<span>'+t+'</span>').join('')+'</div><p class="muted"><span class="peak-value">' + when + ' 峰值 '+(peak*scale).toFixed(1)+' 米/秒</span> · '+escapeHtml(s.content.note)+'</p>';
+}
 function renderAll(){
   const s=summary(state);
   const ind=s.indicator;
@@ -300,7 +309,7 @@ function renderAll(){
     btn.tabIndex=i===state.focused?0:-1;
   }
   trackEl.style.minWidth=s.totalWidth+'px';
-  contentEl.innerHTML='<h3>'+escapeHtml(s.content.label)+'</h3><p class="metric">'+escapeHtml(s.content.metricLabel)+' <b>'+escapeHtml(s.content.metricValue)+'</b></p><p class="muted">'+escapeHtml(s.content.note)+'</p>';
+  renderWind(s);
   $('stat-selected').textContent=s.selectedLabel;
   $('stat-focused').textContent=s.focusedLabel+(s.diverged?'（未提交）':'');
   $('stat-geo').textContent=ind.left+' / '+ind.width;
@@ -366,7 +375,7 @@ const styleEl=document.createElement('style');
 styleEl.textContent='body.reduced .seg-indicator,body.reduced .seg-focusring{transition:none!important}';
 document.head.appendChild(styleEl);
 renderAll();
-setFeedback('已就绪：当前为「日视图」，激活口径为选中跟随焦点。');
+setFeedback('方向键切换视图。切到手动激活后，按空格或回车更新图表。');
 </script>
 </body>
 </html>

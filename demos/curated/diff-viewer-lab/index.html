@@ -9,7 +9,7 @@
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent 与增删色 --add-bg / --del-bg /
    行内词级高亮 --add-word / --del-word / 折叠行 --fold-bg 可调；行高 --row-h 固定以保证双栏对齐。
-   布局阈值：900px 以下控制栏移到舞台下方；双栏在窄屏仍并排横滚，避免行号对齐丢失。
+   布局阈值：900px 以下收紧行号与列间距；双栏在窄屏仍并排横滚，避免行号对齐丢失。
    交互参数：JS 顶部 PARAMS（contextLines 折叠上下文行数、syncScroll 双栏同步滚动、
    ignoreWhitespace 忽略行首尾空白、wordHighlight 行内词级高亮）。
    算法：computeLineDiff 自写 LCS 动态规划做行级对齐（等价于 jsdiff diffLines 的粒度选择，
@@ -20,29 +20,27 @@
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
 --bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
 --accent:#1059db;--accent-soft:#e3eff8;--add-bg:#e6f4ea;--add-ink:#137333;--add-word:#a8dab5;
---del-bg:#fce8e6;--del-ink:#a50e0e;--del-word:#f2b8b5;--fold-bg:#eef3f7;--radius:16px;--row-h:22px}
+--del-bg:#fce8e6;--del-ink:#a50e0e;--del-word:#f2b8b5;--fold-bg:#eef3f7;--radius:8px;--row-h:25px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:74ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:14px;align-items:start}
-.stage,.controls{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stage h2,.controls h2{font-size:13px;margin:0 0 4px}.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.filebar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);
-border-bottom:0;border-radius:12px 12px 0 0;background:var(--panel);padding:8px 12px;font-size:12px}
+.wrap{max-width:1540px;margin:0 auto;padding:clamp(8px,1.8vw,24px)}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:17px;margin:0;display:flex;align-items:center;gap:10px}
+h1 svg{color:var(--accent)}
+header small{color:var(--muted);font:12px ui-monospace,monospace}
+.stage{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.filebar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:9px 14px;font-size:13px}
 .filebar .name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600}
 .stat-add{color:var(--add-ink);font-weight:700}.stat-del{color:var(--del-ink);font-weight:700}
 .filebar .spacer{flex:1}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:7px 12px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.panes{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:0 0 12px 12px;overflow:hidden}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--line);overflow:hidden}
 .panes.unified{grid-template-columns:1fr}
 .pane:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.pane{overflow:auto;max-height:520px;background:var(--surface)}
+.pane{overflow:auto;max-height:clamp(300px,61vh,840px);background:var(--surface)}
 .pane+.pane{border-left:1px solid var(--line)}
 .pane-head{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);
 padding:6px 12px;font-size:12px;color:var(--muted)}
@@ -61,10 +59,18 @@ tr.fold td{background:var(--fold-bg);padding:0}
 .fold-btn{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);
 font:inherit;font-size:12px;padding:5px 12px}
 .fold-btn:hover{color:var(--accent)}
-.readout{color:var(--muted);font-size:12px;line-height:1.8;margin-top:10px}
+.readout{color:var(--muted);font-size:12px;line-height:1.8;margin:0}
+#readout{padding:8px 14px;border-top:1px solid var(--line)}
+#hunkList{display:flex;gap:4px;padding:8px;overflow:auto;background:var(--panel);border-top:1px solid var(--line)}
+#hunkList button{flex:auto;display:inline-flex;justify-content:center;gap:7px;align-items:center;font:12px ui-monospace,monospace;white-space:nowrap;min-height:32px}
+#hunkList button[aria-current=true]{background:#e8f0ff;border-color:#417dcc;color:#1747a6}
+
 #stats,.readout,#ctxVal,td.no,.fold-btn{font-variant-numeric:tabular-nums}
 #hunkReadout{min-width:5.5em;white-space:nowrap}
-.ctrl{display:grid;gap:12px}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding:6px 14px}
+.ctrl label.context{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.context input{width:110px}
+
 .ctrl label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .ctrl input[type="range"]{width:100%;min-height:44px;margin-inline:0}
 .ctrl .check{display:flex;min-height:44px;cursor:pointer;gap:8px;align-items:center;color:var(--ink);font-size:13px}
@@ -81,7 +87,9 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.pane{max-height:420px}}
+@media(max-width:900px){table.diff td{padding-inline:4px}td.no{min-width:24px;width:24px}td.sign{min-width:12px;width:12px}table.diff{font-size:12px}.ctrl{gap:0 14px}.pane{max-height:54vh}}
+@media(max-width:680px){.filebar{padding:9px;gap:8px}.filebar .spacer{display:none}.filebar .seg{margin-left:auto}#hunkReadout{flex:1;text-align:right}.nav-break{flex-basis:100%;height:0}.ctrl .context{width:100%}.ctrl .context input{flex:1}.pane-head{padding-inline:6px;white-space:nowrap}}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
@@ -112,43 +120,35 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <body>
 <div class="wrap">
 <header>
-<div>
-<h1>双栏差异对比 · 行级 diff、同步滚动与变更导航</h1>
-<p class="sub">两份虚构配置逐行对齐：增删行高亮、成对行再做词级高亮，未变更区段可折叠；双栏同步滚动，<b>n</b>/<b>p</b> 在变更之间跳转。</p>
-</div>
-<span class="source">参考 jsdiff 粒度方向 · 独立重实现</span>
+<h1 id="stage-title"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h7v18H4zM14 3h6v18h-6M6 9h3M15 15h4M17 13v4"/></svg>配置变更</h1>
+<small>v1.4.0 → v1.5.0</small>
 </header>
 <div class="layout">
 <section class="stage" aria-labelledby="stage-title">
-<h2 id="stage-title">配置变更评审（虚构）</h2>
-<p class="note">试试切换统一/双栏、关掉同步滚动对照、把上下文行数拉到 0，或打开「忽略空白」看仅缩进变化的行消失。</p>
 <div class="filebar">
 <span class="name">service.config.js</span>
 <span id="stats"></span>
 <span class="spacer"></span>
+<span class="seg" role="group" aria-label="视图切换">
+<button class="btn" id="viewSplit" type="button" aria-pressed="true">双栏</button>
+<button class="btn" id="viewUnified" type="button" aria-pressed="false">统一</button>
+</span>
+<span class="nav-break"></span>
 <button class="btn" id="prevBtn" type="button">↑ 上一处</button>
 <button class="btn" id="nextBtn" type="button">↓ 下一处</button>
 <span class="readout" id="hunkReadout" style="margin:0"></span>
 </div>
+<div id="hunkList" role="group" aria-label="跳至变更行"></div>
 <div class="panes" id="panes"></div>
-<p class="readout" id="readout"></p>
-</section>
-<aside class="controls" aria-labelledby="ctrl-title">
-<h2 id="ctrl-title">精调参数</h2>
-<p class="note">改参数后立刻重算 diff；折叠行可点击展开，展开状态在重算后保留。</p>
-<div class="ctrl">
-<label>视图
-<span class="seg" role="group" aria-label="视图切换">
-<button class="btn" id="viewSplit" type="button" aria-pressed="true">双栏</button>
-<button class="btn" id="viewUnified" type="button" aria-pressed="false">统一</button>
-</span></label>
-<label>折叠上下文行数 <span class="val" id="ctxVal"></span>
+<div class="ctrl" role="group" aria-label="显示选项">
+<label class="context">上下文 <span class="val" id="ctxVal"></span>
 <input type="range" id="ctxRange" min="0" max="8" step="1" value="3"></label>
 <label class="check"><input type="checkbox" id="syncCheck" checked> 双栏同步滚动</label>
 <label class="check"><input type="checkbox" id="wsCheck"> 忽略行首尾空白</label>
 <label class="check"><input type="checkbox" id="wordCheck" checked> 行内词级高亮</label>
 </div>
-</aside>
+<p class="readout" id="readout"></p>
+</section>
 </div>
 <footer>
 交互与粒度方向参考 <a href="https://github.com/kpdecker/jsdiff">jsdiff（kpdecker/jsdiff）</a> 的 diffLines / diffWords 分工与 GitHub diff 视图的双栏/统一切换、折叠未变更区段做法；jsdiff 为 BSD-3-Clause 许可证。本页 LCS 行级对齐与词级高亮为独立重实现，未复制源码、未引入依赖，文本为虚构演示数据。
@@ -452,9 +452,27 @@ function updateHunkReadout(){
   $('hunkReadout').textContent=hunks.length?
     (currentHunk>=0?'变更 '+(currentHunk+1)+' / '+hunks.length:'共 '+hunks.length+' 处变更'):'无变更';
   $('prevBtn').disabled=$('nextBtn').disabled=!hunks.length;
+  const nav=$('hunkList');
+  for(const button of nav.children){
+    const active=Number(button.dataset.hunk)===currentHunk;
+    button.setAttribute('aria-current',String(active));
+    if(active){
+      const rect=button.getBoundingClientRect(),bounds=nav.getBoundingClientRect();
+      if(rect.right>bounds.right||rect.left<bounds.left)nav.scrollLeft+=rect.left-bounds.left-8;
+    }
+  }
 }
 function render(){
   computeLineDiff();buildRows();
+  const nav=$('hunkList');nav.replaceChildren();
+  for(const hunk of hunks){
+    const button=document.createElement('button');button.className='btn';button.type='button';
+    button.dataset.hunk=hunk.index;
+    button.setAttribute('aria-label','跳到第 '+(hunk.index+1)+' 处变更，新版第 '+hunk.newStart+' 行，新增 '+hunk.adds+' 行、删除 '+hunk.dels+' 行');
+    button.innerHTML='L'+hunk.newStart+' <span class="stat-add">+'+hunk.adds+'</span> <span class="stat-del">−'+hunk.dels+'</span>';
+    button.addEventListener('click',()=>{currentHunk=hunk.index;goToHunk(0);});
+    nav.appendChild(button);
+  }
   if(currentHunk>=hunks.length)currentHunk=hunks.length-1;
   if(PARAMS.view==='split')renderSplit();else renderUnified();
   const adds=ops.filter(o=>o.type==='add').length,dels=ops.filter(o=>o.type==='del').length;

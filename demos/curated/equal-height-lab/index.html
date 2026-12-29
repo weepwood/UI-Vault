@@ -6,23 +6,32 @@
 <title>在线等高行 · 行高取齐、底部对齐与断点重组</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 等高开启与对齐标记（蓝）、--warn 页脚未对齐提示（橙）、--line 分隔线、--soft 弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右卡片舞台），<900px 单栏；舞台列数随容器宽断点 1/2/3/4（<520 / <820 / <1120 / 否则，columnsForWidth），也可手动锁定 1–4 列。
+   主题 Token：--ink 正文与标题、--muted 次级文字、--accent 等高开启与对齐标记（绿）、--warn 页脚未对齐提示（橙）、--line 分隔线、--soft 弱底。
+   布局阈值：控制工具横排，固定列数时每列至少 192px，可横向滚动。舞台列数随容器宽断点 1/2/3/4（<520 / <820 / <1120 / 否则，columnsForWidth），也可手动锁定 1–4 列。
    几何模型：卡片高度由数据同源派生——纵向内边距 24 + 标题 28 + 两段间隔 16 + 页脚 30 + 正文行数 ×20（naturalHeight = 98 + 行数×20，行数 1–6 → 118–218px），渲染按同一数据定高，逻辑与渲染共用同一几何；行高 = 行内自然高最大值（rowHeightOf），行间/列间间隙 16px。
    等高口径：按 MDN《CSS Layout Cookbook · Card》的要求口径——同组卡片等高、页脚贴卡片底部。开启时卡片被拉到行高、内部纵向 flex + 页脚 margin-top:auto 钉底，页脚偏差恒为 0，代价是拉伸空白 wastedSpace；关闭时卡片保持自然高，页脚偏差 = 行高 − 自然高，逐卡量化（footerDeviation）。卡片内部实现用 flex 纵向 + margin-top:auto（MDN 食谱正文用 grid 三行 max-content/定高/1fr 实现同一要求，本页取 flex 口径，差异见 DESIGN.md）。
    可调交互：列数手动/自动切换（setColumns，切换时统计行高变化 changedRows 与总高差 heightDelta）、等高开关（setEqual）、种子（applySeed/nextSeed，同种子同数量卡片完全复现）、追加批次（addBatch，每批 3 张、上限 24）。
    焦点顺序：DOM 顺序 = 行优先视觉顺序（先左到右、再下一行），orderMismatch 恒为 0——与 masonry-lab 的列容器形成对照：等高行不需要方向键双模式弥补，方向键步进 focusNeighbor 与 Tab 同序。
    数据边界：卡片为本地种子生成的虚构商品占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b25e09;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#25332c;--muted:#546157;--accent:#2a6654;--warn:#9c4806;--line:#d8dfd8;--card:#fff;--bg:#f6f7f3;--soft:#e4ede5}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+main{max-width:1240px;margin:auto;padding:24px clamp(12px,3vw,32px)}
+h1{font-size:clamp(24px,3.2vw,32px);margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card-panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-@media(min-width:900px){.side{position:sticky;top:16px}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.side{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:6px 0;border-block:1px solid var(--line)}
+.side .row{margin:0;gap:5px}
+.side .act{padding:7px 11px;min-height:38px}
+.side #seed-input{width:80px;min-height:38px}
+#equal-toggle{min-width:88px}
+#equal-toggle[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);--hover-fill:#184d40;--press-fill:#133f34}
+#rowReport{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+#rowReport h2{margin:0}
+#measure{font-size:14px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.board-wrap{overflow:auto;padding:4px;margin:-4px;overscroll-behavior-inline:contain}
+.diagnostics{padding-block:15px;border-top:1px solid var(--line)}
+.diagnostics summary{cursor:pointer;font-weight:600;margin-bottom:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
@@ -66,14 +75,16 @@ input[type="number"]:disabled{border:1px dashed var(--muted);background:var(--so
 .rows-list li{border-top:1px dashed var(--line);padding:6px 0;font-variant-numeric:tabular-nums}
 .rows-list li:first-child{border-top:none}
 .board{display:grid;gap:16px;align-items:start}
-.card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px;display:flex;flex-direction:column;overflow:hidden;transition:height .18s ease}
-.card h3{margin:0;font-size:15px;height:28px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{position:relative;box-shadow:inset 0 0 0 1px var(--line);border-radius:10px;background:#fff;padding:12px;display:flex;flex-direction:column;overflow:hidden;transition:height .18s ease}
+.card .product-art{position:absolute;top:9px;right:10px;width:51px;height:51px;border-radius:10px;padding:5px;background:var(--wash);color:var(--tint)}
+.card h3{margin:0;padding-right:52px;font-size:15px;height:28px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .specs{margin-top:8px}
 .card .spec{height:20px;line-height:20px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px dashed var(--soft)}
-.card .foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;height:38px}
-.card .price{font-weight:700;font-variant-numeric:tabular-nums}
+.card .spec:first-child{padding-right:51px}
+.card .foot{box-shadow:0 -1px var(--line);margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;height:38px}
+ .card .price{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
 .card .meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.card.off .foot{border-top:2px dashed var(--warn)}
+.card.off .foot{box-shadow:none;border-top:2px dashed var(--warn)}
 .card .dev{font-size:12px;color:var(--warn);font-weight:600}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -86,18 +97,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线等高行 · 行高取齐、底部对齐与断点重组</h1>
-<p class="sub">虚构演示（布局实验）：种子生成内容行数不等的商品卡片（自然高 118–218px）。按行分组后行高取行内最大值：等高开启时卡片被拉到行高、页脚钉底对齐（偏差 0，代价是拉伸空白）；关闭时卡片保持自然高，页脚偏差逐卡量化。列数随容器断点 1/2/3/4 或手动切换，切换时统计行高变化。与 masonry-lab 的列高贪心（故意不齐）正好相反。状态只在页面内存，不联网。</p>
+<h1>等高商品网格</h1>
+<p class="sub">切换等高，观察同一行的价格位置。橙色虚线标出自然高度下的页脚。</p>
 <div class="grid">
 <div class="card-panel side">
-<h2>列数</h2>
 <div class="row" role="group" aria-label="列数" id="col-btns"></div>
-<h2 style="margin-top:18px">等高与页脚对齐</h2>
-<div class="row">
 <button class="act" type="button" id="equal-toggle" aria-pressed="true">等高：开</button>
-</div>
-<p class="muted">开启：卡片拉到行高，页脚 <code>margin-top:auto</code> 钉底；关闭：自然高度参差，页脚顶边以橙色虚线标出未对齐，偏差读数见统计。</p>
-<h2 style="margin-top:18px">卡片与种子</h2>
 <div class="row">
 <label class="muted" for="seed-input">种子</label>
 <input type="number" id="seed-input" value="42" step="1">
@@ -108,19 +113,20 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act primary" type="button" id="add-batch">追加 3 张</button>
 <button class="act" type="button" id="reset">重置</button>
 </div>
-<h2 style="margin-top:18px">布局读数</h2>
-<div class="stats" id="stats"></div>
-<h2 style="margin-top:18px">逐行行高</h2>
-<ul class="rows-list" id="rows-list"></ul>
-<p class="muted">键盘：Tab 顺序与视觉顺序一致（行优先，错位恒为 0）；聚焦卡片后方向键同序步进，Home/End 到首/尾卡。这与瀑布流列容器的 Tab 错位形成对照——等高行不需要额外的焦点弥补模式。</p>
 </div>
 <section class="card-panel" aria-label="卡片舞台">
-<h2>云岭户外补给站 · 本周上架（虚构商品卡片）</h2>
-<div class="board" id="board"></div>
+<div id="rowReport"><h2>云岭户外 · 本周上架</h2><span id="measure"></span></div>
+<div class="board-wrap"><div class="board" id="board"></div></div>
 <div class="feedback" id="feedback">正在生成卡片…</div>
 </section>
+<details class="diagnostics">
+<summary>逐行高度和布局统计</summary>
+<div class="stats" id="stats"></div>
+<ul class="rows-list" id="rows-list"></ul>
+<p class="muted">用方向键在商品间移动，Home / End 跳至首尾。固定列数后可横向查看。</p>
+</details>
 </div>
-<footer>等高卡片布局方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Card">MDN Web Docs · CSS Layout Cookbook — Card</a>（要求：同组卡片等高、可选页脚贴卡片底部、卡片在两个维度上对齐；外层网格使同行卡片等高，卡内以轨道/弹性分配让页脚贴底，MDN contributors，CC-BY-SA 2.5），未复制 MDN 示例代码。卡片文案均为自写虚构。</footer>
+<footer>等高卡片布局方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Card">MDN Web Docs · CSS Layout Cookbook — Card</a>（MDN contributors，CC-BY-SA 2.5）。独立实现，商品和价格为模拟数据。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -291,7 +297,26 @@ function summary(){
   };
 }
 // === LOGIC END ===
-const SPECS=['重量与体积见规格表','防水指数 3000mm','展开尺寸 210×130cm','收纳体积 42×14cm','适用季节：三季','质保两年，终身维修'];
+// 每种装备使用自己的参数与线稿，卡片仍由相同种子控制标题、行数和售价。
+const equipment=[
+ ['三季双人帐|铝合金杆|防水 3000 mm|双侧门厅|内帐透气纱网|收纳袋随附','M3 36 18 9h10l16 27ZM18 9l11 27M11 36l7-18 6 18M3 36h41'],
+ ['单层纯钛|容量 450 ml|折叠手柄|杯身刻度|拉丝表面|网袋收纳','M7 11h25v27H7zM32 15h5q10 9 0 16h-5M12 18h5m-5 6h7'],
+ ['铝合金杖身|三节伸缩|软木握柄|可调腕带|配泥托|一对装','M10 38 26 6l4 2-5 10-4-2M22 42 38 10l4 2-5 10-4-2M6 31l12 6m0-2 11 6'],
+ ['木乃伊版型|中空棉填充|双向拉链|可调兜帽|附压缩袋|长 210 cm','M12 15a12 12 0 0124 0l-3 24q-9 7-18 0ZM14 20h20M14 27h20M16 34h17M19 12q5-5 10 0v3H19Z'],
+ ['双光源|三档亮度|可调头带|红光模式|可充电|附充电线','M4 17h40v15H4zM12 15v20m24-20v20M29 24a5 5 0 1 1-10 0 5 5 0 0 1 10 0'],
+ ['便携靠背|铝合金架|透气网面|侧边收纳袋|防滑脚垫|附手提包','M6 7h28l4 20H10ZM10 27l26 14M38 27 13 41M10 21h27'],
+ ['轻量防雨|可调风帽|压胶接缝|双侧口袋|拉链门襟|袖口可调','M17 10Q24-2 31 10l9 5 5 19-8 2-3-12v17H14V24l-3 12-8-2 5-19ZM17 10l7 10 7-10M24 20v21'],
+ ['宽口壶身|容量 1 L|带提环|刻度标识|旋盖密封|不含吸管','M16 4h16v7H16zM17 11l-4 7v24h22V18l-4-7M14 22h9m-9 7h6m-6 7h9'],
+ ['双面防潮|展开 210×130 cm|加固包边|四角挂环|折叠收纳|附收纳袋','M10 13a7 7 0 1 1 14 0v23H10ZM17 13v23M24 18h11l9 18H24M27 23h10'],
+ ['折叠支架|分体式炉头|不含气罐|附收纳盒|不锈钢支腿|调节阀','M8 19h32L29 30v10H19V30ZM8 19 4 9m36 10 4-10M12 40h24M24 15V6'],
+ ['不锈钢齿|弹性鞋套|左右脚通用|链条连接|轻便收纳|一对装','M11 14q3-8 10 0l-2 23H9ZM28 14q3-8 10 0l2 23H30ZM7 26h14m6 0h15M10 37l2 5m18-5 2 5'],
+ ['双人吊床|透气尼龙|配绑带|内置小袋|展开 270×150 cm|自收纳设计','M3 8Q24 30 45 8 24 63 3 8ZM7 40V9m34 32V9']
+];
+function artFor(card){
+ const i=THEMES.indexOf(card.title);
+ const [wash,tint]=[['#edf2de','#496437'],['#eef1f6','#375777'],['#fbedda','#9a501c'],['#e5f2ed','#215e50']][i%4];
+ return '<svg class="product-art" viewBox="0 0 48 48" style="--wash:'+wash+';--tint:'+tint+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+equipment[i][1]+'"/></svg>';
+}
 const $=id=>document.getElementById(id);
 const board=$('board'),feedback=$('feedback'),live=$('live'),stats=$('stats'),rowsList=$('rows-list'),seedInput=$('seed-input'),equalToggle=$('equal-toggle');
 let lastLive='',focusedIndex=0,syncingWidth=false;
@@ -300,20 +325,21 @@ function setFeedback(msg){feedback.textContent=msg;}
 function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
 function specLines(card){
   let html='';
-  for(let k=0;k<card.lines;k++)html+='<div class="spec">'+escapeHtml(SPECS[(card.index*2+k)%SPECS.length])+'</div>';
+  const specs=equipment[THEMES.indexOf(card.title)][0].split('|');
+  for(let k=0;k<card.lines;k++)html+='<div class="spec">'+escapeHtml(specs[k])+'</div>';
   return html;
 }
 function renderBoard(){
   const cards=currentCards();
   const layout=layoutFor(cards,state.columns,state.equal);
-  board.style.gridTemplateColumns='repeat('+state.columns+',1fr)';
+  board.style.gridTemplateColumns='repeat('+state.columns+',minmax(192px,1fr))';
   let html='';
   for(const row of layout.rows){
     for(const card of row.cards){
       const h=cardHeightFor(card,row,state.equal);
       const dev=row.height-h;
       html+='<article class="card'+(state.equal?'':' off')+'" tabindex="0" data-index="'+card.index+'" style="height:'+h+'px" aria-label="卡片 '+(card.index+1)+'：'+escapeHtml(card.title)+'，自然高 '+naturalHeight(card)+'px'+(state.equal?'，已拉齐到行高 '+row.height+'px':'，页脚偏差 '+dev+'px')+'">'
-        +'<h3>'+escapeHtml(card.title)+'</h3>'
+        +artFor(card)+'<h3>'+escapeHtml(card.title)+'</h3>'
         +'<div class="specs">'+specLines(card)+'</div>'
         +'<div class="foot"><span class="price">¥'+card.price+'</span>'
         +(state.equal?'<span class="meta">自然 '+naturalHeight(card)+' · 行高 '+row.height+'</span>':'<span class="dev">偏差 '+dev+'px</span>')
@@ -324,6 +350,7 @@ function renderBoard(){
 }
 function renderStats(){
   const s=summary();
+  $('measure').textContent=s.columns+' 列 · '+s.rows+' 行 · '+(s.equal?'补齐 '+s.wastedSpace+' px 空白':'最大偏差 '+s.maxDeviation+' px');
   stats.innerHTML=
     '<div><b>'+s.count+'</b><span>卡片数</span></div>'+
     '<div><b>'+s.columns+' 列</b><span>'+(s.auto?'自动断点':'手动锁定')+'</span></div>'+
