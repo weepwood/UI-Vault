@@ -26,12 +26,14 @@ VALIDATED = {
     'canvas-alignment-workbench': '#x,#y', 'contrast-proof': '#ink,#paper',
     'form-controls': '#date,#time,#minutes', 'form-error-summary': '#name,#contact',
     'mega-footer-section': '#email', 'otp-input': '.otp input',
+    'pricing-page-section': '.quote input',
     'timeline-range-selector': '#from,#to', 'field-lab': '.field-input',
     'color-picker-pro': 'input#hex[type=text]',
 }
 FIRST_GROUP = tuple(name for name in VALIDATED if name not in {'field-lab', 'color-picker-pro'})
 # Multiple controls may share a selector. Losing one must not turn into a pass.
 VALIDATED_COUNTS = {
+    'pricing-page-section': 2,
     'date-input-lab': 3, 'time-input-lab': 3, 'eyewear-lab': 7, 'inline-edit-lab': 4,
     'multi-step-form-lab': 4, 'otp-input-lab': 2, 'pet-adoption-lab': 6, 'price-range-lab': 2,
     'timer-lab': 3, 'canvas-alignment-workbench': 2, 'contrast-proof': 2, 'form-controls': 3,
@@ -133,6 +135,7 @@ EIGHTH_GROUP = {
 }
 CONTROL_COUNTS = {**SECOND_GROUP, **THIRD_GROUP, **FOURTH_GROUP, **FIFTH_GROUP, **SIXTH_GROUP, **SEVENTH_GROUP, **EIGHTH_GROUP}
 CONTROL_TYPES = {
+    'pricing-page-section': {'#proSeats': 'number', '#teamSeats': 'number'},
     'color-picker-pro': {'#hue': 'range', '#alpha': 'range', '#hex': 'text'},
     'job-recovery-panel': {'#receipt-scope': 'select-one', '#simulate-denied': 'checkbox'},
 }

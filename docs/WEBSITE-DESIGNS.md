@@ -9,11 +9,13 @@
 
 所有 314 份指南均保存到 UI-Vault Git 仓库，**运行时不从上游仓库请求 Markdown**。资源元数据使用 `designGuidePath` 登记本地文件位置；静态构建将已登记的指南发布到 GitHub Pages，Design.md 标签按需使用 `resolveAsset` 从本站读取。复制和下载取自本站已加载的文档内容；不批量预加载 314 份指南，避免额外流量和渲染负载。
 
-`catalog/assets/website-style-*.json` 是独立元数据源；`content/assets.json` 由 catalog 同步生成，禁止直接手动维护。原有 `demos/experiments/website-designs/index.html` 仅作历史导入记录，不作为主目录入口。
+`catalog/assets/website-style-*.json` 是独立元数据源；`content/assets.json` 由 catalog 同步生成，禁止直接手动维护。[历史导入清单](../demos/experiments/website-designs/imported-styles.json) 保留全部指南名称。预览只从目录登记的 24 份 HTML 打开，避免根据指南名称推断不存在的页面。
 
 ## 本地预览的交互
 
 本库对 website_designs 与 Landfolio 的 HTML 预览做了局部调整。原有章节导航和有效操作保留。无目标的导航以静态文字展示，示例按钮通过 [本地脚本](../assets/style-atlas/template-actions.js) 展示当前渲染的文字色、背景、字重、字号、内边距与圆角。按 Esc 或点击关闭可回到按钮。示例按钮不会创建账号、发送表单或发起付款。
+
+8-Bit、Art Deco 和 Mid-Century Modern 的十六进制色值可以直接操作。剪贴板在沙箱中不可用时，页面会选中文字供手动复制。
 
 这部分改动只涉及预览层。原版 Markdown 指南、上游链接、署名和许可证均保留。更新上游 HTML 后需要重新核对锚点与示例控件。
 

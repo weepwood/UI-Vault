@@ -62,7 +62,17 @@ elements.list.addEventListener('keydown',event=>{
 function render(){const rows=data.terms.filter(matches);if(!rows.some(t=>t.id===selected))selected=rows[0]?.id||'';elements.count.textContent=rows.length+' / '+data.terms.length+' 个词汇';elements.list.replaceChildren();for(const t of rows){const li=element('li');const b=element('button','','term');b.type='button';b.dataset.id=t.id;mark(b);b.append(element('span',t.name),element('span',t.zh,'meta'));b.addEventListener('click',e=>{
   selectTerm(t.id);
   if(e.detail===0||matchMedia('(max-width:610px)').matches)elements.name.focus();
- });li.append(b);elements.list.append(li)}if(!rows.length)elements.list.append(element('li','没有匹配结果','empty'));detail(byId.get(selected));elements.list.scrollTop=0;
+ });li.append(b);elements.list.append(li)}if(!rows.length){
+  const empty=element('li','没有匹配结果。','empty');
+  const clear=element('button','清除全部筛选');
+  clear.type='button';
+  clear.addEventListener('click',()=>{
+   elements.search.value='';elements.category.value='';elements.source.value='';
+   render();elements.search.focus();
+  });
+  empty.append(clear);elements.list.append(empty);
+ }
+ detail(byId.get(selected));elements.list.scrollTop=0;
  const active=elements.list.querySelector('[aria-current="true"]');
  if(active)elements.list.scrollTop=Math.max(0,active.offsetTop-elements.list.offsetTop-elements.list.clientHeight/2);
 }

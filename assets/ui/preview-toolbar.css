@@ -383,3 +383,38 @@ html[data-motion="reduced"] #preview-source .source-usage .source-buttons :is(bu
   .main:has(> .related-components) { overflow-y:auto; }
   .main:has(> .related-components) > #parameter-dock { flex-shrink:0; }
 }
+
+/* 没有在线预览时，直接呈现目录已有的设计记录。滚动限制在预览栏中。 */
+.reference-scroll {
+  position:absolute; inset:0; overflow:auto; overscroll-behavior:contain;
+  background:var(--surface); color:var(--ink); container-type:inline-size;
+}
+.reference-scroll:focus-visible { outline:2px solid var(--focus); outline-offset:-3px; }
+.reference-sheet {
+  margin-inline:auto; max-width:720px; padding:28px 24px; padding:clamp(22px,7cqi,60px) clamp(16px,6cqi,48px);
+  font-size:calc(14px + var(--font-step,0px)); line-height:1.75; overflow-wrap:anywhere;
+}
+.reference-sheet :is(h2,h3,p,ol,dl,dd){margin:0}
+.reference-byline,.reference-actions,.reference-actions a{display:flex;align-items:center;gap:8px}
+.reference-byline{font-size:.92em;color:var(--accent);font-weight:600}
+.reference-sheet .ui-icon{width:16px;height:16px;flex:none}
+.reference-sheet h2{font-size:1.72em;font-size:clamp(1.45em,4.6cqi,2.2em);line-height:1.35;letter-spacing:-.025em;margin-block:12px}
+.reference-sheet p,.reference-sheet li,.reference-sheet dd{color:var(--text)}
+.reference-actions{flex-wrap:wrap;margin-block:20px}
+.reference-actions a{
+  padding:8px 14px;min-height:42px;background:var(--surface);color:var(--ink);
+  border:1px solid var(--line);border-radius:var(--workbench-control-radius,7px);font-size:.95em;font-weight:600
+}
+.reference-actions a:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.reference-actions a:hover{text-decoration:underline;text-underline-offset:4px}
+.reference-actions a:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.reference-sheet section,.reference-sheet dl{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.reference-sheet h3{font-size:1.1em;font-weight:650}
+.reference-sheet ol{padding-inline-start:1.65em}
+.reference-sheet li{padding-inline-start:.3em;margin-block-start:9px}
+.reference-sheet li::marker{color:var(--accent);font-weight:650;font-variant-numeric:tabular-nums}
+.reference-sheet dl>div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:1.25em;margin-bottom:.4em}
+.reference-sheet dt{color:var(--muted)}
+.reference-sheet small{display:block;color:var(--muted);margin-top:18px;font-size:.9em}
+.reference-warning{background:var(--accent-soft);padding:10px 14px;margin-bottom:20px;border-inline-start:3px solid var(--accent)}
+@media(any-pointer:coarse){.reference-actions a{min-height:44px}}

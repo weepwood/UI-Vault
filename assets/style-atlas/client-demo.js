@@ -54,13 +54,13 @@
     },
     fluent: {
       windowbar: 'Workspaces · 今日安排',
-      context: '工作区 · 周一，3 月 18 日', search: '搜索应用、文件和设置',
+      context: '工作区 · 周一，3 月 18 日', search: '搜索当前工作区',
       feature: ['今日安排', '设计系统评审', '10:30 · 会议室 2 · 还有 3 项待办'],
       tiles: ['评审材料', '共享文档', '设计任务'],
     },
     spotify: {
       windowbar: 'Made for you',
-      context: '为你推荐 · 根据最近收听', search: '搜索歌曲、艺人或专辑',
+      context: '为你推荐 · 根据最近收听', search: '搜索当前歌单、曲目或艺人',
       media: ['专为此刻挑选', ['雨天爵士', '午夜电台', '无声工作室']],
     },
     figma: {
@@ -82,20 +82,31 @@
     'tokens.json': ['{', '  "colorPrimary": "#1677ff",', '  "colorBgLayout": "#f5f6f8",', '  "borderRadius": 6,', '  "controlHeight": 34', '}'],
     'index.html': ['<main class="client-content">', '  <section class="demo">', '    <div class="ca-editor">', '      <div class="ca-code">', '        <h1>Style Atlas</h1>', '      </div>', '    </div>', '  </section>', '</main>'],
   };
-  const renderEditorCode = (lines) => {
+  const renderEditorCode = (lines, query = '') => {
     const code = document.querySelector('.ca-code');
     if (!code) return;
+    const needle = query.trim().toLowerCase();
+    let firstMatch = -1;
     const nodes = lines.flatMap((line, index) => {
       const number = document.createElement('span');
       number.textContent = String(index + 1).padStart(2, '0');
       const text = document.createElement(index === 0 ? 'em' : 'p');
       text.textContent = line || ' ';
+      if (needle && line.toLowerCase().includes(needle)) {
+        text.classList.add('ca-code-hi');
+        if (firstMatch < 0) firstMatch = index;
+      }
       if (index === 0) text.id = 'editor-title';
       return [number, text];
     });
     code.replaceChildren(...nodes);
     const last = code.lastElementChild;
-    if (last) { last.id = 'editor-count'; last.classList.add('ca-code-hi'); }
+    if (last) last.id = 'editor-count';
+    code.scrollTop = 0;
+    if (firstMatch >= 0) {
+      const line = nodes[firstMatch * 2 + 1];
+      code.scrollTop = line.getBoundingClientRect().top - code.getBoundingClientRect().top - 32;
+    }
   };
   const set = (selector, value) => {
     const node = document.querySelector(selector);
@@ -126,6 +137,7 @@
   let onSelect = () => {};
   let onCreate;
   let onStep;
+  let onFilter;
   const visible = selector => [...document.querySelectorAll(selector)].filter(el => !el.closest('[hidden]'));
   function select(node) {
     const type = node.matches('[data-tile]') ? '[data-tile]' : node.matches('[data-track]') ? '[data-track]' : '[data-item]';
@@ -145,6 +157,7 @@
       node.hidden = !text.includes(term);
     }
     const matches = visible(items);
+    onFilter?.(matches, term);
     status.textContent = !term ? '' : matches.length
       ? '找到 ' + matches.length + ' 项，按回车打开首项'
       : '没有匹配项，请换个关键词';
@@ -224,6 +237,39 @@
       [['#146 · refine style atlas', 'Review required'], ['#144 · token cleanup', 'Checks passing']]],
   };
 
+  // The short row is for scanning. Opening one reveals information relevant
+  // to that view, with no account, backend or network action.
+  const rowDetails = {
+    atlassian: [
+      ['弹窗关闭后应回到触发按钮。', '补充清空全部筛选的入口。', '已合并 12 个新增图标。', '保留未通过校验的输入值。', '对照手机、平板和桌面宽度。'],
+      null, ['从现有页面复制结构，保留新页面的标题。', '先列目标，再分配事项与负责人。', '检查键盘路径、出错恢复和空结果。'],
+    ],
+    carbon: [
+      ['最近 5 分钟请求成功率 99.98%。', '上一批数据尚未入库，下一次检查在 1 分钟后。', '两个身份验证节点均在运行。', '当前队列还有 3 项。', '索引更新尚未收到完成回执。'],
+      ['按 customer_id 关联订单。', '按月汇总账单与退款。', '包含查询次数与命中率。'], ['本月有 2 次短时中断。', '上次告警源自索引服务。', '三个节点中 2 号负载最高。'],
+    ],
+    discord: [
+      ['讨论中 · 筛选无结果时先展示什么？', '讨论中 · 减少动态时保留哪些状态提示？', '本周五前提交分享题目。', '新增界面排版与图标参考。', '一份移动端导航稿等待反馈。'],
+      ['最近回复 · 保留筛选条件并提供清除入口。', '最近回复 · 先试降低回弹幅度。'], ['有人在空状态讨论中征求你的意见。', '本次主题为移动端单手操作。'],
+    ],
+    linear: [
+      ['优先级高 · 关闭时焦点偶尔丢失。', '补充无数据与无匹配两种空状态。', '等待窄屏导航评审。', '需覆盖跨月起止日期。', '提交期间避免重复请求。'],
+      null, ['剩余 3 项组件规范。', '待确认平板横屏布局。', '计划覆盖 5 个核心任务。'],
+    ],
+    notion: [
+      ['本周重点是移动端导航和空状态。', '新增高对比度焦点规范。', '参与者第一次使用时未发现搜索入口。', '整理了底部导航和侧栏两种方案。', '逐项检查键盘、文本对比和读屏反馈。'],
+      ['目录 · 组件、视觉规范、交互原则。', '整理本轮 4 次访谈的共同问题。', '从工作区导航和命名约定开始。'], ['试试让最近访问的页面靠前。', '用户能否直接识别收藏状态？'],
+    ],
+    polaris: [
+      ['滤杯套装 × 1 · 包装已完成。', '分享壶 × 1 · 等待分配库位。', '滤纸 × 2 · 从 A-02 货架拣货。', '量匙 × 1 · 包装已完成。', '分享瓶 × 1 · 已交给承运商。'],
+      null, ['套装包含滤杯和滤纸。', '库存低于 5 件，建议补货。', '按包计数，每包 50 张。'],
+    ],
+    primer: [
+      ['等待评审 · 样张缩放行为。', '键盘测试已完成。', '仍需核对文档链接。', '变量映射检查通过。', '等待复核手机焦点顺序。'],
+      ['深色背景上焦点描边难以辨认。', '补充 320 像素边界示例。'], ['变更涉及样张与目录布局。', '已清理失效变量。'],
+    ],
+  };
+
   function enableList() {
     const list = document.getElementById('item-list');
     const metrics = document.querySelector('.ca-metrics');
@@ -231,8 +277,11 @@
     create.textContent = screen.action;
     const notes = document.createElement('div');
     notes.className = 'ca-row-detail';
+    notes.id = 'selection-detail';
     notes.setAttribute('role', 'status');
-    list.after(notes);
+    notes.hidden = true;
+    const details = rowDetails[pattern.id];
+    const selectedRows = new Map();
     function updateCards() {
       [...metrics.children].forEach((card, i) => {
         const [label, value, note] = screen.metrics[i];
@@ -242,13 +291,15 @@
       });
     }
     function render(rows) {
+      notes.hidden = true;
+      const selected = selectedRows.get(active);
       list.replaceChildren(...rows.map(([label, state], i) => {
         const row = document.createElement('button');
         row.type = 'button';
         row.dataset.item = String(i);
-        row.dataset.search = label + ' ' + state;
-        row.setAttribute('aria-pressed', String(i === 0));
-        row.classList.toggle('active', i === 0);
+        row.dataset.detail = (details[active] || details[0])[i];
+        row.dataset.search = label + ' ' + state + ' ' + row.dataset.detail;
+        row.setAttribute('aria-pressed', 'false');
         const symbol = pattern.id === 'discord' ? '#' : pattern.id === 'linear' ? '○' : '▤';
         for (const [tag, value] of [['span', symbol], ['span', label], ['small', state], ['span', '→']]) {
           const part = document.createElement(tag);
@@ -258,7 +309,8 @@
         }
         return row;
       }));
-      notes.textContent = '';
+      const prior = [...list.children].find(row => row.dataset.search === selected);
+      if (prior) select(prior);
     }
     onView = index => {
       const secondary = groups[pattern.id][index - 1];
@@ -268,9 +320,16 @@
       render(secondary || screen.rows);
     };
     onSelect = row => {
-      notes.textContent = '已选中 ' + row.dataset.search;
+      selectedRows.set(active, row.dataset.search);
+      notes.previousElementSibling?.removeAttribute('aria-describedby');
+      row.after(notes);
+      row.setAttribute('aria-describedby', notes.id);
+      notes.hidden = row.hidden;
+      notes.textContent = row.dataset.detail;
     };
-    input.addEventListener('input', () => { notes.textContent = ''; });
+    onFilter = () => {
+      notes.hidden = !notes.previousElementSibling || notes.previousElementSibling.hidden;
+    };
     let serial = screen.rows.length;
     const initial = screen.metrics[0][1];
     let created = 0;
@@ -281,6 +340,7 @@
         serial++;
         const labels = {linear: '新建 Issue', atlassian: '新建事项', discord: '新频道', notion: '未命名页面'};
         screen.rows.unshift([(screen.createdLabel || labels[pattern.id]) + ' ' + serial, '刚刚创建']);
+        details[0].unshift('本次演示新增，重新加载后清空。');
         const increment = item => { item[1] = String(Number(item[1]) + 1).padStart(item[1].length, '0'); };
         if (pattern.id === 'linear' || pattern.id === 'atlassian') increment(screen.metrics[0]);
         if (pattern.id === 'notion') increment(screen.metrics[1]);
@@ -318,11 +378,16 @@
     };
     onView = index => {
       tiles.forEach((tile, i) => {
-        tile.dataset.search = views[index][0][i] + ' ' + views[index][1][i];
+        const feature = i === 0 && index === 0 ? screen.feature[1] : '';
+        tile.dataset.search = views[index][0][i] + ' ' + views[index][1][i] + ' ' + feature;
         tile.querySelector('strong').textContent = views[index][0][i];
       });
       set('.ca-feature small', index ? pattern.nav[index] : screen.feature[0]);
       select(tiles[0]);
+    };
+    onFilter = matches => {
+      document.querySelector('.ca-feature').hidden = !matches.length;
+      if (matches.length && !matches.some(tile => tile.classList.contains('on'))) select(matches[0]);
     };
   }
 
@@ -330,6 +395,8 @@
     const tiles = [...document.querySelectorAll('[data-tile]')];
     const tracks = [...document.querySelectorAll('[data-track]')];
     const toggle = document.getElementById('play-toggle');
+    const queue = document.querySelector('.ca-track-list');
+    const orders = [[0, 1, 2, 3], [2, 3, 0, 1], [1, 0, 3, 2]];
     let playing = false;
     let current = tracks[0];
     let playlist = 0;
@@ -345,19 +412,30 @@
     });
     tiles.forEach((node, i) => {
       node.lastChild.textContent = screen.media[1][i];
+      node.dataset.search = screen.media[1][i];
       node.setAttribute('aria-pressed', String(i === playlist));
     });
     onView = index => {
       context.textContent = '静音交互示例 · 只演示播放状态';
       set('.ca-media h4', index === 0 ? screen.media[0] : pattern.nav[index]);
-      set('.ca-track-list h4', index === 1 ? '最近播放' : '接下来播放');
+      set('.ca-track-list h4', index === 1 ? '当前歌单曲目' : '接下来播放');
       document.querySelector('.ca-media').hidden = index === 1;
       document.querySelector('.ca-track-list').hidden = index === 2;
       syncPlayer();
     };
     onSelect = node => {
-      if (node.matches('[data-tile]')) playlist = Number(node.dataset.tile);
-      else current = node;
+      if (node.matches('[data-tile]')) {
+        playlist = Number(node.dataset.tile);
+        const order = orders[playlist];
+        order.forEach((id, i) => {
+          const track = tracks[id];
+          track.querySelector('.ca-track-index').textContent = String(i + 1).padStart(2, '0');
+          queue.append(track);
+        });
+        select(tracks[order[0]]);
+        return;
+      }
+      current = node;
       syncPlayer();
     };
     onStep = delta => {
@@ -388,6 +466,8 @@
     const layers = editor.querySelector('#item-list');
     const sample = editor.querySelector('.ca-figma-artboard button');
     const field = editor.querySelector('.ca-figma-input');
+    const drafts = new Map();
+    let selectedLayer;
     const defaults = ['页面 / Components', 'Frame / Buttons', 'Text / Label', 'Input / Default'];
     const views = [defaults, ['按钮组件', '标签组件', '输入框组件'], ['组件说明', '命名规范', '颜色与圆角']];
     const captions = ['组件总览', '按钮与表单', '文字与标签', '输入框'];
@@ -402,6 +482,9 @@
     }
     onSelect = layer => {
       const i = Number(layer.dataset.item);
+      selectedLayer = active + ':' + i;
+      field.value = drafts.get(selectedLayer) || '';
+      sample.textContent = field.value.trim() || '主要操作';
       set('#layer-name', layer.textContent);
       set('.ca-figma-artboard h4', !active && captions[i] ? captions[i] : layer.textContent);
       set('.ca-figma-artboard small', 'DESIGN SYSTEM / ' + String(i + 1).padStart(2, '0'));
@@ -423,12 +506,13 @@
       layer.focus();
     };
     field.addEventListener('input', () => {
+      drafts.set(selectedLayer, field.value);
       sample.textContent = field.value.trim() || '主要操作';
     });
     sample.addEventListener('click', () => {
       const pressed = sample.getAttribute('aria-pressed') !== 'true';
       sample.setAttribute('aria-pressed', String(pressed));
-      set('.ca-figma-artboard p', pressed ? '已按下 · 再按一次恢复' : '默认状态');
+      set('.ca-figma-artboard p', pressed ? '已按下 · 再按一次恢复' : pattern.nav[active] + ' · ' + document.getElementById('layer-name').textContent);
     });
   }
 
@@ -468,7 +552,10 @@
       const file = row.dataset.file;
       currentFile.textContent = file || row.textContent;
       tab.setAttribute('aria-label', '定位到 ' + currentFile.textContent);
-      renderEditorCode(file ? vscodeSources[file] : [row.textContent, '', '示例扩展 · 已启用', row.dataset.extension]);
+      renderEditorCode(file ? vscodeSources[file] : [row.textContent, '', '示例扩展 · 已启用', row.dataset.extension], input.value);
+    };
+    onFilter = (_, term) => {
+      if (!term) list.closest('.ca-editor')?.querySelectorAll('.ca-code-hi').forEach(line => line.classList.remove('ca-code-hi'));
     };
     onView = index => {
       const extensionsOpen = index === 2;

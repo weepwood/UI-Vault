@@ -68,7 +68,7 @@ node --test --import ./tests/helpers/jsx-register.mjs tests/module-graph.test.mj
 
 - **动态导入和字符串**。归属报告的 `issues`、`unresolved` 均为空。命中候选文件的三处动态导入分别在 [verify-registry-frameworks.mjs 第 22 行](../scripts/verify-registry-frameworks.mjs#L22)和[第 34 行](../scripts/verify-registry-frameworks.mjs#L34)、[product-registry.test.mjs 第 174 行](../tests/product-registry.test.mjs#L174)，均相对仓库脚本或测试路径解析。生成器重写、CI 路径匹配和测试拼接也只使用仓库路径。其余保留的公开文件没有导入这 12 项。主站取数使用三份目录、预览快照和登记源码白名单。
 - **Worker 和脚本**。[SourceCode.tsx](../src/typed/components/SourceCode.tsx#L25) 启动 `assets/source-highlight-worker.js`。[高亮 Worker](../src/typed/source-highlight-worker.ts) 动态导入的 Prism 已打包，关闭默认消息处理并调用 `tokenize`。没有其他指向候选的 Worker、服务工作线程、`importScripts` 或脚本注入路径。液态球导出时写入内联预设。
-- **iframe**。[PreviewFrame](../src/typed/components/PreviewFrame.tsx) 使用本地预览或外部 `siteUrl`。液态球别名和[旧对话框](../demos/components/liquid-orb-thinking-dialog/dialog.js#L6)指向液态球 HTML。[网页风格展厅](../demos/experiments/website-designs/index.html#L145)按已知标识拼接 `./examples/*.html`，组件展厅的设备示例使用 `srcdoc`。这些路径不加载历史核心 JS。
+- **iframe**。[PreviewFrame](../src/typed/components/PreviewFrame.tsx) 使用本地预览或外部 `siteUrl`。液态球别名和[旧对话框](../demos/components/liquid-orb-thinking-dialog/dialog.js#L6)指向液态球 HTML。网页风格预览直接使用目录登记的 HTML，[历史导入清单](../demos/experiments/website-designs/imported-styles.json)仅供归档核对。组件展厅的设备示例使用 `srcdoc`。这些路径不加载历史核心 JS。
 - **公开链接**。[README](../README.md)、文档、历史记录、工作流、Demo、子项目和公开目录中未发现这 12 个模块的站点直链或特定旧 URL 承诺。[架构说明](ARCHITECTURE.md)中的源码链接、研究记录及历史 CI 的路径过滤仍由仓库文件满足。原来的入口兼容路径、资产 ID、预览地址、URL 参数和存储键不变。
 
 ## 构建清单对比

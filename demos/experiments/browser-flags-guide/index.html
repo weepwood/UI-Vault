@@ -37,11 +37,15 @@
 .select-trigger{width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px 0 13px;background:var(--panel);border:1px solid var(--border);border-radius:9px;color:var(--secondary);text-align:left;font-size:13px}
 .select-trigger:hover{border-color:var(--muted);color:var(--text)}
 .select-trigger[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);color:var(--text)}
-#recommendation-icon{display:grid;place-items:center;color:var(--muted)}
-#recommendation-icon .svg{width:15px;height:15px;transition:transform .18s ease}
+#recommendation-icon{display:grid;place-items:center;flex:none;width:16px;height:16px;line-height:0;color:var(--muted)}
+#recommendation-icon .svg{display:block;width:16px;height:16px;transition:transform .18s ease}
 .select-trigger[aria-expanded="true"] #recommendation-icon .svg{transform:rotate(180deg)}
 .select-popover{position:absolute;z-index:50;top:calc(100% + 6px);right:0;min-width:100%;width:max(100%,188px);background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:5px;box-shadow:0 16px 40px rgba(8,23,43,.13)}
-.select-menu{display:grid;gap:2px;max-height:260px;overflow-y:auto}
+.select-popover[data-above]{top:auto;bottom:calc(100% + 6px)}
+.select-menu{display:grid;gap:2px;max-height:var(--menu-height,260px);overflow-y:auto;overscroll-behavior:contain}
+#recommendation-value{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media(any-pointer:coarse){.select-menu [role="option"]{min-height:44px}}
+@media(prefers-reduced-motion:reduce){#recommendation-icon .svg{transition:none}}
 .select-menu [role="option"]{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--secondary);padding:9px 10px;font-size:13px;line-height:1.35;min-height:37px}
 .select-menu [role="option"]:hover,.select-menu [role="option"]:focus-visible{background:var(--panel-soft);color:var(--text);outline:none}
 .select-menu [role="option"][aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -538,16 +542,38 @@ function findHash(){
  const f=byId[id];if(!f.browsers.includes(state.browser))state.browser=f.browsers[0];resetFilters();showDetail(id,false);requestAnimationFrame(()=>document.getElementById('flag-'+id)?.scrollIntoView({block:'center',behavior:'instant'}))}
 const recLabels={all:'全部建议',enable:'可考虑开启',disable:'可考虑关闭',optional:'按需使用',caution:'谨慎使用',avoid:'不建议修改'};
 function syncRecommendation(){
- $('#recommendation-value').textContent=recLabels[state.rec]||recLabels.all;
+ const value=recLabels[state.rec]||recLabels.all;
+ $('#recommendation-value').textContent=value;
+ $('#recommendation-trigger').setAttribute('aria-label','按建议筛选，'+value);
  $$('[data-rec-option]').forEach(el=>{
    const selected=el.dataset.recOption===state.rec;
    el.setAttribute('aria-selected',String(selected));
    el.querySelector('.option-check').innerHTML=selected?icon('check'):'';
  });
 }
+function placeRecommendation(){
+ const pop=$('#recommendation-popover');
+ if(pop.hidden)return;
+ const rect=$('#recommendation-trigger').getBoundingClientRect();
+ const view=window.visualViewport,top=view?.offsetTop||0;
+ const above=rect.top-top-26,below=top+(view?.height||innerHeight)-rect.bottom-26;
+ const up=below<260&&above>below;
+ pop.toggleAttribute('data-above',up);
+ pop.style.setProperty('--menu-height',Math.max(44,Math.min(260,up?above:below))+'px');
+ const menu=$('#recommendation-listbox');
+ const selected=menu.querySelector(':focus')||menu.querySelector('[aria-selected=true]');
+ if(selected){
+   const row=selected.getBoundingClientRect(),box=menu.getBoundingClientRect();
+   if(row.top<box.top)menu.scrollTop+=row.top-box.top;
+   else if(row.bottom>box.bottom)menu.scrollTop+=row.bottom-box.bottom;
+ }
+}
+window.addEventListener('resize',placeRecommendation);
+window.visualViewport?.addEventListener('resize',placeRecommendation);
 function openRecommendation(){
  const pop=$('#recommendation-popover');pop.hidden=false;
  $('#recommendation-trigger').setAttribute('aria-expanded','true');
+ placeRecommendation();
  const active=$$('[data-rec-option]').find(el=>el.dataset.recOption===state.rec);
  (active||$('[data-rec-option]'))?.focus({preventScroll:true});
 }
@@ -603,17 +629,18 @@ document.addEventListener('click',async e=>{
 let searchT;$('#search').addEventListener('input',e=>{clearTimeout(searchT);$('#clear-search').hidden=!e.target.value;searchT=setTimeout(()=>{state.q=$('#search').value;render()},90)});
 
 document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
  const inDropdown=!!e.target.closest('#recommendation-select');
  if(inDropdown && ['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
    e.preventDefault();
-   if($('#recommendation-popover').hidden){openRecommendation();return}
+   if($('#recommendation-popover').hidden){openRecommendation();if(e.key!=='Home'&&e.key!=='End')return}
    const opts=$$('[data-rec-option]');const idx=opts.indexOf(document.activeElement);
    const next=e.key==='Home'?0:e.key==='End'?opts.length-1:e.key==='ArrowUp'?(idx<0?opts.length-1:(idx-1+opts.length)%opts.length):(idx<0?0:(idx+1)%opts.length);
    opts[next].focus();return;
  }
  if(e.key==='Escape'&&!$('#recommendation-popover').hidden){e.preventDefault();closeRecommendation(true);return}
  if(e.key==='Tab'&&!$('#recommendation-popover').hidden)closeRecommendation(true);
- if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!$('#saved-dialog').open&&!$('#detail-dialog').open&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!document.activeElement?.isContentEditable){e.preventDefault();$('#search').focus()}
+ if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!$('#saved-dialog').open&&!$('#detail-dialog').open&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!document.activeElement?.isContentEditable){e.preventDefault();closeRecommendation();$('#search').focus()}
  if(e.key==='Escape'&&!$('#saved-dialog').open&&!$('#detail-dialog').open)$('#search').blur();
 });
 $('#saved-dialog').addEventListener('click',e=>{if(e.target===$('#saved-dialog'))$('#saved-dialog').close()});

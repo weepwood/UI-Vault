@@ -9,9 +9,7 @@ import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const file=path=>readFileSync(join(root,path),'utf8');
-const oldIndex=file('demos/experiments/website-designs/index.html');
-const match=oldIndex.match(/<script id="design-data" type="application\/json">([^<]+)<\/script>/);
-const styles=match?JSON.parse(match[1]):[];
+const styles=JSON.parse(file('demos/experiments/website-designs/imported-styles.json'));
 const metaNames=readdirSync(join(root,'catalog/assets')).filter(name=>/^website-style-[a-z0-9-]+\.json$/.test(name));
 const assets=metaNames.map(name=>JSON.parse(file('catalog/assets/'+name)));
 const manifest=decodeAssetManifest(JSON.parse(file('content/assets.json')));
@@ -20,6 +18,8 @@ const categories=JSON.parse(file('content/categories.json'));
 test('24 种设计风格直接列在主项目目录，废弃二级图鉴入口',()=>{
   assert.equal(styles.length,314);
   assert.equal(new Set(styles).size,314);
+  const guides=readdirSync(join(root,'demos/experiments/website-designs/designs')).filter(name=>name.endsWith('.md'));
+  assert.deepEqual(styles.map(name=>name+'.md').sort(),guides.sort());
   assert.equal(assets.length,24);
   assert.equal(new Set(assets.map(a=>a.id)).size,24);
   assert.ok(categories.some(c=>c.id==='design-style'&&c.label==='设计风格'));

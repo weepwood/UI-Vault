@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { applyPreviewLayout, calculatePreviewLayout, normalizeCustomWidth, PREVIEW_WIDTHS, MIN_CUSTOM_WIDTH, MAX_CUSTOM_WIDTH } from '../../assets/core/preview.js';
 import { resolveAsset } from '../../assets/core/render.js';
+import { referenceSheetMarkup } from '../../assets/core/workbench.js';
 import { getPreviewPolicy } from '../../assets/core/preview-policy.js';
 import { Icon } from './WorkbenchSelect.jsx';
 import { supportsPreviewReady, readyRequest, isReadyReply, hasRecentEmbedBlock, previewRecoveryCopy } from '../../assets/core/preview-ready.js';
@@ -273,31 +274,16 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
       {mode !== 'fluid' && <div ref={resizeHandle} className="preview-resize-handle" role="slider" tabIndex={0} aria-label="拖动调整预览宽度" aria-valuemin={MIN_CUSTOM_WIDTH} aria-valuemax={MAX_CUSTOM_WIDTH} aria-valuenow={mode === 'custom' ? customWidth : PREVIEW_WIDTHS[mode]} aria-valuetext={(mode === 'custom' ? customWidth : PREVIEW_WIDTHS[mode]) + ' 像素'} title="拖动改变预览宽度 · 方向键微调" onPointerDown={dragWidth} onPointerMove={moveWidth} onPointerUp={stopWidth} onPointerCancel={stopWidth} onLostPointerCapture={stopWidth} onKeyDown={resizeWithKeyboard}><span aria-hidden="true"/></div>}
       {progress}{recovery}</>;
     }
-    if (blocked) {
-        return <div className="preview-placeholder preview-blocked">
-      <Icon name="external-link"/>
-      <strong role="status">检测到原站限制嵌入</strong>
-      <p>最近一次检测发现禁止内嵌的响应头。无需重复等待，可在浏览器的新标签页打开原站。</p>
-      <a href={asset.siteUrl} target="_blank" rel="noopener noreferrer"><Icon name="external-link"/>在原站查看</a>
-    </div>;
+    if (blocked || !asset.siteUrl) {
+        return <div key={asset.id} tabIndex={0} className={'reference-scroll' + (blocked ? ' preview-blocked' : '')} dangerouslySetInnerHTML={{ __html: referenceSheetMarkup(asset, blocked) }}/>;
     }
-    if (asset.siteUrl) {
-        // 不同外站不复用窗口，避免旧窗口消息被新站点接收，或更改 src 追加子框架历史。
-        return <><iframe key={'external:' + asset.siteUrl} ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
-    }
-    const href = asset.url || asset.originRepo;
-    return <div className="preview-placeholder">
-    <Icon name="git-branch"/>
-    <strong>{asset.title}</strong>
-    <p>这是外部项目的设计资料记录，尚未纳入可独立运行的网页 Demo。
-      请通过原始仓库或关键源码研究设计；不会以伪造截图代替实际效果。</p>
-    {href && <a href={href} target="_blank" rel="noopener noreferrer">
-      <Icon name="external-link"/>打开原始项目
-    </a>}
-  </div>;
+    // 不同外站不复用窗口，避免旧窗口消息被新站点接收，或更改 src 追加子框架历史。
+    return <><iframe key={'external:' + asset.siteUrl} ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
 }
 // React.memo 配合稳定 iframe 元素确保收藏、设置、筛选、通知都不会产生页面重载。
-export const PreviewFrame = memo(PreviewContent, (before, after) => before.asset?.id === after.asset?.id && before.asset?.preview === after.asset?.preview &&
+// 外部参考的说明与复用要点由详情分片补齐，加载后必须刷新正文。
+export const PreviewFrame = memo(PreviewContent, (before, after) => (before.asset?.source !== 'external' || before.asset === after.asset) &&
+    before.asset?.id === after.asset?.id && before.asset?.preview === after.asset?.preview &&
     before.asset?.siteUrl === after.asset?.siteUrl && before.asset?.source === after.asset?.source &&
     before.asset?.title === after.asset?.title && before.asset?.url === after.asset?.url && before.asset?.originRepo === after.asset?.originRepo &&
     before.asset?.externalLinkBridge === after.asset?.externalLinkBridge && before.asset?.privateSnapshot === after.asset?.privateSnapshot &&

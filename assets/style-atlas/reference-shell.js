@@ -148,7 +148,7 @@
         await navigator.clipboard.writeText(value);
         if (operation === id) announce(button.dataset.copy ? value + ' 已复制到剪贴板' : 'JSON 已复制到剪贴板', 'success');
       } catch {
-        if (operation === id && button.getClientRects().length && (!button.dataset.preview || button.dataset.preview === value)) {
+        if (operation === id && !button.disabled && button.getClientRects().length && (!button.dataset.preview || button.dataset.preview === value)) {
           manualCopy(button, value);
         }
       }
@@ -202,6 +202,10 @@
       mock.style.setProperty('--frame-ink', black >= white ? '#000' : '#fff');
       mock.style.setProperty('--fa', color);
       mock.style.setProperty('--fr', radius.value + 'px');
+      // Preserve the reference's square corners / monochrome treatment on
+      // reset, without masking the user's explicit edits or the color picker.
+      mock.classList.toggle('frame-radius-edited', Number(radius.value) !== original.radius);
+      mock.classList.toggle('frame-color-edited', color !== original.colors[3].toUpperCase());
       next.colors[3] = color;
       next.radius = Number(radius.value);
       output.textContent = radius.value + ' px';
@@ -242,6 +246,18 @@
     live.className = 'frame-note';
     live.setAttribute('role', 'status');
     add.before(live);
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'frame-undo';
+    undo.textContent = '撤销新增';
+    undo.hidden = true;
+    add.after(undo);
+    const draftRows = [];
+    const initialCount = Number(total.textContent);
+    function syncDrafts() {
+      total.textContent = String(initialCount + draftRows.length).padStart(2, '0');
+      undo.hidden = !draftRows.length || !settings.hidden;
+    }
     function select(tab) {
       nav.forEach(button => {
         button.classList.toggle('active', button === tab);
@@ -252,6 +268,8 @@
       heading.textContent = editing ? '外观设置' : projects ? '待办项目' : initialTitle;
       live.textContent = '';
       settings.hidden = !editing;
+      add.hidden = editing;
+      syncDrafts();
       metrics.hidden = projects;
       rows.hidden = editing;
       for (const row of rows.children) {
@@ -262,9 +280,7 @@
     select(nav[0]);
 
     add.addEventListener('click', () => {
-      if (!settings.hidden) select(nav[0]);
-      const n = Number(total.textContent) + 1;
-      total.textContent = String(n).padStart(2, '0');
+      const n = initialCount + draftRows.length + 1;
       const row = document.createElement('div');
       const label = document.createElement('span');
       const status = document.createElement('small');
@@ -272,7 +288,17 @@
       status.textContent = '待评审';
       row.append(label, status);
       rows.prepend(row);
+      draftRows.push(row);
+      syncDrafts();
       live.textContent = '已添加规范项 ' + n;
+    });
+    undo.addEventListener('click', () => {
+      const row = draftRows.pop();
+      if (!row) return;
+      row.remove();
+      syncDrafts();
+      live.textContent = '已撤销新增，待评审 ' + total.textContent + ' 项';
+      if (undo.hidden) add.focus();
     });
   }
 
@@ -299,6 +325,7 @@
     let minutes = 72;
     let seconds = media ? Number(slider.value) : minutes * 60;
     let startedAt = 0;
+    let remainder = 0;
     let running = false;
     let timer;
 
@@ -330,13 +357,14 @@
     }
     function tick() {
       clearTimeout(timer);
-      const elapsed = Date.now() - startedAt;
+      const elapsed = performance.now() - startedAt;
       const passed = Math.max(0, Math.floor(elapsed / 1000));
       startedAt += passed * 1000;
+      remainder = elapsed - passed * 1000;
       seconds = media ? Math.min(100, seconds + passed) : Math.max(0, seconds - passed);
       if (done()) return stop(media ? '演示结束' : '计时结束');
       draw();
-      if (!document.hidden) timer = setTimeout(tick, 1000 - Math.max(0, elapsed % 1000));
+      if (!document.hidden) timer = setTimeout(tick, 1000 - remainder);
     }
     primary.addEventListener('click', () => {
       if (running) {
@@ -344,8 +372,11 @@
         if (running) stop('已暂停');
         return;
       }
-      if (done()) seconds = media ? 0 : minutes * 60;
-      startedAt = Date.now();
+      if (done()) {
+        seconds = media ? 0 : minutes * 60;
+        remainder = 0;
+      }
+      startedAt = performance.now() - remainder;
       running = true;
       note.textContent = media ? '静音演示中' : '计时中';
       tick();
@@ -353,16 +384,21 @@
     for (const step of steps) step.addEventListener('click', () => {
       minutes = Math.min(99, Math.max(1, minutes + Number(step.dataset.minute)));
       seconds = minutes * 60;
+      remainder = 0;
       stop(minutes + ' 分钟');
     });
     slider?.addEventListener('input', () => {
       seconds = Number(slider.value);
-      startedAt = Date.now();
+      startedAt = performance.now();
+      remainder = 0;
       if (done()) stop('演示结束');
+      else if (running) tick();
+      else if (note.textContent === '演示结束') stop('已暂停');
       else draw();
     });
     panel.querySelector('[data-reset]')?.addEventListener('click', () => {
       seconds = minutes * 60;
+      remainder = 0;
       stop('已重置');
     });
     document.addEventListener('visibilitychange', () => {
@@ -389,10 +425,74 @@
   }
 
 
+  function enableWorkspace(panel) {
+    const nav = [...panel.querySelectorAll('aside button')];
+    const tasks = [...panel.querySelectorAll('[role="checkbox"]')];
+    const pages = [
+      ['收集、整理和发现优秀的界面语言。', ['整理设计系统', '完成动画规范'], [true, false]],
+      ['记录近期观察到的排版与色彩。', ['归档配色样本', '标记标题层级'], [false, false]],
+    ];
+    const views = [
+      ['今天 · 欢迎回来', '你的工作空间', '继续你的创作', '最近编辑 · UI Motion Kit', '3 个文档', '2 个收藏'],
+      ['本地 · 最近修改', '我的文件', 'UI Motion Kit', '设计文稿 · 今天 09:24', '图标集', '色板'],
+      ['常用 · 已固定', '我的收藏', '设计资源', '两份常用参考', '图标集', '动效库'],
+      ['工作区 · 外观', '显示设置', '云母背景', '颜色跟随窗口背景', '浅色', '标准字号'],
+    ];
+    let current = 0;
+    function draw() {
+      nav.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
+      if (tasks.length) {
+        const [intro, labels, done] = pages[current];
+        const heading = nav[current].textContent;
+        panel.querySelector('.nsp-notion-breadcrumb').textContent = 'Personal / ' + heading;
+        panel.querySelector('h4').textContent = heading;
+        panel.querySelector('p').textContent = intro;
+        tasks.forEach((task, i) => {
+          task.textContent = labels[i];
+          task.setAttribute('aria-checked', String(done[i]));
+        });
+        panel.querySelector('[role="status"]').textContent = '已完成 ' + done.filter(Boolean).length + ' / ' + done.length;
+      } else {
+        panel.querySelectorAll('section small, h4, strong, p, .nsp-fluent-tiles span').forEach((node, i) => {
+          node.textContent = views[current][i];
+        });
+      }
+    }
+    nav.forEach((button, i) => button.addEventListener('click', () => {
+      current = i;
+      if (tasks.length) panel.querySelector('details').open = true;
+      draw();
+    }));
+    tasks.forEach((task, i) => task.addEventListener('click', () => {
+      const done = pages[current][2];
+      done[i] = !done[i];
+      draw();
+    }));
+    draw();
+  }
+
   function init() {
     const study = document.querySelector('.atlas-stage .style-preview');
     if (study) {
       fitStudy(study);
+      const workspace = study.querySelector('.nsp-notion, .nsp-fluent-content');
+      if (workspace) enableWorkspace(workspace);
+      // Keep a visual comparison within this specimen. No in-page sample
+      // should pretend to open a product, contact form or external site.
+      const treatment = study.querySelector('[data-treatment]');
+      if (treatment) {
+        const name = treatment.textContent;
+        const description = treatment.getAttribute('aria-label');
+        treatment.title = '对比开启与关闭' + description + '的效果';
+        treatment.setAttribute('aria-label', name + ' · ' + description);
+        const paint = enabled => {
+          treatment.setAttribute('aria-pressed', String(enabled));
+          treatment.textContent = name + (enabled ? ' ON' : ' OFF');
+          study.classList.toggle('without-treatment', !enabled);
+        };
+        paint(true);
+        treatment.addEventListener('click', () => paint(treatment.getAttribute('aria-pressed') !== 'true'));
+      }
       const clock = study.querySelector('.neumorphism-ui, .nsp-oled');
       if (clock) enableClock(clock, clock.classList.contains('nsp-oled'));
       const taskCard = study.querySelector('.material-ui');

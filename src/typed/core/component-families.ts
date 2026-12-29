@@ -92,7 +92,7 @@ export function relatedComponentAssets<T extends FamilyAssetRef>(asset:FamilyAss
   .map(id=>available.get(id) as T);
 }
 
-interface RelatedAssetRef extends FamilyAssetRef {type:string;privateLive?:boolean}
+interface RelatedAssetRef extends FamilyAssetRef {type:string;source?:string;privateLive?:boolean}
 const RELATED_LIMIT=8;
 
 // 同一个任务的两个环节可以互相跳转，仍分别保留各自的组件家族和目录位置。
@@ -100,7 +100,8 @@ const companions=new Map<string,string>();
 for(const [left,right] of [
   ['file-selection-queue','job-recovery-panel'],
   ['compare-slider-lab','screenshot-beautify-lab'],
-  ['design-vocabulary','design-resource-library']
+  ['design-vocabulary','design-resource-library'],
+  ['mirror-inftab','mirror-inftab-app']
 ] as const){
   companions.set(left,right);
   companions.set(right,left);
@@ -109,9 +110,67 @@ export function companionIdOf(asset:RelatedAssetRef):string|undefined{
   return asset.privateSnapshot||asset.privateLive?undefined:companions.get(asset.id);
 }
 
+// 外部资料与本地练习只按可对照的交互配对。它们不一定有相同的实现、来源或授权。
+const referenceExamples=new Map<string,readonly string[]>([
+  ['60fps-design',['spring-bounce-lab','shared-element-motion']],
+  ['aceternity-ui',['spotlight-card','background-beams']],
+  ['aesthetic-frontend-skills',['design-vocabulary','design-recipe-lab']],
+  ['animata',['magic-bento-lab','flip-counter-lab']],
+  ['ant-transfer',['transfer-picker','hierarchy-resource-tree']],
+  ['argus-ui',['adjustable-property-inspector','split-pane-lab']],
+  ['beui',['swipe-actions-list','shared-layout-background']],
+  ['blender-ui-demo',['editor-shell','studio-project-workbench']],
+  ['calendarcn',['week-schedule-lab','calendar-picker']],
+  ['classic-98-css',['atlas-frame-retro','form-controls']],
+  ['codrops',['image-trail-lab','parallax-gallery-lab']],
+  ['component-gallery',['workbench-components','interaction-examples']],
+  ['cult-ui',['dynamic-island','editor-selection-motion']],
+  ['d3-sankey',['flow-allocation','flow-graph-lab']],
+  ['daisyui',['theme-studio-page','form-controls']],
+  ['eui-neo-demo',['form-controls','advanced-setting-disclosure']],
+  ['floating-ui',['anchored-overlays','popover-lab']],
+  ['full-calendar-shadcn',['week-schedule-lab','month-calendar-lab']],
+  ['gpui-kit-demo',['command-palette','theme-studio-page']],
+  ['graphboard-workspace',['gr8r-task-workbench','kanban-drag-lab']],
+  ['hyperui',['pricing-page-section','mega-footer-section']],
+  ['ibm-plex',['fluid-type-ruler','editorial-composition-study']],
+  ['infinite-mosaic-gallery',['masonry-lab','infinite-menu-lab']],
+  ['inspira-ui',['aurora-field','word-reveal-lab']],
+  ['magic-ui',['border-beam-card','animated-list-feed']],
+  ['mobbin',['bottom-sheet','swipe-actions-list']],
+  ['motion-primitives',['animated-alert-banner','morphing-modal']],
+  ['mrr-admin',['dashboard-overview-page','data-table-sortable']],
+  ['nexadesk-command-ui',['command-palette','desktop-shell-lab']],
+  ['observable-plot',['chart-brush-lab','contrast-proof']],
+  ['open-props',['theme-studio-page','ui-foundation-kit']],
+  ['orbitflow-saas-ui',['dashboard-overview-page','form-error-summary']],
+  ['primer-primitives',['ui-foundation-kit','theme-studio-page']],
+  ['r2-poster-wall',['masonry-lab','image-viewer-lightbox']],
+  ['radix-colors',['contrast-proof','color-picker-pro']],
+  ['react-aria',['color-picker-pro','form-error-summary']],
+  ['react-bits',['scramble-text-lab','dock-magnify-lab']],
+  ['rough-js',['whiteboard-freehand-lab','signature-pad-lab']],
+  ['shadcn-ui',['command-palette','modal-dialog-lab']],
+  ['tabler-icons',['workbench-components','isometric-icon-lab']],
+  ['tauri-desktop-kit',['desktop-shell-lab','studio-project-workbench']],
+  ['uiverse',['loaders-collection','switch-group-lab']],
+]);
+export function referenceExampleIds(asset:RelatedAssetRef):readonly string[]{
+  return asset.source==='external'&&!asset.privateSnapshot&&!asset.privateLive?referenceExamples.get(asset.id)??[]:[];
+}
+
 // 预览优先展示配套案例，再列同家族实现，按目录顺序用同分类补足。弹窗只列家族。
 export function relatedNavigationAssets<T extends RelatedAssetRef>(asset:RelatedAssetRef|null|undefined,assets:readonly T[]):T[]{
   if(!asset||asset.privateSnapshot||asset.privateLive)return [];
+  const exampleIds=referenceExampleIds(asset);
+  if(exampleIds.length){
+    const examples:T[]=[];
+    for(const id of exampleIds){
+      const match=assets.find(item=>item.id===id&&item.source==='local'&&!item.privateSnapshot&&!item.privateLive);
+      if(match)examples.push(match);
+    }
+    if(examples.length)return examples;
+  }
   const companionId=companionIdOf(asset);
   const companion=companionId&&assets.find(item=>item.id===companionId&&item.type===asset.type&&!item.privateSnapshot&&!item.privateLive);
   const related=relatedComponentAssets(asset,assets).filter(item=>!item.privateLive&&item.id!==companionId);

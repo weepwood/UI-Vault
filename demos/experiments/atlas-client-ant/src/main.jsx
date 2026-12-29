@@ -116,6 +116,10 @@ function ComponentGallery() {
   const [slider, setSlider] = useState(62);
   const [segmented, setSegmented] = useState('全部');
   const [tab, setTab] = useState('1');
+  const [menuPage, setMenuPage] = useState('overview');
+  const [todoCount, setTodoCount] = useState(5);
+  const [showUpdate, setShowUpdate] = useState(false);
+  const [step, setStep] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
@@ -130,11 +134,12 @@ function ComponentGallery() {
   const navItems = useMemo(() => catalog.map(({ key, label, icon }) => ({ key, label, icon })), []);
   const scrollToSection = (key) => {
     setActiveNav(key);
-    document.getElementById(key)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (query && key !== 'overview') setQuery('');
+    requestAnimationFrame(() => document.getElementById(key)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
   };
   const submitDemoForm = (values) => messageApi.success(`已提交：${values.name}`);
 
-  const section = (key, title, subtitle, children) => (
+  const section = (key, title, subtitle, children) => React.Children.toArray(children.props.children).length > 0 && (
     <section id={key} className="ant-catalog-section">
       <div className="ant-section-heading"><div><Text className="ant-section-kicker">COMPONENTS / {key.toUpperCase()}</Text><Title level={4}>{title}</Title></div><Text type="secondary">{subtitle}</Text></div>
       <div className="ant-component-grid">{children}</div>
@@ -159,7 +164,7 @@ function ComponentGallery() {
         <Content className="ant-catalog-content">
           <section id="overview" className="ant-catalog-hero">
             <div className="ant-hero-copy"><Text className="ant-section-kicker">DESIGN SYSTEM / COMPONENTS</Text><Title level={2}>Ant Design 组件图鉴</Title><Paragraph type="secondary">从基础操作到数据反馈，浏览常用组件的真实样式、组合方式和交互状态。</Paragraph></div>
-            <Input aria-label="组件搜索" allowClear prefix={<SearchOutlined />} placeholder="搜索组件，例如 Button、表格、反馈" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input aria-label="组件搜索" allowClear prefix={<SearchOutlined />} placeholder="搜索组件，例如 Button、表格、反馈" value={query} onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) setQuery(''); }} onChange={(event) => setQuery(event.target.value)} />
           </section>
           <Row gutter={[12, 12]} className="ant-catalog-stats">
             <Col xs={8}><Card size="small"><Statistic title="组件分类" value={6} suffix="类" /></Card></Col>
@@ -168,9 +173,18 @@ function ComponentGallery() {
           </Row>
 
           {section('general', '通用', '按钮、文字、状态标记与基础操作', <>
-            {matches('按钮 Button primary default dashed text link danger loading') && <ExampleCard title="Button 按钮" description="多种层级与状态"><Space wrap><Button type="primary">主按钮</Button><Button>次按钮</Button><Button type="dashed">虚线按钮</Button><Button type="text">文本按钮</Button><Button type="link">链接按钮</Button><Button type="primary" danger>危险操作</Button><Button type="primary" icon={<PlusOutlined />}>新建</Button></Space></ExampleCard>}
+            {matches('按钮 Button primary default dashed text link danger loading') && <ExampleCard title="Button 按钮" description="多种层级与状态"><Space wrap>{[
+              ['primary', '主按钮', '主按钮用于当前任务最重要的操作。'],
+              ['default', '次按钮', '次按钮可以和主操作并列。'],
+              ['dashed', '虚线按钮', '虚线边框适合添加新的条目。'],
+              ['text', '文本按钮', '文本按钮适合低强调操作。'],
+              ['link', '链接按钮', '链接样式可用于行内操作。']
+            ].map(([type, label, tip]) => <Button key={type} type={type} onClick={() => messageApi.info(tip)}>{label}</Button>)}
+            <Button type="primary" danger onClick={() => messageApi.warning('危险按钮用于不可逆操作，请先确认影响范围。')}>危险操作</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setTodoCount(count => count + 1)}>新建待办</Button>
+            <Text role="status">待办 {todoCount} 项</Text></Space></ExampleCard>}
             {matches('Typography 文字 标题 段落 文本') && <ExampleCard title="Typography 排版" description="标题、正文与文本状态"><Title level={5}>设计系统让界面保持一致</Title><Paragraph className="ant-demo-paragraph">使用明确的层级呈现信息。<Text strong>重点内容</Text>、<Text type="secondary">辅助信息</Text>和<Text type="success">成功状态</Text>共享同一套排版规则。</Paragraph><Text code>npm install antd</Text></ExampleCard>}
-            {matches('Tag Badge 标签 徽标 头像 Avatar') && <ExampleCard title="Tag · Badge · Avatar" description="状态、计数与身份"><Space wrap><Tag>默认</Tag><Tag color="processing">进行中</Tag><Tag color="success">已完成</Tag><Tag color="warning">待处理</Tag><Badge count={5}><Button>待办事项</Button></Badge><Badge dot><Avatar style={{ background: '#115fce' }}>林</Avatar></Badge><Avatar.Group><Avatar style={{ background: '#115fce' }}>林</Avatar><Avatar style={{ background: '#067378' }}>周</Avatar><Avatar style={{ background: '#7840bd' }}>陈</Avatar><Avatar style={{ background: '#d9d9d9', color: '#555' }}>+2</Avatar></Avatar.Group></Space></ExampleCard>}
+            {matches('Tag Badge 标签 徽标 头像 Avatar') && <ExampleCard title="Tag · Badge · Avatar" description="状态、计数与身份"><Space wrap><Tag>默认</Tag><Tag color="processing">进行中</Tag><Tag color="success">已完成</Tag><Tag color="warning">待处理</Tag><Badge count={todoCount} showZero><Button disabled={!todoCount} onClick={() => setTodoCount(count => Math.max(0, count - 1))}>完成一项待办</Button></Badge><Badge dot><Avatar style={{ background: '#115fce' }}>林</Avatar></Badge><Avatar.Group><Avatar style={{ background: '#115fce' }}>林</Avatar><Avatar style={{ background: '#067378' }}>周</Avatar><Avatar style={{ background: '#7840bd' }}>陈</Avatar><Avatar style={{ background: '#d9d9d9', color: '#555' }}>+2</Avatar></Avatar.Group></Space></ExampleCard>}
           </>)}
 
           {section('entry', '数据录入', '输入、选择、日期和表单校验', <>
@@ -181,27 +195,27 @@ function ComponentGallery() {
           </>)}
 
           {section('display', '数据展示', '表格、统计、进度、描述与时间线', <>
-            {matches('Table 表格 数据列表 表头') && <ExampleCard title="Table 表格" description="排序、状态与紧凑密度" className="ant-demo-table-card"><div className="ant-demo-scroll" tabIndex={0} onKeyDown={scrollTable} role="region" aria-label="项目状态表"><Table size="small" rowKey="key" columns={tableColumns} dataSource={tableData} pagination={false} /></div></ExampleCard>}
+            {matches('Table 表格 数据列表 表头') && <ExampleCard title="Table 表格" description="状态与紧凑密度" className="ant-demo-table-card"><div className="ant-demo-scroll" tabIndex={0} onKeyDown={scrollTable} role="region" aria-label="项目状态表"><Table size="small" rowKey="key" columns={tableColumns} dataSource={tableData} pagination={false} /></div></ExampleCard>}
             {matches('Statistic Progress 统计 进度') && <ExampleCard title="Statistic · Progress" description="指标和完成情况"><Row gutter={16}><Col span={12}><Statistic title="本周访问" value={12864} /></Col><Col span={12}><Statistic title="环比增长" value={12.8} suffix="%" valueStyle={{ color: '#389e0d' }} /></Col></Row><Divider /><Space direction="vertical" className="ant-demo-stretch"><Progress aria-label="当前迭代进度" percent={72} status="active" /><Progress aria-label="上一迭代进度" percent={100} status="success" /><Progress aria-label="总完成度" type="circle" percent={84} size={76} /></Space></ExampleCard>}
             {matches('Descriptions Timeline 描述 时间线') && <ExampleCard title="Descriptions · Timeline" description="结构化信息与过程记录"><Descriptions size="small" column={1} items={[{ key: 'owner', label: '负责人', children: '林晓' }, { key: 'team', label: '所属团队', children: '体验设计组' }, { key: 'updated', label: '最后更新', children: '2026-11-22 09:24' }]} /><Divider /><Timeline items={[{ children: '需求已确认', color: 'green' }, { children: '交互稿评审中', color: 'blue' }, { children: '等待开发排期' }]} /></ExampleCard>}
           </>)}
 
           {section('navigation', '导航', '菜单、面包屑、标签页、步骤和分页', <>
-            {matches('Menu Breadcrumb 菜单 面包屑') && <ExampleCard title="Menu · Breadcrumb" description="页面层级与模块导航"><Breadcrumb items={[{ title: '工作台' }, { title: '设计系统' }, { title: '组件规范' }]} /><Divider /><Menu mode="horizontal" selectedKeys={['overview']} items={[{ key: 'overview', label: '概览' }, { key: 'components', label: '组件' }, { key: 'tokens', label: '设计变量' }]} /></ExampleCard>}
+            {matches('Menu Breadcrumb 菜单 面包屑') && <ExampleCard title="Menu · Breadcrumb" description="页面层级与模块导航"><Breadcrumb items={[{ title: '工作台' }, { title: '设计系统' }, { title: { overview: '概览', components: '组件', tokens: '设计变量' }[menuPage] }]} /><Divider /><Menu mode="horizontal" selectedKeys={[menuPage]} onClick={({key}) => setMenuPage(key)} items={[{ key: 'overview', label: '概览' }, { key: 'components', label: '组件' }, { key: 'tokens', label: '设计变量' }]} /></ExampleCard>}
             {matches('Tabs Segmented 标签页 分段控制器') && <ExampleCard title="Tabs · Segmented" description="视图切换"><Segmented value={segmented} onChange={setSegmented} options={['全部', '进行中', '已完成']} /><Divider /><Tabs activeKey={tab} onChange={setTab} items={[{ key: '1', label: '设计概览', children: <Text type="secondary">整合规范、模式与可复用组件。</Text> }, { key: '2', label: '开发指南', children: <Text type="secondary">查看代码示例与集成说明。</Text> }, { key: '3', label: '更新记录', children: <Text type="secondary">组件库最近一次更新于今天。</Text> }]} /></ExampleCard>}
-            {matches('Steps Pagination 步骤 分页') && <ExampleCard title="Steps · Pagination" description="流程进度与数据翻页"><Steps size="small" current={1} items={[{ title: '填写信息' }, { title: '确认内容' }, { title: '完成创建' }]} /><Divider /><Pagination size="small" defaultCurrent={2} total={50} showSizeChanger={false} /></ExampleCard>}
+            {matches('Steps Pagination 步骤 分页') && <ExampleCard title="Steps · Pagination" description="流程进度与数据翻页"><Steps size="small" current={step} onChange={setStep} items={[{ title: '填写信息' }, { title: '确认内容' }, { title: '完成创建' }]} /><Divider /><Pagination size="small" defaultCurrent={2} total={50} showSizeChanger={false} /></ExampleCard>}
           </>)}
 
           {section('feedback', '反馈', '状态提示、通知、对话框、抽屉与悬浮提示', <>
             {matches('Alert 警告 成功 错误 信息') && <ExampleCard title="Alert 警告提示" description="上下文内状态说明"><Space direction="vertical" className="ant-demo-stretch"><Alert message="操作成功" description="项目已保存到你的工作区。" type="success" showIcon /><Alert message="请检查输入内容" type="warning" showIcon /><Alert message="服务暂时不可用" type="error" showIcon /></Space></ExampleCard>}
             {matches('message notification 消息 通知 提醒') && <ExampleCard title="Message · Notification" description="轻量反馈与系统通知"><Space wrap><Button onClick={() => messageApi.success('保存成功')}>成功消息</Button><Button onClick={() => messageApi.warning('请先填写必填项')}>警告消息</Button><Button onClick={() => notificationApi.open({ message: '有一条新评论', description: '周言评论了「组件文档改版」设计稿。', icon: <BellOutlined style={{ color: '#1677ff' }} /> })}>打开通知</Button></Space></ExampleCard>}
-            {matches('Modal Drawer Popconfirm Tooltip 对话框 抽屉 气泡') && <ExampleCard title="Modal · Drawer · Tooltip" description="浮层与二次确认"><Space wrap><Button onClick={() => setModalOpen(true)}>打开 Modal</Button><Modal title="确认发布" open={modalOpen} onOk={() => { setModalOpen(false); messageApi.success('已发布到工作区'); }} onCancel={() => setModalOpen(false)} okText="确认发布" cancelText="再检查一下"><Paragraph>发布后，团队成员都可以查看这个组件规范。</Paragraph></Modal><Button onClick={() => setDrawerOpen(true)}>打开 Drawer</Button><Drawer title="组件说明" open={drawerOpen} onClose={() => setDrawerOpen(false)} width={320}><Paragraph>Drawer 适合承载与当前任务相关的补充信息和表单。</Paragraph><Descriptions size="small" column={1} items={[{ key: 'component', label: '组件', children: 'Drawer 抽屉' }, { key: 'state', label: '状态', children: '可关闭' }]} /></Drawer><Tooltip title="悬浮提示会补充简短说明"><Button>悬浮查看 Tooltip</Button></Tooltip><Popconfirm title="移除这个示例？" description="此操作仅影响当前演示。" okText="移除" cancelText="取消" onConfirm={() => messageApi.success('示例已移除（演示）')}><Button danger>Popconfirm</Button></Popconfirm></Space></ExampleCard>}
+            {matches('Modal Drawer Popconfirm Tooltip 对话框 抽屉 气泡') && <ExampleCard title="Modal · Drawer · Tooltip" description="浮层与二次确认"><Space wrap><Button onClick={() => setModalOpen(true)}>打开 Modal</Button><Modal title="确认发布" open={modalOpen} onOk={() => { setModalOpen(false); messageApi.success('已确认模拟发布'); }} onCancel={() => setModalOpen(false)} okText="确认发布" cancelText="再检查一下"><Paragraph>本次只演示确认操作，不会向团队发布内容。</Paragraph></Modal><Button onClick={() => setDrawerOpen(true)}>打开 Drawer</Button><Drawer title="组件说明" open={drawerOpen} onClose={() => setDrawerOpen(false)} width={320}><Paragraph>Drawer 适合承载与当前任务相关的补充信息和表单。</Paragraph><Descriptions size="small" column={1} items={[{ key: 'component', label: '组件', children: 'Drawer 抽屉' }, { key: 'state', label: '状态', children: '可关闭' }]} /></Drawer><Tooltip title="悬浮提示会补充简短说明"><Button>悬浮查看 Tooltip</Button></Tooltip><Popconfirm title="移除这个示例？" description="此操作仅影响当前演示。" okText="移除" cancelText="取消" onConfirm={() => messageApi.success('已确认移除操作（本地演示）')}><Button danger>Popconfirm</Button></Popconfirm></Space></ExampleCard>}
             {matches('Spin Loading 加载 Empty 空状态 Collapse 折叠') && <ExampleCard title="Spin · Empty · Collapse" description="加载、空状态和折叠内容"><Space direction="vertical" className="ant-demo-stretch"><Spin tip="正在加载组件数据…"><div className="ant-spin-placeholder">组件内容区域</div></Spin><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="这里暂时没有数据" /><Collapse size="small" items={[{ key: '1', label: '为什么使用反馈组件？', children: <Text type="secondary">帮助用户理解操作结果，减少等待和不确定感。</Text> }, { key: '2', label: '如何选择反馈方式？', children: <Text type="secondary">按影响范围选择行内提示、轻提示或模态交互。</Text> }]} /></Space></ExampleCard>}
           </>)}
 
           {section('layout', '布局', '栅格、卡片、分割线和组合排版', <>
             {matches('Grid Row Col 栅格 布局') && <ExampleCard title="Grid 栅格" description="响应式列与间距"><Row gutter={[8, 8]}>{['span 12', 'span 12', 'span 8', 'span 8', 'span 8'].map((label, index) => <Col key={index} span={index < 2 ? 12 : 8}><div className="ant-grid-cell">{label}</div></Col>)}</Row></ExampleCard>}
-            {matches('Card Divider Space 卡片 分割 空间') && <ExampleCard title="Card · Divider · Space" description="信息容器与间距"><Card size="small" title="设计系统更新" extra={<Button type="link" size="small">查看</Button>}><Space direction="vertical"><Text>新增 4 个常用组件示例</Text><Text type="secondary">今天 09:24 · 体验设计组</Text></Space></Card><Divider plain>分割内容</Divider><Space wrap><Tag color="blue">可组合</Tag><Tag color="cyan">响应式</Tag><Tag color="purple">可访问</Tag></Space></ExampleCard>}
+            {matches('Card Divider Space 卡片 分割 空间') && <ExampleCard title="Card · Divider · Space" description="信息容器与间距"><Card size="small" title="设计系统更新" extra={<Button type="link" size="small" aria-expanded={showUpdate} onClick={() => setShowUpdate(open => !open)}>{showUpdate ? '收起' : '查看'}</Button>}><Space direction="vertical"><Text>新增 4 个常用组件示例</Text>{showUpdate && <Text>包含按钮、表单、表格和抽屉示例。</Text>}<Text type="secondary">今天 09:24 · 体验设计组</Text></Space></Card><Divider plain>分割内容</Divider><Space wrap><Tag color="blue">可组合</Tag><Tag color="cyan">响应式</Tag><Tag color="purple">可访问</Tag></Space></ExampleCard>}
           </>)}
           {query && !visibleExamples && <Empty className="ant-catalog-no-results" description={`没有找到「${query}」相关组件`} />}
           <footer className="ant-catalog-footer"><Text type="secondary">示例均由官方 Ant Design React 组件本地构建 · MIT License</Text><Dropdown menu={{ items: [{ key: 'docs', label: 'Ant Design 官方文档', onClick: () => window.open('https://ant.design/components/overview/', '_blank', 'noopener,noreferrer') }, { key: 'github', label: 'GitHub 仓库', onClick: () => window.open('https://github.com/ant-design/ant-design', '_blank', 'noopener,noreferrer') }] }}><Button type="link">学习更多</Button></Dropdown></footer>

@@ -1011,6 +1011,10 @@ body[data-reference-shell] .reference-menu .panel-header { flex-wrap: wrap; }
 
 /* Frame Lab actions and live settings share the original theme tokens. */
 body.content-first-page .mock [hidden] { display: none; }
+body.content-first-page .mock[data-variant="mono"].frame-color-edited { filter: none; }
+body.content-first-page .mock.frame-radius-edited :is(.metric,.activity,.frame-settings,button) {
+  border-radius: var(--fr) !important;
+}
 body.content-first-page .mock .rail button.active,
 body.content-first-page .mock button.action,
 body.content-first-page .mock #copy-frame {
@@ -1024,7 +1028,14 @@ body.content-first-page .mock .activity { min-height: min-content; }
 body.content-first-page .mock .activity > div { flex-basis: auto; min-height: 46px; }
 body.content-first-page .mock .activity small { flex-shrink: 0; }
 body.content-first-page .mock .frame-note { font: 13px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
-body.content-first-page .mock-top { justify-content: flex-start; }
+body.content-first-page .mock-top { justify-content: flex-start; flex-wrap: wrap; }
+body.content-first-page .mock .frame-undo {
+  color: var(--fi); background: var(--fp); border: 1px solid currentColor;
+  border-radius: var(--fr); padding: 8px 12px; cursor: pointer;
+}
+body.content-first-page .mock :is(.frame-undo,.action,.rail button):enabled:hover { text-decoration: underline; }
+body.content-first-page .mock .frame-undo:active { box-shadow: inset 0 0 0 1px currentColor; }
+body.content-first-page .mock .rail button.active { text-decoration: underline; text-underline-offset: 4px; }
 body.content-first-page .mock-top .frame-note { order: 1; }
 body.content-first-page .mock button { min-height: 36px; }
 body.content-first-page .mock :is(button, input):focus-visible {
@@ -1130,7 +1141,14 @@ body.content-first-page .mock .frame-settings[hidden] { display: none; }
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.client-content-first .ca-row-detail:not(:empty) { padding: 12px 4px; }
+.client-content-first .ca-table .ca-row-detail:not(:empty) {
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--ca-accent) 6%, transparent);
+  border-inline-start: 3px solid var(--ca-accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ca-text) 15%, transparent);
+}
+.client-content-first .ca-table button:focus-visible { outline-offset: -3px; }
+.client-content-first .ca-table button small { overflow-wrap: anywhere; }
 .client-content-first .ca-metrics > div { min-width: 0; }
 .client-content-first .ca-metrics :is(span, small) { font-size: 12px; }
 .client-content-first .ca-metrics span,
@@ -1155,6 +1173,11 @@ body.content-first-page .mock .frame-settings[hidden] { display: none; }
 .client-content-first .ca-player { flex-wrap: wrap; }
 .client-content-first #playing-title { flex: 1 1 170px; }
 .client-content-first .ca-vscode-explorer { overflow-y: auto; }
+.client-content-first .ca-vscode-editor .ca-code .ca-code-hi {
+  color: var(--ca-text);
+  background: color-mix(in srgb, var(--ca-accent) 24%, transparent);
+  box-shadow: inset 2px 0 var(--ca-accent);
+}
 .client-content-first .ca-vscode-editor .ca-tabs { flex-wrap: wrap; height: auto; min-height: max-content; }
 .client-content-first .ca-vscode-editor .ca-tabs button { min-height: 34px; overflow-wrap: anywhere; }
 .client-content-first .ca-vscode-editor .ca-tree-files button { min-height: 30px; }
@@ -1241,6 +1264,23 @@ body.client-content-first .demo .ca-figma-input {
 }
 
 /* Keep controls on the same surface as each visual study. */
+.atlas-stage .mini-window .mini-nav [data-treatment] {
+  color: inherit; font: inherit; border: 1px solid currentColor; padding: 5px 7px;
+  border-radius: 4px; background: transparent; line-height: 1.1; white-space: nowrap;
+}
+.atlas-stage .mini-window .glass-cta { border: 0; }
+.atlas-stage .mini-window.aurora-ui .mini-nav [data-treatment] { border-radius: 99px; }
+.atlas-stage .mini-window [data-treatment]:hover { text-decoration: underline; }
+.atlas-stage .mini-window [data-treatment]:active { box-shadow: inset 0 0 0 1px currentColor; }
+.atlas-stage .mini-window.aurora-ui [data-treatment]:focus-visible { outline-color: white; }
+.atlas-stage .preview-aurora.without-treatment::before { opacity: 0; }
+.atlas-stage .without-treatment .glass-ui { backdrop-filter: none; }
+.atlas-stage .without-treatment .brutal-ui { box-shadow: none; }
+.atlas-stage .without-treatment :is(.memphis-shape,.organic-blob,.organic-seal,.swiss-dot) { visibility: hidden; }
+.atlas-stage .without-treatment .swiss-ui { border-left-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .atlas-stage .preview-aurora::before, .atlas-stage .terminal-cursor { animation: none; }
+}
 .atlas-stage .mini-window :is(button,input) { cursor: pointer; }
 .atlas-stage .mini-window :is(button,input):focus-visible {
   outline: 3px solid #2541a0; outline-offset: 3px;
@@ -1288,7 +1328,21 @@ body.client-content-first .demo .ca-figma-input {
 .atlas-stage .nsp-notion aside { padding: 10px 6px; }
 .atlas-stage .nsp-notion-workspace { white-space: normal; font-size: 11px; }
 .atlas-stage .nsp-notion-body h4 { font-size: 25px; }
-.atlas-stage .organic-seal { top: 45px; right: 16px; }
+.atlas-stage :is(.nsp-notion,.nsp-fluent-content) button {
+  display: block; width: 100%; padding: 6px 4px; font: 11px/1.35 system-ui,sans-serif;
+  background: transparent; color: inherit; border: 0; text-align: start; border-radius: 5px;
+}
+.atlas-stage :is(.nsp-notion,.nsp-fluent-content) aside button { min-height: 32px; }
+.atlas-stage .nsp-notion button[aria-pressed=true] { background: #e9e9e7; font-weight: 650; }
+.atlas-stage .nsp-fluent-content button[aria-pressed=true] { background: #fff; box-shadow: inset 3px 0 #2e64a5; }
+.atlas-stage :is(.nsp-notion,.nsp-fluent-content) :is(button,summary):hover { text-decoration: underline; }
+.atlas-stage .nsp-notion summary { cursor: pointer; font: 600 11px/1.7 system-ui,sans-serif; }
+.atlas-stage .nsp-notion [role=checkbox]::before { content: "☐ "; }
+.atlas-stage .nsp-notion [aria-checked=true]::before { content: "☑ "; }
+.atlas-stage .nsp-notion [aria-checked=true] { text-decoration: line-through; }
+.atlas-stage .nsp-notion .nsp-notion-tip { margin-top: 5px; }
+.atlas-stage .organic-seal { top: 50px; right: 14px; }
+.atlas-stage .organic-ui .mini-nav { position: relative; z-index: 2; }
 .atlas-stage .organic-ui h4 { font-size: 36px; }
 .atlas-stage .memphis-shape.squiggle { right: 16px; }
 .atlas-stage .terminal-content h4 { overflow-wrap: anywhere; }

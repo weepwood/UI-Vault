@@ -27,10 +27,70 @@ export function projectRowSubtitle(asset:CatalogAsset,labels:CatalogLabels={}):s
   return kind+' · '+status;
 }
 
+// 来源可能同时登记在 url、originRepo、sourceUrl 和署名段。保留原地址及片段，按实际目标去重。
+function linkKey(href:string){
+  const url=new URL(href);
+  return url.origin+url.pathname.replace(/\/$/,'')+url.search+url.hash;
+}
+export function projectSourceLinks(asset:CatalogAsset,credited=false){
+  const links:{href:string;label:string}[]=[];
+  if(isPrivateSourceAsset(asset))return links;
+  const seen=new Set<string>();
+  if(credited)for(const url of [asset.originRepo,asset.originDemoUrl])if(isCatalogHttps(url))seen.add(linkKey(url));
+  const add=(href:string|undefined,label:string)=>{
+    if(!isCatalogHttps(href))return;
+    const key=linkKey(href);
+    if(seen.has(key))return;
+    seen.add(key);
+    links.push({href,label});
+  };
+  if(asset.source==='local'){
+    if(isCatalogDemoPath(asset.code))add('https://github.com/weepwood/UI-Vault/blob/main/'+asset.code,'本仓源码');
+  }else add(asset.url,asset.url===asset.originRepo?'项目仓库':'原始项目');
+  add(asset.originRepo,'来源仓库');
+  if(isCatalogHttps(asset.sourceUrl)){
+    const {hostname,pathname}=new URL(asset.sourceUrl);
+    const code=hostname==='github.com'&&/^\/[^/]+\/[^/]+\/(?:blob|tree)\//.test(pathname)&&!/[.]md$/i.test(pathname);
+    add(asset.sourceUrl,code?'关键源码':pathname==='/'?'项目网站':'参考资料');
+  }
+  add(asset.siteUrl,'在线站点');
+  add(asset.originDemoUrl,'原版演示');
+  return links;
+}
+function sourceAnchors(asset:CatalogAsset,credited=false,blocked=false){
+  const links=projectSourceLinks(asset,credited);
+  if(blocked&&isCatalogHttps(asset.siteUrl)){
+    const siteKey=linkKey(asset.siteUrl);
+    const item=links.find(link=>linkKey(link.href)===siteKey);
+    if(item){
+      item.label='在原站查看';
+      links.splice(links.indexOf(item),1);
+      links.unshift(item);
+    }
+  }
+  return links.map(link=>
+    '<a href="'+safe(link.href)+'" target="_blank" rel="noopener noreferrer">'+safe(link.label)+iconMarkup('external-link')+'</a>').join('');
+}
+
+// 只插入经过转义的目录文字、HTTPS 链接和自带图标。静态预览与工作台共享这一段。
+export function referenceSheetMarkup(asset:CatalogAsset,blocked=false){
+  const notes=asset.reuseNotes||[];
+  const tech=[...new Set(asset.technologies||[])];
+  return '<article class="reference-sheet" aria-label="外部项目参考">'+
+    (blocked?'<div class="reference-warning" role="status">检测到原站限制嵌入，请在新标签页查看。</div>':'')+
+    '<div class="reference-byline">'+iconMarkup('git-branch')+'外部参考</div>'+
+    '<h2>'+safe(asset.title)+'</h2>'+
+    (asset.description?'<p>'+safe(asset.description)+'</p>':'')+
+    '<div class="reference-actions">'+sourceAnchors(asset,false,blocked)+'</div>'+
+    (notes.length?'<section><h3>复用要点</h3><ol>'+notes.map(note=>'<li>'+safe(note)+'</li>').join('')+'</ol></section>':'')+
+    '<dl>'+(tech.length?'<div><dt>技术</dt><dd>'+safe(tech.join(' · '))+'</dd></div>':'')+
+    '<div><dt>许可</dt><dd>'+safe(asset.license||'请查阅来源项目')+'</dd></div></dl>'+
+    (blocked?'':'<small>此处收录设计参考，尚未纳入可独立运行的网页 Demo。</small>')+'</article>';
+}
+
 export function projectInfoMarkup(asset:CatalogAsset,labels:CatalogLabels):string {
   if(isPrivateSourceAsset(asset))return '<p>'+safe(asset.description)+'</p><p>仅本地 · 版本与文件证据请在主预览区查看。不得视为可安装组件。</p>';
-  const local=asset.source==='local',copyable=Boolean(getSingleFilePath(asset));
-  const repoUrl=local?(isCatalogDemoPath(asset.code)?'https://github.com/weepwood/UI-Vault/blob/main/'+asset.code:undefined):asset.url;
+  const copyable=Boolean(getSingleFilePath(asset));
   const hasOriginCredit=Boolean(isCatalogHttps(asset.originRepo)&&asset.originName&&isCatalogHttps(asset.originDemoUrl));
   // 仅 Liquid Orb 的已登记改编使用编辑器署名。其他来源的许可见下方资产元数据。
   const orb=(asset.id==='liquid-orb'||asset.id==='liquid-orb-thinking-dialog')&&asset.originRepo==='https://github.com/LerSent001/orb';
@@ -42,12 +102,6 @@ export function projectInfoMarkup(asset:CatalogAsset,labels:CatalogLabels):strin
     '<a href="'+safe(asset.originRepo)+'" target="_blank" rel="noopener noreferrer" title="打开原版项目仓库">'+safe(asset.originName)+'</a>'+
     (orb&&/\bMIT\b/.test(asset.license)?'<span>改编 · MIT ·</span>':'')+
     '<a href="'+safe(asset.originDemoUrl)+'" target="_blank" rel="noopener noreferrer" title="打开'+originLabel+'">'+originLabel+iconMarkup('external-link')+'</a></div>':'';
-  const links:{href:string|undefined;label:string}[]=[
-    {href:repoUrl,label:local?'本仓源码':'原始项目'},
-    ...(asset.originRepo&&!hasOriginCredit?[{href:asset.originRepo,label:'来源仓库'}]:[]),
-    ...(asset.sourceUrl?[{href:asset.sourceUrl,label:'关键源码'}]:[]),
-    ...(asset.siteUrl?[{href:asset.siteUrl,label:'在线站点'}]:[])
-  ];
   return '<p>'+safe(asset.description)+'</p>'+credit+
     '<dl class="meta-grid">'+
       '<div><dt>分类</dt><dd>'+safe(labels[asset.type]||asset.type)+'</dd></div>'+
@@ -57,8 +111,7 @@ export function projectInfoMarkup(asset:CatalogAsset,labels:CatalogLabels):strin
     '<div class="tag-list">'+(asset.tags||[]).map(tag=>'<span>'+safe(tag)+'</span>').join('')+'</div>'+
     ((asset.reuseNotes?.length||asset.tuningPoints?.length)?'<ul class="reuse-notes">'+
       [...(asset.reuseNotes||[]),...(asset.tuningPoints||[])].map(note=>'<li>'+safe(note)+'</li>').join('')+'</ul>':'')+
-    '<div class="project-links">'+links.filter(link=>isCatalogHttps(link.href)).map(link=>
-      '<a href="'+safe(link.href)+'" target="_blank" rel="noopener noreferrer">'+safe(link.label)+iconMarkup('external-link')+'</a>').join('')+
+    '<div class="project-links">'+sourceAnchors(asset,hasOriginCredit)+
     (copyable?'<button type="button" data-copy="'+safe(asset.id)+'">'+iconMarkup('code-xml')+'复制单文件源码</button>':'')+
     '<button type="button" data-copy-link="true">'+iconMarkup('copy')+'复制项目链接</button></div>';
 }
@@ -82,10 +135,5 @@ export function projectPreviewMarkup(asset:CatalogAsset):string {
       ' src="'+safe(asset.siteUrl)+'"'+allow+' sandbox="'+policy.sandbox+
       '" referrerpolicy="no-referrer"></iframe>';
   }
-  const href=[asset.url,asset.originRepo].find(isCatalogHttps);
-  return '<div class="preview-placeholder">'+iconMarkup('git-branch')+
-    '<strong>'+title+'</strong><p>这是外部项目的设计资料记录，尚未纳入可独立运行的网页 Demo。'+
-    '请通过原始仓库或关键源码研究设计；不会以伪造截图代替实际效果。</p>'+
-    (href?'<a href="'+safe(href)+'" target="_blank" rel="noopener noreferrer">'+iconMarkup('external-link')+'打开原始项目</a>':'')+
-    '</div>';
+  return '<div class="reference-scroll" tabindex="0">'+referenceSheetMarkup(asset)+'</div>';
 }

@@ -143,7 +143,7 @@ Promise.all([
     announce(`已切换到${button.label}视图`);
   }));
 
-  $$('md-text-button[data-example]').forEach((item) => {
+  $$('[data-example]').forEach((item) => {
     item.addEventListener('click', () => {
       const target = document.getElementById(item.dataset.example);
       if (!target) return;
@@ -178,16 +178,36 @@ Promise.all([
     item.addEventListener('click', () => announce(`已选择：${item.textContent.trim()}`));
   });
 
+  const buttonUses = {
+    'md-filled-button': '填充按钮适合当前最重要的动作。',
+    'md-filled-tonal-button': '柔和填充用来强调次要操作。',
+    'md-outlined-button': '描边保留按钮边界，适合并列选择。',
+    'md-text-button': '文本按钮适合低强调的辅助动作。',
+    'md-elevated-button': '阴影让按钮从复杂背景中突出。'
+  };
+  $$('.button-showcase > *').forEach(button => {
+    const tip = buttonUses[button.localName];
+    if (tip) button.addEventListener('click', () => announce(tip));
+  });
+  $$('.fab-showcase > *').forEach(button => {
+    let count = 0;
+    button.addEventListener('click', () => announce(button.label + ' · 本页演示 ' + (++count) + ' 次'));
+  });
+
   const dialog = $('#demo-dialog');
-  $('#open-dialog')?.addEventListener('click', () => dialog?.show());
+  $('#open-dialog')?.addEventListener('click', () => {
+    if (!dialog) return;
+    dialog.returnValue = '';
+    $('#dialog-result').textContent = '';
+    dialog.show();
+  });
   $('#cancel-dialog')?.addEventListener('click', () => dialog?.close('cancel'));
   $('#confirm-dialog')?.addEventListener('click', () => dialog?.close('confirm'));
   dialog?.addEventListener('close', () => {
     const result = $('#dialog-result');
     if (dialog.returnValue === 'confirm') {
-      if (result) result.textContent = '已确认发布 Material 3 组件规范。';
-      announce('规范已发布');
-    } else if (dialog.returnValue === 'cancel') {
+      if (result) result.textContent = '已确认模拟发布，仅在本页演示。';
+    } else {
       if (result) result.textContent = '已取消发布，可以继续检查。';
     }
   });
