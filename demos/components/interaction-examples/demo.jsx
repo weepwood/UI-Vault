@@ -1,3 +1,4 @@
+import {installSelectMenus} from '../../../assets/core/select-menu.js';
 import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {RegistryAssetPreview} from '../../../src/components/RegistryAssetPreview.jsx';
@@ -15,6 +16,7 @@ function selectedExample(){
  return examples.find(([id])=>exampleHash(id)===location.hash)?.[0]||examples[0][0];
 }
 function App(){
+  useEffect(()=>installSelectMenus(document),[]);
  const [id,setId]=useState(selectedExample);
  const embedded=window.self!==window.top;
  // Only standalone pages own history. Adding iframe entries would break Back in the workbench.

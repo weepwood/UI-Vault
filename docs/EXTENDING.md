@@ -15,6 +15,14 @@ npm run check:fast
 
 **双层数据源**：`catalog/projects/*.json` 保存来源项目，`catalog/assets/*.json` 保存独立资产。每条资产需要 `projectId`。`npm run catalog:sync` 同时生成两个 content 清单。详见 [Project 注册表](PROJECT-REGISTRY.md)。类别定义位于 `content/categories.json`；修改类别不需要更新主站导航组件。
 
+### 单选下拉菜单
+
+给单选字段写好 `label`、`select`、`option`，需要分组时使用 `optgroup`。保留控件原有的表单名、校验与 `input`、`change` 处理函数。箭头和右侧留白由共享样式管理，避免额外放置箭头图标。多选、常驻列表和隐藏字段保留自己的行为。
+
+- 工作台和 React 展厅在文档级安装 [共享菜单](../src/typed/core/select-menu.ts)。已有的 `WorkbenchSelect` 沿用其图标与选项渲染。两个入口共用关闭逻辑。
+- 独立案例新增或移除单选字段后，运行 `npm run types:sync`。脚本扫描各案例的 `index.html`，在已有脚本中同步 `UI-Vault select-menu` 标记段。单文件复制后仍可离线使用。其他多文件入口由 [内嵌脚本清单](../scripts/lib/select-embeds.mjs) 登记。
+- 选择项随打开时的 DOM 更新。键盘可用方向键、Home、End 和字符定位，用回车确认，Esc 取消，Tab 继续浏览。菜单按可用空间上下展开。设计时注意短字段、长选项、深色背景及窄屏下的可读性。
+
 ## 新增外部设计参考
 
 ```bash

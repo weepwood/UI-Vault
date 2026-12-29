@@ -26,7 +26,8 @@ import {projectById,projectAssetCount} from './core/projects.js';
 import {PreviewToolbar} from './components/PreviewToolbar.jsx';
 import {PreviewFrame} from './components/PreviewFrame.jsx';
 import {isMotionDemo,parameterSchemaFor} from './core/demo-parameters.js';
-import {closeDropdowns} from './core/dropdown.js';
+import {installSelectMenus} from './core/select-menu.js';
+import {closeDropdowns,trackDropdown} from './core/dropdown.js';
 import {getExternalLinkNotice} from './core/external-link-message.js';
 import {readNavCollapsed,saveNavCollapsed,NAV_COLLAPSED_KEY} from './core/sidebar-collapse.js';
 
@@ -44,6 +45,7 @@ function focusDirectoryToggle(settings:boolean,start=false){
 
 function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const app=useWorkbench();
+  useLayoutEffect(()=>installSelectMenus(document,{beforeOpen:closeDropdowns,register:trackDropdown}),[]);
   const {state,codeOpen,setCodeOpen,filtered,browse,facets,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSearch,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,favoriteCount,copyCategoryLink,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,

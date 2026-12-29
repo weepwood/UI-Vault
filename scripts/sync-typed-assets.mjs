@@ -1,5 +1,6 @@
 // Canonical TypeScript -> compatibility source/declarations, deterministic and checked.
 // Do not hand edit generated files. Keep legacy paths for older JS consumers and v1 Registry.
+import {syncSelectEmbeds} from './lib/select-embeds.mjs';
 import {transform} from 'esbuild';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -84,7 +85,8 @@ try{
  for(const {entry,content} of payloads)await sync(entry,content);
  // 先核对 JS，再加载协议生成器，避免在检查模式执行过期的兼容代码。
  const bridges=stale?[]:await syncBridges();
+ const menus=stale?[]:await syncSelectEmbeds(root,sync);
  if(stale)process.exitCode=1;
- else if(list)console.log(JSON.stringify([...entries,...bridges],null,2));
- else console.log('严格 TypeScript、'+entries.length+' 个兼容产物和 '+bridges.length+' 个内嵌协议'+(verify?'一致性检查':'生成')+'通过');
+ else if(list)console.log(JSON.stringify([...entries,...bridges,...menus],null,2));
+ else console.log('严格 TypeScript、'+entries.length+' 个兼容产物和 '+bridges.length+' 个内嵌协议、'+menus.length+' 份统一菜单'+(verify?'一致性检查':'生成')+'通过');
 }finally{await rm(out,{recursive:true,force:true});}

@@ -25,7 +25,8 @@ import { projectById, projectAssetCount } from '../assets/core/projects.js';
 import { PreviewToolbar } from './components/PreviewToolbar.jsx';
 import { PreviewFrame } from './components/PreviewFrame.jsx';
 import { isMotionDemo, parameterSchemaFor } from '../assets/core/demo-parameters.js';
-import { closeDropdowns } from '../assets/core/dropdown.js';
+import { installSelectMenus } from '../assets/core/select-menu.js';
+import { closeDropdowns, trackDropdown } from '../assets/core/dropdown.js';
 import { getExternalLinkNotice } from '../assets/core/external-link-message.js';
 import { readNavCollapsed, saveNavCollapsed, NAV_COLLAPSED_KEY } from '../assets/core/sidebar-collapse.js';
 import { usePreviewInfo } from './usePreviewInfo.js';
@@ -39,6 +40,7 @@ function focusDirectoryToggle(settings, start = false) {
 }
 function WorkbenchPortals({ nodes }) {
     const app = useWorkbench();
+    useLayoutEffect(() => installSelectMenus(document, { beforeOpen: closeDropdowns, register: trackDropdown }), []);
     const { state, codeOpen, setCodeOpen, filtered, browse, facets, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify, openView, selectAsset, filter, changeSearch, changeSort, changeFacet, changeReuse, changeGroup, applyPreset, clearFacets, reset, favorite, favoriteCount, copyCategoryLink, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copySource, retryCatalog } = app;
     const [fullDirectory, setFullDirectory] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:760px)').matches);

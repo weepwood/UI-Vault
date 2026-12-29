@@ -1,3 +1,4 @@
+import {installSelectMenus} from '../../../assets/core/select-menu.js';
 // 组件展厅入口：直接渲染主站 src/components/ 中的 React 组件，不另写一套交互。
 // 由 scripts/build-react.mjs 打包为 assets/showcase/workbench-system.js（IIFE）。
 // 展厅在主站里运行于 sandbox="allow-scripts" 的 iframe（不透明源），
@@ -73,6 +74,7 @@ function FormPlayground(){
 
 // ---------- React 部分：全部使用主站组件 ----------
 function Showcase({nodes}){
+  useLayoutEffect(()=>installSelectMenus(document),[]);
   const [query,setQuery]=useState('');
   const [sort,setSort]=useState('featured');
   const [tag,setTag]=useState('');
