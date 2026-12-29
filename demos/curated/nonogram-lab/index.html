@@ -7,19 +7,47 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与填涂格、--muted 次级与已完成线索、--accent 主操作（朱红）、--ok 完成绿、--warn 提示与错误橙红、--line 分隔线；焦点行列用浅黄高亮、五格分隔用深一号线。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按图案边长等分，格子随容器宽缩放，15×15 时线索字号自动收紧。
+   布局阈值：>=770px 双栏（左棋盘，右统计与线索说明），<770px 单栏；棋盘按图案边长等分，格子随容器宽缩放，15×15 时线索字号自动收紧。
    可调交互：三档图案与线索派生口径、填涂/标叉模式与三态循环、线索完成置灰、校验标错口径、提示标格策略、步数与用时统计。
    数据边界：图案为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--hl:#fdf3d8;--mark:#8a8f98}
+:root{--ink:#173b37;--muted:#516864;--accent:#a52f26;--ok:#18613f;--warn:#c88208;--bad:#fce8e6;--line:#b9ccc4;--card:#fff;--bg:#edf4f0;--soft:#e2ede6;--cell-bg:#fcfdfb;--hl:#fcf1cc;--mark:#805e35;--active-fill:#2b6259}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+main{max-width:924px;margin:auto;padding:clamp(12px,3vw,28px)}
+h1,h2,p{margin:0}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 20px;margin-bottom:20px}
+h1{display:flex;align-items:center;gap:10px;font-size:23px}
+h1 svg{width:25px;fill:currentColor}
+h2{font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:24px;align-items:start}
+.card{min-width:0}
+.stage{background:var(--card);border:1px solid #d3e2d9;border-radius:16px;padding:18px}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 auto 12px;flex-wrap:wrap}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row button{flex:auto}
+#puzzle-switch .act{padding:6px 10px;font-size:13px}
+.actions{margin-top:14px}
+.actions .act{padding-inline:8px}
+.modes button.act{min-height:42px;padding:6px 12px}
+.modes span{font-size:16px;font-weight:700}
+.notes{background:#fffdf4;border:1px solid #dedcc4;padding:16px;border-radius:12px;margin-top:16px}
+.notes p,.help{font-size:13px;color:var(--muted);line-height:1.75}
+.notes p{margin:6px 0}
+.example{display:flex;gap:5px;align-items:center;margin:10px 0;color:var(--ink)}
+.example b{margin-right:6px;letter-spacing:.08em}
+.example i{width:23px;height:23px;border:1px solid var(--line);background:var(--ink);border-radius:3px;text-align:center;font-style:normal}
+.example .skip{background:var(--card)}
+#level-info{margin:8px 0 12px}
+@media(max-width:769px){
+  main{max-width:530px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  header{margin-bottom:12px}
+  #puzzle-switch{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #puzzle-switch .act{padding-inline:2px}
+  .stage{padding:12px}
+  .actions .act{font-size:13px;padding-inline:6px}
+  .modes button.act{padding-inline:8px}
+}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -49,21 +77,30 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--moti
   button.act:not(:disabled):active{transform:none}
 }
 button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;text-align:center;margin:15px 0}
 .stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:600px}
+.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:5px;overflow:hidden;width:100%;margin:auto;max-width:500px}
+.board[data-size="5"]{max-width:360px}
+.board[data-size="10"]{max-width:448px}
 .corner{background:var(--soft)}
 .clue{background:var(--soft);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.35}
-.clue.done{color:var(--muted);opacity:.55}
-.clue.col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 0;font-size:13px}
-.clue.row{display:flex;flex-wrap:nowrap;margin:0;justify-content:flex-end;align-items:center;gap:5px;padding:0 6px;font-size:13px;white-space:nowrap}
+.clue.current{background:var(--ink);color:#fff}
+.clue.done span{text-decoration:line-through;text-decoration-thickness:2px;opacity:.68}
+.cell:focus-visible{z-index:1;outline:3px solid var(--accent);outline-offset:-3px}
+.cell.mark::after{font-weight:650}
+.board .cell.mark::after{font-size:clamp(14px,4vw,24px)}
+.clue.col{display:flex;min-height:36px;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 0;font-size:13px}
+.clue.row{display:flex;min-width:36px;flex-wrap:nowrap;margin:0;justify-content:flex-end;align-items:center;gap:5px;padding:0 6px;font-size:13px;white-space:nowrap}
 .board.small .clue{font-size:12px;line-height:1.3}
 .board.small .clue.row{gap:3px;padding-inline:3px}
-@media(max-width:380px){main{padding-inline:8px}.card{padding-inline:8px}}
-.cell{aspect-ratio:1;background:var(--cell-bg);border:0;padding:0;cursor:pointer;position:relative;font-size:13px;color:var(--mark)}
+@media(max-width:380px){
+  main{padding-inline:8px}
+  .board.small .clue.row{padding-inline:2px;gap:2px;min-width:24px}
+}
+.cell{min-width:0;min-height:0;aspect-ratio:1;background:var(--cell-bg);border:0;padding:0;cursor:pointer;position:relative;font-size:13px;color:var(--mark)}
 .cell::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:box-shadow 120ms}
 @media (hover: hover){.cell:not(:disabled):hover::before{box-shadow:inset 0 0 0 1px currentColor}}
 .cell:not(:disabled):active::before{box-shadow:inset 0 0 0 2px currentColor}
@@ -71,6 +108,7 @@ button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--
 .cell.fill::before{color:#fff}
 .cell.hl{background:var(--hl)}
 .cell.fill{background:var(--ink)}
+.cell.fill.hl{background:var(--active-fill)}
 .cell.mark::after{content:"×";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
 .cell.sepR{box-shadow:inset -2px 0 0 #9a9ea6}
 .cell.sepB{box-shadow:inset 0 -2px 0 #9a9ea6}
@@ -78,7 +116,7 @@ button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--
 .cell.hint{box-shadow:inset 0 0 0 3px var(--warn)}
 .cell.wrong{box-shadow:inset 0 0 0 3px var(--accent)}
 .cell:disabled{cursor:not-allowed;opacity:.75}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:var(--bad);color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
@@ -93,33 +131,31 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线数织 · 行列计数、填涂推理与完成判定</h1>
-<p class="sub">虚构演示：按每行每列的计数线索推理填涂，拼出预置图案。左键/回车按当前模式填涂或标叉，空格循环三态，右键直接标叉；整行整列线索满足后自动置灰，「校验」只标出填错的格子不代改，全部格子与图案一致判完成。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>题目</h2>
+<header><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M0 0h7v7H0zm8.5 0h7v7h-7zM0 8.5h7v7H0zm17 0h7v7h-7zM8.5 17h7v7h-7zm8.5 0h7v7h-7z"/></svg>数织练习</h1>
 <div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
-<div class="row">
-<button class="act primary" type="button" id="restart">重开本题</button>
-<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-<button class="act" type="button" id="undo">撤销</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="mode-fill" aria-pressed="true">填涂模式</button>
-<button class="act" type="button" id="mode-mark" aria-pressed="false">标叉模式</button>
-<button class="act" type="button" id="check">校验</button>
-<button class="act" type="button" id="hint">提示一格</button>
-</div>
-<h2 style="margin-top:18px">本局统计</h2>
+</header>
+<div class="grid">
+<section class="card stage" aria-label="数织棋盘">
+<div class="stage-head"><h2 id="board-title">棋盘</h2>
+<div class="row modes"><button class="act" type="button" id="mode-fill" aria-pressed="true"><span aria-hidden="true">■</span> 填涂</button><button class="act" type="button" id="mode-mark" aria-pressed="false"><span aria-hidden="true">×</span> 标叉</button></div></div>
+<div class="board" id="board" role="grid" aria-label="数织棋盘" tabindex="-1"></div>
+<div class="row actions">
+<button class="act" type="button" id="undo">撤销</button><button class="act" type="button" id="check">校验</button><button class="act" type="button" id="hint">提示一格</button><button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button></div>
+<div class="feedback" id="feedback">选择题目后点任意格开始；先看线索最长的行列。</div>
+</section>
+<section class="card" aria-label="控制与统计">
+<h2>本局进度</h2>
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
 <p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在棋盘上移动焦点，回车按当前模式操作焦点格，空格循环空白→填涂→标叉，M 切换模式，U 撤销，H 提示，P 暂停。线索数字表示该行/列中连续填涂段的长度，多段之间至少隔一格；线索置灰表示该行列的填涂段已与线索一致（不代表位置唯一确定）。减少动效偏好下无过渡动画，判定口径不变。</p>
-</section>
-<section class="card" aria-label="数织棋盘">
-<h2 id="board-title">棋盘</h2>
-<div class="board" id="board" role="grid" aria-label="数织棋盘" tabindex="-1"></div>
-<div class="feedback" id="feedback">选择题目后点任意格开始；先看线索最长的行列。</div>
+<div class="row"><button class="act" type="button" id="restart">重开本题</button></div>
+<div class="notes">
+<h2>怎么看线索</h2>
+<div class="example" role="img" aria-label="线索 2 和 1，示例为两格填涂、一格标叉、一格填涂"><b>2　1</b><i></i><i></i><i class="skip">×</i><i></i></div>
+<p>数字表示连续填涂的格数。两段之间至少空一格，确定留空时标叉。</p>
+<p>横线划掉的线索表示段长已吻合。按「校验」可找出填错的格子。</p>
+</div>
+<p class="help">方向键移动，回车落笔，空格切换三态，右键标叉。M 切换模式，U 撤销，H 提示，P 暂停。</p>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。数织为经典逻辑拼图玩法机制，图案与文案均为自写虚构。</footer>
@@ -204,18 +240,20 @@ for(const id of ['hint','check'])document.getElementById(id).disabled=state.stat
 for(const id of ['mode-fill','mode-mark'])document.getElementById(id).disabled=state.status!=='playing';
 document.getElementById('mode-fill').setAttribute('aria-pressed',state.mode==='fill'?'true':'false');
 document.getElementById('mode-mark').setAttribute('aria-pressed',state.mode==='mark'?'true':'false');
-document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+p.size+'×'+p.size+'）';
+document.getElementById('board-title').textContent=p.name+' · '+p.size+' × '+p.size;
 const sw=document.getElementById('puzzle-switch');
 if(sw.childElementCount){
   for(const b of sw.querySelectorAll('[data-puzzle]'))b.setAttribute('aria-pressed',String(Number(b.dataset.puzzle)===state.puzzle));
   return;
 }
-sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+'</button>';}).join('');
+sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' '+pz.rows.length+'×'+pz.rows.length+'</button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
 function renderBoard(){
 const hadFocus=boardEl.contains(document.activeElement);
 const n=size(),rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const fr=Math.floor(state.focusIdx/n),fc=state.focusIdx%n;const disabled=state.status!=='playing';
-boardEl.className='board'+(n>=15?' small':'');boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
+boardEl.className='board'+(n>=15?' small':'');
+boardEl.dataset.size=n;
+boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
 let html='<div role="row" style="display:contents"><div role="columnheader" aria-label="线索" class="corner"></div>';
 for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(state.grid[r*n+c]);html+='<div role="columnheader" class="clue col'+(lineSatisfied(line,cc[c])?' done':'')+'" aria-label="第 '+(c+1)+' 列，线索 '+cc[c].join('、')+'">'+cc[c].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';}
 html+='</div>';
@@ -223,11 +261,12 @@ for(let r=0;r<n;r++){
 html+='<div role="row" style="display:contents">';
 const line=[];for(let c2=0;c2<n;c2++)line.push(state.grid[r*n+c2]);
 html+='<div role="rowheader" class="clue row'+(lineSatisfied(line,rc[r])?' done':'')+'" aria-label="第 '+(r+1)+' 行，线索 '+rc[r].join('、')+'">'+rc[r].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';
-for(let c=0;c<n;c++){const idx=r*n+c;let cls='cell';if(state.grid[idx]===1)cls+=' fill';if(fr===r||fc===c)cls+=' hl';if((c+1)%5===0&&c!==n-1)cls+=' sepR';if((r+1)%5===0&&r!==n-1)cls+=' sepB';if(idx===state.hintIdx)cls+=' hint';if(state.checked.indexOf(idx)>=0)cls+=' wrong';
+for(let c=0;c<n;c++){const idx=r*n+c;let cls='cell';if(state.grid[idx]===1)cls+=' fill';if(state.grid[idx]===2)cls+=' mark';if(fr===r||fc===c)cls+=' hl';if((c+1)%5===0&&c!==n-1)cls+=' sepR';if((r+1)%5===0&&r!==n-1)cls+=' sepB';if(idx===state.hintIdx)cls+=' hint';if(state.checked.indexOf(idx)>=0)cls+=' wrong';
 html+='<button type="button" role="gridcell" class="'+cls+'" data-idx="'+idx+'" tabindex="'+(idx===state.focusIdx?0:-1)+'" aria-label="'+cellLabel(idx)+'"'+(disabled?' disabled':'')+'></button>';}
 html+='</div>';
 }
 boardEl.innerHTML=html;
+highlightLines(state.focusIdx);
 boardEl.setAttribute('aria-label','数织棋盘 '+n+'×'+n+'，题目 '+PUZZLES[state.puzzle].name+'，已填对 '+correctCount()+' 格，共 '+totalFilled()+' 格，状态 '+({playing:'推理中',paused:'已暂停',won:'已完成'})[state.status]);
 boardEl.querySelectorAll('button.cell').forEach(function(b){const idx=Number(b.getAttribute('data-idx'));
 b.addEventListener('click',function(){state.focusIdx=idx;paintCell(idx);});
@@ -246,6 +285,8 @@ if(hadFocus){
 }
 function highlightLines(idx){
   const n=size();
+  boardEl.querySelectorAll('.clue.row').forEach((el,r)=>el.classList.toggle('current',r===Math.floor(idx/n)));
+  boardEl.querySelectorAll('.clue.col').forEach((el,c)=>el.classList.toggle('current',c===idx%n));
   boardEl.querySelectorAll('button.cell').forEach((button,i)=>{
     button.classList.toggle('hl',Math.floor(i/n)===Math.floor(idx/n)||i%n===idx%n);
   });

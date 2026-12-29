@@ -9,32 +9,41 @@
 主题：暖木棋盘 + 红黑棋子圆牌；选中用双环、合法落点用圆点、吃子落点用外圈、
 将军用朱红脉冲（reduced-motion 关闭），不只靠颜色区分。局面虚构，
 对手（黑方）为本地脚本模拟并明确标注，不联网对弈。
-布局阈值：>1040px 左侧棋盘 + 右侧关卡/棋谱栏；<1040px 单列，棋盘保持 9:10。
+布局阈值：>826px 左侧棋盘 + 右侧关卡/棋谱栏；<=826px 单列，棋盘保持 9:10。
 可调交互：残局关卡在 PUZZLES，子力价值在 PIECE_VALUES，
 对手强度抖动在 LEVELS，形势估算口径在 evaluateBoard。
 */
-:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#7d6f57;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e9c37c;--board-line:#8a6a35;--red:#b03a2e;--red-soft:#fbeae7;--black:#2b2b2b;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#f6f2ea;--panel:#fffdf9;--ink:#302319;--muted:#685849;--line:#d5c8b7;--accent:#912c20;--accent-dark:#592c1d;--accent-soft:#f6e3d7;--board:#f1cf94;--board-line:#765427;--red:#b03a2e;--red-soft:#fbeae7;--black:#2b2b2b;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1030px;margin:auto;padding:22px 20px 38px}
+h1{font:700 clamp(24px,3.3vw,34px)/1.4 "Songti SC",serif;margin:0}
+h1 span{background:var(--accent);color:white;font-size:.7em;vertical-align:12%;padding:4px 6px;border-radius:4px;margin-right:10px}
+.lede{color:var(--muted);margin:4px 0 14px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:clamp(16px,4vw,46px);align-items:start}
+.panel{min-width:0;margin-bottom:18px}
+.layout>div .panel{border-top:1px solid var(--accent-dark);padding-top:12px}
+.layout>.panel{max-width:536px;width:100%;margin-inline:auto}
+.layout>.panel #board-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;font:700 20px "Songti SC",serif}
+#board-hint{margin:0;font:600 14px/1.4 sans-serif;color:var(--accent)}
+#mission{margin:0 0 10px}
+#live{margin:10px 0 0;font-size:14px;border-left:3px solid var(--accent);background:#ebdfcb;padding:8px 10px}
+#hint-btn{background:var(--accent);color:white;border-color:var(--accent);--hover-fill:#702418;--press-fill:#5c1b10}
+#resign{margin-left:auto;color:var(--red)}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:5px;padding:5px 12px;min-height:36px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
 .warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
-.puzzles{display:grid;gap:8px;margin-top:10px}
-.puzzle{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;text-align:left;width:100%}
+.puzzles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.puzzle{border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 10px;cursor:pointer;font:inherit;text-align:left;width:100%}
 .puzzle[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.puzzle b{font-size:14px}
+.puzzle b{font:700 16px/1.5 "Songti SC",serif}
 .puzzle span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .puzzle[aria-pressed="true"] span{color:#64543f}
-.puzzle .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--muted);margin-left:6px;vertical-align:1px}
+.puzzle .tag{display:inline-block;float:right;padding:4px 0;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--muted);margin-left:6px;vertical-align:1px}
 .board-wrap{max-width:560px;margin:0 auto}
 .coords{display:grid;grid-template-columns:repeat(9,1fr);text-align:center;color:var(--muted);font-size:12px;margin:0 0 4px 22px}
 .board-flex{display:flex}
@@ -51,7 +60,10 @@ h1{font-size:26px;margin:0 0 6px}
 .cell.edge-r::before{right:50%}
 .cell.edge-t::after{top:50%}
 .cell.edge-b::after{bottom:50%}
-.cell.palace{background:rgba(138,90,30,.10)}
+.cell[data-y="4"]:not(.edge-l,.edge-r)::after{bottom:50%}
+.cell[data-y="5"]:not(.edge-l,.edge-r)::after{top:50%}
+.cell.palace{background:rgba(138,90,30,.06)}
+.cell .palace-lines{position:absolute;pointer-events:none;inset:-50%;width:200%;height:200%;color:var(--board-line)}
 .cell .piece{position:absolute;inset:5%;border-radius:50%;z-index:2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(15px,3.4vw,24px);background:radial-gradient(circle at 35% 30%,#fff8ea,#f0dcb2 75%);box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .cell.red .piece{color:var(--red);border:2px solid var(--red)}
 .cell.black .piece{color:var(--black);border:2px solid var(--black)}
@@ -59,8 +71,8 @@ h1{font-size:26px;margin:0 0 6px}
 .cell.red.selected .piece{color:#9c3025}
 .cell.last .piece{box-shadow:0 0 0 3px #c0392b,0 1px 3px rgba(0,0,0,.4)}
 .cell.target::marker{content:""}
-.cell.target .dot{position:absolute;left:50%;top:50%;width:26%;height:26%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(29,122,95,.75);z-index:3}
-.cell.capture .dot{width:92%;height:92%;background:transparent;border:3px solid rgba(29,122,95,.9)}
+.cell.target .dot{position:absolute;left:50%;top:50%;width:26%;height:26%;transform:translate(-50%,-50%);border-radius:50%;background:#105742;box-shadow:0 0 0 2px #fffbdf;z-index:3}
+.cell.capture .dot{width:92%;height:92%;background:transparent;border:3px solid #0b583f}
 .cell.in-check .piece{animation:pulse 1s ease-in-out infinite alternate}
 @keyframes pulse{from{box-shadow:0 0 0 2px #c0392b}to{box-shadow:0 0 0 7px rgba(192,57,43,.45)}}
 .cell:focus-visible{outline:3px solid var(--accent-dark);outline-offset:-3px;z-index:4}
@@ -93,7 +105,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (max-width:826px){main{max-width:598px}.layout{grid-template-columns:minmax(0,1fr);gap:0}.row{gap:5px}button.act{padding-inline:9px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
@@ -133,11 +145,12 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 </head>
 <body>
 <main>
-<h1>在线象棋 · 残局挑战、走子校验与棋谱复盘</h1>
-<p class="lede">虚构演示：残局关卡你执红先行，对手（黑方）由本地脚本模拟应招并明确标注，不联网对弈、不保存棋谱。点击红子或用方向键漫游后按回车选子，合法落点会高亮；马腿、象眼、炮架、将帅照面等非法走法会被拦截并说明原因。可悔棋、重开、认输，终局后可步进复盘整盘棋谱。</p>
+<h1><span>象棋</span>残局研习</h1>
+<p class="lede">执红先行。选中红子后，实点可走，空圈可吃。方向键移动，回车确认。</p>
 <div class="layout">
 <section class="panel" aria-labelledby="board-title">
-<h2 id="board-title">棋盘（红方在下）</h2>
+<h2 id="board-title"><span id="position-name"></span><span class="hint" id="board-hint"></span></h2>
+<p class="hint" id="mission"></p>
 <div class="board-wrap">
 <div class="coords" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
 <div class="board-flex">
@@ -148,7 +161,7 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 </div>
 </div>
 </div>
-<p class="hint" id="board-hint"></p>
+<p id="live" aria-live="polite"></p>
 <div class="row">
 <button class="act" id="undo" type="button">悔棋</button>
 <button class="act" id="restart" type="button">重开本关</button>
@@ -188,7 +201,7 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 </div>
 </div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。局面与关卡均为虚构演示数据，对手由本地脚本模拟，不联网对弈。</footer>
-<p class="sr" id="live" aria-live="polite"></p>
+
 </main>
 <script>
 "use strict";
@@ -411,7 +424,7 @@ function commitMove(move){
   state.board=applyMove(state.board,move);
   state.lastMove=move;
   const givesCheck=inCheck(state.board,otherSide(side));
-  state.history.push(snapshot(label+(givesCheck?" 将军":""),side));
+  state.history.push({...snapshot(label+(givesCheck?" 将军":""),side),lastMove:move});
   state.turn=otherSide(side);
   pushLog(label+(givesCheck?"，将军！":"。"));
   announce(label+(givesCheck?"，将军。":"。"));
@@ -501,6 +514,8 @@ function onBoardKeydown(event){
   }
 }
 function renderPuzzles(){
+  document.getElementById("position-name").textContent=currentPuzzle().title;
+  document.getElementById("mission").textContent=currentPuzzle().goal;
   const chips=document.getElementById("difficulty-chips");
   chips.innerHTML=DIFFICULTIES.map(d=>'<button type="button" class="chip" data-filter="'+d+'" aria-pressed="'+(state.filter===d)+'">'+d+"</button>").join("");
   chips.querySelectorAll("[data-filter]").forEach(btn=>btn.addEventListener("click",()=>setFilter(btn.dataset.filter)));
@@ -517,6 +532,7 @@ function renderLevels(){
 }
 function renderBoard(){
   const board=displayBoard();
+  const last=state.history[state.viewIndex??state.history.length-1].lastMove;
   const checkSide=!state.over&&state.viewIndex===null&&inCheck(state.board,state.turn)?state.turn:null;
   const king=checkSide?findKing(board,checkSide):null;
   let html="";
@@ -529,13 +545,14 @@ function renderBoard(){
       if(y===0)classes.push("edge-t");if(y===ROWS-1)classes.push("edge-b");
       if(inPalace("r",x,y)||inPalace("b",x,y))classes.push("palace");
       if(piece)classes.push(piece.s==="r"?"red":"black");
-      if(state.selected&&state.selected.x===x&&state.selected.y===y)classes.push("selected");
-      if(state.lastMove&&state.viewIndex===null&&state.lastMove.tx===x&&state.lastMove.ty===y)classes.push("last");
-      const isTarget=state.targets.some(m=>m.x===x&&m.y===y);
+      if(state.viewIndex===null&&state.selected&&state.selected.x===x&&state.selected.y===y)classes.push("selected");
+      if(last&&last.tx===x&&last.ty===y)classes.push("last");
+      const isTarget=state.viewIndex===null&&state.targets.some(m=>m.x===x&&m.y===y);
       if(isTarget){classes.push("target");if(piece)classes.push("capture")}
       if(king&&king.x===x&&king.y===y)classes.push("in-check");
       const label="第"+(x+1)+"路第"+(y+1)+"行"+(piece?"，"+sideName(piece.s)+pieceName(piece):"，空位")+(isTarget?"，合法落点":"");
       html+='<button type="button" role="gridcell" class="'+classes.join(" ")+'" data-x="'+x+'" data-y="'+y+'" tabindex="'+(state.focus.x===x&&state.focus.y===y?"0":"-1")+'" aria-label="'+label+'">'
+        +(x===4&&(y===1||y===8)?'<svg class="palace-lines" viewBox="0 0 100 100" aria-hidden="true"><path d="M0 0 100 100M0 100 100 0" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>':"")
         +(isTarget?'<span class="dot" aria-hidden="true"></span>':"")
         +(piece?'<span class="piece" aria-hidden="true">'+pieceName(piece)+"</span>":"")
         +"</button>";
@@ -551,10 +568,11 @@ function renderBoard(){
     cell.addEventListener("focus",()=>{state.focus={x:Number(cell.dataset.x),y:Number(cell.dataset.y)}});
   });
   const hint=document.getElementById("board-hint");
-  if(state.viewIndex!==null)hint.textContent="复盘中：第 "+state.viewIndex+" 手 / 共 "+(state.history.length-1)+" 手。";
-  else if(state.over)hint.textContent=state.result==="win"?"残局破解！可复盘棋谱或换一关。":"本关未破解，可悔棋、重开或复盘。";
-  else if(state.selected){const p=pieceAt(state.board,state.selected.x,state.selected.y);hint.textContent="已选中红"+pieceName(p)+"，绿色圆点为合法落点，绿圈为可吃子落点；Esc 取消。"}
-  else hint.textContent="点击红子选子，再点高亮落点走子；方向键漫游、回车选子/落子。";
+  if(state.viewIndex!==null)hint.textContent="复盘 "+state.viewIndex+" / "+(state.history.length-1);
+  else if(state.over)hint.textContent=state.result==="win"?"残局破解":"本关未破解";
+  else if(state.turn==="b")hint.textContent="黑方思考中…";
+  else if(state.selected)hint.textContent=state.targets.length+" 个合法落点 · Esc 取消";
+  else hint.textContent=inCheck(state.board,"r")?"红方应将":"轮到你走";
 }
 function renderStatus(){
   const redTurn=!state.over&&state.turn==="r"&&!state.busy;
@@ -574,7 +592,7 @@ function renderStatus(){
   else banner.innerHTML="";
   document.getElementById("log").innerHTML=state.log.map(t=>"<li>"+escapeHtml(t)+"</li>").join("");
   const result=document.getElementById("result");
-  if(state.over)result.innerHTML='<div class="card'+(state.result==="win"?"":" lose")+'"><b>'+(state.result==="win"?"残局破解":"挑战失败")+"</b>：共走 "+(state.history.length-1)+" 手。可步进复盘棋谱，或从左侧换一关。</div>";
+  if(state.over)result.innerHTML='<div class="card'+(state.result==="win"?"":" lose")+'"><b>'+(state.result==="win"?"残局破解":"挑战失败")+"</b>：共走 "+(state.history.length-1)+" 手。可步进复盘棋谱，或换一关。</div>";
   else result.innerHTML="";
   document.getElementById("undo").disabled=state.history.length<=1||state.viewIndex!==null;
   document.getElementById("resign").disabled=state.over||state.viewIndex!==null;

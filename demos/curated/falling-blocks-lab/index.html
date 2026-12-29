@@ -6,33 +6,47 @@
 <title>在线落块 · 方块下落、消行计分与等级加速</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 主操作与选中（朱红）、--ok 完成绿、--line 分隔线；七种方块各有专属色（--c-i/o/t/s/z/j/l）。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘与预览），<900px 单栏；棋盘 10 列等分，格子随容器宽缩放。
+   主题 Token：--ink 正文、--muted 次级、--tone 主操作、--accent 错误提示、--ok 完成绿、--line 分隔线；七种方块各有专属色（--c-i/o/t/s/z/j/l）。
+   布局阈值：≥720px 左侧操作区、右侧计分与控制，窄屏上下排列；棋盘 10 列等分，格子随容器宽缩放。
    可调交互：种子与 7-bag 序列、消行计分与连消奖励、等级加速曲线、旋转踢墙偏移、软降/硬降得分、暂存交换规则。
    数据边界：棋盘本地种子生成、状态只在页面内存，不联网、不保存成绩；文案用通用称呼「落块」，不使用 Tetris 商标素材。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--c-i:#00707a;--c-o:#b8860b;--c-t:#6b3fa0;--c-s:#137333;--c-z:#b3261e;--c-j:#2456a6;--c-l:#c2571a}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f5f5fa;--tone:#403784;--tint:#e9e8fc;--soft:#ececea;--cell-bg:#19203a;--c-i:#5bdce8;--c-o:#ffd16c;--c-t:#b692ff;--c-s:#69d3a7;--c-z:#ff828a;--c-j:#75afff;--c-l:#ff9959}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:920px;margin:0 auto;padding:clamp(12px,4svh,40px) clamp(12px,2.5vw,24px) 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);column-gap:clamp(20px,4vw,40px);row-gap:14px;grid-template-rows:auto auto auto 1fr;align-items:start}
+.layout>*{min-width:0}
+.field{grid-column:1;grid-row:1/5;align-self:start}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.25;margin:0;letter-spacing:-.025em}
+h2{font-size:14px;margin:0 0 6px}
+.heading h2{font-size:13px;color:var(--tone);background:var(--tint);margin:0;padding:5px 10px;border-radius:5px}
+.hint,.sub{color:var(--muted);margin:7px 0 0;font-size:14px}
+.guide p{margin:10px 0;line-height:1.65}
+.guide details{border-top:1px solid var(--line);margin-top:12px}
+.guide summary{cursor:pointer;line-height:44px;font-size:14px;font-weight:600}
+.guide summary:hover{color:var(--tone)}
+.guide summary:focus-visible{outline:3px solid var(--tone);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.actions button,.choices button{flex:1 0 auto}
+.row button.act{padding-inline:8px}
+.seed-row{font-size:13px;margin-top:14px;gap:6px}
+.seed-row input.seed{flex:1 1 108px;min-width:108px;padding-inline:6px}
+.seed-row button.act{font-size:13px;padding-inline:7px}
+button.act{min-height:44px;color:var(--ink);font-weight:500;touch-action:manipulation}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#fcf1ef;--press-fill:#f5ddda;
+  --hover-fill:var(--tint);--press-fill:var(--soft);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#991e18;--press-fill:#7e1914}
+button.act.primary{background:var(--tone);border-color:var(--tone);color:#fff;font-weight:700;--hover-fill:var(--ink);--press-fill:#111}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
 @media (hover: hover){
   button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
+    background-color:var(--hover-fill);border-color:var(--tone);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
   }
 }
 button.act:not(:disabled):active{
@@ -54,69 +68,85 @@ input.seed{width:136px;border:1px solid var(--line);border-radius:8px;padding:7p
 input.seed:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 input.seed:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok)}
-.play{display:flex;gap:16px;flex-wrap:wrap}
-.board-wrap{display:flex;flex-direction:column;gap:10px}
-.board{display:grid;grid-template-columns:repeat(10,1fr);gap:1px;background:var(--line);border:2px solid var(--ink);border-radius:6px;padding:1px;width:min(300px,78vw)}
-.board .cell{aspect-ratio:1;background:var(--cell-bg);border-radius:2px}
-.board .cell.filled{box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
-.board .cell.ghost{background:transparent;box-shadow:inset 0 0 0 2px currentColor;opacity:.45}
-.side{display:flex;flex-direction:column;gap:14px}
-.mini{display:grid;grid-template-columns:repeat(4,22px);gap:1px;background:var(--line);padding:1px;border:1px solid var(--line);border-radius:6px;width:max-content}
-.mini .cell{width:22px;height:22px;background:var(--cell-bg);border-radius:2px}
-.mini .cell.filled{box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
-.mini.off{opacity:.45}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.score{font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 2px;row-gap:14px;text-align:center}
+.stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.stats>div:not(:nth-child(3n+1)){border-left:1px solid var(--soft)}
+.stats b{font-size:22px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.stats>div:first-child b{color:var(--tone)}
+.stats span{font-size:12px;line-height:1.3;color:var(--muted)}
+.bar{height:5px;background:var(--tint)}
+.bar>i{display:block;height:100%;background:var(--tone)}
+.field{justify-self:center;width:min(100%,max(295px,52svh))}
+.play{display:grid;grid-template-columns:minmax(0,1fr) min(27%,100px);gap:12px}
+.board-wrap{display:contents}
+.board,.mini{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:1px;background:#2d3753;border:4px solid #242844;border-radius:7px;overflow:hidden}
+.board{width:min(100%,max(160px,32svh));justify-self:center}
+.cell{aspect-ratio:1;background:var(--cell-bg);border-radius:1px}
+.cell.filled{box-shadow:inset 0 2px #fff5,inset 0 -3px #0003}
+.cell.ghost{outline:1px dashed currentColor;outline-offset:-2px}
+.side{grid-column:2;grid-row:1;display:grid;gap:16px;align-content:start}
+.mini{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mini.off{opacity:.65}
+.side p{margin:6px 0 0}
+.tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tools button.act{padding-inline:2px}
+#btn-drop:enabled{border-color:var(--tone);background:var(--tint);color:var(--tone)}
+.actions{display:grid;grid-template-columns:1fr 1fr}
+.stats>div:last-child b{font-size:15px}
+.feedback{border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px;text-align:center;background:var(--tint);color:var(--tone);font-variant-numeric:tabular-nums}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+footer{border-top:1px solid var(--line);padding-top:6px;margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.board-wrap{width:min(100%,300px);min-width:0}
-.board{width:min(100%,max(170px,32svh));align-self:center}
-.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:0}
-.tools button.act{padding-inline:2px}
-.side{flex:1 1 115px;min-width:0}
-@media(max-width:530px){.play{justify-content:center}.side{flex-flow:row wrap;justify-content:center;flex-basis:100%}.side>div{max-width:47%}.stats b{font-size:17px;overflow-wrap:anywhere}}
+@media(max-width:719px){
+  main{max-width:530px;padding:12px}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .field{grid-area:auto}
+  .hint{font-size:13px;margin-top:4px}
+  .stats{padding:8px 1px;row-gap:8px}
+  .stats b{font-size:18px}
+  .feedback{font-size:13px}
+  .row button.act{padding-inline:6px;font-size:13px}
+}
+@media(max-width:719px){
+  .field{width:min(100%,max(250px,43svh))}
+  .board{width:min(100%,max(145px,27svh))}
+  .stats{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(84px,1.6fr)}
+  .stats>div+div{border-left:1px solid var(--soft)}
+  .stats b{font-size:16px}
+  .stats>div:last-child b{font-size:14px}
+  .actions{display:flex}
+}
+@media(max-width:349px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线落块 · 方块下落、消行计分与等级加速</h1>
-<p class="sub">虚构演示：10×20 棋盘，确定性种子生成七种方块序列；方向键移动旋转、空格硬降、C 暂存。消行得分、连消奖励，等级越高下落越快。棋盘本地生成，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>对局</h2>
-<div class="row">
-<label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
-<button class="act" type="button" id="apply-seed">用此种子开始</button>
-<button class="act" type="button" id="next-seed">换个种子</button>
-</div>
-<div class="row">
+<div class="layout">
+<header>
+<div class="heading"><h1>落块</h1><h2 id="board-title">棋盘</h2></div>
+<p class="hint">↑ 旋转，← → 移动。按空格直接落到虚线位置。</p>
+</header>
+<section class="score" aria-label="本局统计">
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
+</section>
+<div class="controls">
+<div class="row actions" role="group" aria-label="对局控制">
 <button class="act primary" type="button" id="start">开始</button>
 <button class="act" type="button" id="pause" aria-pressed="false">暂停</button>
 <button class="act" type="button" id="step">手动下落一步</button>
 <button class="act" type="button" id="restart">重开本局</button>
 </div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：← → 移动，↑ 旋转，↓ 软降（每格 +1 分），空格硬降（每格 +2 分），C 暂存交换（每块限一次）。减少动效偏好下不自动下落，用「手动下落一步」或 ↓ 推进。</p>
-</section>
-<section class="card" aria-label="落块棋盘">
-<h2 id="board-title">棋盘</h2>
+</div>
+<section class="field" aria-label="落块棋盘">
 <div class="play">
 <div class="board-wrap">
 <div class="board" id="board" role="grid" aria-label="落块棋盘，10 列 20 行" tabindex="0"></div>
@@ -136,6 +166,20 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="feedback" id="feedback">点「开始」生成第一块；同一种子方块序列可复现。</div>
 </section>
+<div class="guide">
+<p class="muted" id="level-info"></p>
+<div class="row seed-row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子开始</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<details>
+<summary>玩法与键盘操作</summary>
+<p class="muted">键盘：P 暂停或继续，← → 移动，↑ 旋转，↓ 软降（每格 +1 分），空格硬降（每格 +2 分），C 暂存交换（每块限一次）。减少动效偏好下不自动下落，用「手动下落一步」或 ↓ 推进。</p>
+<p class="sub">虚构演示：10×20 棋盘，确定性种子生成七种方块序列；方向键移动旋转、空格硬降、C 暂存。消行得分、连消奖励，等级越高下落越快。棋盘本地生成，不联网、不保存成绩。</p>
+</details>
+</div>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘为本地种子生成的虚构演示；「落块」为通用称呼，不使用 Tetris 商标与官方素材。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -219,18 +263,39 @@ hooks.announce=announce;
 function renderMini(el,type,off){
   el.setAttribute('aria-label',(el.id==='next-box'?'下一块':'暂存')+'，'+(type?type+' 形':'空')+(off?'，本轮已用':''));
 el.className='mini'+(off?' off':'');el.innerHTML='';const grid=[];for(let i=0;i<12;i++)grid.push('');if(type){const cells=shapeCells(type,0);let minX=99,minY=99;for(const c of cells){minX=Math.min(minX,c.x);minY=Math.min(minY,c.y);}for(const c of cells){const idx=(c.y-minY)*4+(c.x-minX);if(idx<12)grid[idx]=type;}}for(let i=0;i<12;i++){const d=document.createElement('div');d.className='cell'+(grid[i]?' filled':'');if(grid[i])d.style.background=PIECE_COLORS[grid[i]];el.appendChild(d);}}
-function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.lines+'</b><span>消行</span></div><div><b>'+state.level+'</b><span>等级</span></div><div><b>'+state.pieces+'</b><span>落块数</span></div><div><b>'+(state.combo>0?(state.combo+1):0)+'</b><span>连消</span></div><div><b>'+state.seed+'</b><span>种子</span></div>';document.getElementById('level-bar').style.width=Math.round(levelProgress()*100)+'%';document.getElementById('level-info').textContent='距下一级还差 '+(10-state.lines%10)+' 行；当前下落间隔 '+dropInterval(state.level)+' 毫秒'+(reducedMotion?'（减少动效：手动步进）':'')+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:'已结束'})[state.status]+'。';}
-function renderBoard(){const ghost=state.current?ghostY():-1;const ghostSet=new Set();const curSet=new Map();if(state.current){for(const c of shapeCells(state.current.type,state.current.rot)){curSet.set((state.current.y+c.y)*COLS+(state.current.x+c.x),state.current.type);}if(ghost!==state.current.y)for(const c of shapeCells(state.current.type,state.current.rot)){const gy=ghost+c.y;if(gy>=0)ghostSet.add(gy*COLS+(state.current.x+c.x));}}for(let i=0;i<COLS*ROWS;i++){const el=cellEls[i];const v=state.board[i];
-const label=v?'已落定 '+v+' 形':curSet.has(i)?'当前 '+curSet.get(i)+' 形':ghostSet.has(i)?'预计落点':null;
+function renderStats(){
+  const statusLabel=document.getElementById('board-title');
+  const phase=({ready:"落点预览",playing:reducedMotion?"手动步进":"进行中",paused:"已暂停",over:"已结束"})[state.status];
+  if(statusLabel.textContent!==phase)statusLabel.textContent=phase;
+  document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.lines+'</b><span>消行</span></div><div><b>'+state.level+'</b><span>等级</span></div><div><b>'+state.pieces+'</b><span>落块数</span></div><div><b>'+(state.combo>0?(state.combo+1):0)+'</b><span>连消</span></div><div><b>'+state.seed+'</b><span>种子</span></div>';document.getElementById('level-bar').style.width=Math.round(levelProgress()*100)+'%';document.getElementById('level-info').textContent='距下一级还差 '+(10-state.lines%10)+' 行；当前下落间隔 '+dropInterval(state.level)+' 毫秒'+(reducedMotion?'（减少动效：手动步进）':'')+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:'已结束'})[state.status]+'。';}
+function renderBoard(first){const ghost=state.current?ghostY():-1;const ghostSet=new Set();const curSet=new Map();
+if(first){
+  const cells=shapeCells(first,0);
+  const x=Math.floor((COLS-SHAPES[first].length)/2);
+  const top=Math.min(...cells.map(c=>c.y)),bottom=Math.max(...cells.map(c=>c.y));
+  for(const cell of cells){
+    curSet.set((cell.y-top)*COLS+x+cell.x,first);
+    ghostSet.add((ROWS-1-bottom+cell.y)*COLS+x+cell.x);
+  }
+}
+if(state.current){for(const c of shapeCells(state.current.type,state.current.rot)){curSet.set((state.current.y+c.y)*COLS+(state.current.x+c.x),state.current.type);}if(ghost!==state.current.y)for(const c of shapeCells(state.current.type,state.current.rot)){const gy=ghost+c.y;if(gy>=0)ghostSet.add(gy*COLS+(state.current.x+c.x));}}for(let i=0;i<COLS*ROWS;i++){const el=cellEls[i];const v=state.board[i];
+const label=v?'已落定 '+v+' 形':curSet.has(i)?(first?'首块预览 ':'当前 ')+curSet.get(i)+' 形':ghostSet.has(i)?'预计落点':null;
 if(cellEls[i].getAttribute('aria-label')!==label){
   if(label)el.setAttribute('aria-label',label);
   else el.removeAttribute('aria-label');
 }
-el.className='cell';el.style.background='';el.style.color='';if(v){el.className='cell filled';el.style.background=PIECE_COLORS[v];}else if(curSet.has(i)){el.className='cell filled';el.style.background=PIECE_COLORS[curSet.get(i)];}else if(ghostSet.has(i)){el.className='cell ghost';el.style.color=PIECE_COLORS[state.current.type];}}}
-function renderAll(){renderBoard();renderStats();renderMini(document.getElementById('next-box'),nextType(),false);renderMini(document.getElementById('hold-box'),state.hold||'',state.holdUsed);document.getElementById('hold-info').textContent=state.hold?(state.holdUsed?'本块已用过暂存，落定后可再换。':'按 C 或点暂存可交换。'):'暂存为空，按 C 存入当前块。';const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');const pauseBtn=document.getElementById('pause');pauseBtn.setAttribute('aria-pressed',state.status==='paused'?'true':'false');pauseBtn.textContent=state.status==='paused'?'继续':'暂停';const playing=state.status==='playing';
+el.className='cell';el.style.background='';el.style.color='';if(v){el.className='cell filled';el.style.background=PIECE_COLORS[v];}else if(curSet.has(i)){el.className='cell filled';el.style.background=PIECE_COLORS[curSet.get(i)];}else if(ghostSet.has(i)){el.className='cell ghost';el.style.color=PIECE_COLORS[first||state.current.type];}}}
+function renderAll(){
+  // 预览使用独立的同种子随机序列，开局时不消耗实际队列。
+  const preview=state.status==='ready'?createBag(mulberry32(state.seed)):null;
+  renderBoard(preview?.[0]);
+  renderStats();
+  renderMini(document.getElementById('next-box'),preview?preview[1]:nextType(),false);renderMini(document.getElementById('hold-box'),state.hold||'',state.holdUsed);document.getElementById('hold-info').textContent=state.hold?(state.holdUsed?'本块已用过暂存，落定后可再换。':'按 C 或点暂存可交换。'):'暂存为空，按 C 存入当前块。';const fb=document.getElementById('feedback');fb.textContent=preview&&!state.feedbackKind?'首块 '+preview[0]+'，下一块 '+preview[1]+'。点「开始」落下首块。':state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');const pauseBtn=document.getElementById('pause');pauseBtn.setAttribute('aria-pressed',state.status==='paused'?'true':'false');pauseBtn.textContent=state.status==='paused'?'继续':'暂停';const playing=state.status==='playing';
 pauseBtn.disabled=!playing&&state.status!=='paused';
 const startBtn=document.getElementById('start');
 startBtn.disabled=playing||state.status==='paused';
+startBtn.classList.toggle('primary',!startBtn.disabled);
+pauseBtn.classList.toggle('primary',!pauseBtn.disabled);
 startBtn.textContent=state.status==='over'?'再来一局':'开始';
 document.getElementById('step').disabled=!playing&&state.status!=='ready';
 for(const btn of document.querySelectorAll('.tools button'))btn.disabled=!playing||btn.id==='btn-hold'&&state.holdUsed;
@@ -248,7 +313,7 @@ document.getElementById('btn-rotate').addEventListener('click',function(){rotate
 document.getElementById('btn-down').addEventListener('click',function(){softDrop();});
 document.getElementById('btn-drop').addEventListener('click',function(){hardDrop();});
 document.getElementById('btn-hold').addEventListener('click',function(){holdPiece();});
-document.addEventListener('keydown',function(e){if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA')return;if(tag==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(state.status==='ready'&&(e.key===' '||e.key==='Enter')){e.preventDefault();startGame();boardEl.focus();return;}if(state.status!=='playing'&&state.status!=='paused')return;let used=true;switch(e.key){case 'ArrowLeft':movePiece(-1);break;case 'ArrowRight':movePiece(1);break;case 'ArrowUp':rotatePiece(1);break;case 'ArrowDown':softDrop();break;case ' ':hardDrop();break;case 'c':case 'C':holdPiece();break;case 'p':case 'P':togglePause();break;default:used=false;}if(used)e.preventDefault();});
+document.addEventListener('keydown',function(e){if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SUMMARY')return;if(tag==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(state.status==='ready'&&(e.key===' '||e.key==='Enter')){e.preventDefault();startGame();boardEl.focus();return;}if(state.status!=='playing'&&state.status!=='paused')return;let used=true;switch(e.key){case 'ArrowLeft':movePiece(-1);break;case 'ArrowRight':movePiece(1);break;case 'ArrowUp':rotatePiece(1);break;case 'ArrowDown':softDrop();break;case ' ':hardDrop();break;case 'c':case 'C':holdPiece();break;case 'p':case 'P':togglePause();break;default:used=false;}if(used)e.preventDefault();});
 renderAll();
 </script>
 </body>

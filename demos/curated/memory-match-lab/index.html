@@ -6,27 +6,36 @@
 <title>在线记忆翻牌 · 图案配对、翻牌计时与步数统计</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 主操作与当前焦点（朱红）、--ok 配对成功绿、--line 分隔线；牌背用 --soft 底色与菱形纹理符号。
-   布局阈值：>=900px 双栏（左控制/统计，右牌阵），<900px 单栏；牌阵按难度 4/4/6 列等分，格子随容器宽缩放。
+   主题 Token：--ink 正文、--muted 次级、--accent 主操作与当前焦点（靛蓝）、--ok 配对成功绿、--line 分隔线；牌背用 --back 底色与内嵌罗盘纹。
+   布局阈值：>=800px 双栏（左牌阵、右控制），窄屏牌阵优先；牌阵按难度 4/4/6 列等分，格子随容器宽缩放。
    可调交互：难度网格（4×3/4×4/6×5）与种子洗牌、错对停留时长、减少动效时手动合牌、计时推进方式、连对统计口径。
    数据边界：牌阵本地种子生成、状态只在页面内存，不联网、不保存成绩；图案为内嵌文字符号占位，不用外部图片。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--back:#d8d5cc}
+:root{--ink:#26254b;--muted:#575574;--accent:#4a409b;--ok:#116244;--line:#d3cfe1;--card:#fff;--bg:#f7f6fb;--soft:#eceaf6;--cell-bg:#fff9e4;--back:#424284}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+main{max-width:970px;margin:auto;padding:22px clamp(12px,2.7vw,26px) 34px}
+h1{font-size:clamp(24px,3vw,32px);margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+@media(min-width:800px){.grid{grid-template-columns:minmax(0,1fr) 308px;gap:clamp(22px,4vw,42px)}}
+@media(max-width:799px){main{max-width:580px}}
+.card{min-width:0}
+.card+.card{padding:12px 0;border-block-start:2px solid var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.row button.act{padding-inline:10px;min-height:40px}
+.gallery{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin:0 0 10px}
+.gallery h2{margin:0}
+#pairs{display:flex;gap:4px;flex-wrap:wrap}
+#pairs i{border:1px dashed #9792b3;display:grid;place-items:center;width:24px;aspect-ratio:1;border-radius:50%;font:normal 16px/1 sans-serif}
+#pairs .found{background:#d4f2e8;border-style:solid;border-color:#77b6a1;color:var(--ok)}
+#pairs .found:nth-child(3n){background:#e4e0ff;border-color:#bfb5ff;color:var(--ink)}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#fcf1ef;--press-fill:#f5ddda;
+  --hover-fill:#eeebff;--press-fill:#ddd7fa;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#991e18;--press-fill:#7e1914}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#3b3280;--press-fill:#302868}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
@@ -59,7 +68,16 @@ input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:8px;max-width:560px}
+.board{display:grid;gap:clamp(4px,1vw,10px);max-width:560px}
+.board .tile{position:relative;min-width:0}
+.board .tile:focus-visible{outline:3px solid #922c53;outline-offset:1px}
+.board .tile .rose{width:74%;height:74%;color:#e9e5ff;pointer-events:none}
+.board .tile:not(.up,.matched){border-color:#36366d;background:linear-gradient(145deg,#5255a1,var(--back));box-shadow:0 2px 0 #272754}
+.board .tile:not(.up,.matched)::before{content:"";position:absolute;inset:5%;border:1px solid #b8b7ed8f;border-radius:6px}
+@media(hover:hover){.board .tile:not(.up,.matched):hover{background:#5353a4;border-color:#14123e}}
+.board .tile.matched::after{content:"✓";position:absolute;right:7%;top:7%;font-size:clamp(11px,1.7vw,17px)}
+@media(max-width:480px){.board .tile{border-radius:6px}.board .tile.matched::after{font-size:9px;right:3%;top:3%}.row button.act{font-size:13px;padding-inline:8px}.row input.seed{width:122px}}
+
 button.tile{aspect-ratio:1;border:2px solid var(--line);border-radius:10px;background:var(--back);color:var(--muted);font-size:clamp(18px,4.5vw,30px);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .tile{transition:border-color 120ms,box-shadow 120ms}
 @media (hover: hover){.tile:not(:disabled):hover{border-color:var(--accent)}}
@@ -71,7 +89,7 @@ button.tile.peek-bad{background:#fce8e6;border-color:var(--accent)}
 button.tile:disabled{cursor:default}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
-.feedback.bad{background:#fce8e6;color:var(--accent)}
+.feedback.bad{background:#fce8e6;color:#9b2234}
 .muted{color:var(--muted);font-size:13px}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -84,11 +102,21 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线记忆翻牌 · 图案配对、翻牌计时与步数统计</h1>
-<p class="sub">虚构演示：确定性种子洗牌布阵，翻开两张牌，图案相同保留、不同翻回。步数、用时与连对同源统计。牌阵本地生成，不联网、不保存成绩。</p>
+<h1>记忆翻牌</h1>
+<p class="sub">每次翻两张，相同图案会留在牌阵里。每轮记一步，试着用最少步数集齐全部图案。</p>
 <div class="grid">
+<section class="card" aria-label="记忆翻牌牌阵">
+<div class="gallery"><h2 id="board-title">已配对</h2><div id="pairs" aria-hidden="true"></div></div>
+<div class="board" id="board" role="grid" aria-label="记忆翻牌牌阵"></div>
+<div class="feedback" id="feedback"></div>
+<div class="row">
+<button class="act" type="button" id="close-pair" disabled>合上错对的两张</button>
+<button class="act" type="button" id="timer-toggle" aria-pressed="false">暂停计时</button>
+<button class="act" type="button" id="timer-step">推进 10 秒</button>
+</div>
+</section>
 <section class="card" aria-label="控制与统计">
-<h2>对局</h2>
+<h2>牌阵难度</h2>
 <div class="row" role="group" aria-label="难度">
 <button class="act" type="button" data-level="easy" aria-pressed="true">入门 4×3</button>
 <button class="act" type="button" data-level="normal" aria-pressed="false">进阶 4×4</button>
@@ -100,22 +128,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
-<div class="row">
-<button class="act primary" type="button" id="restart">重开本局</button>
-<button class="act" type="button" id="close-pair" disabled>合上错对的两张</button>
-<button class="act" type="button" id="timer-toggle" aria-pressed="false">暂停计时</button>
-<button class="act" type="button" id="timer-step">推进 10 秒</button>
-</div>
 <h2 style="margin-top:18px">本局统计</h2>
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
 <p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在牌阵移动焦点，回车或空格翻牌。翻错的两张在普通模式下短暂停留后自动翻回；减少动效偏好下不自动翻回，点「合上错对的两张」或按任意方向键先合牌。步数按每翻开两张计一步。</p>
-</section>
-<section class="card" aria-label="记忆翻牌牌阵">
-<h2 id="board-title">牌阵</h2>
-<div class="board" id="board" role="grid" aria-label="记忆翻牌牌阵"></div>
-<div class="feedback" id="feedback">选难度与种子后点任意牌背开始；同一种子牌阵可复现。</div>
+<div class="row"><button class="act primary" type="button" id="restart">重开本局</button></div>
+<p class="muted">方向键选牌，回车或空格翻开。开启减少动效后，按方向键或点「合上错对的两张」合牌，计时手动推进。</p>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的筛选、表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。牌阵为本地种子生成的虚构演示，图案为内嵌文字符号占位。</footer>
@@ -141,7 +159,7 @@ function accuracyRate(){return state.moves?state.matches/state.moves:0;}
 function formatTime(sec){const m=Math.floor(sec/60),s=sec%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
 function newGame(seed,level){state.seed=seed;if(level&&LEVELS[level])state.level=level;state.deck=buildDeck(seed,totalPairs());state.open=[];state.pendingMismatch=false;state.moves=0;state.matches=0;state.streak=0;state.bestStreak=0;state.elapsed=0;state.timerStarted=false;state.timerPaused=false;state.status='playing';setFeedback('新对局开始：'+LEVELS[state.level].label+'，共 '+totalPairs()+' 对，种子 '+seed+'。翻开任意一张牌开始计时。','');hooks.render();}
 function setLevel(level){if(!LEVELS[level])return false;newGame(state.seed,level);return true;}
-function flipCard(index){if(state.status!=='playing')return 'ignored';const card=state.deck[index];if(!card||card.faceUp||card.matched)return 'ignored';if(state.pendingMismatch)resolveMismatch();if(state.open.length>=2)return 'ignored';card.faceUp=true;state.open.push(index);if(!state.timerStarted)state.timerStarted=true;if(state.open.length===1){hooks.render();return 'first';}
+function flipCard(index){if(state.status!=='playing')return 'ignored';const card=state.deck[index];if(!card||card.faceUp||card.matched)return 'ignored';if(state.pendingMismatch)resolveMismatch();if(state.open.length>=2)return 'ignored';card.faceUp=true;state.open.push(index);if(!state.timerStarted)state.timerStarted=true;if(state.open.length===1){setFeedback('已翻开第 '+(index+1)+' 张牌 '+card.symbol+'，再找一张相同图案。','');hooks.render();return 'first';}
 state.moves++;const a=state.deck[state.open[0]],b=state.deck[state.open[1]];
 if(a.symbol===b.symbol){a.matched=true;b.matched=true;state.open=[];state.matches++;state.streak++;if(state.streak>state.bestStreak)state.bestStreak=state.streak;
 if(state.matches>=totalPairs()){state.status='won';setFeedback('全部配对完成！共 '+state.moves+' 步，用时 '+formatTime(state.elapsed)+'，最佳连对 '+state.bestStreak+'，配对率 '+Math.round(accuracyRate()*100)+'% 。','ok');}
@@ -174,7 +192,15 @@ hooks.announce=announce;
 function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.matches+'/'+totalPairs()+'</b><span>已配对</span></div><div><b>'+state.streak+'</b><span>当前连对</span></div><div><b>'+state.bestStreak+'</b><span>最佳连对</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+Math.round(accuracyRate()*100)+'%</b><span>配对率</span></div>';document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:state.timerPaused?'已暂停':'进行中',won:'已完成'})[state.status]+(reducedMotion?'；减少动效：错对需手动合上，计时手动推进。':'')+'。';document.getElementById('close-pair').disabled=!state.pendingMismatch;const tt=document.getElementById('timer-toggle');
 tt.disabled=!state.timerStarted||state.status!=='playing';
 document.getElementById('timer-step').disabled=tt.disabled||state.timerPaused;tt.setAttribute('aria-pressed',state.timerPaused?'true':'false');tt.textContent=state.timerPaused?'继续计时':'暂停计时';const lv=state.level;document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===lv?'true':'false');});}
+const cardBack='<svg class="rose" viewBox="0 0 100 100" aria-hidden="true">'+
+  '<g fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="50" cy="50" r="37" stroke-dasharray="1 4"/>'+
+  Array.from({length:8},(_,i)=>'<path transform="rotate('+i*45+' 50 50)" d="M50 5 61 32 50 44 39 32Z"/><circle transform="rotate('+i*45+' 50 50)" cx="50" cy="23" r="2" fill="#f7d38a" stroke="none"/>').join('')+
+  '</g><circle cx="50" cy="50" r="4" fill="#f7d38a"/></svg>';
 function renderBoard(){
+const collected=[...new Set(state.deck.filter(c=>c.matched).map(c=>c.symbol))];
+document.getElementById('board-title').textContent='已配对 '+collected.length+' / '+totalPairs();
+document.getElementById('pairs').innerHTML=Array.from({length:totalPairs()},(_,i)=>collected[i]?'<i class="found">'+escapeHtml(collected[i])+'</i>':'<i></i>').join('');
+
 const hadFocus=boardEl.contains(document.activeElement);
 const cols=LEVELS[state.level].cols;boardEl.style.gridTemplateColumns='repeat('+cols+',1fr)';boardEl.setAttribute('aria-label','记忆翻牌牌阵，'+LEVELS[state.level].label);if(tileEls.length!==state.deck.length){boardEl.innerHTML='';tabIndex=0;
 let row;
@@ -188,7 +214,11 @@ tileEls=state.deck.map(function(card,i){
   const b=document.createElement('button');b.type='button';b.className='tile';b.setAttribute('role','gridcell');b.dataset.index=String(i);b.addEventListener('click',function(){onFlip(i);});row.appendChild(b);return b;});}
 state.deck.forEach(function(card,i){const el=tileEls[i];const show=card.faceUp||card.matched;el.className='tile'+(card.matched?' matched':show?' up':'');if(show&&state.pendingMismatch&&state.open.indexOf(i)>=0)el.className+=' peek-bad';el.disabled=card.matched||state.status==='won';
 el.tabIndex=!el.disabled&&i===tabIndex?0:-1;
-el.setAttribute('aria-label','第 '+(i+1)+' 张牌，'+(card.matched?'已配对 '+card.symbol:show?'已翻开 '+card.symbol:'牌背'));el.innerHTML='<span class="glyph" aria-hidden="true">'+escapeHtml(show?card.symbol:'◆')+'</span>';});
+el.setAttribute('aria-label','第 '+(i+1)+' 张牌，'+(card.matched?'已配对 '+card.symbol:show?'已翻开 '+card.symbol:'牌背'));const face=show?card.symbol:'back';
+if(el.dataset.face!==face){
+  el.dataset.face=face;
+  el.innerHTML=show?'<span class="glyph" aria-hidden="true">'+escapeHtml(card.symbol)+'</span>':cardBack;
+}});
 if(tileEls[tabIndex]?.disabled){
   const next=tileEls.findIndex((el,i)=>i>tabIndex&&!el.disabled);
   const available=next>=0?next:tileEls.findIndex(el=>!el.disabled);

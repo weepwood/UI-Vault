@@ -7,19 +7,28 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级、--accent 玩家与强调（朱红）、--ok 归位绿、--line 墙体与分隔线、--box 箱子棕、--hint 提示蓝。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按关卡宽高比用 CSS grid 呈现，格子最小 26px。
+   布局阈值：>=790px 双栏（左仓库，右关卡和统计），窄屏先展示仓库及方向操作；棋盘按关卡宽高比用 CSS grid 呈现，格子最小 26px。
    可调交互：关卡地图布局与箱数递进、死锁判定口径（墙角与贴墙段）、提示求解方式（BFS 推箱搜索与展开上限）、步数与推箱数双统计、计时启动方式。
    数据边界：关卡为本地预置虚构地图，状态只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--hint:#1a56c4;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--box:#a05a2c;--wall:#3c4043}
+:root{--ink:#1b3043;--muted:#506174;--accent:#b53724;--ok:#146a54;--hint:#1766cc;--line:#c6ced4;--card:#fff;--bg:#f7f6f1;--soft:#e4e9ed;--box:#c17a34;--wall:#627384}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:950px;margin:auto;padding:22px clamp(10px,2vw,24px) 32px}
+h1{font-size:clamp(24px,3vw,32px);margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+@media(min-width:790px){.grid{grid-template-columns:minmax(0,1fr) 316px;gap:clamp(20px,4vw,40px)}}
+@media(max-width:789px){main{max-width:555px}}
+.card{min-width:0}
+.card+.card{border-block-start:2px solid var(--ink);padding-block:12px}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0}
+#level-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#level-row button{text-align:left;min-height:44px;padding-inline:9px}
+#level-row button span{font:600 13px monospace;opacity:.84;margin-right:9px}
+.deck{display:flex;align-items:center;justify-content:space-around;gap:10px;margin-top:12px}
+.deck .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.deck .row button.act{padding:8px 6px;min-height:44px}
+@media(max-width:410px){.deck .row button.act{font-size:13px;padding:6px}.deck .dpad{grid-template-columns:repeat(3,44px);gap:4px}.deck{gap:5px;justify-content:space-between}.deck .row{gap:4px}}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.dpad button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -54,19 +63,30 @@ button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:2px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;max-width:520px;margin:0 auto}
-.cell{aspect-ratio:1;border-radius:4px;background:var(--soft);position:relative;min-width:0}
-.cell.wall{background:var(--wall)}
-.cell.goal::after{content:"";position:absolute;inset:32%;border:2px dashed var(--ok);border-radius:50%}
-.cell.box{background:var(--box);box-shadow:inset 0 0 0 3px #7c421c}
-.cell.box.ongoal{background:var(--ok);box-shadow:inset 0 0 0 3px #0b5225}
-.cell.player{background:var(--accent);border-radius:50%}
-.cell.player.ongoal{box-shadow:0 0 0 3px #f3c1bd}
-.cell.hint{box-shadow:0 0 0 3px var(--hint)}
-.cell.dead{box-shadow:inset 0 0 0 3px var(--accent)}
-.dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin-top:12px}
+.board{display:grid;gap:2px;background:#364759;border:1px solid #243346;border-radius:10px;padding:4px;max-width:520px;margin:auto;box-shadow:0 4px 0 #283849}
+.cell{aspect-ratio:1;border-radius:3px;background:#e7dfcb;position:relative;min-width:0;isolation:isolate}
+.cell.wall{background:var(--wall);box-shadow:inset 0 3px 0 #8595a4,inset 0 -6px 0 #445569}
+.cell.wall::before{content:"";position:absolute;inset:15% 12% 23%;border:1px solid #536678;border-radius:3px}
+.cell.goal::after,.cell.player.ongoal::after{content:"";position:absolute;inset:17%;border:3px dashed var(--ok);border-radius:50%;background:#a4d4ae}
+.cell.goal::before{content:"";position:absolute;inset:40%;border-radius:50%;background:var(--ok);z-index:1}
+.cell svg{position:absolute;inset:3%;width:94%;height:94%;z-index:2;pointer-events:none}
+.cell.box{color:var(--box)}
+.cell.box.ongoal{color:var(--ok)}
+.cell.dead{color:var(--accent)}
+.cell.player.ongoal::after{inset:3%}
+.cell .badge{position:absolute;right:0;top:0;background:var(--ok);color:white;font-size:clamp(12px,2vw,16px);font-weight:bold;line-height:1.4;width:1.4em;text-align:center;z-index:3;border-radius:50%}
+.cell.dead .badge{background:var(--accent)}
+.cell.can-step{cursor:pointer}
+.cell.can-step:not(.box,.goal)::after{content:"";position:absolute;inset:44%;background:#8c8068;border-radius:50%}
+@media(hover:hover){.cell.can-step:hover{background:#fff6df}}
+.cell.hint{outline:3px solid var(--hint);outline-offset:-3px;background:#cedeef;z-index:3}
+.board:focus-visible{outline:3px solid var(--hint);outline-offset:4px}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin:0}
 .dpad button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 0;cursor:pointer;font-size:16px}
 .dpad .sp{visibility:hidden}
+.dpad button.shown{outline:3px solid var(--hint);background:#d5e7ff}
+.dpad button{min-height:44px;font-weight:bold}
+.feedback{overflow-wrap:anywhere}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
@@ -82,32 +102,35 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线推箱子 · 推箱移动、死锁提示与步数求解</h1>
-<p class="sub">虚构演示：用方向键或点按移动小人，把所有箱子推到绿色虚线圈的目标点上。箱子只能推、不能拉；推入墙角或贴墙死段（且不在目标点）会形成死锁并标红提示，可撤销或重开。状态只在页面内存，不联网、不保存成绩。</p>
+<h1>仓库推箱子</h1>
+<p class="sub">从箱子背后推向绿色目标。只能推，不能拉。红色叹号表示死锁，可撤销重试。</p>
 <div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>关卡</h2>
-<div class="row" role="group" aria-label="关卡选择" id="level-row"></div>
+<section class="card" aria-label="推箱子棋盘">
+<h2 id="board-title">棋盘</h2>
+<div class="board" id="board" role="grid" aria-label="推箱子棋盘" tabindex="0"></div>
+<div class="feedback" id="feedback"></div>
+<div class="deck">
 <div class="row">
 <button class="act primary" type="button" id="restart">重开本关</button>
 <button class="act" type="button" id="undo">撤销一步</button>
 <button class="act" type="button" id="hint">提示下一步</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
 </div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：焦点在棋盘时，方向键或 WASD 移动，U 撤销，H 提示，P 暂停；也可点按与小人相邻的格子移动，或用下方方向按钮。提示用推箱状态的广度优先搜索求出一条可通关路径的下一步（不保证步数最优）。</p>
 <div class="dpad" role="group" aria-label="方向按钮">
 <span class="sp"></span><button type="button" data-dir="up" aria-label="向上移动">↑</button><span class="sp"></span>
 <button type="button" data-dir="left" aria-label="向左移动">←</button><button type="button" data-dir="down" aria-label="向下移动">↓</button><button type="button" data-dir="right" aria-label="向右移动">→</button>
 </div>
+</div>
 </section>
-<section class="card" aria-label="推箱子棋盘">
-<h2 id="board-title">棋盘</h2>
-<div class="board" id="board" role="grid" aria-label="推箱子棋盘" tabindex="0"></div>
-<div class="feedback" id="feedback">选择关卡后，用方向键移动小人推箱。</div>
+<section class="card" aria-label="控制与统计">
+<h2>选择关卡</h2>
+<div class="row" role="group" aria-label="关卡选择" id="level-row"></div>
+<h2 style="margin-top:18px">本局统计</h2>
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<p class="muted" id="level-info"></p>
+<p class="muted">点击相邻格子或使用方向按钮。棋盘聚焦后可用方向键或 WASD 移动，U 撤销，H 提示，P 暂停。</p>
+<p class="muted">提示会标出通关路线的下一步，步数未必最少。</p>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。推箱子为经典益智玩法机制，关卡地图与文案均为自写虚构，成绩只在页面内存。</footer>
@@ -191,7 +214,30 @@ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastAnnounce=0;
 hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
 hooks.render=renderAll;
-function renderBoard(){const p=parsed();const dead=new Set(deadlockedBoxes());board.style.gridTemplateColumns='repeat('+p.w+',1fr)';let html='';
+const porter='<svg viewBox="0 0 64 64" aria-hidden="true">'+
+  '<ellipse cx="32" cy="54" rx="22" ry="6" fill="#75684e" opacity=".3"/>'+
+  '<path d="M17 53V36H47V53M16 55H27M37 55H48" stroke="#25384a" stroke-width="6" stroke-linecap="round" fill="#34567b"/>'+
+  '<path d="M12 47V38Q12 29 32 29T52 38V47H43V37H21V47Z" fill="#b53724" stroke="#813321" stroke-width="2"/>'+
+  '<rect x="15" y="12" width="34" height="24" rx="10" fill="#f6c28d" stroke="#734022" stroke-width="2"/>'+
+  '<path d="M12 18Q12 3 32 3T52 18Z" fill="#dc4b30" stroke="#843023" stroke-width="2"/>'+
+  '<path d="M11 18H53" stroke="#882b20" stroke-width="4" stroke-linecap="round"/>'+
+  '<path d="M25 23V25M39 23V25" stroke="#263748" stroke-width="4" stroke-linecap="round"/>'+
+  '<path d="M28 29Q32 33 36 29" stroke="#734022" stroke-width="1.6" fill="none"/></svg>';
+const crate='<svg viewBox="0 0 64 64" aria-hidden="true">'+
+  '<rect x="2" y="3" width="60" height="59" rx="5" fill="currentColor" stroke="#553b24" stroke-width="2"/>'+
+  '<path d="M4 55H60V60H4Z" fill="#301d15" opacity=".35"/>'+
+  '<path d="M10 10H54V48H10ZM10 10 54 48M54 10 10 48" fill="none" stroke="#3a1c0b" opacity=".44" stroke-width="7"/>'+
+  '<path d="M10 9H54V47H10ZM10 9 54 47M54 9 10 47" fill="none" stroke="#fff5c0" opacity=".65" stroke-width="4"/>'+
+  '<path d="M6 6H58" stroke="#fff3c6" stroke-width="2"/></svg>';
+function renderBoard(){const p=parsed();
+document.getElementById('board-title').textContent=levelData().name+' · 已归位 '+boxesOnGoals()+' / '+state.boxes.length;
+const steps=new Set();
+for(const [name,[dx,dy]] of Object.entries(DIRS)){
+  const dest=cellKey(state.player[0]+dx,state.player[1]+dy);
+  if(canMove(name).ok)steps.add(dest);
+  document.querySelector('[data-dir="'+name+'"]').classList.toggle('shown',dest===state.hintCell);
+}
+const dead=new Set(deadlockedBoxes());board.style.gridTemplateColumns='repeat('+p.w+',1fr)';let html='';
 for(let y=0;y<p.h;y++){
  html+='<div role="row" style="display:contents">';
  for(let x=0;x<p.w;x++){const k=cellKey(x,y);let cls='cell';let label='空地';
@@ -199,8 +245,11 @@ if(p.walls.has(k)){cls+=' wall';label='墙';}
 if(p.goals.has(k)){cls+=' goal';label='目标点';}
 if(state.boxes.indexOf(k)>=0){cls=p.goals.has(k)?'cell box ongoal':'cell box';label=p.goals.has(k)?'箱子，已归位':'箱子';if(dead.has(k)){cls+=' dead';label='箱子，已死锁';}}
 if(state.player[0]===x&&state.player[1]===y){cls=p.goals.has(k)?'cell player ongoal':'cell player';label='小人';}
-if(state.hintCell===k)cls+=' hint';
-html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-label="'+escapeHtml(label)+'，第 '+(y+1)+' 行第 '+(x+1)+' 列"></div>';}
+if(steps.has(k))cls+=' can-step';
+if(state.hintCell===k){cls+=' hint';label+='，提示落点';}
+const badge=dead.has(k)?'<span class="badge" aria-hidden="true">!</span>':p.goals.has(k)?'<span class="badge" aria-hidden="true">✓</span>':'';
+const icon=boxAt(x,y)?crate+badge:state.player[0]===x&&state.player[1]===y?porter:'';
+html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-label="'+escapeHtml(label)+'，第 '+(y+1)+' 行第 '+(x+1)+' 列">'+icon+'</div>';}
  html+='</div>';
 }
 board.innerHTML=html;
@@ -213,10 +262,10 @@ document.getElementById('hint').disabled=state.status==='won'||state.paused;
 document.querySelectorAll('[data-dir]').forEach(b=>{b.disabled=state.paused||state.status==='won';});
 renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
 Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('aria-pressed',Number(btn.dataset.level)===state.level?'true':'false');});}
-LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
+LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.innerHTML='<span>0'+l.id+'</span>'+escapeHtml(l.name);b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
 board.addEventListener('click',function(ev){const cellEl=ev.target.closest('[data-x]');if(!cellEl)return;const x=Number(cellEl.dataset.x),y=Number(cellEl.dataset.y);const dx=x-state.player[0],dy=y-state.player[1];if(Math.abs(dx)+Math.abs(dy)!==1)return;const dir=dx===1?'right':dx===-1?'left':dy===1?'down':'up';movePlayer(dir);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
-function onBoardKeydown(ev){const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+function onBoardKeydown(ev){if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
 if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}
 if(ev.key==='h'||ev.key==='H'){ev.preventDefault();if(!state.paused)hintMove();return;}
 if(ev.key==='p'||ev.key==='P'){ev.preventDefault();togglePause();return;}
@@ -230,6 +279,5 @@ loadLevel();
 if(!reduced){setInterval(function(){const before=state.elapsed;tickTimer();if(state.elapsed!==before)renderStats();},1000);}
 renderAll();
 </script>
-</main>
 </body>
 </html>

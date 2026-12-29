@@ -7,20 +7,38 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与填涂格、--muted 次级与已完成线索、--accent 主操作与判错（朱红）、--ok 完成绿、--warn 提示橙、--line 分隔线；焦点行列用浅黄高亮、五格分隔用深一号线、判错格红框闪示。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按图案边长等分，格子随容器宽缩放，15×15 时线索字号自动收紧。
+   布局阈值：>=740px 双栏（左倒计时与关卡，右棋盘），<740px 棋盘居中；棋盘按图案边长等分，格子随容器宽缩放，15×15 时线索字号自动收紧。
    可调交互：三档图案与各自限时、错填罚时秒数与错误上限、提示次数上限与扣分、每格填对分与完赛剩余时间奖励、填涂/标叉模式与三态循环。
    与 nonogram-lab 的区别：本实验是竞速口径——倒计时、落子即时判定（错填/错标当场拦下并罚时）、三错提前结束、提示限量扣分、禁用撤销；对方是教学口径（事后校验标错、正计时、提示代填不限量）。
    数据边界：图案为本地预置虚构图，状态只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--hl:#fdf3d8;--mark:#8a8f98}
+:root{--ink:#282343;--muted:#625e76;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#c6c1d9;--card:#fff;--bg:#f2f0f8;--soft:#ebe8f7;--cell-bg:#fff;--hl:#fff0cd;--mark:#62468e;--active-fill:#5a447f}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:894px;margin:auto;padding:clamp(12px,3vw,28px)}
+h1,h2,p{margin:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:0 0 18px}
+h1{display:flex;gap:10px;align-items:center;font-size:23px}
+h1 svg{width:24px;fill:currentColor}
+header p{font-size:13px;color:var(--muted)}
+h2{font-size:16px}
+.grid{display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-areas:"clock board" "settings board" ". board";grid-template-rows:auto auto 1fr;gap:16px 24px;align-items:start}
+.clock{grid-area:clock}
+.game{grid-area:board;min-width:0;background:var(--card);padding:18px;border-radius:16px;border:1px solid #dfdaec}
+.settings{grid-area:settings}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#puzzle-switch{display:grid;gap:6px;margin-bottom:14px}
+#puzzle-switch button{display:flex;justify-content:space-between;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+#puzzle-switch b{font-weight:700}
+.row .act{flex:1;padding:9px 7px}
+.game .row{margin-top:12px}
+.game .row button{flex:1 0 auto}
+.game .row span{font-size:15px}
+#hint{color:#563e83;border-color:#b5a0d9}
+.rules{margin-top:14px;color:var(--muted);font-size:13px}
+.rules summary{cursor:pointer;font-weight:600;padding:8px 0}
+.rules summary:focus-visible{outline:2px solid var(--accent)}
+.rules p{line-height:1.75;margin-bottom:8px}
+#board-title{text-align:center;letter-spacing:.03em;margin-bottom:12px}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -50,21 +68,50 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--moti
   button.act:not(:disabled):active{transform:none}
 }
 button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:600px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 0;text-align:center;background:var(--ink);padding:12px;color:#fff;border-radius:16px 16px 0 0}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:#cec8e7}
+.stats>div:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-direction:column-reverse}
+.stats>div:first-child b{font-size:46px;line-height:1.2;color:#ffd27b;letter-spacing:-.03em}
+.stats>div:nth-child(5){grid-column:span 2}
+.stats>div:nth-child(n+5){display:flex;align-items:center;justify-content:center;gap:6px}
+.stats>div:nth-child(n+5) b{font-size:15px}
+.stats>div:last-child span{display:none}
+.stats.urgent>div:first-child b,.stats.mistake>div:nth-child(3) b{color:#ffa89d}
+.bar{height:6px;background:#bcb6ce;border-radius:0 0 8px 8px;overflow:hidden}
+.bar>i{display:block;height:100%;background:#6a48af}
+.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:5px;overflow:hidden;max-width:486px;margin:auto}
+.board[data-size="5"]{max-width:354px}
+.board[data-size="10"]{max-width:420px}
+@media(max-width:739px){
+  main{max-width:536px}
+  header{margin-bottom:10px}
+  .grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"clock" "board" "settings";grid-template-rows:auto;gap:10px}
+  .game{padding:12px}
+  .stats{grid-template-columns:1.3fr repeat(3,1fr);gap:4px;padding:8px}
+  .stats>div:first-child{grid-area:1/1/3/2}
+  .stats>div:first-child b{font-size:clamp(22px,7vw,30px)}
+  .stats>div:nth-child(5){grid-column:2/4}
+  .stats>div:nth-child(n+5) b{font-size:14px}
+  #puzzle-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #puzzle-switch button{display:grid;justify-content:center;font-size:13px;gap:0;padding:5px 2px}
+}
 .corner{background:var(--soft)}
 .clue{background:var(--soft);color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.35}
-.clue.done{color:var(--muted);opacity:.55}
-.clue.col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 0;font-size:13px}
-.clue.row{display:flex;flex-wrap:nowrap;margin:0;justify-content:flex-end;align-items:center;gap:5px;padding:0 6px;font-size:13px;white-space:nowrap}
+.clue.current{background:var(--ink);color:#fff}
+.clue.done span{text-decoration:line-through;text-decoration-thickness:2px;opacity:.68}
+.cell:focus-visible{z-index:1;outline:3px solid var(--accent);outline-offset:-3px}
+.cell.mark::after{font-weight:650}
+.board .cell.mark::after{font-size:clamp(14px,4vw,24px)}
+.clue.col{display:flex;min-height:36px;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 0;font-size:13px}
+.clue.row{display:flex;min-width:36px;flex-wrap:nowrap;margin:0;justify-content:flex-end;align-items:center;gap:5px;padding:0 6px;font-size:13px;white-space:nowrap}
 .board.small .clue{font-size:12px;line-height:1.3}
 .board.small .clue.row{gap:3px;padding-inline:3px}
-@media(max-width:380px){main{padding-inline:8px}.card{padding-inline:8px}}
-.cell{aspect-ratio:1;background:var(--cell-bg);border:0;padding:0;cursor:pointer;position:relative;font-size:13px;color:var(--mark)}
+@media(max-width:380px){
+  main{padding-inline:8px}
+  .board.small .clue.row{padding-inline:2px;gap:2px;min-width:24px}
+}
+.cell{min-width:0;min-height:0;aspect-ratio:1;background:var(--cell-bg);border:0;padding:0;cursor:pointer;position:relative;font-size:13px;color:var(--mark)}
 .cell::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:box-shadow 120ms}
 @media (hover: hover){.cell:not(:disabled):hover::before{box-shadow:inset 0 0 0 1px currentColor}}
 .cell:not(:disabled):active::before{box-shadow:inset 0 0 0 2px currentColor}
@@ -72,6 +119,7 @@ button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--
 .cell.fill::before{color:#fff}
 .cell.hl{background:var(--hl)}
 .cell.fill{background:var(--ink)}
+.cell.fill.hl{background:var(--active-fill)}
 .cell.mark::after{content:"×";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
 .cell.sepR{box-shadow:inset -2px 0 0 #9a9ea6}
 .cell.sepB{box-shadow:inset 0 -2px 0 #9a9ea6}
@@ -79,7 +127,7 @@ button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--
 .cell.hint{box-shadow:inset 0 0 0 3px var(--warn)}
 .cell.err{background:var(--bad);box-shadow:inset 0 0 0 3px var(--accent)}
 .cell:disabled{cursor:not-allowed;opacity:.75}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:14px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:var(--bad);color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
@@ -94,33 +142,30 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线数织竞速 · 限时填涂、错误计数与完赛成绩</h1>
-<p class="sub">虚构演示（竞速口径）：在限时内按行列线索填涂拼图。落子即时判定——填对计分；填错或标错当场拦下，记一次错误并扣 10 秒，错误满 3 次或倒计时归零立即结束；提示每局限 3 次且每次扣 15 分；竞速禁用撤销。完赛成绩 = 填对得分 − 提示扣分 + 剩余时间奖励。状态只在页面内存，不联网、不保存成绩。</p>
+<header>
+<h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h7v7H2zm7 7h7v7H9zm7-7h7v7h-7zm0 14h7v6h-7zM2 17h7v6H2z"/></svg>数织竞速</h1>
+<p>错填或错标扣 10 秒 · 错 3 次结束 · 提示扣 15 分</p>
+</header>
 <div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>题目（限时）</h2>
-<div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
-<div class="row">
-<button class="act primary" type="button" id="restart">重开本题</button>
-<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button>
-<button class="act" type="button" id="advance">推进 1 秒</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="mode-fill" aria-pressed="true">填涂模式</button>
-<button class="act" type="button" id="mode-mark" aria-pressed="false">标叉模式</button>
-<button class="act" type="button" id="hint">提示一格（限 3 次）</button>
-</div>
-<h2 style="margin-top:18px">本局统计</h2>
+<section class="clock" aria-label="竞速计分">
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在棋盘上移动焦点，回车按当前模式操作焦点格，空格循环三态，M 切换模式，U 撤销（竞速禁用，会说明原因），H 提示，P 暂停。空格循环到填涂/标叉同样即时判定。线索数字表示该行/列中连续填涂段的长度，多段之间至少隔一格；线索置灰表示该行列的填涂段已与线索一致（不代表位置唯一确定）。减少动效偏好下倒计时不自动推进，用「推进 1 秒」手动推进，判定口径不变。</p>
 </section>
-<section class="card" aria-label="数织竞速棋盘">
+<section class="game" aria-label="数织竞速棋盘">
 <h2 id="board-title">棋盘</h2>
 <div class="board" id="board" role="grid" aria-label="数织竞速棋盘" tabindex="-1"></div>
+<div class="row">
+<button class="act" type="button" id="mode-fill" aria-pressed="true"><span aria-hidden="true">■</span> 填涂</button><button class="act" type="button" id="mode-mark" aria-pressed="false"><span aria-hidden="true">×</span> 标叉</button><button class="act" type="button" id="hint">提示一格（限 3 次）</button><button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button></div>
 <div class="feedback" id="feedback">选择题目后点任意格开始倒计时；先看线索最长的行列。</div>
+</section>
+<section class="settings" aria-label="选择关卡与控制">
+<div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
+<div class="row"><button class="act" type="button" id="advance">推进 1 秒</button><button class="act" type="button" id="restart">重开本题</button></div>
+<details class="rules">
+<summary>计分规则和快捷键</summary>
+<p class="muted" id="level-info"></p>
+<p>线索表示连续填涂的段长，段与段之间至少空一格。按方向键移动，回车落笔，空格循环三态。M 切换模式，U 查看禁用原因，H 提示，P 暂停。</p>
+<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button></details>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。数织为经典逻辑拼图玩法机制，图案与文案均为自写虚构。</footer>
@@ -209,27 +254,32 @@ function cellLabel(idx){const n=size(),r=Math.floor(idx/n)+1,c=idx%n+1;const s=s
 function renderStats(){const over=state.status==='won'||state.status==='lost';const score=over?finalScore():currentScore();
 document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.remaining)+'</b><span>剩余时间</span></div><div><b>'+score+'</b><span>得分</span></div><div><b>'+state.errors+'/'+MAX_ERRORS+'</b><span>错误</span></div><div><b>'+state.hints+'/'+HINT_LIMIT+'</b><span>提示</span></div><div><b>'+correctCount()+'/'+totalFilled()+'</b><span>填对格</span></div><div><b>'+({playing:state.started?'竞速中':'未开始',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]+'</b><span>状态</span></div>';
 document.getElementById('progress-bar').style.width=progressRate()+'%';
+const stats=document.getElementById('stats');
+stats.classList.toggle('urgent',state.remaining<=30&&!over);
+stats.classList.toggle('mistake',state.errors>0);
 const p=puzzleData(state.puzzle);document.getElementById('level-info').textContent='题目「'+p.name+'」（'+p.level+' · '+p.size+'×'+p.size+' · 限时 '+formatTime(p.limit)+'）；模式：'+(state.mode==='fill'?'填涂':'标叉')+'；错填/错标扣 '+PENALTY_SECONDS+' 秒，满 '+MAX_ERRORS+' 次错误提前结束；提示每次扣 '+HINT_COST+' 分；完赛每剩余 1 秒 +'+TIME_BONUS_PER_SEC+' 分'+(reducedMotion?'；减少动效：倒计时手动推进。':'')+'。';
 const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
 document.getElementById('advance').disabled=over||paused;
 const hint=document.getElementById('hint');
 hint.disabled=over||paused||state.hints>=HINT_LIMIT;
-hint.textContent='提示一格（剩 '+(HINT_LIMIT-state.hints)+' 次）';
+hint.textContent='提示 · 余 '+(HINT_LIMIT-state.hints)+' 次';
 for(const id of ['mode-fill','mode-mark'])document.getElementById(id).disabled=state.status!=='playing';
 document.getElementById('mode-fill').setAttribute('aria-pressed',state.mode==='fill'?'true':'false');
 document.getElementById('mode-mark').setAttribute('aria-pressed',state.mode==='mark'?'true':'false');
-document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+p.size+'×'+p.size+'）';
+document.getElementById('board-title').textContent=p.name+' · '+p.size+' × '+p.size;
 const sw=document.getElementById('puzzle-switch');
 if(sw.childElementCount){
   for(const b of sw.querySelectorAll('[data-puzzle]'))b.setAttribute('aria-pressed',String(Number(b.dataset.puzzle)===state.puzzle));
   return;
 }
-sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+' · '+formatTime(pz.limit)+'</button>';}).join('');
+sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'"><span>'+escapeHtml(pz.name)+' '+pz.rows.length+'×'+pz.rows.length+'</span><b>'+formatTime(pz.limit)+'</b></button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
 function renderBoard(){
 const hadFocus=boardEl.contains(document.activeElement);
 const n=size(),rc=rowClues(state.puzzle),cc=colClues(state.puzzle);const fr=Math.floor(state.focusIdx/n),fc=state.focusIdx%n;const disabled=state.status!=='playing';
-boardEl.className='board'+(n>=15?' small':'');boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
+boardEl.className='board'+(n>=15?' small':'');
+boardEl.dataset.size=n;
+boardEl.style.gridTemplateColumns='auto repeat('+n+',1fr)';boardEl.style.gridTemplateRows='auto repeat('+n+',1fr)';
 let html='<div role="row" style="display:contents"><div role="columnheader" aria-label="线索" class="corner"></div>';
 for(let c=0;c<n;c++){const line=[];for(let r=0;r<n;r++)line.push(state.grid[r*n+c]);html+='<div role="columnheader" class="clue col'+(lineSatisfied(line,cc[c])?' done':'')+'" aria-label="第 '+(c+1)+' 列，线索 '+cc[c].join('、')+'">'+cc[c].map(function(v){return '<span>'+v+'</span>';}).join('')+'</div>';}
 html+='</div>';
@@ -242,6 +292,7 @@ html+='<button type="button" role="gridcell" class="'+cls+'" data-idx="'+idx+'" 
 html+='</div>';
 }
 boardEl.innerHTML=html;
+highlightLines(state.focusIdx);
 boardEl.setAttribute('aria-label','数织竞速棋盘 '+n+'×'+n+'，题目 '+PUZZLES[state.puzzle].name+'，剩余 '+formatTime(state.remaining)+'，错误 '+state.errors+'/'+MAX_ERRORS+'，已填对 '+correctCount()+' 格，共 '+totalFilled()+' 格，状态 '+({playing:'竞速中',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]);
 boardEl.querySelectorAll('button.cell').forEach(function(b){const idx=Number(b.getAttribute('data-idx'));
 b.addEventListener('click',function(){state.focusIdx=idx;paintCell(idx);});
@@ -260,6 +311,8 @@ if(hadFocus){
 }
 function highlightLines(idx){
   const n=size();
+  boardEl.querySelectorAll('.clue.row').forEach((el,r)=>el.classList.toggle('current',r===Math.floor(idx/n)));
+  boardEl.querySelectorAll('.clue.col').forEach((el,c)=>el.classList.toggle('current',c===idx%n));
   boardEl.querySelectorAll('button.cell').forEach((button,i)=>{
     button.classList.toggle('hl',Math.floor(i/n)===Math.floor(idx/n)||i%n===idx%n);
   });

@@ -6,33 +6,47 @@
 <title>在线打砖块 · 挡板反弹、砖块消除与关卡计分</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 主操作与小球（朱红）、--ok 过关绿、--line 分隔线；砖块耐久 1/2/3 用 --b1/--b2/--b3 三档色深表达。
-   布局阈值：>=900px 双栏（左控制/统计，右场地），<900px 单栏；场地 20×28 等分网格，格子随容器宽缩放。
+   主题 Token：--ink 正文、--muted 次级、--accent 错误提示、--tone 主操作、--ok 过关绿、--line 分隔线；砖块耐久 1/2/3 用 --b1/--b2/--b3 三种颜色和刻线表达。
+   布局阈值：≥720px 左侧操作区、右侧计分与控制，窄屏上下排列；场地 20×28 等分网格，格子随容器宽缩放。
    可调交互：关卡砖阵布局与耐久分布、挡板宽度与接球分区角度、消砖计分与连击奖励、关卡步进间隔、减少动效时手动步进。
    数据边界：砖阵为本地预置关卡、状态只在页面内存，不联网、不保存成绩；本页最高分仅为会话内统计。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--b1:#7fb2e5;--b2:#e0a23c;--b3:#b3261e;--paddle:#1c1e21}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f7fb;--tone:#1b4a95;--tint:#e4edfc;--soft:#ececea;--cell-bg:#14233c;--b1:#62bdfa;--b2:#ffc661;--b3:#ff8375;--paddle:#edfafc}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:920px;margin:0 auto;padding:clamp(12px,4svh,40px) clamp(12px,2.5vw,24px) 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);column-gap:clamp(20px,4vw,40px);row-gap:14px;grid-template-rows:auto auto auto 1fr;align-items:start}
+.layout>*{min-width:0}
+.field{grid-column:1;grid-row:1/5;align-self:start}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.25;margin:0;letter-spacing:-.025em}
+h2{font-size:14px;margin:0 0 6px}
+.heading h2{font-size:13px;color:var(--tone);background:var(--tint);margin:0;padding:5px 10px;border-radius:5px}
+.hint,.sub{color:var(--muted);margin:7px 0 0;font-size:14px}
+.guide p{margin:10px 0;line-height:1.65}
+.guide details{border-top:1px solid var(--line);margin-top:12px}
+.guide summary{cursor:pointer;line-height:44px;font-size:14px;font-weight:600}
+.guide summary:hover{color:var(--tone)}
+.guide summary:focus-visible{outline:3px solid var(--tone);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.actions button,.choices button{flex:1 0 auto}
+.controls{display:grid;gap:8px}
+.choices{background:var(--tint);padding:3px;border-radius:10px;gap:3px}
+.choices button.act{background:transparent;border-color:transparent}
+.row button.act{padding-inline:8px}
+button.act{min-height:44px;color:var(--ink);font-weight:500;touch-action:manipulation}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.pad button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#fcf1ef;--press-fill:#f5ddda;
+  --hover-fill:var(--tint);--press-fill:var(--soft);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#991e18;--press-fill:#7e1914}
+button.act.primary{background:var(--tone);border-color:var(--tone);color:#fff;font-weight:700;--hover-fill:var(--ink);--press-fill:#111}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
 @media (hover: hover){
   button.act:not(:disabled):hover,.pad button:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
+    background-color:var(--hover-fill);border-color:var(--tone);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
   }
 }
 button.act:not(:disabled):active,.pad button:not(:disabled):active{
@@ -49,62 +63,91 @@ button.act:disabled,.pad button:disabled{opacity:.45;cursor:not-allowed;transiti
   button.act:not(:disabled):active,.pad button:not(:disabled):active{transform:none}
 }
 button:focus-visible,.board:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:520px;touch-action:none}
-.cell{aspect-ratio:1;background:var(--cell-bg)}
-.cell.b1{background:var(--b1)}
-.cell.b2{background:var(--b2)}
-.cell.b3{background:var(--b3)}
+.score{font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 2px;row-gap:14px;text-align:center}
+.stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.stats>div:not(:nth-child(3n+1)){border-left:1px solid var(--soft)}
+.stats b{font-size:22px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.stats>div:first-child b{color:var(--tone)}
+.stats span{font-size:12px;line-height:1.3;color:var(--muted)}
+.bar{height:5px;background:var(--tint)}
+.bar>i{display:block;height:100%;background:var(--tone)}
+.board{width:100%;display:grid;overflow:hidden;touch-action:none;border-radius:12px;user-select:none;cursor:crosshair}
+.cell{aspect-ratio:1;position:relative}
+.cell.ball::after{content:"";position:absolute;inset:5%;border-radius:50%}
 .cell.paddle{background:var(--paddle)}
-.cell.ball{background:var(--cell-bg);position:relative}
-.cell.ball::after{content:"";position:absolute;inset:12%;border-radius:50%;background:var(--accent)}
-.pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:12px}
-.pad button{height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px;cursor:pointer}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.field{width:min(100%,max(250px,49svh));justify-self:center}
+.board{background-color:var(--cell-bg);background-image:radial-gradient(#ffffff21 1px,transparent 1px);background-size:5% 3.57143%;border:6px solid #243651}
+.cell.ball::after{background:#ffed95;box-shadow:0 0 9px #ffe36c99}
+.cell.paddle{box-shadow:inset 0 -3px #86b0de}
+.b1,.b2,.b3{border:1px solid #14233c;border-radius:3px;box-shadow:inset 0 2px #ffffff52,inset 0 -3px #0002}
+.b1{background:var(--b1)}
+.b2{background:linear-gradient(90deg,transparent 45%,#67360788 45% 55%,transparent 55%),var(--b2)}
+.b3{background:linear-gradient(90deg,transparent 27%,#58161b88 27% 37%,transparent 37% 63%,#58161b88 63% 73%,transparent 73%),var(--b3)}
+.bricks,.bricks>div{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.bricks{justify-content:space-between;flex-wrap:wrap}
+.bricks b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.bricks i{height:18px;width:18px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pad button{height:44px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;border-radius:8px;font-size:15px;cursor:pointer;touch-action:manipulation}
+#pad-launch{background:var(--tone);color:white;border-color:var(--tone);--hover-fill:#192739;--press-fill:#111}
+#pad-launch:enabled:hover{background:var(--hover-fill)}
+#pad-launch:enabled:active{background:var(--press-fill)}
+#pause-toggle[aria-pressed=true]{font-weight:700;color:white}
+@media(max-width:350px){.actions{display:grid;grid-template-columns:1fr 1fr}}
+.feedback{border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px;text-align:center;background:var(--tint);color:var(--tone);font-variant-numeric:tabular-nums}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+footer{border-top:1px solid var(--line);padding-top:6px;margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.board{width:min(100%,max(218px,46svh));margin-inline:auto}
-@media(max-width:899px){.card{min-width:0;padding:12px}.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:719px){
+  main{max-width:530px;padding:12px}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .field{grid-area:auto;width:min(100%,max(225px,38svh))}
+  .hint{font-size:13px;margin-top:4px}
+  .stats{padding:8px 1px;row-gap:8px}
+  .stats b{font-size:18px}
+  .feedback{font-size:13px}
+  .row button.act{padding-inline:6px;font-size:13px}
+}
+@media(min-width:360px) and (max-width:719px){
+  .stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .stats>div+div{border-left:1px solid var(--soft)}
+  .stats b{font-size:16px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线打砖块 · 挡板反弹、砖块消除与关卡计分</h1>
-<p class="sub">虚构演示：20×28 网格场地，方向键或指针移动挡板接球，小球反弹消砖；砖块分 1/2/3 点耐久，连续消砖有连击加分，三关递进加速，掉球扣命。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>对局</h2>
-<div class="row" role="group" aria-label="关卡选择">
+<div class="layout">
+<header>
+<div class="heading"><h1>打砖块</h1><h2 id="board-title">场地</h2></div>
+<p class="hint">拖动挡板或按 ← → 接球，打碎所有砖块过关。</p>
+</header>
+<section class="score" aria-label="本局统计">
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="clear-bar"></i></div>
+</section>
+<div class="controls">
+<div class="row actions" role="group" aria-label="对局控制">
+<button class="act primary" type="button" id="launch">发球</button>
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="step-once">步进一步</button>
+<button class="act" type="button" id="restart">重开本局</button>
+</div>
+<div class="row choices" role="group" aria-label="关卡选择">
 <button class="act" type="button" data-level="1" aria-pressed="true">关卡一</button>
 <button class="act" type="button" data-level="2" aria-pressed="false">关卡二</button>
 <button class="act" type="button" data-level="3" aria-pressed="false">关卡三</button>
 </div>
-<div class="row">
-<button class="act" type="button" id="restart">重开本局</button>
-<button class="act primary" type="button" id="launch">发球</button>
-<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-<button class="act" type="button" id="step-once">步进一步</button>
 </div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="clear-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：点场地获得焦点后，← → 移动挡板，空格发球或暂停，P 暂停。指针在场地上移动也可控制挡板。挡板接球点分区决定反弹方向：左段向左、右段向右、中段保持横向方向。连续击砖（不经挡板）累计连击，击碎奖励随连击增加；挡板接球清零连击。减少动效偏好下小球不自动推进，用「步进一步」逐格推进。</p>
-</section>
-<section class="card" aria-label="打砖块场地">
-<h2 id="board-title">场地</h2>
+<section class="field" aria-label="打砖块场地">
 <div class="board" id="board" role="grid" aria-label="打砖块场地，20 列 28 行" tabindex="0"></div>
 <div class="pad" role="group" aria-label="挡板按钮">
 <button type="button" id="pad-left" aria-label="挡板左移">← 左移</button>
@@ -113,6 +156,19 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="feedback" id="feedback">按空格或点「发球」开始；同关卡砖阵固定，可重开练习。</div>
 </section>
+<div class="guide">
+<div class="bricks" aria-label="不同耐久的剩余砖数">
+<div><i class="b1"></i>一击 <b id="hp1"></b></div>
+<div><i class="b2"></i>两击 <b id="hp2"></b></div>
+<div><i class="b3"></i>三击 <b id="hp3"></b></div>
+</div>
+<p class="muted" id="level-info"></p>
+<details>
+<summary>玩法与键盘操作</summary>
+<p class="muted">键盘：点场地获得焦点后，← → 移动挡板，空格发球或暂停，P 暂停。指针在场地上移动也可控制挡板。挡板接球点分区决定反弹方向：左段向左、右段向右、中段保持横向方向。连续击砖（不经挡板）累计连击，击碎奖励随连击增加；挡板接球清零连击。减少动效偏好下小球不自动推进，用「步进一步」逐格推进。</p>
+<p class="sub">虚构演示：20×28 网格场地，方向键或指针移动挡板接球，小球反弹消砖；砖块分 1/2/3 点耐久，连续消砖有连击加分，三关递进加速，掉球扣命。状态只在页面内存，不联网、不保存成绩。</p>
+</details>
+</div>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。砖阵与分数为本地预置的虚构演示，本页最高分仅为当前页面会话内统计。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -171,7 +227,18 @@ const boardEl=document.getElementById('board');
 let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){const total=bricksTotal(),left=bricksRemaining();document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.lives+'</b><span>命数</span></div><div><b>'+state.level+'</b><span>关卡</span></div><div><b>'+left+'</b><span>剩余砖块</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('clear-bar').style.width=(total?Math.round((total-left)/total*100):0)+'%';document.getElementById('level-info').textContent='关卡 '+state.level+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束',won:'已通关'})[state.status]+'；步进 '+stepInterval(state.level)+' 毫秒/步；连击 ×'+state.combo+'；击砖 '+state.hits+' 次'+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);
+function renderStats(){
+  const statusLabel=document.getElementById('board-title');
+  const phase=({playing:state.launched?(reducedMotion?'手动步进':'进行中'):'待发球',paused:'已暂停',over:'已结束',won:'已通关'})[state.status];
+  if(statusLabel.textContent!==phase)statusLabel.textContent=phase;
+  const byHealth=[0,0,0,0];
+  for(const brick of state.bricks)byHealth[brick.hp]++;
+  for(let hp=1;hp<=3;hp++)document.getElementById('hp'+hp).textContent=byHealth[hp];
+  const total=bricksTotal(),left=bricksRemaining();document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.lives+'</b><span>命数</span></div><div><b>'+state.level+'</b><span>关卡</span></div><div><b>'+left+'</b><span>剩余砖块</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('clear-bar').style.width=(total?Math.round((total-left)/total*100):0)+'%';document.getElementById('level-info').textContent='击砖 '+state.hits+' 次 · 连击 ×'+state.combo+' · '+stepInterval(state.level)+' 毫秒/步'+(reducedMotion?' · 手动步进':'');const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);const launchBtn=document.getElementById('launch');
+launchBtn.disabled=!(state.status==='playing'&&!state.launched);
+pt.classList.toggle('primary',launchBtn.disabled&&!pt.disabled);
+launchBtn.classList.toggle('primary',!launchBtn.disabled);
+document.getElementById('restart').classList.toggle('primary',pt.disabled);
 const padLaunch=document.getElementById('pad-launch');
 padLaunch.disabled=pt.disabled;
 padLaunch.textContent=paused?'继续':state.launched?'暂停':'发球';
@@ -212,14 +279,23 @@ hooks.render=renderAll;
 function launchOrPause(){if(state.status==='paused'||state.launched)togglePause();else launchBall();}
 function onBoardKeydown(e){const k=e.key;if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||(e.repeat&&[' ','p','P'].includes(k)))return;if(k==='ArrowLeft'){e.preventDefault();movePaddle(-1);}else if(k==='ArrowRight'){e.preventDefault();movePaddle(1);}else if(k===' '){e.preventDefault();launchOrPause();}else if(k==='p'||k==='P'){e.preventDefault();togglePause();}}
 boardEl.addEventListener('keydown',onBoardKeydown);
-function onBoardPointer(e){const rect=boardEl.getBoundingClientRect();if(!rect.width)return;const col=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-rect.left)/rect.width*COLS)));setPaddleCenter(col);}
+function onBoardPointer(e){if(e.isPrimary===false)return;const rect=boardEl.getBoundingClientRect();if(!rect.width)return;const col=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-rect.left)/rect.width*COLS)));setPaddleCenter(col);}
 boardEl.addEventListener('pointermove',onBoardPointer);
-boardEl.addEventListener('pointerdown',function(e){onBoardPointer(e);boardEl.focus();if(!state.launched)launchBall();});
+boardEl.addEventListener('pointerdown',function(e){
+  if(e.isPrimary===false||e.button!==0)return;
+  if(e.pointerType==='touch'||e.pointerType==='pen')boardEl.setPointerCapture(e.pointerId);
+  onBoardPointer(e);
+  boardEl.focus({preventScroll:true});
+  if(!state.launched)launchBall();
+});
 document.querySelectorAll('[data-level]').forEach(function(b){b.addEventListener('click',function(){selectLevel(b.getAttribute('data-level'));boardEl.focus();});});
 document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
 document.getElementById('launch').addEventListener('click',function(){launchBall();boardEl.focus();});
 document.getElementById('pad-launch').addEventListener('click',function(){launchOrPause();boardEl.focus({preventScroll:true});});
-document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('pause-toggle').addEventListener('click',function(){
+  togglePause();
+  if(state.status==='playing')boardEl.focus({preventScroll:true});
+});
 document.getElementById('step-once').addEventListener('click',function(){stepBall();});
 document.getElementById('pad-left').addEventListener('click',function(){movePaddle(-1);boardEl.focus({preventScroll:true});});
 document.getElementById('pad-right').addEventListener('click',function(){movePaddle(1);boardEl.focus({preventScroll:true});});

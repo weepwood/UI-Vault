@@ -7,20 +7,39 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级、--accent 主操作与判错（朱红）、--ok 完成绿、--warn 提示橙、--peer 同行列宫底色、--same 同数字底色、--line 分隔线；判错格红框闪示。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘最大 540px，宫格粗线以边框宽度区分。
+   布局阈值：>=760px 双栏（左棋盘，右键盘与控制），<760px 单栏；棋盘最大 500px，宫格粗线以边框宽度区分。
    可调交互：三档题面与各自限时、错填罚时秒数与错误上限、提示次数上限与扣分、每格填对分与完赛剩余时间奖励、倒计时推进方式。
    与 sudoku-lab 的区别：本实验是竞速口径——限时倒计时、填数即时与解面比对判错（错填当场拦下不落子、盘面恒无错格）、错误满 3 次提前结束、提示限量扣分、候选笔记与撤销竞速禁用；对方是教学口径（冲突提示与候选笔记、正计时、无即时判定、错填只计数展示）。
    数据边界：题面为本地预置虚构题，解面只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--peer:#f3ece2;--same:#f8dcc9;--given:#ececea}
+:root{--ink:#182b4b;--muted:#536782;--accent:#b3261e;--ok:#137333;--warn:#b06000;--bad:#fce8e6;--line:#bdcbe0;--card:#fff;--bg:#edf2fa;--soft:#dce7f4;--peer:#dae9ff;--same:#bcd8ff;--given:#f3f7fd}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:875px;margin:auto;padding:clamp(12px,2vw,24px);font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}
+h1{display:flex;gap:10px;align-items:center;font-size:22px}
+h1 svg{width:25px;stroke:#2456a6}
+header,.session{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{margin:0 0 14px}
+#board-title{font-size:14px;color:var(--muted);font-weight:500}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 284px;gap:clamp(14px,2.5vw,26px);align-items:start}
+.card{min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row button{flex:1 0 auto}
+#puzzle-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:16px}
+#puzzle-switch button{padding:8px 4px;display:flex;justify-content:center;align-items:center;gap:4px 10px;flex-wrap:wrap;font-size:14px}
+#puzzle-switch span{font-size:12px}
+#puzzle-switch b{font-variant-numeric:tabular-nums}
+.tools{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;margin:10px 0 16px}
+.tools .act{color:#2456a6;padding:9px 6px;min-height:42px}
+.tools #hint{background:#2357ab;color:white;border-color:#2357ab;--hover-fill:#184986;--press-fill:#14376e}
+.session{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.session .act{font-size:13px;padding:9px 8px}
+.rules{margin-top:16px;font-size:13px;color:var(--muted)}
+.rules summary{font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;padding:6px 0}
+.rules summary:focus-visible{outline:2px solid var(--accent)}
+.rules p{margin-top:8px}
+.rules .row{margin-top:8px}
+.rules .act{font-size:13px}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.pad button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -51,12 +70,16 @@ button.act:disabled,.pad button:disabled{opacity:.45;cursor:not-allowed;transiti
   button.act:not(:disabled):active,.pad button:not(:disabled):active{transform:none}
 }
 button:focus-visible,.cell:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,540px);aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);background:#fff}
+.stats{display:grid;grid-template-columns:1.3fr repeat(5,1fr);background:#182b4b;border-radius:14px 14px 0 0;padding:14px;align-items:center;text-align:center;color:#fff;gap:6px}
+.stats b{display:block;font:650 21px/1.35 system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:#c5cee0}
+.stats>div:first-child b{font-size:32px;line-height:1.14;color:#89e9cb}
+.stats.urgent>div:first-child b,.stats.mistake>div:nth-child(3) b{color:#ffab9e}
+.stats>div+div{border-left:1px solid #364967}
+.stats>div:last-child b{font-size:17px}
+.bar{height:6px;background:#43577b;border-radius:0 0 8px 8px;overflow:hidden;margin-bottom:12px}
+.bar>i{display:block;height:100%;background:#20ab84}
+.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));width:min(100%,500px);aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);background:#fff}
 .cell{position:relative;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font-size:clamp(18px,4.5vw,28px);font-variant-numeric:tabular-nums;color:#2456a6;padding:0;display:flex;align-items:center;justify-content:center;min-width:0}
 .cell::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:box-shadow 120ms}
 @media (hover: hover){.cell:not(:disabled):hover::before{box-shadow:inset 0 0 0 1px currentColor}}
@@ -65,20 +88,41 @@ button:focus-visible,.cell:focus-visible{outline:2px solid;outline-color:var(--a
 .cell:last-child{border-right:0}.board>[role=row]:last-child .cell{border-bottom:0}
 .cell.box-r{border-right:2px solid var(--ink)}.cell.box-b{border-bottom:2px solid var(--ink)}
 .cell.given{background:var(--given);color:var(--ink);font-weight:700;cursor:default}
-.cell.hinted{color:var(--warn);font-weight:700}
+.cell.hinted{color:#884600;font-weight:700}
 .cell.peer{background:var(--peer)}.cell.same{background:var(--same)}
 .cell.selected{box-shadow:inset 0 0 0 3px var(--accent);z-index:1}
+.cell:focus-visible{outline:2px dashed var(--ink);outline-offset:-5px}
 .cell.err{background:var(--bad);box-shadow:inset 0 0 0 3px var(--accent);z-index:1}
-.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;width:min(100%,540px);margin:12px auto 0}
-.pad button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 0;font-size:18px;cursor:pointer}
-.pad button small{display:block;font-size:12px;line-height:1.35;white-space:nowrap;color:var(--muted)}
-@media(max-width:520px){
-  .pad{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pad button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-size:25px;font-weight:650;cursor:pointer;color:#2456a6;box-shadow:0 2px #c4d3e9}
+.pad button small{display:block;font-weight:400;font-size:12px;line-height:1.35;white-space:nowrap;color:var(--muted)}
+.pad button.done{color:var(--muted);background:var(--soft);border-style:dashed}
+.feedback{border-radius:9px;padding:12px;font-size:14px;color:var(--ink);background:#fff;line-height:1.65}
+@media(max-width:759px){
+  main{max-width:550px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  header{margin-bottom:10px}
+  h1{font-size:19px}
+  #board-title{font-size:13px}
+  #puzzle-switch{margin-bottom:10px}
+  #puzzle-switch button{padding:5px 3px;gap:0 4px;font-size:13px}
+  .pad button{font-size:21px;padding:5px 0;min-height:44px}
   .pad button small{display:inline;margin-left:8px}
+  .pad{gap:6px}
+  .tools{margin:10px 0}
+  .session{margin-top:10px;padding-top:10px}
+  .stats{grid-template-columns:1.4fr 1fr 1fr;padding:9px 4px;gap:6px 0}
+  .stats>div:nth-child(n+4){border:0;display:flex;flex-direction:row-reverse;align-items:baseline;justify-content:center;gap:4px}
+  .stats>div:nth-child(n+4) b{font-size:14px}
+  .stats>div:first-child b{font-size:26px}
+  .stats>div:last-child span{display:none}
+  .feedback{padding:8px 10px;font-size:13px}
+  .feedback.bad,.feedback.ok{font-weight:600}
 }
-.pad button.done{opacity:.4}
-.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+@media(max-width:360px){
+  main{padding-inline:7px}
+  #puzzle-switch span{font-size:12px}
+}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:var(--bad);color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
@@ -93,36 +137,38 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线数独竞速 · 限时填数、错误上限与完赛结算</h1>
-<p class="sub">虚构演示（竞速口径）：在限时内填完数独。填数即时与解面比对——填对落子计分；填错当场拦下不落子（盘面不留错格），记一次错误并扣 10 秒，错误满 3 次或倒计时归零立即结束；提示每局限 3 次且每次扣 15 分；候选笔记与撤销竞速禁用。完赛成绩 = 填对得分 − 提示扣分 + 剩余时间奖励。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>题目（限时）</h2>
-<div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
-<div class="row">
-<button class="act primary" type="button" id="restart">重开本题</button>
-<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-<button class="act" type="button" id="advance">推进 10 秒</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="hint">提示一格（限 3 次）</button>
-<button class="act" type="button" id="notes" disabled>候选笔记（竞速禁用）</button>
-<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button>
-</div>
-<h2 style="margin-top:18px">本局统计</h2>
+<header>
+<h1><svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" fill="none"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m5 2 2-2m-7 8 3-4"/></svg>数独竞速</h1>
+<h2 id="board-title">棋盘</h2>
+</header>
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在棋盘漫游，1–9 填数，退格/Delete 擦除，H 提示，N 笔记（竞速禁用，会说明原因），U 撤销（竞速禁用，会说明原因），P 暂停。首次尝试填数或使用提示后倒计时开始；给定与提示数字不可修改。减少动效偏好下倒计时不自动推进，用「推进 10 秒」手动推进，判定口径不变。</p>
-</section>
+<div class="row" id="puzzle-switch" role="group" aria-label="选择题目"></div>
+<div class="grid">
 <section class="card" aria-label="数独竞速棋盘">
-<h2 id="board-title">棋盘</h2>
 <div class="board" id="board" role="grid" aria-label="九乘九数独竞速棋盘"></div>
+</section>
+<section class="card" aria-label="控制与统计">
 <div class="pad" id="pad" role="group" aria-label="数字键盘"></div>
 <div class="tools">
 <button class="act" type="button" id="erase">擦除选中格</button>
+<button class="act" type="button" id="hint">提示一格（限 3 次）</button>
 </div>
-<div class="feedback" id="feedback">选一格填数开始倒计时；填错会被当场拦下并扣 10 秒。</div>
+<div class="feedback" id="feedback">选一格填数开始倒计时。</div>
+<div class="row session">
+<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
+<button class="act" type="button" id="advance">推进 10 秒</button>
+<button class="act" type="button" id="restart">重开本题</button>
+</div>
+<details class="rules">
+<summary>计分规则和快捷键</summary>
+<p class="muted" id="level-info"></p>
+<p>方向键移动，1–9 填数，退格或 Delete 擦除，H 提示，P 暂停。首次填数或使用提示开始计时。竞速不提供笔记和撤销，按 N 或 U 可查看原因。</p>
+<div class="row">
+<button class="act" type="button" id="notes" disabled>候选笔记（竞速禁用）</button>
+<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button>
+</div>
+</details>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。数独为经典逻辑谜题玩法机制，题面与文案均为自写虚构。</footer>
@@ -198,7 +244,7 @@ hooks.render();return target;}
 function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，倒计时冻结。按 P 或点「继续」恢复。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续竞速。','',true);hooks.render();return false;}return state.status==='paused';}
 function tickTimer(){if(state.status==='playing'&&state.started){if(state.remaining>0)state.remaining--;if(state.remaining<=0){finishGame('time');}}return state.remaining;}
 function advanceTimer(){if(state.status==='playing'&&state.started){state.remaining=Math.max(0,state.remaining-ADVANCE_STEP);if(state.remaining<=0){finishGame('time');}else hooks.render();}return state.remaining;}
-function newGame(i){const p=PUZZLES[i];state.puzzle=i;state.board=[...p.puzzle].map(Number);state.given=state.board.map(function(v){return v!==0;});state.hinted=new Set();state.selected=state.board.findIndex(function(v){return v===0;});if(state.selected<0)state.selected=0;state.status='playing';state.started=false;state.steps=0;state.errors=0;state.hints=0;state.remaining=p.limit;state.errorIdx=-1;state.finishReason='';setFeedback('题目「'+p.name+'」（'+LEVEL_LABEL[p.level]+' · 给定 '+givenCount(p)+' 格 · 限时 '+formatTime(p.limit)+'）：填对第一格开始倒计时，填错扣 '+PENALTY_SECONDS+' 秒。','');hooks.render();}
+function newGame(i){const p=PUZZLES[i];state.puzzle=i;state.board=[...p.puzzle].map(Number);state.given=state.board.map(function(v){return v!==0;});state.hinted=new Set();state.selected=state.board.findIndex(function(v){return v===0;});if(state.selected<0)state.selected=0;state.status='playing';state.started=false;state.steps=0;state.errors=0;state.hints=0;state.remaining=p.limit;state.errorIdx=-1;state.finishReason='';setFeedback('题目「'+p.name+'」（'+LEVEL_LABEL[p.level]+' · 给定 '+givenCount(p)+' 格 · 限时 '+formatTime(p.limit)+'）：首次填数或提示开始倒计时，填错扣 '+PENALTY_SECONDS+' 秒。','');hooks.render();}
 function selectPuzzle(i){if(!PUZZLES[i]){setFeedback('题目不存在。','bad',true);hooks.render();return false;}newGame(i);return true;}
 function restartGame(){newGame(state.puzzle);}
 function selectCell(idx){state.selected=idx;hooks.render();}
@@ -214,18 +260,21 @@ if(sw.childElementCount){
   for(const b of sw.querySelectorAll('[data-puzzle]'))b.setAttribute('aria-pressed',String(Number(b.dataset.puzzle)===state.puzzle));
   return;
 }
-sw.innerHTML=PUZZLES.map(function(p,i){const d=puzzleData(i);return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(d.name)+' · '+d.levelLabel+' · 限时 '+formatTime(d.limit)+'</button>';}).join('');
+sw.innerHTML=PUZZLES.map(function(p,i){const d=puzzleData(i);return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'"><span>'+escapeHtml(d.name)+' · '+d.levelLabel+'</span><b>'+formatTime(d.limit)+'</b></button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
 function renderStats(){const over=state.status==='won'||state.status==='lost';const score=over?finalScore():currentScore();
 document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.remaining)+'</b><span>剩余时间</span></div><div><b>'+score+'</b><span>得分</span></div><div><b>'+state.errors+'/'+MAX_ERRORS+'</b><span>错误</span></div><div><b>'+state.hints+'/'+HINT_LIMIT+'</b><span>提示</span></div><div><b>'+correctCount()+'/'+blankTotal()+'</b><span>填对格</span></div><div><b>'+({playing:state.started?'竞速中':'未开始',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]+'</b><span>状态</span></div>';
 document.getElementById('progress-bar').style.width=progressRate()+'%';
+const stats=document.getElementById('stats');
+stats.classList.toggle('urgent',state.remaining<=60&&!over);
+stats.classList.toggle('mistake',state.errors>0);
 const d=puzzleData(state.puzzle);document.getElementById('level-info').textContent='题目「'+d.name+'」（'+d.levelLabel+' · 给定 '+d.givens+' 格 · 空格 '+d.blanks+' · 限时 '+formatTime(d.limit)+'）；填对每格 +'+SCORE_PER_FILL+' 分，填错扣 '+PENALTY_SECONDS+' 秒，满 '+MAX_ERRORS+' 次错误提前结束；提示每次扣 '+HINT_COST+' 分；完赛每剩余 1 秒 +'+TIME_BONUS_PER_SEC+' 分'+(reducedMotion?'；减少动效：倒计时手动推进。':'')+'。';
 const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
 document.getElementById('advance').disabled=over||paused||!state.started;
 const hint=document.getElementById('hint');
 hint.disabled=over||paused||state.hints>=HINT_LIMIT;
 hint.textContent='提示一格（剩 '+(HINT_LIMIT-state.hints)+' 次）';
-document.getElementById('board-title').textContent='棋盘 · '+d.name+'（'+d.levelLabel+'）';}
+document.getElementById('board-title').textContent='错填 −'+PENALTY_SECONDS+' 秒 · 提示 −'+HINT_COST+' 分';}
 function renderBoard(){const peers=new Set(peersOf(state.selected));const selectedValue=state.board[state.selected];
 const hadFocus=boardEl.contains(document.activeElement);
 boardEl.innerHTML=state.board.map(function(v,i){const cls=['cell'];if(state.given[i])cls.push('given');if(state.hinted.has(i))cls.push('hinted');if(peers.has(i))cls.push('peer');if(selectedValue&&v===selectedValue&&i!==state.selected)cls.push('same');if(i===state.selected)cls.push('selected');if(i===state.errorIdx)cls.push('err');if(colOf(i)===2||colOf(i)===5)cls.push('box-r');if(rowOf(i)===2||rowOf(i)===5)cls.push('box-b');

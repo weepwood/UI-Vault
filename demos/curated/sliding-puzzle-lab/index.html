@@ -7,19 +7,45 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级、--accent 主操作与提示高亮（朱红）、--ok 已归位绿、--line 分隔线；棋盘用 --soft 底色与格线。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘按难度 3×3/4×4/5×5 等分，格子随容器宽缩放。
+   布局阈值：>=740px 双栏（左棋盘，右目标示意与开局选项），<740px 单栏；棋盘按难度 3×3/4×4/5×5 等分，格子随容器宽缩放。
    可调交互：难度尺寸与打乱步数、种子打乱序列、提示路径口径、计时方式、减少动效时静态计数。
    数据边界：棋盘由本地种子从目标布局打乱生成、保证可解，状态只在页面内存，不联网、不保存成绩。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6}
+:root{--ink:#203a43;--muted:#566871;--accent:#a02e22;--ok:#12563a;--line:#bdcec9;--card:#fff;--bg:#edf3f1;--soft:#dfeae7;--cell-bg:#fff}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+main{max-width:826px;margin:0 auto;padding:clamp(12px,2.5vw,24px)}
+h1,h2,p{margin:0}
+h1{font-size:23px}
+h2{font-size:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:28px;align-items:start}
+.card{min-width:0}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.row button{flex:auto}
+#levels{margin:0}
+#levels .act{padding:9px 12px}
+.actions .act,.options .act{padding-inline:8px}
+.actions #hint{color:#fff;background:var(--ink);--hover-fill:#38555e;--press-fill:#10262f}
+.options h2{margin:0 0 8px}
+.options p{font-size:13px;line-height:1.8;color:var(--muted)}
+.options input{flex:1}
+.goal-wrap{padding:14px 18px;background:var(--card);border-radius:14px;margin-bottom:18px}
+.goal{display:grid;max-width:148px;gap:3px;margin:10px auto 12px}
+.goal span{aspect-ratio:1;display:grid;place-items:center;font-size:13px;font-weight:600;border-radius:4px;background:var(--soft)}
+.goal span:empty{outline:1px dashed var(--line);outline-offset:-1px;background:transparent}
+.goal span.correct{color:var(--ok);background:#c2ebd5}
+#level-info{padding:10px 0;border-bottom:1px solid var(--line);margin:10px 0}
+#board-title{margin:0 0 10px;font-size:14px;font-weight:500;color:var(--muted);text-align:center}
+@media(max-width:739px){
+  main{max-width:502px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  #levels{width:100%}
+  #levels .act{padding-inline:6px}
+  .goal-wrap{display:grid;grid-template-columns:minmax(0,.8fr) 1fr;gap:6px 18px;align-items:center}
+  .goal{width:100%;margin:0;grid-row:1/3;grid-column:1}
+  .goal-wrap h2{align-self:end;margin:0}
+  .goal-wrap p{align-self:start}
+}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -55,22 +81,34 @@ input.seed:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(
 input.seed:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px;max-width:520px}
+.board{display:grid;gap:clamp(5px,1vw,8px);background:#bacfce;border:1px solid #a6bcb8;border-radius:16px;padding:clamp(8px,1.3vw,12px);max-width:490px;box-shadow:inset 0 2px 4px #203a4330}
 .tile{
-  aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink);
+  position:relative;min-width:0;aspect-ratio:1;border:0;border-bottom:4px solid #93aaa8;border-radius:9px;background:var(--card);font-size:clamp(20px,5vw,31px);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink);
   transition:border-color 120ms,box-shadow 120ms;
 }
 @media (hover: hover){.tile:not(:disabled):not(.blank):hover{border-color:var(--accent)}}
 .tile:not(:disabled):not(.blank):active{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
-.tile.ok{background:#e6f4ea;color:var(--ok);border-color:#a3d9b1}
-.tile.hint{outline:3px solid var(--accent);outline-offset:-3px}
-.tile.blank{background:transparent;border:1px dashed var(--line);cursor:default}
+.tile.ok{background:#d7f3e4;color:var(--ok);border-color:#88c1a4}
+.tile.ok::before{content:"";position:absolute;top:8%;right:8%;width:6px;height:6px;background:var(--ok);border-radius:50%}
+.tile[data-move]::after{content:"";position:absolute;width:8px;height:8px;border-top:2px solid currentColor;border-right:2px solid currentColor}
+.tile[data-move="up"]::after{left:calc(50% - 5px);top:8%;transform:rotate(-45deg)}
+.tile[data-move="down"]::after{left:calc(50% - 5px);bottom:8%;transform:rotate(135deg)}
+.tile[data-move="left"]::after{top:calc(50% - 5px);left:8%;transform:rotate(-135deg)}
+.tile[data-move="right"]::after{top:calc(50% - 5px);right:8%;transform:rotate(45deg)}
+@media(max-width:375px){
+  .tile[data-move]::after{width:5px;height:5px}
+  .tile.ok::before{width:4px;height:4px}
+  .tile{font-size:17px}
+}
+.tile.hint{outline:3px solid var(--accent);outline-offset:-3px;color:var(--accent);background:#ffe0c4}
+.tile.blank{background:#a5bdbc;border:1px solid #97b2b0;box-shadow:inset 0 2px 3px #203a4322;cursor:default}
+.tile:focus-visible{outline:2px dashed var(--ink);outline-offset:-6px}
 .tile:disabled{opacity:1}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;background:var(--card)}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
@@ -85,42 +123,39 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线华容道 · 滑块移动、步数统计与求解提示</h1>
-<p class="sub">虚构演示：数字滑块拼图（华容道式滑块玩法），从目标布局出发用确定性种子打乱、保证可解；只有与空格相邻的滑块能滑入空格，把数字排回顺序即完成。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>对局</h2>
-<div class="row" role="group" aria-label="难度">
+<header>
+<h1>数字华容道</h1>
+<div id="levels" class="row" role="group" aria-label="难度">
 <button class="act" type="button" data-level="easy" aria-pressed="false">入门 3×3</button>
 <button class="act" type="button" data-level="normal" aria-pressed="true">进阶 4×4</button>
 <button class="act" type="button" data-level="hard" aria-pressed="false">挑战 5×5</button>
 </div>
+</header>
+<div class="grid">
+<section class="card" aria-label="滑块棋盘">
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+<h2 id="board-title">沿箭头将相邻数字移入空格</h2>
+<div class="board" id="board" role="grid" aria-label="滑块拼图棋盘"></div>
+<div class="row actions">
+<button class="act" type="button" id="hint">求解提示</button><button class="act" type="button" id="undo">撤销一步</button><button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button><button class="act primary" type="button" id="restart">随机打乱</button></div>
+<div class="feedback" id="feedback">点与空格相邻的滑块开始；同一种子打乱布局可复现。</div>
+</section>
+<section class="card options" aria-label="控制与统计">
+<div class="goal-wrap"><h2>目标布局</h2>
+<div id="goal" class="goal" role="img" aria-label="从左到右、从上到下按升序排列，右下角留空"></div>
+<p>绿色表示已归位。求解提示沿开局打乱路径反向还原，步数未必最少。</p>
+</div>
+<h2>复现对局</h2>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
 <input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
 <button class="act" type="button" id="next-seed">下一个种子</button>
 </div>
-<div class="row">
-<button class="act primary" type="button" id="restart">随机打乱</button>
-<button class="act" type="button" id="reset-puzzle">回到初始布局</button>
-<button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-</div>
-<div class="row">
-<button class="act" type="button" id="hint">求解提示</button>
-<button class="act" type="button" id="undo">撤销一步</button>
-<button class="act" type="button" id="step-timer">计时 +1 秒</button>
-</div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在棋盘上移动焦点，回车或空格滑入焦点滑块。绿色表示该数字已在目标位置。「求解提示」按开局打乱的还原路径给出下一步，不是步数最优解。减少动效偏好下计时不自动走，用「计时 +1 秒」手动推进。</p>
-</section>
-<section class="card" aria-label="滑块棋盘">
-<h2 id="board-title">棋盘</h2>
-<div class="board" id="board" role="grid" aria-label="滑块拼图棋盘"></div>
-<div class="feedback" id="feedback">点与空格相邻的滑块开始；同一种子打乱布局可复现。</div>
+<div class="row"><button class="act" type="button" id="reset-puzzle">回到初始布局</button><button class="act" type="button" id="step-timer">计时 +1 秒</button></div>
+<p id="level-info"></p>
+<p>方向键移动焦点，回车或空格滑动。减少动效时用「计时 +1 秒」手动推进。</p>
 </section>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘为本地种子打乱的虚构演示，华容道为传统滑块游戏的通用称呼。</footer>
@@ -184,12 +219,28 @@ const boardEl=document.getElementById('board');
 let tileEls=[];
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){const total=state.size*state.size-1;const correct=correctCount(state.board);document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+correct+'/'+total+'</b><span>已归位</span></div>';document.getElementById('progress-bar').style.width=Math.round(correct/total*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',won:'已完成'})[state.status]+'；可解性已由打乱方式保证（逆序数校验 isSolvable）。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
+function renderStats(){const total=state.size*state.size-1;const correct=correctCount(state.board);document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+correct+'/'+total+'</b><span>已归位</span></div>';document.getElementById('progress-bar').style.width=Math.round(correct/total*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',won:'已完成'})[state.status]+' · 可解';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
 document.getElementById('undo').disabled=paused||!state.history.length;
 document.getElementById('step-timer').disabled=state.status!=='playing';
 document.getElementById('hint').disabled=paused||state.status==='won';
 document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===state.level?'true':'false');});}
-function renderBoard(){boardEl.style.gridTemplateColumns='repeat('+state.size+',1fr)';boardEl.setAttribute('aria-label','滑块拼图棋盘，'+state.size+' 列 '+state.size+' 行，已归位 '+correctCount(state.board)+' 个，共 '+state.moves+' 步');
+function renderGoal(){
+  const goal=document.getElementById('goal');
+  goal.style.gridTemplateColumns='repeat('+state.size+',minmax(0,1fr))';
+  if(goal.childElementCount!==state.board.length){
+    goal.replaceChildren();
+    state.board.forEach((_,i)=>{
+      const cell=document.createElement('span');
+      if(i+1<state.board.length)cell.textContent=i+1;
+      goal.append(cell);
+    });
+  }
+  state.board.forEach((value,i)=>goal.children[i].classList.toggle('correct',value===i+1));
+}
+function renderBoard(){
+renderGoal();
+const blank=blankIndex(state.board),movable=movableTiles(state.board,state.size);
+boardEl.style.gridTemplateColumns='repeat('+state.size+',1fr)';boardEl.setAttribute('aria-label','滑块拼图棋盘，'+state.size+' 列 '+state.size+' 行，已归位 '+correctCount(state.board)+' 个，共 '+state.moves+' 步');
 if(tileEls.length!==state.board.length){boardEl.innerHTML='';tileEls=[];
 let row;
 for(let i=0;i<state.board.length;i++){
@@ -200,7 +251,12 @@ for(let i=0;i<state.board.length;i++){
     boardEl.appendChild(row);
   }
   const btn=document.createElement('button');btn.type='button';btn.className='tile';btn.setAttribute('role','gridcell');btn.addEventListener('click',function(){state.focusIdx=Number(btn.getAttribute('data-idx'));slideAt(state.focusIdx);});row.appendChild(btn);tileEls.push(btn);}}
-for(let i=0;i<state.board.length;i++){const v=state.board[i];const btn=tileEls[i];btn.setAttribute('data-idx',i);btn.textContent=v===0?'':String(v);btn.className='tile'+(v===0?' blank':v===i+1?' ok':'')+(state.hintTile&&v===state.hintTile?' hint':'');btn.tabIndex=i===state.focusIdx?0:-1;btn.setAttribute('aria-label',v===0?'空格，位于第 '+(colOf(i,state.size)+1)+' 列第 '+(rowOf(i,state.size)+1)+' 行':'滑块 '+v+(v===i+1?'，已归位':'')+(movableTiles(state.board,state.size).includes(i)?'，可滑动':''));}}
+for(let i=0;i<state.board.length;i++){const v=state.board[i];const btn=tileEls[i];btn.setAttribute('data-idx',i);
+if(movable.includes(i)&&state.status!=='won'&&state.status!=='paused'){
+  const d=blank-i;
+  btn.dataset.move=d===1?'right':d===-1?'left':d>0?'down':'up';
+}else delete btn.dataset.move;
+btn.textContent=v===0?'':String(v);btn.className='tile'+(v===0?' blank':v===i+1?' ok':'')+(state.hintTile&&v===state.hintTile?' hint':'');btn.tabIndex=i===state.focusIdx?0:-1;btn.setAttribute('aria-label',v===0?'空格，位于第 '+(colOf(i,state.size)+1)+' 列第 '+(rowOf(i,state.size)+1)+' 行':'滑块 '+v+(v===i+1?'，已归位':'')+(btn.dataset.move?'，可向'+({up:'上',down:'下',left:'左',right:'右'})[btn.dataset.move]+'滑动':''));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
 function onBoardKeydown(e){if(e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;const size=state.size;let idx=state.focusIdx;

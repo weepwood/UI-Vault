@@ -9,19 +9,32 @@
 主题：暖木棋盘底 + 墨黑/米白棋子；最后一手朱红圈、获胜连线金色描边加序号、
 提示点虚线圈，多重表达不只靠颜色区分。对局虚构，对手（白棋）为本地脚本
 攻防评分模拟并明确标注，不联网对弈、不保存棋谱。
-布局阈值：>1040px 左侧棋盘 + 右侧状态/棋谱栏；<1040px 单列，棋盘保持正方形。
+布局阈值：>810px 左侧棋盘 + 右侧状态/棋谱栏；<=810px 单列，棋盘保持正方形。
 可调交互：棋盘路数在 SIZE，胜负连子数在 WIN_LEN，对手难度在 DIFFICULTIES，
 攻防评分权重在 scorePoint / chooseOpponentMove，形势提示口径在 threatLabel。
 规则取舍：自由规则，不设三三/四四/长连禁手，长连（≥6）同样判胜，见 DESIGN.md。
 */
-:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--danger:#b3261e;--radius:16px}
+:root{--bg:#f1f4f4;--panel:#fff;--ink:#1c3342;--muted:#586675;--line:#cbd6db;--accent:#214d65;--accent-dark:#0f3148;--accent-soft:#dbeaf2;--board:#edc785;--board-line:#865f31;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--danger:#b3261e;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1060px;margin:auto;padding:20px 16px 36px}
+h1{font-size:clamp(24px,2.9vw,31px);margin:0 0 4px}
+.lede{color:var(--muted);margin:0 0 15px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:clamp(15px,2.8vw,36px);align-items:start}
+.panel{min-width:0;margin-bottom:16px}
+.layout>div .panel{padding:16px;border:1px solid var(--line);background:white;border-radius:10px}
+.layout>.panel{max-width:640px;width:100%;margin-inline:auto}
+#control-title{font-size:16px}
+#runs{display:grid;gap:8px}
+.run{display:grid;grid-template-columns:44px repeat(5,20px) auto;align-items:center;gap:6px;font-size:14px}
+.run span{justify-self:end;color:var(--muted)}
+.run i{display:block;border-radius:50%;aspect-ratio:1;border:1px dashed #8899a1}
+.run .filled{background:#152028;border:1px solid #14212c}
+.run:last-child .filled{background:#f8f8f8;box-shadow:inset 0 -3px 3px #ced3d6}
+#live{font-size:14px;background:var(--accent-soft);border-left:3px solid var(--accent);padding:9px 10px;margin:10px 0}
+#actions{gap:6px}
+#actions button{min-height:40px;padding-inline:clamp(7px,2.5vw,16px)}
+#actions #resign-btn{margin-left:auto;color:var(--danger)}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -55,7 +68,9 @@ h1{font-size:26px;margin:0 0 6px}
 .point:focus-visible .ghost{display:block;background:rgba(20,20,20,.35)}@media (hover: hover){.point:hover:where(:not(:disabled)) .ghost{display:block;background:rgba(20,20,20,.35)}}
 .point.occupied:focus-visible .ghost{display:none}@media (hover: hover){.point.occupied:hover:where(:not(:disabled)) .ghost{display:none}}
 .point .hintmark{position:absolute;inset:8%;border:2px dashed var(--ok);border-radius:50%;z-index:2;display:none}
-.point.hinted .hintmark{display:block}
+.point.hinted .hintmark{display:block;background:#d0ffd24f;border-color:#0c503b}
+.point.opening .hintmark{display:block;border-color:#1d4159;inset:0;border-width:1.5px}
+.point.opening .star{background:#173748}
 .point:focus-visible{outline:2px solid var(--accent-dark);outline-offset:-2px;z-index:3}
 .status-line,.moves ol,.moves button,.point .stone,.row-nums{font-variant-numeric:tabular-nums}
 .status-line{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
@@ -74,9 +89,9 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:2px solid var(--accent-dark);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (max-width:810px){main{max-width:672px}.layout{grid-template-columns:minmax(0,1fr);gap:0}}
 @media (max-width:380px){
-  main{padding-inline:8px}.panel{padding-inline:8px}
+  main{padding-inline:7px}.layout>.panel{padding:0}.point .star{width:5px;height:5px;margin:-2.5px}
   .point .stone{inset:0}.point.win .stone{outline-width:2px;outline-offset:-1px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -84,10 +99,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .btn:focus-visible,.chip:focus-visible,.moves button:focus-visible{outline:2px solid var(--accent-dark);outline-offset:2px}
 /* 操作键按下 120ms、松开 160ms，选中时保留原有配色关系。 */
 .btn,.chip{
-  --hover-fill:#fcf3e3;--press-fill:#f4e3c3;
+  --hover-fill:#e7f0f4;--press-fill:#d9e7ee;
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
-.btn:not(.secondary),.chip[aria-pressed="true"]{--hover-fill:#744a18;--press-fill:#603c12}
+.btn:not(.secondary),.chip[aria-pressed="true"]{--hover-fill:#173c53;--press-fill:#132e3e}
 .point,.moves button{transition:box-shadow 120ms,opacity 220ms}
 @media (hover: hover){
   .btn:not(:disabled):hover,.chip:not(:disabled):hover{
@@ -113,11 +128,11 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>在线五子棋 · 棋盘对弈、胜负判定与棋谱复盘</h1>
-  <p class="lede">15 路棋盘，你执黑先行，对手（白棋）由本地脚本按成五、堵五、活四、活三攻防评分应招，明确标注为模拟，不联网对弈、不保存棋谱。采用自由规则：不设三三、四四、长连禁手，长连同样判胜。点击交叉点或用方向键漫游后回车落子；可悔棋、认输、重开，并按棋谱步进复盘。</p>
+  <h1>自由五子棋</h1>
+  <p class="lede">黑棋先行，横、竖或斜向连成五子即胜，长连有效。点击落子，或用方向键移动、回车确认。</p>
   <div class="layout">
     <section class="panel" aria-labelledby="board-title">
-      <h2 id="board-title">棋盘</h2>
+      <h2 id="board-title" class="sr-only">15 路棋盘</h2>
       <div class="status-line" id="status-line"></div>
       <div class="board-wrap">
         <div class="coords" id="coords" aria-hidden="true"></div>
@@ -126,21 +141,21 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
           <div class="board" id="board" role="grid" aria-label="五子棋棋盘，15 路"></div>
         </div>
       </div>
-      <p class="hint">坐标：列 A–O、行 15–1。方向键移动焦点，回车或空格落子。最后一手朱红圈，获胜连线金色描边并标序号，提示点绿色虚线圈。</p>
-      <div id="notice"></div>
-    </section>
-    <div>
-      <section class="panel" aria-labelledby="control-title">
-        <h2 id="control-title">对局控制</h2>
-        <h3>对手强度（脚本模拟）</h3>
-        <div class="chips" id="difficulty-chips" role="group" aria-label="对手强度"></div>
-        <h3>操作</h3>
-        <div class="chips">
+      <p id="live" aria-live="polite">建议从天元 H8 附近起手。红圈标出上一手，绿色虚线标出提示点。</p>
+      <div class="chips" id="actions">
           <button class="btn" id="hint-btn" type="button">形势提示</button>
           <button class="btn secondary" id="undo-btn" type="button">悔棋</button>
           <button class="btn secondary" id="resign-btn" type="button">认输</button>
           <button class="btn secondary" id="restart-btn" type="button">重开</button>
         </div>
+        <div id="notice"></div>
+    </section>
+    <div>
+      <section class="panel" aria-labelledby="control-title">
+        <h2 id="control-title">盘面最长连子</h2>
+        <div id="runs"></div>
+        <h3>对手强度（脚本模拟）</h3>
+        <div class="chips" id="difficulty-chips" role="group" aria-label="对手强度"></div>
         <p class="hint" id="threat-hint">形势提示会标出当前攻防评分最高的一点，并说明双方威胁。</p>
       </section>
       <section class="panel" aria-labelledby="moves-title">
@@ -156,7 +171,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
     </div>
   </div>
   <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（Apache-2.0），独立重实现，未复制其源码或图标。对局虚构，对手为本地脚本模拟。</footer>
-  <p class="sr-only" aria-live="polite" id="live"></p>
+
 </main>
 <script>
 'use strict';
@@ -367,9 +382,27 @@ function focusCell(){
   if(el)el.focus();
 }
 function escapeHtml(text){return String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function renderRuns(board){
+  const counts=[0,0,0];
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    const v=board[r][c];if(!v)continue;
+    for(const [dr,dc] of DIRS){
+      if(board[r-dr]?.[c-dc]===v)continue;
+      let n=1;
+      while(board[r+dr*n]?.[c+dc*n]===v)n++;
+      counts[v]=Math.max(counts[v],n);
+    }
+  }
+  const runs=document.getElementById('runs');
+  runs.innerHTML=[BLACK,WHITE].map(v=>'<div class="run"><b>'+colorName(v)+'</b>'+
+    Array.from({length:WIN_LEN},(_,i)=>'<i aria-hidden="true" class="'+(i<counts[v]?'filled':'')+'"></i>').join('')+
+    '<span>'+counts[v]+' 连</span></div>').join('');
+}
 function renderBoard(){
   const boardEl=document.getElementById('board');if(!boardEl)return;
   const view=boardAt(state.reviewIndex);
+  renderRuns(view);
+  const playable=state.reviewIndex===null&&!state.finished;
   const lastIndex=(state.reviewIndex===null?state.moves.length:state.reviewIndex)-1;
   const last=lastIndex>=0?state.moves[lastIndex]:null;
   const winSet=new Map(state.reviewIndex===null?state.winLine.map(([r,c],i)=>[r*SIZE+c,i+1]):[]);
@@ -383,10 +416,11 @@ function renderBoard(){
     if(v===BLACK)classes.push('black','occupied');if(v===WHITE)classes.push('white','occupied');
     if(last&&last.r===r&&last.c===c)classes.push('last');
     if(winSet.has(r*SIZE+c))classes.push('win');
-    if(state.hintCell&&state.hintCell.r===r&&state.hintCell.c===c&&!v)classes.push('hinted');
+    if(playable&&!state.moves.length&&!state.hintCell&&r===7&&c===7)classes.push('opening');
+    if(playable&&state.hintCell&&state.hintCell.r===r&&state.hintCell.c===c&&!v)classes.push('hinted');
     const star=STAR_POINTS.some(([sr,sc])=>sr===r&&sc===c)?'<span class="star" aria-hidden="true"></span>':'';
-    const label=moveLabel(r,c)+(v?' '+colorName(v):' 空点')+(winSet.has(r*SIZE+c)?' 获胜连线第'+winSet.get(r*SIZE+c)+'子':'');
-    html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-r="'+r+'" data-c="'+c+'" tabindex="'+(state.focus.r===r&&state.focus.c===c?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'+star+'<span class="ghost" aria-hidden="true"></span><span class="hintmark" aria-hidden="true"></span><span class="stone" aria-hidden="true">'+(winSet.get(r*SIZE+c)||'')+'</span></button>';
+    const label=moveLabel(r,c)+(v?' '+colorName(v):' 空点')+(classes.includes('hinted')?' 提示点':'')+(classes.includes('last')?' 上一手':'')+(winSet.has(r*SIZE+c)?' 获胜连线第'+winSet.get(r*SIZE+c)+'子':'');
+    html+='<button type="button" role="gridcell" class="'+classes.join(' ')+'" data-r="'+r+'" data-c="'+c+'" tabindex="'+(state.focus.r===r&&state.focus.c===c?'0':'-1')+'" aria-label="'+escapeHtml(label)+'">'+star+(playable?'<span class="ghost" aria-hidden="true"></span>':'')+'<span class="hintmark" aria-hidden="true"></span><span class="stone" aria-hidden="true">'+(winSet.get(r*SIZE+c)||'')+'</span></button>';
     if(c===SIZE-1)html+='</div>';
   }
   const hadFocus=boardEl.contains(document.activeElement);

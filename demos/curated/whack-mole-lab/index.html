@@ -6,33 +6,50 @@
 <title>在线打地鼠 · 地洞冒头、反应计时与连击计分</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 命中强调（朱红）、--ok 命中绿、--gold 金色目标、--line 分隔线、--hole 地洞土色。
-   布局阈值：>=900px 双栏（左控制/统计，右地洞网格），<900px 单栏；地洞网格按难度列数用 CSS grid 呈现。
+   主题 Token：--ink 正文、--muted 次级、--accent 错误提示、--tone 主操作、--ok 命中绿、--gold 金色目标、--line 分隔线、--hole 地洞土色。
+   布局阈值：≥720px 左侧操作区、右侧计分与控制，窄屏上下排列；地洞网格按难度列数用 CSS grid 呈现。
    可调交互：难度网格与冒头/停留基准、难度阶段递进曲线、金色目标概率、连击奖励口径、单局时长、反应计时口径（游戏时钟）。
    数据边界：冒头序列由本地种子生成，状态只在页面内存，不联网、不保存成绩；目标图案与文案均为自写虚构。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--gold:#b8860b;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hole:#6d4c2f}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--gold:#ffd240;--line:#c9ccd1;--card:#fff;--bg:#f8f8ee;--tone:#245b36;--tint:#e1eed7;--soft:#ececea;--hole:#6d4c2f}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:920px;margin:0 auto;padding:clamp(12px,4svh,40px) clamp(12px,2.5vw,24px) 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);column-gap:clamp(20px,4vw,40px);row-gap:14px;grid-template-rows:auto auto auto 1fr;align-items:start}
+.layout>*{min-width:0}
+.field{grid-column:1;grid-row:1/5;align-self:start}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.25;margin:0;letter-spacing:-.025em}
+h2{font-size:14px;margin:0 0 6px}
+.heading h2{font-size:13px;color:var(--tone);background:var(--tint);margin:0;padding:5px 10px;border-radius:5px}
+.hint,.sub{color:var(--muted);margin:7px 0 0;font-size:14px}
+.guide p{margin:10px 0;line-height:1.65}
+.guide details{border-top:1px solid var(--line);margin-top:12px}
+.guide summary{cursor:pointer;line-height:44px;font-size:14px;font-weight:600}
+.guide summary:hover{color:var(--tone)}
+.guide summary:focus-visible{outline:3px solid var(--tone);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.actions button,.choices button{flex:1 0 auto}
+.controls{display:grid;gap:8px}
+.choices{background:var(--tint);padding:3px;border-radius:10px;gap:3px}
+.choices button.act{background:transparent;border-color:transparent}
+.row button.act{padding-inline:8px}
+.seed-row{font-size:13px;margin-top:14px;gap:6px}
+.seed-row input.seed{flex:1 1 108px;min-width:108px;padding-inline:6px}
+.seed-row button.act{font-size:13px;padding-inline:7px}
+button.act{min-height:44px;color:var(--ink);font-weight:500;touch-action:manipulation}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#fcf1ef;--press-fill:#f5ddda;
+  --hover-fill:var(--tint);--press-fill:var(--soft);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#991e18;--press-fill:#7e1914}
+button.act.primary{background:var(--tone);border-color:var(--tone);color:#fff;font-weight:700;--hover-fill:var(--ink);--press-fill:#111}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
 @media (hover: hover){
   button.act:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
+    background-color:var(--hover-fill);border-color:var(--tone);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
   }
 }
 button.act:not(:disabled):active{
@@ -53,65 +70,118 @@ input.seed{border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-s
 input.seed:enabled:hover{border-color:var(--accent)}
 input.seed:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--accent)}
-.board{display:grid;gap:10px;max-width:520px;margin:0 auto}
+.score{font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 2px;row-gap:14px;text-align:center}
+.stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.stats>div:not(:nth-child(4n+1)){border-left:1px solid var(--soft)}
+.stats b{font-size:20px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.stats>div:first-child b{color:var(--tone)}
+.stats span{font-size:12px;line-height:1.3;color:var(--muted)}
+.stats>div:last-child b{color:var(--tone)}
+.bar{height:5px;background:var(--tint)}
+.bar>i{display:block;height:100%;background:var(--tone)}
+.field{width:min(100%,max(280px,79svh));justify-self:center}
+.board{counter-reset:hole;display:grid;gap:clamp(4px,1vw,10px);padding:clamp(8px,1.6vw,16px);border:1px solid #9abc79;background:#d7eab9;border-radius:18px;box-shadow:inset 0 -5px #b5d597}
 .hole{
-  aspect-ratio:1.25;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 0 10px;font-size:14px;color:var(--muted);
+  counter-increment:hole;position:relative;aspect-ratio:1.08;min-width:0;min-height:44px;cursor:pointer;padding:0;touch-action:manipulation;
+  border-radius:14px;border:1px solid #accb8e;background:linear-gradient(160deg,#e9f5ca,#c2df9c);
   transition:border-color 120ms,box-shadow 120ms;
 }
-@media (hover: hover){.hole:not(:disabled):hover{border-color:var(--accent)}}
+.hole::before{content:counter(hole,decimal-leading-zero);position:absolute;left:9%;top:6%;font:600 12px/1.3 ui-monospace,monospace;color:#4d6434}
+.hole::after{content:"";position:absolute;left:13%;right:13%;bottom:14%;height:26%;border-radius:50%;background:var(--hole);box-shadow:inset 0 5px #452b1c,0 3px 0 #a1754d,0 6px 0 #edf5bd}
+@media (hover:hover){.hole:not(:disabled):hover{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}}
 .hole:not(:disabled):active{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
-.hole::after{content:"";position:absolute;left:18%;right:18%;bottom:12px;height:16px;border-radius:50%;background:var(--hole);opacity:.55}
-.hole .mole{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:#8a5a33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-bottom:14px;box-shadow:inset 0 0 0 3px #6d4c2f}
-.hole .mole.gold{background:var(--gold);box-shadow:inset 0 0 0 3px #8a6508}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.hole:focus-visible{z-index:2}
+.hole .mole{position:absolute;z-index:1;inset:6% 5% 15%;pointer-events:none}
+.mole svg{height:100%;width:100%;display:block}
+.mole b{position:absolute;right:-2%;top:-1%;font-size:12px;line-height:20px;min-width:20px;color:white;background:#543420;border-radius:50%}
+.mole.gold b{color:#543420;background:#ffe17a;box-shadow:0 0 0 1px currentColor}
+.mole,.targets svg{color:#bc7549}
+.mole.gold,.targets .gold{color:var(--gold)}
+.targets,.targets>div{display:flex;font-size:14px;align-items:center;gap:6px}
+.targets{justify-content:space-around;gap:12px;flex-wrap:wrap;border-block:1px solid var(--line);padding-block:7px}
+.targets b{font-size:18px;color:#633919;font-variant-numeric:tabular-nums}
+.targets svg{width:48px;height:42px}
+@media(max-width:379px){.targets svg{width:34px;height:31px}}
+.feedback{border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px;text-align:center;background:var(--tint);color:var(--tone);font-variant-numeric:tabular-nums}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+footer{border-top:1px solid var(--line);padding-top:6px;margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.board{width:min(100%,max(236px,66svh))}
+@media(max-width:719px){
+  main{max-width:530px;padding:12px}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .field{grid-area:auto}
+  .hint{font-size:13px;margin-top:4px}
+  .stats{padding:8px 1px;row-gap:8px}
+  .stats b{font-size:18px}
+  .feedback{font-size:13px}
+  .row button.act{padding-inline:6px;font-size:13px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线打地鼠 · 地洞冒头、反应计时与连击计分</h1>
-<p class="sub">虚构演示：目标从地洞里限时冒头，点按地洞或用键盘敲击命中得分；金色目标分值更高，连击每满 5 次有额外奖励，敲空或让目标缩回都会断连击。一局 60 秒，越往后冒头越快、停留越短。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>难度</h2>
-<div class="row" role="group" aria-label="难度选择" id="difficulty-row"></div>
-<div class="row">
-<label for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" value="20261207" min="1" max="999999999">
-<button class="act" type="button" id="apply-seed">应用种子</button>
-<button class="act" type="button" id="next-seed">换种子</button>
-</div>
-<div class="row">
+<div class="layout">
+<header>
+<div class="heading"><h1>打地鼠</h1><h2 id="board-title">地洞</h2></div>
+<p class="hint">60 秒内点中冒头的地鼠，连击每满 5 次再加 20 分。</p>
+</header>
+<section class="score" aria-label="本局统计">
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
+</section>
+<div class="controls">
+<div class="row actions" role="group" aria-label="对局控制">
 <button class="act primary" type="button" id="start">开始 / 重开</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
 <button class="act" type="button" id="advance">步进 0.5 秒</button>
 </div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
-<p class="muted" id="round-info"></p>
-<p class="muted">键盘：地洞是原生按钮，Tab 或方向键移动焦点，回车/空格敲击；P 暂停。反应时间按游戏时钟计算（目标冒头到被敲中的游戏毫秒数）；减少动效时不自动推进时钟，改用「步进 0.5 秒」手动推进，冒头静态呈现，反应口径不变。</p>
-</section>
-<section class="card" aria-label="打地鼠地洞">
-<h2 id="board-title">地洞</h2>
+<div class="row choices" title="更换难度将重置对局" role="group" aria-label="难度选择" id="difficulty-row"></div>
+</div>
+<section class="field" aria-label="打地鼠地洞">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="mole-face" viewBox="0 0 100 86">
+    <g stroke="#58321f" stroke-width="3.2" fill="currentColor">
+      <circle cx="21" cy="24" r="12"/><circle cx="79" cy="24" r="12"/>
+      <path d="M10 68C8 26 25 7 50 7s42 19 40 61Q52 88 10 68Z"/>
+    </g>
+    <g fill="#2d2119"><circle cx="35" cy="38" r="4"/><circle cx="65" cy="38" r="4"/></g>
+    <ellipse cx="50" cy="56" rx="23" ry="16" fill="#ffe0b5"/>
+    <path d="M39 49Q38 41 50 41T61 49Q50 63 39 49" fill="#492212"/>
+    <path d="M50 52v5m-8 0q4 5 8 0 4 5 8 0M18 51l13 3m-14 6 14-2m51-7-13 3m14 6-14-2" fill="none" stroke="#492212" stroke-width="2.5" stroke-linecap="round"/>
+    <g fill="#ffd5a7" stroke="#58321f" stroke-width="3">
+      <ellipse cx="22" cy="72" rx="13" ry="8"/><ellipse cx="78" cy="72" rx="13" ry="8"/>
+    </g>
+  </symbol>
+</svg>
 <div class="board" id="board" role="grid" aria-label="打地鼠地洞网格"></div>
 <div class="feedback" id="feedback">选择难度后点「开始 / 重开」。</div>
 </section>
+<div class="guide">
+<div class="targets">
+  <div><svg aria-hidden="true"><use href="#mole-face"/></svg>普通 <b>+10</b></div>
+  <div><svg class="gold" aria-hidden="true"><use href="#mole-face"/></svg>金色 <b>+30</b></div>
+</div>
+<p class="muted" id="round-info"></p>
+<div class="row seed-row">
+<label for="seed-input">种子</label>
+<input class="seed" title="应用种子将重置对局" id="seed-input" type="number" value="20261207" min="1" max="999999999">
+<button class="act" type="button" id="apply-seed">应用种子</button>
+<button class="act" type="button" id="next-seed">换种子</button>
+</div>
+<details>
+<summary>玩法与键盘操作</summary>
+<p class="muted">键盘：地洞是原生按钮，Tab 进入地洞区，方向键移动焦点，回车/空格敲击；P 暂停。反应时间按游戏时钟计算（目标冒头到被敲中的游戏毫秒数）；减少动效时不自动推进时钟，改用「步进 0.5 秒」手动推进，冒头静态呈现，反应口径不变。</p>
+<p class="sub">虚构演示：目标从地洞里限时冒头，点按地洞或用键盘敲击命中得分；金色目标分值更高，连击每满 5 次有额外奖励，敲空或让目标缩回都会断连击。一局 60 秒，越往后冒头越快、停留越短。状态只在页面内存，不联网、不保存成绩。</p>
+</details>
+</div>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。打地鼠为经典街机玩法机制，目标图案与文案均为自写虚构，成绩只在页面内存。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -209,17 +279,28 @@ function renderBoard(){
       const mark=document.createElement('span');
       mark.className=target.type==='gold'?'mole gold':'mole';
       mark.setAttribute('aria-hidden','true');
-      mark.textContent=target.type==='gold'?'金':'鼠';
+      mark.innerHTML='<svg aria-hidden="true"><use href="#mole-face"/></svg>';
+      const kind=document.createElement('b');
+      kind.textContent=target.type==='gold'?'金':'鼠';
+      mark.appendChild(kind);
       hole.appendChild(mark);
     }
   });
   board.setAttribute('aria-label','打地鼠地洞网格 '+d.cols+'×'+d.rows+'，当前冒头 '+state.targets.length+' 个目标');
 }
-function renderStats(){statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.hits+'/'+state.spawned+'</b><span>命中/冒头</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(DURATION_MS-state.elapsedMs)+'</b><span>剩余</span></div>';
+function renderStats(){
+  const statusLabel=document.getElementById('board-title');
+  const phase=state.paused?'已暂停':({ready:'待开始',playing:reduced?'手动步进':'进行中',ended:'已结束'})[state.status];
+  if(statusLabel.textContent!==phase)statusLabel.textContent=phase;
+  statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.hits+'/'+state.spawned+'</b><span>命中/冒头</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(DURATION_MS-state.elapsedMs)+'</b><span>剩余</span></div>';
 barEl.style.width=progressRate()+'%';const d=difficultyData();
 roundInfo.textContent='难度「'+d.name+'」（'+d.cols+'×'+d.rows+'）：命中率 '+hitRate()+'%，敲空 '+state.misses+' 次，过期 '+state.expired+' 个，最高连击 '+state.bestCombo+'，平均反应 '+(state.reactionCount?formatMs(avgReaction()):'—')+'，本页最高分 '+state.bestScore+'。';}
 function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';pauseBtn.disabled=state.status!=='playing';
-document.getElementById('advance').disabled=state.status!=='playing';
+const startBtn=document.getElementById('start'),advanceBtn=document.getElementById('advance');
+advanceBtn.disabled=state.status!=='playing';
+startBtn.classList.toggle('primary',advanceBtn.disabled);
+pauseBtn.classList.toggle('primary',state.paused||!reduced&&!pauseBtn.disabled);
+advanceBtn.classList.toggle('primary',reduced&&!advanceBtn.disabled&&!state.paused);
 if(seedInput.dataset.applied!==String(state.seed)){
   seedInput.value=state.seed;
   seedInput.dataset.applied=String(state.seed);
@@ -241,7 +322,10 @@ document.getElementById('start').addEventListener('click',function(){startGame()
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
 document.getElementById('next-seed').addEventListener('click',nextSeed);
 document.getElementById('advance').addEventListener('click',function(){advanceTimer(500);});
-pauseBtn.addEventListener('click',togglePause);
+pauseBtn.addEventListener('click',function(){
+  togglePause();
+  if(!state.paused)holes[focusHole]?.focus({preventScroll:true});
+});
 resetRound();
 if(!reduced){setInterval(function(){if(state.status==='playing'&&!state.paused)tickTimer(100);},100);}
 renderAll();

@@ -8,18 +8,27 @@
 /* TUNING
 主题：暖木棋盘底 + 墨黑/米白棋子；最后一手用朱红圈、复盘位置用虚线框双表达，
 不只靠颜色区分。对局虚构，对手为本地脚本模拟并明确标注，不联网对弈。
-布局阈值：>1040px 左侧棋盘 + 右侧状态/棋谱栏；<1040px 单列，棋盘保持正方形。
+布局阈值：>794px 左侧棋盘 + 右侧状态/棋谱栏；<=794px 单列，棋盘保持正方形。
 可调交互：棋盘路数在 SIZE，贴目在 KOMI，计时预设在 CLOCK_PRESETS，
 对手难度在 DIFFICULTIES，形势估算口径在 estimateScore。
 */
-:root{--bg:#f3ede1;--panel:#fdfaf2;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#e3b96e;--board-line:#8a6a35;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
+:root{--bg:#f5f4ed;--panel:#fffffc;--ink:#2c2417;--muted:#665942;--line:#ddd0b8;--accent:#8a5a1e;--accent-dark:#6b4413;--accent-soft:#f3e5cb;--board:#edc788;--board-line:#725326;--amber:#96600f;--amber-soft:#fdf3df;--ok:#1d7a5f;--ok-soft:#e2f2ea;--radius:16px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:28px 20px 42px}
-h1{font-size:26px;margin:0 0 6px}
-.lede{color:var(--muted);margin:0 0 20px;max-width:96ch}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+main{max-width:1030px;margin:auto;padding:20px 20px 38px}
+h1{font:700 clamp(25px,3.2vw,34px)/1.4 "Songti SC",serif;margin:0}
+.lede{color:var(--muted);font-size:14px;margin:4px 0 15px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(328px,36%);gap:clamp(16px,3vw,38px);align-items:start}
+.panel{min-width:0;margin-bottom:18px}
+.layout>.panel{width:100%;max-width:544px;margin-inline:auto}
+.layout>div .panel{border-block-start:2px solid var(--ink);padding:12px 6px}
+#board-title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:var(--ink)}
+#board-hint{font-size:14px;font-weight:600;margin:0}
+#read-point{font:500 14px/1.45 sans-serif;color:var(--muted);text-align:right}
+#live{padding:9px 12px;background:#ece8da;color:var(--ink);font-size:14px;margin:12px 0}
+#controls{gap:6px}
+#controls button{padding:8px 10px}
+#options .hint{margin:10px 0 6px}
 .panel h2{font-size:16px;margin:0 0 12px}
 .panel h3{font-size:14px;margin:16px 0 8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -28,14 +37,18 @@ h1{font-size:26px;margin:0 0 6px}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
 .warn{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
 .board-wrap{max-width:620px;margin:0 auto}
-.coords{display:grid;grid-template-columns:repeat(9,1fr);text-align:center;color:var(--muted);font-size:12px;margin:0 0 4px 22px}
-.board-flex{display:flex;gap:0}.row-nums{display:flex;flex-direction:column;width:22px}.row-nums span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}.board{flex:1}
+.coords{display:grid;padding-inline:6px;grid-template-columns:repeat(9,1fr);text-align:center;color:var(--muted);font-size:12px;margin:0 0 4px 22px}
+.board-flex{display:flex;gap:0}.row-nums{display:flex;padding-block:6px;flex-direction:column;width:22px}.row-nums span{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}.board{flex:1}
 .row-num{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
 .board{display:grid;grid-template-columns:repeat(9,1fr);background:var(--board);border:2px solid var(--board-line);border-radius:8px;padding:4px;gap:0}
 .point{position:relative;aspect-ratio:1;border:0;background:transparent;cursor:pointer;padding:0;font:inherit}
 .point::before,.point::after{content:"";position:absolute;background:var(--board-line)}
 .point::before{left:0;right:0;top:50%;height:1px}
 .point::after{top:0;bottom:0;left:50%;width:1px}
+.point.edge-left::before{left:50%}.point.edge-right::before{right:50%}
+.point.edge-top::after{top:50%}.point.edge-bottom::after{bottom:50%}
+.point .star{position:absolute;inset:50% auto auto 50%;width:8px;height:8px;border-radius:50%;background:#593f24;transform:translate(-50%,-50%)}
+.point:focus-visible .ghost{position:absolute;inset:6%;border-radius:50%;background:#17161466}
 .point .stone{position:absolute;inset:6%;border-radius:50%;z-index:1;display:none}
 .point.black .stone{display:block;background:radial-gradient(circle at 35% 30%,#5a5a5a,#111 70%);box-shadow:0 1px 2px rgba(0,0,0,.45)}
 .point.white .stone{display:block;background:radial-gradient(circle at 35% 30%,#fff,#d8d2c4 75%);box-shadow:0 1px 2px rgba(0,0,0,.35)}
@@ -43,11 +56,11 @@ h1{font-size:26px;margin:0 0 6px}
 .point:focus-visible{outline:3px solid var(--accent-dark);outline-offset:-3px;z-index:2}
 .point:disabled{cursor:default}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.player{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px}
-.player.turn{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.player{border:1px solid var(--line);background:#fff;border-radius:7px;padding:12px}.player b::before{content:"";width:13px;aspect-ratio:1;display:inline-block;border:1px solid #907f6d;vertical-align:-2px;background:white;border-radius:50%;margin-right:6px}.player:first-child b::before{background:#151515}
+.player.turn{border-color:#2b2b27;background:#2b2b27;color:white}.player.turn span,.player.turn .clock{color:#ffefdc}
 .player b{display:block;font-size:14px}
 .player span{color:var(--muted);font-size:12px;display:block}
-.player .clock{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.player .clock{font-size:clamp(20px,2.4vw,27px);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 button.act{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -70,7 +83,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:1040px){.layout{grid-template-columns:1fr}}
+@media (max-width:794px){.layout{grid-template-columns:minmax(0,1fr);gap:0}main{max-width:580px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* 操作键按下 120ms，松开 160ms。选中时文字和底色同步切换。 */
@@ -108,22 +121,22 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 </head>
 <body>
 <main>
-<h1>在线围棋 · 棋盘对弈、计时与棋谱复盘</h1>
-<p class="lede">虚构演示：9 路小棋盘，你执黑先行，对手（白棋）由本地脚本模拟应招并明确标注，不联网对弈、不保存棋谱。点击交叉点或用方向键漫游后按回车落子；规则含提子、禁着点与简单劫争拦截，可停一手、认输，终局后可步进复盘整盘棋谱。</p>
+<h1>九路围棋</h1>
+<p class="lede">执黑先行。点击交叉点落子，悬停或用方向键查看棋块气数，回车确认。红圈标出上一手。</p>
 <div class="layout">
 <section class="panel" aria-labelledby="board-title">
-<h2 id="board-title">棋盘（9 路）</h2>
+<h2 id="board-title"><span id="board-hint"></span><span id="read-point"></span></h2>
 <div class="board-wrap">
 <div class="coords" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span>J</span></div>
 <div id="board"></div>
 </div>
-<p class="hint" id="board-hint">方向键在交叉点间漫游，回车或空格落子；最后一手以朱红圈标记。</p>
+<p id="live" aria-live="polite"></p>
 <div class="row" id="controls"></div>
 <div id="result"></div>
 </section>
 <div>
 <section class="panel" aria-labelledby="status-title">
-<h2 id="status-title">对局状态</h2>
+<h2 id="status-title">对局计时 · 手动推进</h2>
 <div id="players"></div>
 <h3>形势估算（示意）</h3>
 <div id="estimate"></div>
@@ -140,7 +153,7 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 </div>
 </div>
 <footer>设计参考：<a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈方向（Apache-2.0）；独立重实现，未复制其源码或图标。对局与对手均为本地脚本模拟。</footer>
-<p class="sr" aria-live="polite" id="live"></p>
+
 </main>
 <script>
 const SIZE=9,KOMI=7.5,COLS='ABCDEFGHJ';
@@ -297,9 +310,12 @@ function renderBoard(){
   let html='<div class="board-flex"><div class="row-nums" aria-hidden="true">'+Array.from({length:SIZE},(_,y)=>'<span>'+(SIZE-y)+'</span>').join('')+'</div><div class="board" role="grid" aria-label="9 路围棋棋盘">';
   for(let i=0;i<SIZE*SIZE;i++){
     if(i%SIZE===0)html+='<div role="row" style="display:contents">';
-    const c=snap.board[i];
+    const c=snap.board[i],{x,y}=xy(i);
+    const edges=(x===0?' edge-left':x===SIZE-1?' edge-right':'')+(y===0?' edge-top':y===SIZE-1?' edge-bottom':'');
+    const star=(x===4&&y===4)||([2,6].includes(x)&&[2,6].includes(y));
+    const preview=!state.gameOver&&state.viewIndex===null;
     const label=moveLabel(i)+(c?(c==='black'?' 黑棋':' 白棋'):' 空点')+(lastMove&&lastMove.point===i?'，最后一手':'');
-    html+='<button type="button" role="gridcell" class="point '+(c||'')+(lastMove&&lastMove.point===i?' last':'')+'" data-point="'+i+'" tabindex="'+(i===state.focusIdx?'0':'-1')+'" aria-label="'+label+'" onclick="placeStone('+i+')" onkeydown="onBoardKeydown(event)"><span class="stone"></span>'+(c?'':'<span class="ghost"></span>')+'</button>';
+    html+='<button type="button" role="gridcell" class="point '+(c||'')+edges+(lastMove&&lastMove.point===i?' last':'')+'" data-point="'+i+'" tabindex="'+(i===state.focusIdx?'0':'-1')+'" aria-label="'+label+'" onclick="placeStone('+i+')" onkeydown="onBoardKeydown(event)">'+(star?'<span class="star" aria-hidden="true"></span>':'')+'<span class="stone"></span>'+(c||!preview?'':'<span class="ghost"></span>')+'</button>';
     if(i%SIZE===SIZE-1)html+='</div>';
   }
   html+='</div></div>';
@@ -307,7 +323,24 @@ function renderBoard(){
   const hadFocus=board.contains(document.activeElement);
   board.innerHTML=html;
   if(hadFocus)board.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
-  $('board-hint').textContent=state.viewIndex!=null?'复盘中：第 '+state.viewIndex+' 手局面，不能落子。':state.gameOver?'对局已结束，可在右侧步进复盘。':'方向键在交叉点间漫游，回车或空格落子；最后一手以朱红圈标记。';
+  $('board-hint').textContent=state.viewIndex!=null?'复盘 · 第 '+state.viewIndex+' 手':state.gameOver?'已终局':'黑棋 · 第 '+state.history.length+' 手';
+  function inspect(i){
+    const stone=snap.board[i];
+    let detail='空点';
+    if(stone)detail=(stone==='black'?'黑':'白')+'棋 · '+libertiesOf(snap.board,i)+' 气';
+    else if(!state.gameOver&&state.viewIndex===null){
+      const attempt=tryMove(snap.board,'black',i,state.history.length>1?boardHash(state.history.at(-2).board):null);
+      detail=attempt.ok?'落子后 '+libertiesOf(attempt.board,i)+' 气'+(attempt.captured?' · 提 '+attempt.captured+' 子':''):attempt.reason.split('：')[0];
+    }
+    $('read-point').textContent=moveLabel(i)+' · '+detail;
+  }
+  board.querySelectorAll('[data-point]').forEach(point=>{
+    const read=()=>inspect(Number(point.dataset.point));
+    point.addEventListener('pointerenter',read);
+    point.addEventListener('focus',read);
+  });
+  board.onpointerleave=()=>inspect(state.focusIdx);
+  inspect(state.focusIdx);
 }
 function renderStatus(){
   const snap=viewed();
@@ -319,11 +352,11 @@ function renderStatus(){
     +'<p class="hint">计时预设（切换将重开）</p><div class="chips">'+CLOCK_PRESETS.map(p=>'<button type="button" class="chip" aria-pressed="'+(state.clockPreset===p.id)+'" onclick="setClockPreset(\''+p.id+'\')">'+p.name+'</button>').join('')+'</div>';
   $('log').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');
   $('controls').innerHTML='<button type="button" class="act" onclick="passMove()"'+(state.gameOver||state.viewIndex!=null?' disabled':'')+'>停一手</button>'
-    +'<button type="button" class="act" onclick="advanceClock(10)"'+(state.gameOver||state.viewIndex!=null?' disabled':'')+'>行棋方用时 +10 秒</button>'
+    +'<button type="button" class="act" onclick="advanceClock(10)"'+(state.gameOver||state.viewIndex!=null?' disabled':'')+'>用时 +10 秒</button>'
     +'<button type="button" class="act" onclick="advanceClock(60)"'+(state.gameOver||state.viewIndex!=null?' disabled':'')+'>+60 秒</button>'
     +'<button type="button" class="act" onclick="resignGame()"'+(state.gameOver||state.viewIndex!=null?' disabled':'')+'>认输</button>'
     +'<button type="button" class="act primary" onclick="resetDemo()">重开一局</button>';
-  $('result').innerHTML=state.gameOver?'<div class="card" role="status">'+escapeHtml(state.result)+'。可在右侧棋谱步进复盘，或重开一局。</div>':'';
+  $('result').innerHTML=state.gameOver?'<div class="card" role="status">'+escapeHtml(state.result)+'。可通过棋谱步进复盘，或重开一局。</div>':'';
 }
 function renderMoves(){
   const last=state.history.length-1,view=state.viewIndex==null?last:state.viewIndex;

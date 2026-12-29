@@ -6,33 +6,47 @@
 <title>在线贪吃蛇 · 方向控制、食物计分与速度等级</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级、--accent 主操作与食物（朱红）、--ok 蛇身绿、--line 分隔线；棋盘用 --soft 底色与格线。
-   布局阈值：>=900px 双栏（左控制/统计，右棋盘），<900px 单栏；棋盘 20×20 等分，格子随容器宽缩放。
+   主题 Token：--ink 正文、--muted 次级、--tone 主操作、--accent 食物（朱红）、--ok 蛇身绿、--line 分隔线；棋盘用 --cell-bg 底色与格线。
+   布局阈值：≥720px 左侧操作区、右侧计分与控制，窄屏上下排列；棋盘 20×20 等分，格子随容器宽缩放。
    可调交互：种子食物序列、转向队列与防掉头、连吃窗口与奖励、等级阈值与步进间隔、减少动效时手动步进。
    数据边界：食物位置本地种子生成、状态只在页面内存，不联网、不保存成绩；本局最高分仅为会话内统计。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--cell-bg:#faf9f6;--head:#0d5c28}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#b3261e;--ok:#137333;--line:#c9ccd1;--card:#fff;--bg:#f3f7f2;--tone:#155b42;--tint:#e0efe4;--soft:#ececea;--cell-bg:#ecf7dd;--head:#06452e}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:920px;margin:0 auto;padding:clamp(12px,4svh,40px) clamp(12px,2.5vw,24px) 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);column-gap:clamp(20px,4vw,40px);row-gap:14px;grid-template-rows:auto auto auto 1fr;align-items:start}
+.layout>*{min-width:0}
+.field{grid-column:1;grid-row:1/5;align-self:start}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.25;margin:0;letter-spacing:-.025em}
+h2{font-size:14px;margin:0 0 6px}
+.heading h2{font-size:13px;color:var(--tone);background:var(--tint);margin:0;padding:5px 10px;border-radius:5px}
+.hint,.sub{color:var(--muted);margin:7px 0 0;font-size:14px}
+.guide p{margin:10px 0;line-height:1.65}
+.guide details{border-top:1px solid var(--line);margin-top:12px}
+.guide summary{cursor:pointer;line-height:44px;font-size:14px;font-weight:600}
+.guide summary:hover{color:var(--tone)}
+.guide summary:focus-visible{outline:3px solid var(--tone);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.actions button,.choices button{flex:1 0 auto}
+.row button.act{padding-inline:8px}
+.seed-row{font-size:13px;margin-top:14px;gap:6px}
+.seed-row input.seed{flex:1 1 108px;min-width:108px;padding-inline:6px}
+.seed-row button.act{font-size:13px;padding-inline:7px}
+button.act{min-height:44px;color:var(--ink);font-weight:500;touch-action:manipulation}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.pad button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#fcf1ef;--press-fill:#f5ddda;
+  --hover-fill:var(--tint);--press-fill:var(--soft);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
 }
-button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#991e18;--press-fill:#7e1914}
+button.act.primary{background:var(--tone);border-color:var(--tone);color:#fff;font-weight:700;--hover-fill:var(--ink);--press-fill:#111}
 button.act[aria-pressed="true"]{
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
 @media (hover: hover){
   button.act:not(:disabled):hover,.pad button:not(:disabled):hover{
-    background-color:var(--hover-fill);border-color:var(--accent);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
+    background-color:var(--hover-fill);border-color:var(--tone);transform:translateY(-1px);box-shadow:0 2px 4px #0002;
   }
 }
 button.act:not(:disabled):active,.pad button:not(:disabled):active{
@@ -54,59 +68,79 @@ input.seed{width:136px;border:1px solid var(--line);border-radius:8px;padding:7p
 input.seed:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 input.seed:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;background:var(--ok)}
-.board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:560px}
-.cell{aspect-ratio:1;background:var(--cell-bg)}
-.cell.body{background:var(--ok)}
-.cell.head{background:var(--head)}
-.cell.food{background:var(--cell-bg);position:relative}
-.cell.food::after{content:"";position:absolute;inset:18%;border-radius:50%;background:var(--accent)}
-.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin-top:12px}
-.pad button{height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:17px;cursor:pointer}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.score{font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 2px;row-gap:14px;text-align:center}
+.stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.stats>div:not(:nth-child(3n+1)){border-left:1px solid var(--soft)}
+.stats b{font-size:22px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.stats>div:first-child b{color:var(--tone)}
+.stats span{font-size:12px;line-height:1.3;color:var(--muted)}
+.bar{height:5px;background:var(--tint)}
+.bar>i{display:block;height:100%;background:var(--tone)}
+.field{width:min(100%,max(245px,59svh));justify-self:center}
+.board{display:grid;touch-action:none;user-select:none;border-radius:12px;border:7px solid #174d39;background:#d4e5c6;gap:1px;overflow:hidden}
+.cell{position:relative;aspect-ratio:1;background:var(--cell-bg)}
+.cell.body{background:var(--ok);border-radius:20%;box-shadow:inset 0 -3px #00332122}
+.cell.head{background:var(--head);border-radius:18% 45% 45% 18%;transform:rotate(var(--heading))}
+.cell.head::before,.cell.head::after{content:"";position:absolute;right:22%;width:20%;height:20%;border-radius:50%;background:white}
+.cell.head::before{top:15%}
+.cell.head::after{bottom:15%}
+.cell.food::after,#food-count i{content:"";background:var(--accent);border-radius:45% 45% 55% 55%;box-shadow:inset -2px -2px #7e191444}
+.cell.food::after{position:absolute;inset:20% 3% 0}
+.cell.food::before{position:absolute;content:"";width:35%;height:20%;left:50%;top:-4%;background:var(--head);border-radius:90% 0;transform:rotate(-15deg)}
+.level-caption,#food-count{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.level-caption{font-size:14px;color:var(--tone)}
+#food-count i{height:15px;width:16px;border:2px solid var(--accent)}
+#food-count i:not(.eaten){background:transparent;box-shadow:none}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(44px,76px));justify-content:center;gap:5px;margin-top:10px}
+.pad button{height:44px;border:1px solid #9ab9ac;background:#fff;color:var(--tone);border-radius:10px;font-size:22px;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 0 #b3cabc}
+.feedback{border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px;text-align:center;background:var(--tint);color:var(--tone);font-variant-numeric:tabular-nums}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:var(--accent)}
 .muted{color:var(--muted);font-size:13px}
-footer{margin-top:24px;color:var(--muted);font-size:13px}
+footer{border-top:1px solid var(--line);padding-top:6px;margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.board{width:min(100%,max(220px,60svh));margin-inline:auto}
+@media(max-width:719px){
+  main{max-width:530px;padding:12px}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .field{grid-area:auto;width:min(100%,max(225px,49svh))}
+  .hint{font-size:13px;margin-top:4px}
+  .stats{padding:8px 1px;row-gap:8px}
+  .stats b{font-size:18px}
+  .feedback{font-size:13px}
+  .row button.act{padding-inline:6px;font-size:13px}
+}
+@media(min-width:360px) and (max-width:719px){
+  .stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .stats>div+div{border-left:1px solid var(--soft)}
+  .stats b{font-size:16px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线贪吃蛇 · 方向控制、食物计分与速度等级</h1>
-<p class="sub">虚构演示：20×20 网格，确定性种子生成食物位置，方向键或 WASD 转向（拦截 180 度掉头），吃食长身计分、连吃有奖励，等级随进食加速。状态只在页面内存，不联网、不保存成绩。</p>
-<div class="grid">
-<section class="card" aria-label="控制与统计">
-<h2>对局</h2>
-<div class="row">
-<label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
-<button class="act" type="button" id="apply-seed">用此种子开始</button>
-<button class="act" type="button" id="next-seed">换个种子</button>
-</div>
-<div class="row">
+<div class="layout">
+<header>
+<div class="heading"><h1>贪吃蛇</h1><h2 id="board-title">棋盘</h2></div>
+<p class="hint">在棋盘上滑动或按方向键转向，吃掉苹果，避开身体与边界。</p>
+</header>
+<section class="score" aria-label="本局统计">
+<div class="stats" id="stats"></div>
+<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
+</section>
+<div class="controls">
+<div class="row actions" role="group" aria-label="对局控制">
 <button class="act primary" type="button" id="restart">重开本局</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
 <button class="act" type="button" id="step-once">步进一步</button>
 </div>
-<h2 style="margin-top:18px">本局统计</h2>
-<div class="stats" id="stats"></div>
-<div class="bar" aria-hidden="true"><i id="level-bar"></i></div>
-<p class="muted" id="level-info"></p>
-<p class="muted">键盘：点棋盘获得焦点后，方向键或 WASD 转向，空格或 P 暂停。蛇不能 180 度掉头，转向指令会排队在本步生效。连吃窗口内（15 步）连续吃食有连吃奖励，每级 +5 分；每吃 5 个食物升 1 级、步进变快。减少动效偏好下蛇不自动移动，用「步进一步」或方向键逐格推进。</p>
-</section>
-<section class="card" aria-label="贪吃蛇棋盘">
-<h2 id="board-title">棋盘</h2>
+</div>
+<section class="field" aria-label="贪吃蛇棋盘">
 <div class="board" id="board" role="grid" aria-label="贪吃蛇棋盘，20 列 20 行" tabindex="0"></div>
 <div class="pad" role="group" aria-label="方向按钮">
 <span></span><button type="button" data-dir="up" aria-label="向上">↑</button><span></span>
@@ -114,6 +148,24 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="feedback" id="feedback">点棋盘或按方向键开始；同一种子食物序列可复现。</div>
 </section>
+<div class="guide">
+<div class="level-caption">
+  <b id="next-level"></b>
+  <div id="food-count" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<p class="muted" id="level-info"></p>
+<div class="row seed-row">
+<label class="seed" for="seed-input">种子</label>
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
+<button class="act" type="button" id="apply-seed">用此种子开始</button>
+<button class="act" type="button" id="next-seed">换个种子</button>
+</div>
+<details>
+<summary>玩法与键盘操作</summary>
+<p class="muted">触控时在棋盘上每滑动一次转向一次。键盘：点棋盘获得焦点后，方向键或 WASD 转向，空格或 P 暂停。蛇不能 180 度掉头，转向指令会排队在本步生效。连吃窗口内（15 步）连续吃食有连吃奖励，每级 +5 分；每吃 5 个食物升 1 级、步进变快。减少动效偏好下蛇不自动移动，用「步进一步」或方向键逐格推进。</p>
+<p class="sub">虚构演示：20×20 网格，确定性种子生成食物位置，方向键或 WASD 转向（拦截 180 度掉头），吃食长身计分、连吃有奖励，等级随进食加速。状态只在页面内存，不联网、不保存成绩。</p>
+</details>
+</div>
 </div>
 <footer>交互方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 的表单与状态反馈模式（Apache-2.0），独立重实现，未复制其源码或图标。棋盘与食物为本地种子生成的虚构演示，本局最高分仅为当前页面会话内统计。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -158,11 +210,21 @@ const boardEl=document.getElementById('board');
 let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
+function renderStats(){
+  const statusLabel=document.getElementById('board-title');
+  const phase=({ready:'待开始',playing:reducedMotion?'手动步进':'进行中',paused:'已暂停',over:'已结束',won:'已通关'})[state.status];
+  if(statusLabel.textContent!==phase)statusLabel.textContent=phase;
+  const eaten=state.eaten%5;
+  document.getElementById('next-level').textContent=state.status==='won'?'已填满棋盘':'再吃 '+(5-eaten)+' 个苹果升级';
+  document.querySelectorAll('#food-count i').forEach((icon,i)=>icon.classList.toggle('eaten',i<eaten));
+  const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
 const inactive=state.status!=='playing'&&state.status!=='ready';
 document.getElementById('step-once').disabled=inactive;
 document.querySelectorAll('[data-dir]').forEach(b=>{b.disabled=inactive;});
-document.getElementById('restart').textContent=state.status==='ready'?'开始游戏':'重开本局';}
+const restart=document.getElementById('restart');
+restart.textContent=state.status==='ready'?'开始游戏':'重开本局';
+restart.classList.toggle('primary',pt.disabled);
+pt.classList.toggle('primary',!pt.disabled);}
 function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
 for(let r=0;r<ROWS;r++){
   const row=document.createElement('div');
@@ -178,6 +240,7 @@ for(let r=0;r<ROWS;r++){
   boardEl.appendChild(row);
 }
 }
+boardEl.style.setProperty('--heading',(state.dir.x<0?180:state.dir.y*90)+'deg');
 const bodySet=new Set(state.snake.slice(1).map(function(c){return c.y*COLS+c.x;}));const head=state.snake[0];const headIdx=head?head.y*COLS+head.x:-1;const foodIdx=state.food?state.food.y*COLS+state.food.x:-1;
 for(let i=0;i<COLS*ROWS;i++){
   const cell=cellEls[i];
@@ -201,12 +264,29 @@ hooks.render=renderAll;
 const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
 function onBoardKeydown(e){if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;const k=e.key;let d=null;if(k==='ArrowUp'||k==='w'||k==='W')d=DIRS.up;else if(k==='ArrowDown'||k==='s'||k==='S')d=DIRS.down;else if(k==='ArrowLeft'||k==='a'||k==='A')d=DIRS.left;else if(k==='ArrowRight'||k==='d'||k==='D')d=DIRS.right;else if(k===' '||k==='p'||k==='P'){e.preventDefault();if(!e.repeat){if(state.status==='ready')begin();else togglePause();}return;}else return;e.preventDefault();steer(d);}
 boardEl.addEventListener('keydown',onBoardKeydown);
-boardEl.addEventListener('click',function(){begin();boardEl.focus();});
+let swipe=null;
+boardEl.addEventListener('pointerdown',function(e){
+  if(!e.isPrimary||e.button!==0)return;
+  swipe={id:e.pointerId,x:e.clientX,y:e.clientY};
+  boardEl.setPointerCapture(e.pointerId);
+  boardEl.focus({preventScroll:true});
+});
+boardEl.addEventListener('pointermove',function(e){
+  if(!swipe||swipe.id!==e.pointerId)return;
+  const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<16)return;
+  swipe=null;
+  steer(Math.abs(dx)>Math.abs(dy)?(dx>0?DIRS.right:DIRS.left):(dy>0?DIRS.down:DIRS.up));
+});
+boardEl.addEventListener('lostpointercapture',function(e){
+  if(swipe&&swipe.id===e.pointerId)swipe=null;
+});
+boardEl.addEventListener('click',function(){begin();boardEl.focus({preventScroll:true});});
 document.querySelectorAll('[data-dir]').forEach(function(b){b.addEventListener('click',function(){const d=DIRS[b.getAttribute('data-dir')];steer(d);boardEl.focus();});});
 document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
 document.getElementById('apply-seed').addEventListener('click',function(){if(applySeed(document.getElementById('seed-input').value))boardEl.focus();});
 document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;boardEl.focus();});
-document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
+document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();if(state.status==='playing')boardEl.focus({preventScroll:true});});
 document.getElementById('step-once').addEventListener('click',function(){begin();stepGame();});
 window.setInterval(function(){if(!reducedMotion)tickTimer();},1000);
 newGame(state.seed,true);
