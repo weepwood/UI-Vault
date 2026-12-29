@@ -1,1 +1,37 @@
-{"code":"demos/curated/count-up-lab/index.html","copyable":true,"cover":"motion","created":"2026-12-07","curated":true,"curationStage":"draft","description":"参考 Motion animate() 的数值补间方向（animate 对数字以 onUpdate 逐帧给出最新值、tween 由 duration 与 ease 决定、完成只兑现一次），独立实现数字滚动实验：虚构观测站看板四个指标计数器，一切滚动只经单入口 setTarget 登记目标（坏 id/未知/坏值三类拦截分别计数、超界钳制注明），stepFrame 以逻辑时钟统一推进，显示值由进度与缓动曲线（linear/easeOut/easeInOut）纯函数派生、不另存当前值；滚动中改目标以当前显示值为新起点 retarget 不跳变，到达钳制落位且只播报一次；时长 600–3000ms 与曲线可调、改参数统一结算，格式化（千分位/小数位/前后缀）由指标定义派生，减少动效时设定直接落位。","designGuidePath":"demos/curated/count-up-lab/DESIGN.md","featured":false,"id":"count-up-lab","license":"UI-Vault 原创演示代码，未复制或移植 Motion 源码；数值补间与缓动命名参考 Motion（motiondivision/motion，MIT 许可证）的 animate() 文档，缓动以三次多项式近似实现，retarget、到达与拦截口径为本实验自定，页面内保留署名与原链接。","originRepo":"https://github.com/motiondivision/motion","preview":"demos/curated/count-up-lab/index.html","projectId":"ref-motiondivision-motion","reuseNotes":["单文件自包含：指标与数值虚构，状态只在页面内存，不联网、不保存，可整份复制，保留页脚署名。","滚动只有 setTarget 一条入口：拦截、钳制、retarget 与到达口径见同目录 DESIGN.md；显示值由 progressOf/easeValue/displayValueOf 纯函数派生。","缓动为三次多项式近似而非 cubic-bezier 逐点等同，改参数为统一结算会让进行中数值跳变，生产迁移取舍见 DESIGN 的复用边界。"],"source":"local","sourceUrl":"https://motion.dev/docs/animate","subtitle":"目标只经单入口登记，retarget 不跳变、到达只报一次","tags":["手工精选","可精调","动效","交互样本","跨仓参考"],"technologies":["HTML","CSS","JavaScript"],"title":"在线数字滚动 · 目标计数、缓动曲线与到达口径","tuningGuide":"docs/CURATED-LABS.md","tuningPoints":["起滚单入口 setTarget：三类拦截分别计数、超界钳制注明，通过校验才计设定次数","显示值纯函数派生：progressOf 与 easeValue 决定每一帧，不单独存当前值","retarget 口径：滚动中改目标以当前显示值为新起点、时长重算且不跳变","到达口径：钳制落位、arrivals 只计一次、aria-live 只播报到达不逐帧刷屏","格式化由指标定义派生（千分位/小数位/前后缀），改时长与曲线按统一结算重新派生"],"type":"effect"}
+{
+  "code": "demos/curated/count-up-lab/index.html",
+  "copyable": true,
+  "cover": "motion",
+  "created": "2026-12-07",
+  "curated": true,
+  "curationStage": "draft",
+  "description": "适合低频更新的统计看板。点「连续改目标」，观测记录将从当前数值转向 24,000、6,000 和 18,000 条，前两段过半就改向，最终只新增一次到达。也可以中途输入自己的目标。四项指标独立更新，共用可调时长与三条缓动曲线。每一帧对完整数值插值，再显示千分位、小数和单位。减少动效时直接显示终值。",
+  "designGuidePath": "demos/curated/count-up-lab/DESIGN.md",
+  "featured": false,
+  "id": "count-up-lab",
+  "license": "UI-Vault 原创演示代码，未复制或移植 Motion 源码；数值补间与缓动命名参考 Motion（motiondivision/motion，MIT 许可证）的 animate() 文档，缓动以三次多项式近似实现，retarget、到达与拦截口径为本实验自定，页面内保留署名与原链接。",
+  "originRepo": "https://github.com/motiondivision/motion",
+  "preview": "demos/curated/count-up-lab/index.html",
+  "projectId": "ref-motiondivision-motion",
+  "reuseNotes": [
+    "连续数值补间（numeric tween）适合会收到修正值的观测看板。高频交易报价、扣款金额等必须立即准确呈现的数字，请直接显示确定值。",
+    "一次性入场展示可看 animated-counter。要突出单个数字进位或借位，可看 flip-counter-lab。两者与整值中途改目标（retarget）各有用途。",
+    "逐位变化的对照参考 barvian/number-flow 对整数位和符号的分段处理，仅用于选型，未引入其源码或依赖。https://github.com/barvian/number-flow/blob/41c1be83b2180b28a4e56c42a8fea37f4cdaad63/packages/number-flow/src/formatter.ts#L32",
+    "单文件可离线运行，指标与数值虚构，状态仅存页面内存。复用时保留页脚署名和原链接。"
+  ],
+  "source": "local",
+  "sourceUrl": "https://motion.dev/docs/animate",
+  "subtitle": "连续改目标时从当前读数接续，只计最后一次到达",
+  "tags": ["手工精选", "可精调", "动效", "交互样本", "跨仓参考"],
+  "technologies": ["HTML", "CSS", "JavaScript"],
+  "title": "在线数字滚动 · 目标计数、缓动曲线与到达口径",
+  "tuningGuide": "docs/CURATED-LABS.md",
+  "tuningPoints": [
+    "所有目标经 setTarget 校验。空输入保留原目标，越界数按上下限调整并提示。",
+    "改向先读取 displayValueOf 的未舍入值，再替换目标并重新计时。只有最后一段触发 arriveNow。",
+    "手动提交有效的观测记录目标会取消余下的自动步骤，其他指标继续独立运行。减少动效时直接到达最终值。",
+    "自动与手动推进共用逻辑时钟。时长可设 600–3000 毫秒，中途调时长或曲线按已用时间重算，读数可能跳变。",
+    "各指标读数、目标和到达播报共用 formatValue。同一帧的多个到达合并播报，中间帧保持安静。"
+  ],
+  "type": "effect"
+}

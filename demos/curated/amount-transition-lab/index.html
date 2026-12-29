@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多语言金额变化 · 见山印务</title>
+<style>
+/* TUNING
+   纸张与油墨用 --paper、--ink、--seal 调整。620px 以下把设置换成两行，380px 以下压缩样书。
+   计价样本见 prices，数值单位为分或日元。相邻改价间隔由 interval 控制。
+   单轮过渡 160–960ms，默认 440ms。rollDigit 处理逐位移动，draw 负责列的位置与中断。
+   参考 NumberFlow 的格式分段思路，UI-Vault 独立手写示例，状态 draft。 */
+:root{
+  color-scheme:light dark;
+  --desk:#e8e7e1;--paper:#fffef9;--ink:#1b2424;--soft:#56625f;--line:#ccd0c9;
+  --seal:#b73e24;--hover:#f4f2e9;--pressed:#eae6da;--ring:#046d72;--inverted:#fff;
+  --control:#faf9f3;--edge:#8a908a;--shadow:0 2px 4px #27271509,0 14px 36px -16px #26291426;
+  font:15px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --desk:#151918;--paper:#212725;--ink:#f8f6ee;--soft:#b8c1bc;--line:#49524e;
+    --seal:#ff977a;--hover:#303835;--pressed:#424b46;--ring:#8dded8;--inverted:#17201d;
+    --control:#252c29;--edge:#858e87;--shadow:0 16px 44px -20px #0008;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--desk);min-height:100vh;min-height:100dvh;display:grid;
+  padding:clamp(14px,5vh,68px) clamp(10px,3vw,32px);align-items:center}
+main{width:min(100%,668px);margin:auto;min-width:0}
+h1,h2,p{margin:0}
+svg{display:block;flex:none}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=checkbox],input[type=range]{cursor:pointer}
+button,select,input[type=text]{min-height:44px;border:1px solid var(--edge);border-radius:8px;background:var(--paper)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;
+  font-size:14px;line-height:1.25;font-weight:600;transition:background-color 140ms,border-color 140ms,transform 140ms}
+button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+button:disabled,select:disabled,input:disabled{cursor:not-allowed;opacity:.6}
+[hidden]{display:none!important}
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.mono{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.035em}
+#quote{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  padding:0 clamp(16px,5.5vw,40px);container-type:inline-size}
+header,.head,.order,.subhead,.controls,.switch,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--line);padding-block:20px;flex-wrap:wrap}
+.head{gap:9px}
+h1{font-size:17px;letter-spacing:.05em;font-weight:720;line-height:1.35}
+.seal{color:var(--seal);width:30px;height:30px}
+.id{color:var(--soft);font-size:13px}
+.id b{font-size:13px;font-weight:500;margin-left:8px}
+.order{padding:22px 0 16px}
+.order h2{font-family:ui-serif,"Songti SC","STSong",serif;font-size:clamp(19px,4vw,25px);font-weight:650;letter-spacing:.04em}
+.edition{font-size:13px;margin-top:6px;color:var(--soft)}
+.book{width:clamp(96px,20vw,146px);height:auto}
+.bill{padding:9px 0 clamp(20px,4vw,32px)}
+.subhead{align-items:center}
+#kind{font-size:14px;font-weight:600}
+#code{color:var(--soft);margin-left:8px;font-size:13px}
+#copy{background:transparent;border-color:transparent;font-size:13px;padding:0 8px;margin-right:-8px;color:var(--soft)}
+#copy svg{width:16px;height:16px}
+.amount-line{display:flex;align-items:center;min-height:1.16em;font-size:clamp(30px,14vw,104px)}
+@supports(font-size:1cqi){.amount-line{font-size:min(18cqi,104px)}}
+#amount{display:inline-flex;align-items:baseline;white-space:pre;line-height:1.12;
+  font-family:"Helvetica Neue",Arial,system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums lining-nums;
+  user-select:none;-webkit-user-select:none}
+#quote[data-kind="refund"] #amount,#quote[data-kind="refund"] #kind{color:var(--seal)}
+.cell{position:relative;display:block;flex:none;overflow:hidden}
+.cell.integer,.cell.fraction{width:.585em;text-align:center}
+.cell.currency{font-size:.46em;line-height:1.3;letter-spacing:-.025em;margin-inline-end:.12em}
+.cell.fraction,.cell.decimal{font-size:.7em}
+.cell.literal{font-size:.5em}
+.glyph{display:block}
+.past{position:absolute;inset:0;opacity:0;pointer-events:none}
+#copyStatus{font-size:13px;color:var(--soft)}
+#copyStatus:not(:empty){margin-top:10px}
+#manualCopy{width:100%;margin-top:8px;padding:0 12px;font-size:16px;font-variant-numeric:tabular-nums}
+.actions{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:22px 0 26px;
+  border-top:1px dashed var(--edge)}
+.actions button{min-width:0}
+#carry{background:var(--ink);color:var(--inverted);border-color:var(--ink)}
+.settings{padding:20px 4px 4px;display:grid;grid-template-columns:1fr 1fr 1.3fr auto;gap:14px 16px;align-items:end}
+.field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-size:13px;font-weight:550;min-width:0}
+select{width:100%;min-width:0;padding:0 5px;font-weight:500;font-size:16px;background:var(--control)}
+.controls{gap:4px}
+#time{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+#duration{min-width:0;width:100%;margin:0;accent-color:var(--ink);height:44px}
+.switch{min-height:44px;font-size:13px;font-weight:550;gap:7px;cursor:pointer;justify-content:flex-start}
+#reduce{margin:0;appearance:none;width:36px;height:22px;border:1px solid var(--soft);
+  border-radius:12px;background:var(--paper);padding:3px;display:grid;align-items:center}
+#reduce::before{content:"";display:block;background:var(--soft);width:14px;height:14px;border-radius:50%;transition:transform 140ms}
+#reduce:checked{background:var(--ink);border-color:var(--ink)}
+#reduce:checked::before{background:var(--inverted);transform:translateX(14px)}
+footer{color:var(--soft);font-size:12px;flex-wrap:wrap;gap:4px 12px;margin:10px 4px 0}
+footer a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:3px}
+@media (hover:hover){
+  button:not(:disabled):hover,#copy:hover,select:enabled:hover,input[type=text]:enabled:hover{background:var(--hover);border-color:var(--ink);color:var(--ink)}
+  #carry:hover{background:var(--soft);color:var(--inverted);border-color:var(--soft)}
+  input[type=range]:enabled:not(:focus-visible):hover{outline:1px solid var(--edge);outline-offset:2px;border-radius:5px}
+  .switch:hover #reduce:enabled:not(:focus-visible){outline:1px solid var(--soft);outline-offset:2px}
+  footer a:hover{color:var(--ink);text-decoration-thickness:2px}
+}
+button:not(:disabled):active,#copy:active{background:var(--pressed);transform:translateY(1px)}
+#carry:active{background:var(--ink)}
+footer a:active{color:var(--seal)}
+@media(max-width:620px){
+  .settings{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding-top:16px}
+  .switch{padding-left:6px}
+  .actions{gap:7px;padding:17px 0 19px}
+  .actions button{font-size:13px;gap:5px;padding:0 4px}
+  .order{padding:18px 0 12px}
+  header{padding:16px 0}
+  .book{width:96px}
+  footer{margin-top:4px}
+}
+@media(max-width:415px){
+  .actions svg{display:none}
+  .actions button{font-size:14px}
+  .edition{font-size:12px}
+  .settings{column-gap:12px}
+}
+@media(max-width:380px){
+  .book{width:78px}
+  .order h2{font-size:18px}
+  header{gap:6px}
+  .id b{font-size:12px;margin-left:5px}
+  .actions{gap:5px}
+  .actions button{font-size:13px}
+}
+@media(max-width:300px){
+  .book{display:none}
+  .settings,.actions{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){
+  button,#reduce::before{transition:none}
+  button:not(:disabled):active,#copy:active{transform:none}
+}
+:root[data-reduced] button,:root[data-reduced] #reduce::before{transition:none}
+:root[data-reduced] button:active{transform:none}
+@media(forced-colors:active){
+  #reduce{appearance:auto;width:23px;height:23px}
+  #reduce::before{display:none}
+  :focus-visible{outline-color:Highlight}
+  #quote,button,select,input[type=text]{border-color:ButtonText}
+}
+</style>
+</head>
+<body>
+<main>
+  <article id="quote" aria-labelledby="title" data-kind="quote" data-minor="99999">
+    <header>
+      <div class="head">
+        <svg class="seal" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="4" fill="currentColor"/>
+          <path d="M5 23 15 9v14L25 9v14" fill="none" stroke="var(--paper)" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h1 id="title">见山印务</h1>
+      </div>
+      <p class="id">示例报价单<b class="mono">Q-0247</b></p>
+    </header>
+    <div class="order">
+      <div>
+        <h2>《潮汐》季刊印制</h2>
+        <p class="edition">双面四色印刷 · 锁线装订 · 120 册</p>
+      </div>
+      <svg class="book" aria-hidden="true" viewBox="0 0 156 94">
+        <path fill="#121b20" opacity=".13" d="M11 72 39 9l107 12-24 71Z"/>
+        <g transform="rotate(-12 54 49)">
+          <rect x="16" y="12" width="87" height="70" rx="1" fill="#213733"/>
+          <path fill="#799a93" d="M18 10h85v68H18z"/>
+          <path stroke="#d2ddca" stroke-width="1.3" d="M19 69h64M19 62h64M19 55h64M19 48h64"/>
+          <path fill="none" stroke="#f5efda" d="M20 79h82M20 81h82"/>
+        </g>
+        <g transform="rotate(9 95 43)">
+          <rect x="54" y="8" width="88" height="75" rx="2" fill="#453428"/>
+          <path fill="#eedfbf" d="M55 9h87v72H55z"/>
+          <path fill="none" stroke="#b8a68b" d="M56 77h86M56 79h86"/>
+          <path fill="#f8edcd" d="M54 5h88v71H54z"/>
+          <circle cx="113" cy="34" r="17" fill="#da5335"/>
+          <path fill="#20433d" d="M54 43q17-9 40 3t48 0v30H54Z"/>
+          <path fill="none" stroke="#97b4a4" stroke-width="1.25" d="M54 49q17-9 40 3t48 0M54 55q17-9 40 3t48 0M54 61q17-9 40 3t48 0M54 67q17-9 40 3t48 0"/>
+          <path stroke="#324c45" stroke-width="1.4" d="M64 16h16M64 20h11"/>
+          <path stroke="#000" opacity=".12" d="M59 5v71"/>
+        </g>
+      </svg>
+    </div>
+    <section class="bill" aria-labelledby="kind">
+      <div class="subhead">
+        <div><span id="kind">应付合计</span><span id="code" class="mono">CNY</span></div>
+        <button type="button" id="copy">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/></svg>
+          复制金额
+        </button>
+      </div>
+      <div class="amount-line">
+        <div id="amount" aria-hidden="true">¥999.99</div>
+        <div class="sr-only" id="value" role="status" aria-live="polite" aria-atomic="true">¥999.99</div>
+      </div>
+      <p id="copyStatus" role="status" aria-atomic="true"></p>
+      <input type="text" id="manualCopy" readonly hidden aria-label="可手动复制的金额">
+    </section>
+    <div class="actions" role="group" aria-label="模拟报价变化">
+      <button type="button" id="carry">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 12 9 6l3 3 5-5m-5 0h5v5M3 16h14"/></svg>
+        跨千位
+      </button>
+      <button type="button" id="refund">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3-4 4 4 4M3 7h9a5 5 0 1 1 0 10H7"/></svg>
+        折扣退款
+      </button>
+      <button type="button" id="rapid">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 5 5-5 5m8-10 5 5-5 5"/></svg>
+        连续改价
+      </button>
+    </div>
+  </article>
+  <div class="settings" role="group" aria-label="金额显示设置">
+    <label class="field" for="locale">地区
+      <select id="locale">
+        <option value="zh-CN">中文（中国）</option>
+        <option value="de-DE">德语（德国）</option>
+        <option value="ja-JP">日语（日本）</option>
+      </select>
+    </label>
+    <label class="field" for="currency">货币
+      <select id="currency">
+        <option value="CNY">CNY 人民币</option>
+        <option value="EUR">EUR 欧元</option>
+        <option value="USD">USD 美元</option>
+        <option value="JPY">JPY 日元</option>
+      </select>
+    </label>
+    <div class="field">
+      <div class="controls"><label for="duration">时长</label><span id="time" aria-hidden="true">440 毫秒</span></div>
+      <input type="range" id="duration" min="160" max="960" step="40" value="440" aria-valuetext="440 毫秒">
+    </div>
+    <label for="reduce" class="switch"><input type="checkbox" id="reduce">减少动效</label>
+  </div>
+  <footer>
+    <p>各币种使用预设报价，不进行换汇。</p>
+    <p>分段参考 <a id="source" href="https://github.com/barvian/number-flow" target="_blank" rel="noopener noreferrer">NumberFlow</a> · MIT</p>
+  </footer>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const quote = byId('quote'), amount = byId('amount'), value = byId('value');
+const locale = byId('locale'), currency = byId('currency'), duration = byId('duration'), reduce = byId('reduce');
+const copy = byId('copy'), copyStatus = byId('copyStatus'), manualCopy = byId('manualCopy');
+if (window.parent !== window) {
+  const link = byId('source');
+  link.replaceWith(document.createTextNode(link.textContent));
+}
+
+// 以最小货币单位记录真实提交值。每种货币有独立样本，不计算汇率。
+const prices = {
+  CNY: {base:99999, threshold:100000, refund:-1250, rapid:[99810,100215,101920,102480]},
+  EUR: {base:99999, threshold:100000, refund:-1250, rapid:[99630,100545,101010,102480]},
+  USD: {base:99999, threshold:100000, refund:-1250, rapid:[99575,100490,101650,102480]},
+  JPY: {base:999, threshold:1000, refund:-12, rapid:[998,1002,1019,1025]}
+};
+const interval = 110;
+const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = () => preference.matches || reduce.checked;
+const sample = () => prices[currency.value];
+let committed = null, copyVersion = 0, rapidTimer = null;
+const animations = new Set();
+
+// 币种决定小数位。分组符和负号只保留本地化格式，不作为数字滚动。
+function formatAmount(minor) {
+  const formatter = new Intl.NumberFormat(locale.value, {style:'currency', currency:currency.value});
+  const places = formatter.resolvedOptions().maximumFractionDigits;
+  const parts = formatter.formatToParts(minor / 10 ** places);
+  const text = parts.map(part => part.value).join('');
+  const columns = [];
+  let left = parts.reduce((sum, part) => sum + (part.type === 'integer' ? part.value.length : 0), 0);
+  let right = 0;
+  for (const part of parts) {
+    const type = part.type;
+    if (type === 'integer' || type === 'fraction') {
+      for (const digit of part.value) {
+        const place = type === 'integer' ? --left : --right;
+        columns.push({key:'d' + place, type, text:digit, place});
+      }
+    } else {
+      columns.push({key:type + left, type, text:part.value});
+    }
+  }
+  return {minor, text, columns};
+}
+
+// 保存屏幕上当前字形的位置与可见程度。打断时接着此刻的画面移动。
+function capture() {
+  const positions = new Map();
+  for (const cell of amount.children) {
+    const rect = cell.getBoundingClientRect();
+    const layers = Array.from(cell.children, node => ({
+      text:node.textContent,
+      y:node.getBoundingClientRect().top - rect.top,
+      opacity:Number(getComputedStyle(node).opacity)
+    })).filter(layer => layer.opacity > .01 && Math.abs(layer.y) < rect.height);
+    positions.set(cell.dataset.key, {x:rect.left, layers});
+  }
+  return positions;
+}
+function settle() {
+  for (const animation of animations) {
+    animation.onfinish = null;
+    animation.cancel();
+  }
+  animations.clear();
+  for (const node of amount.querySelectorAll('.past')) node.remove();
+}
+function move(node, from, to, delay = 0, remove = false) {
+  const animation = node.animate([from, to], {
+    duration:duration.valueAsNumber - delay, delay, fill:'backwards',
+    easing:'cubic-bezier(.19,.75,.22,1)'
+  });
+  animations.add(animation);
+  animation.onfinish = () => {
+    animations.delete(animation);
+    if (remove) node.remove();
+  };
+}
+function rollDigit(cell, column, previous, direction) {
+  const layers = previous?.layers || [];
+  const current = layers.find(layer => layer.text === column.text);
+  const delay = Math.min(12, duration.valueAsNumber * .035) * (column.place + 2);
+  const shift = direction * 96;
+  if (!current || current.opacity < 1 || Math.abs(current.y) > .05) {
+    move(cell.firstElementChild, {
+      transform:'translateY(' + (current ? current.y + 'px' : shift + '%') + ')',
+      opacity:current?.opacity ?? 0
+    }, {transform:'translateY(0)', opacity:1}, delay);
+  }
+  // 最多保留两层仍可辨认的旧字，连续操作时不会无限堆叠节点。
+  const exiting = layers.filter(layer => layer !== current).sort((a,b) => b.opacity - a.opacity).slice(0,2);
+  for (const layer of exiting) {
+    const ghost = document.createElement('span');
+    ghost.className = 'glyph past';
+    ghost.textContent = layer.text;
+    cell.append(ghost);
+    move(ghost, {transform:'translateY(' + layer.y + 'px)', opacity:layer.opacity},
+      {transform:'translateY(' + (-shift) + '%)', opacity:0}, delay, true);
+  }
+}
+function draw(next, previous, animate) {
+  const rolling = animate && previous && !reduced() && typeof amount.animate === 'function';
+  const positions = rolling ? capture() : null;
+  settle();
+  const cells = next.columns.map(column => {
+    const cell = document.createElement('span');
+    cell.className = 'cell ' + column.type;
+    cell.dataset.key = column.key;
+    const glyph = document.createElement('span');
+    glyph.className = 'glyph';
+    glyph.textContent = column.text;
+    cell.append(glyph);
+    return cell;
+  });
+  amount.replaceChildren(...cells);
+  if (!positions) return;
+  const lefts = cells.map(cell => cell.getBoundingClientRect().left);
+  const direction = next.minor > previous.minor ? 1 : -1;
+  cells.forEach((cell, i) => {
+    const column = next.columns[i], old = positions.get(column.key);
+    if (old && Math.abs(old.x - lefts[i]) > .5) {
+      move(cell, {transform:'translateX(' + (old.x - lefts[i]) + 'px)'}, {transform:'translateX(0)'});
+    }
+    if (column.place !== undefined) rollDigit(cell, column, old, direction);
+    else if (!old && column.type === 'group') move(cell, {opacity:0}, {opacity:1}, duration.valueAsNumber * .18);
+  });
+}
+function commitAmount(minor, animate = true) {
+  const previous = committed;
+  committed = formatAmount(minor);
+  quote.dataset.minor = String(minor);
+  quote.dataset.kind = minor < 0 ? 'refund' : 'quote';
+  byId('kind').textContent = minor < 0 ? '应退金额' : '应付合计';
+  byId('code').textContent = currency.value;
+  value.lang = locale.value;
+  value.textContent = committed.text;
+  copyVersion++;
+  copyStatus.textContent = '';
+  manualCopy.hidden = true;
+  manualCopy.value = committed.text;
+  draw(committed, previous, animate && previous?.minor !== minor);
+}
+function cancelRapid() {
+  clearTimeout(rapidTimer);
+  rapidTimer = null;
+}
+function changeAmount(minor, animate = true) {
+  cancelRapid();
+  commitAmount(minor, animate);
+  value.setAttribute('aria-busy', 'false');
+}
+function rapidChange() {
+  cancelRapid();
+  const series = sample().rapid;
+  if (reduced()) {
+    changeAmount(series.at(-1), false);
+    return;
+  }
+  let index = 0;
+  value.setAttribute('aria-busy', 'true');
+  function advance() {
+    commitAmount(series[index++]);
+    if (index < series.length) rapidTimer = setTimeout(advance, interval);
+    else {
+      rapidTimer = null;
+      value.setAttribute('aria-busy', 'false');
+    }
+  }
+  advance();
+}
+byId('carry').addEventListener('click', () =>
+  changeAmount(committed.minor === sample().threshold ? sample().base : sample().threshold));
+byId('refund').addEventListener('click', () =>
+  changeAmount(committed.minor === sample().refund ? sample().base : sample().refund));
+byId('rapid').addEventListener('click', rapidChange);
+locale.addEventListener('change', () => changeAmount(committed.minor, false));
+currency.addEventListener('change', () => changeAmount(sample().base, false));
+
+function showTime() {
+  const time = duration.value + ' 毫秒';
+  byId('time').textContent = preference.matches ? '跟随系统减弱' : time;
+  duration.setAttribute('aria-valuetext', time);
+}
+function motionPreference() {
+  document.documentElement.toggleAttribute('data-reduced', reduced());
+  duration.disabled = reduced();
+  showTime();
+  if (reduced()) {
+    if (rapidTimer !== null) changeAmount(sample().rapid.at(-1), false);
+    else settle();
+  }
+}
+duration.addEventListener('input', showTime);
+reduce.addEventListener('change', motionPreference);
+preference.addEventListener('change', motionPreference);
+window.addEventListener('resize', settle);
+
+async function copyAmount() {
+  // 一轮快速改价还在发送时，先确定最后一笔再复制。
+  if (rapidTimer !== null) changeAmount(sample().rapid.at(-1), false);
+  const text = committed.text, version = ++copyVersion;
+  manualCopy.hidden = true;
+  copyStatus.textContent = '';
+  try {
+    await navigator.clipboard.writeText(text);
+    if (version === copyVersion) copyStatus.textContent = '已复制当前金额。';
+  } catch {
+    if (version !== copyVersion) return;
+    copyStatus.textContent = '无法自动复制，请手动复制下方金额。';
+    manualCopy.value = text;
+    manualCopy.hidden = false;
+    if (document.activeElement === copy || document.activeElement === document.body) {
+      manualCopy.focus();
+      manualCopy.select();
+    }
+  }
+}
+copy.addEventListener('click', copyAmount);
+manualCopy.addEventListener('focus', () => manualCopy.select());
+motionPreference();
+changeAmount(sample().base, false);
+</script>
+</body>
+</html>

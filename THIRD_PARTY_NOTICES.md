@@ -11,6 +11,9 @@ UI-Vault 包含原创代码、第三方开源组件，以及用于研究的外�
 | 终末地导航标签中的激活插画 | 《明日方舟：终末地》官方网站素材 | 未核实公开再分发许可；本次从当前版本移除，使用独立 CSS 渐变替代 |
 | 终末地导航标签中的 HarmonyOS Sans SC 字体 | 来自原站的字体文件 | 未核实公开再分发许可；本次从当前版本移除，使用系统字体替代 |
 | Page Mirror 外部镜像 | 各网站与源仓库 | UI-Vault 仅登记链接；站点镜像本身的代码与素材授权需在源仓逐项核实 |
+| [多语言金额变化](demos/curated/amount-transition-lab/DESIGN.md) | [NumberFlow](https://github.com/barvian/number-flow) | 参考数字分段思路（MIT），本例使用浏览器原生国际化 API 独立实现 |
+| [素材清单成组排序](demos/curated/batch-reorder-lab/DESIGN.md) | [dnd kit](https://github.com/clauderic/dnd-kit)、[React Aria](https://github.com/adobe/react-spectrum) | 参考取消恢复和键盘拖放（MIT、Apache-2.0），本例的封面与交互均为原创，无需加载组件库 |
+| [工具调用与确认](demos/curated/agent-approval-lab/DESIGN.md) | [affectUI](https://github.com/flohoeller/affectui)、[BoardUI](https://github.com/BoardUI/boardui) | 参考调用状态与日志表现（均为 MIT），本例采用原创封面与模拟事件，未引入上游代码、图标或品牌素材 |
 
 终末地导航保留原站来源链接，当前版本不再引用或发布原站插画及字体，仍不声明原作品的商业复用授权。历史 Git 提交或旧部署可能仍包含原资源；本次没有重写 Git 历史。
 

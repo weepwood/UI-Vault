@@ -2246,6 +2246,29 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：代码与文案原创，状态只在页面内存，不保存；单文件可整份复制，保留页脚署名。
 - 日期与批次：2026-12-11 链式收录第 43 轮新增（React Bits InfiniteMenu 模式）；curationStage 为 draft，待人工评审。
 
+### 249. 多语言金额变化（amount-transition-lab）
+
+- [设计指南](../demos/curated/amount-transition-lab/DESIGN.md) · [独立演示](../demos/curated/amount-transition-lab/index.html) · [NumberFlow 数字段落](https://github.com/barvian/number-flow/blob/41c1be83b2180b28a4e56c42a8fea37f4cdaad63/packages/number-flow/src/formatter.ts)
+- 把报价从 999.99 提到 1,000.00，再切换退款、连续改价和零位小数的日元。地区决定用什么格式读，币种决定显示几位小数，切换币种会切到另一份虚构报价。
+- 调整逐位变化的时间，观察数字变长时分组符与货币符号的位置。开启减少动态时检查读数是否仍完整，播放中复制应拿到最终值。
+- 适合精确显示已知报价。只需要入场效果时看 animated-counter，需要按连续曲线改目标时看 count-up-lab，保留六位前导零时看 flip-counter-lab。
+- 2026-12-30 新增，阶段为 draft。原创单文件，参考 NumberFlow（MIT）的格式化方法，无实时汇率或支付逻辑。
+
+### 250. 素材清单成组排序（batch-reorder-lab）
+
+- [设计指南](../demos/curated/batch-reorder-lab/DESIGN.md) · [独立演示](../demos/curated/batch-reorder-lab/index.html) · [dnd kit 取消复原](https://github.com/clauderic/dnd-kit/blob/5fb553acf8c1b76812db82f595290903ebd56508/apps/docs/docs/react/guides/multiple-sortable-lists.mdx#L133) · [React Aria 键盘拖放](https://react-aria.adobe.com/dnd)
+- 初始选中 B 与 D。用把手或移动菜单放到 E 后，最终顺序应为 A C E B D F。选中项的先后取自原始清单，候选落点取自剩余项目。
+- 依次尝试键盘预览、Esc 取消、提交和撤销，再筛掉一条已选素材。关注选区提示、焦点和唯一插入线是否仍能解释操作范围。
+- 单行移动、看板跨列、树形目录分别见 sortable-drag-list、kanban-drag-lab、hierarchy-resource-tree。
+- 2026-12-30 新增，阶段为 draft。六张图和交互为原创，参考 dnd kit（MIT）和 React Aria（Apache-2.0）。顺序仅在当前页面内有效。
+
+### 251. AI 工具调用与确认（agent-approval-lab）
+
+- [设计指南](../demos/curated/agent-approval-lab/DESIGN.md) · [独立演示](../demos/curated/agent-approval-lab/index.html) · [affectUI 工具状态](https://github.com/flohoeller/affectui/blob/a4e167e722a339204e4df293816d6df5c47effdc/components/tool-call-card.tsx) · [BoardUI 日志](https://github.com/BoardUI/boardui/blob/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/application/agent-log/agent-log.tsx)
+- 先看三张封面的原名、建议名称和影响范围，再确认或拒绝。模拟第二项首次失败，确认重试只处理该项。另开一轮中途停止，已完成的操作留在记录中。
+- 展开参数和结果，观察旧日志时暂停跟随。终态允许下载虚构任务摘要。复核表单可看 review-before-submit，常规批量失败恢复可看 job-recovery-panel。
+- 2026-12-30 新增，阶段为 draft。封面与流程为原创，参考 affectUI 与 BoardUI（MIT）。只模拟事件，未连接模型、工具或真实文件。预览只额外允许下载。
+
 ## 精调顺序
 
 1. 选一个资产，在 UI-Vault 详情直接打开预览。

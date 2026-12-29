@@ -6,6 +6,9 @@ import { Script } from 'node:vm';
 import { ROOT } from '../scripts/lib/catalog.mjs';
 
 const curated=[
+  {id:'amount-transition-lab',events:['formatToParts','commitAmount','rollDigit','rapidChange','copyAmount','aria-live','prefers-reduced-motion']},
+  {id:'batch-reorder-lab',events:['hiddenSelection','candidate','positionLine','openChoices','startKeyboard','pointerTarget','aria-live','prefers-reduced-motion']},
+  {id:'agent-approval-lab',events:['processItems','authorized','invalidate','setFollow','simulated-cover-summary.json','aria-live','prefers-reduced-motion']},
   {id:'gr8r-task-workbench',events:['task-search','task-list','task-board','create-dialog','data-view','data-accent','density']},
   {id:'desktop-shell-lab',events:['command-dialog','role="separator"','data-edge="left"','data-edge="right"','toggle-inspector','data-page']},
   {id:'studio-project-workbench',events:['activity-rail','bottom-resizer','command-dialog','data-task-select','data-complete','inspector-status','task-dialog','aria-activedescendant','aria-autocomplete="list"','event.isComposing','keyCode===229','setPaneWidth','aria-valuetext','setBottomHeight','getClientRects','command-option-','prefers-reduced-motion']},

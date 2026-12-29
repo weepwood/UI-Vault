@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>整理三张封面 · AI 工具调用与用户确认</title>
+<style>
+/* TUNING
+   --paper 和 --wash 分隔确认区与执行记录，--accent 只突出当前步骤和主操作。
+   810px 以下先复核再读记录，480px 以下缩小封面间距并精简步骤名。
+   READ_MS、PLAN_MS、ITEM_MS 控制虚构事件节奏。CSS 动效只影响反馈，不负责推进任务。
+   默认不注入故障。勾选后仅「山径」第一次执行失败，后续重试保留历史。
+   三幅封面为内嵌原创 SVG，文件名只存在于页面内存。 */
+:root{
+  color-scheme:light dark;
+  --page:#f1f3f6;--paper:#fff;--wash:#f8f9fb;--ink:#192332;--muted:#566274;
+  --line:#dde3e9;--stroke:#b7c1cd;--accent:#2854ca;--tint:#eaf0ff;--on:#fff;
+  --good:#12694e;--bad:#aa3424;--warn:#9a5105;--warm:#fff4df;--focus:#245aff;
+  --shadow:0 16px 52px -32px #2135554d,0 2px 6px #21355507;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --page:#11151c;--paper:#1b212a;--wash:#181e26;--ink:#f1f4fa;--muted:#b1bece;
+    --line:#343f4e;--stroke:#647386;--accent:#a0baff;--tint:#293858;--on:#14264c;
+    --good:#7ce0be;--bad:#ffab9c;--warn:#ffcd88;--warm:#3e2f1f;--focus:#accfff;
+    --shadow:0 18px 60px -32px #0008;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p,ol,figure,pre{margin:0}
+button,input,summary{font:inherit}
+button,a,summary,label{touch-action:manipulation}
+button,summary,label{cursor:pointer}
+a{color:var(--accent);text-underline-offset:3px}
+button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;
+  padding:8px 15px;border:1px solid var(--stroke);border-radius:8px;background:var(--paper);color:var(--ink);
+  font-weight:600;line-height:1.35;transition:background-color 140ms,border-color 140ms,transform 140ms;
+}
+button.primary{color:var(--on);background:var(--accent);border-color:var(--accent)}
+button.quiet{padding-inline:8px;border-color:transparent;color:var(--muted);background:transparent;font-size:13px;font-weight:500}
+button:disabled,input:disabled{cursor:not-allowed;opacity:.55}
+button:enabled:active{transform:scale(.98);box-shadow:inset 0 0 0 2px currentColor}
+@media(hover:hover){
+  button:enabled:hover,summary:hover,.option:hover{background-color:var(--tint);color:var(--accent)}
+  button:enabled:hover{border-color:var(--accent)}
+  button.primary:enabled:hover{background-color:color-mix(in srgb,var(--accent) 93%,var(--ink));color:var(--on)}
+  a:hover{text-decoration-thickness:2px}
+}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.icon{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+main,footer{max-width:1032px;margin-inline:auto;padding-inline:clamp(12px,3vw,30px)}
+main{padding-top:clamp(14px,5vh,54px)}
+.context,.heading,.section-heading,.actions,.entry,.filename,.footline{display:flex;align-items:center;gap:10px}
+.context,.heading,.section-heading,.footline{justify-content:space-between}
+.context{padding:0 2px 12px;color:var(--muted);font-size:13px}
+.brand{display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:var(--ink)}
+.brand .icon{color:var(--accent);width:22px;height:22px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+header{padding:24px 28px 20px;border-bottom:1px solid var(--line)}
+.heading{flex-wrap:wrap}
+h1{font-size:clamp(22px,3vw,28px);font-weight:680;line-height:1.35;letter-spacing:-.035em}
+h2{font-size:16px;line-height:1.5;font-weight:650}
+#phase{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-size:13px;font-weight:600}
+#app[data-phase=awaiting] #phase{color:var(--warn)}
+#app[data-phase=partial] #phase{color:var(--bad)}
+#app[data-phase=complete] #phase{color:var(--good)}
+#steps{display:flex;align-items:center;list-style:none;padding:0;margin-top:19px;font-size:13px}
+#steps li{display:flex;align-items:center;gap:7px;color:var(--muted);white-space:nowrap}
+#steps li+li{flex:1}
+#steps li+li:before{content:"";height:1px;flex:1;background:var(--line);margin:0 clamp(6px,2vw,24px) 0 clamp(12px,2.6vw,31px)}
+.number{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1px solid var(--stroke);font-size:12px;font-weight:600}
+.number .icon{width:15px;height:15px}
+#steps [data-state=done] .number{background:var(--tint);border-color:transparent;color:var(--accent)}
+#steps [aria-current=step]{color:var(--ink);font-weight:650}
+#steps [aria-current=step] .number{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr)}
+.review,.history{min-width:0;padding:22px 28px}
+.review{display:flex;flex-direction:column}
+.scope{color:var(--muted);font-size:13px;margin-top:5px}
+#covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.7vw,22px);margin:22px 0 20px}
+.cover{display:block;aspect-ratio:3/4;width:100%;border-radius:5px;box-shadow:0 5px 12px -6px #15274077,0 0 0 1px #14253714}
+.cover .series{font:600 9px Arial,sans-serif;letter-spacing:2.4px}
+.cover .title{font:600 36px "Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:5px}
+.cover .edition{font:500 10px Georgia,serif;letter-spacing:2px}
+figcaption{padding-top:13px;overflow-wrap:anywhere}
+.before{display:block;margin-bottom:4px;color:var(--muted);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.filename{gap:5px;font-size:14px;font-weight:650}
+.filename .icon{color:var(--muted);width:14px;height:14px}
+.item-state{color:var(--muted);display:flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;min-height:20px}
+.item-state .icon{width:14px;height:14px}
+[data-state=running] .item-state{color:var(--accent)}
+[data-state=success] .item-state{color:var(--good)}
+[data-state=error] .item-state{color:var(--bad)}
+[data-state=success] .before{text-decoration:line-through}
+#count{color:var(--muted);font-size:13px}
+#progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px}
+#progress span{height:4px;background:var(--line);border-radius:2px}
+#progress [data-state=running]{background:var(--accent)}
+#progress [data-state=success]{background:var(--good)}
+#progress [data-state=error]{background:var(--bad)}
+.decision{border-top:1px solid var(--line);padding-top:16px;margin-top:auto}
+#message{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+[data-phase=partial] #message{color:var(--bad)}
+.actions{margin-top:14px;flex-wrap:wrap;gap:8px}
+.option{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:13px;color:var(--muted);border-radius:6px;padding:0 4px;margin-left:-4px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.actions .push{margin-inline-start:auto}
+#stop{color:var(--bad)}
+.history{padding-inline:22px;background:var(--wash);border-left:1px solid var(--line);border-radius:0 0 16px 0;display:flex;flex-direction:column}
+#follow{font-size:12px;min-height:32px;padding:5px 7px;gap:4px;margin-right:-6px;color:var(--accent)}
+#follow .icon{width:14px;height:14px}
+#log{overflow:auto;overflow-anchor:none;overscroll-behavior:contain;margin:14px -5px 14px 0;padding-right:5px;min-height:248px;height:0;flex:1;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent;border-radius:5px}
+#events{padding:0;list-style:none}
+#events li{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:0 0 17px}
+#events li:last-child{padding:0 0 4px}
+#events li:not(:last-child):before{content:"";position:absolute;left:11.5px;top:26px;bottom:2px;width:1px;background:var(--line)}
+.stamp{display:grid;place-items:center;align-self:start;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+.stamp .icon{width:14px;height:14px}
+#events [data-event=success] .stamp,#events [data-event=complete] .stamp,#events [data-event=approved] .stamp{color:var(--good)}
+#events [data-event=error] .stamp,#events [data-event=partial] .stamp{color:var(--bad)}
+#events [data-event=awaiting] .stamp{color:var(--warn);background:var(--warm);border-color:transparent}
+.entry{justify-content:space-between;line-height:24px;gap:4px}
+.entry strong{font-weight:600;font-size:13px}
+.seq{color:var(--muted);font:12px/1.5 ui-monospace,monospace}
+.note{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
+#events .child{margin-left:14px}
+#events .child:after{content:"";position:absolute;top:0;left:-10px;width:7px;height:12px;border:solid var(--line);border-width:0 0 1px 1px;border-radius:0 0 0 5px}
+details{border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+summary{display:flex;align-items:center;gap:6px;min-height:40px;margin:5px -6px -5px;padding:6px;border-radius:6px;font-weight:550;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .chevron{margin-left:auto}
+details[open] .chevron{transform:rotate(180deg)}
+.payload{margin-top:12px;min-width:0}
+pre{padding:9px 10px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);color:var(--ink);font:12px/1.65 ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;margin-top:5px}
+.payload p{margin-top:9px}
+footer{padding-block:16px 28px;color:var(--muted);font-size:12px}
+.footline{flex-wrap:wrap}
+footer a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:28px}
+footer a:active{text-decoration-style:double;text-underline-offset:4px}
+#exportStatus{font-size:13px;margin-top:4px}
+@media(max-width:810px){
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .history{border:0;border-top:1px solid var(--line);border-radius:0 0 16px 16px}
+  #log{height:235px;min-height:0;flex:none}
+  header,.history,.review{padding:18px 20px}
+  #covers{max-width:540px;width:100%;align-self:center}
+}
+@media(max-width:480px){
+  header,.history,.review{padding:15px 13px}
+  .context{font-size:12px}
+  .brand{font-size:13px;gap:6px}
+  .heading{gap:6px}
+  .long{display:none}
+  #steps{font-size:12px;margin-top:14px}
+  #steps li{gap:4px}
+  #steps li+li:before{margin:0 4px 0 8px}
+  .number{width:19px;height:19px}
+  #covers{gap:8px;margin:15px 0}
+  figcaption{padding-top:9px}
+  .filename,.before{font-size:12px}
+  .filename .icon{display:none}
+  .item-state{font-size:12px;gap:3px}
+  .option{width:100%}
+  .actions{margin-top:8px}
+  #approve,#retry{flex:1}
+  .actions .push{margin-left:0}
+  h2{font-size:15px}
+  #message{font-size:13px}
+}
+@media(any-pointer:coarse){
+  button,#follow,.option,summary,footer a{min-height:44px}
+  button{min-width:44px}
+}
+@media (prefers-reduced-motion: reduce){
+  button,summary{transition:none}
+  button:enabled:active{transform:none}
+}
+@media(forced-colors:active){
+  .number,.stamp,#progress span,.cover{border:1px solid CanvasText}
+  #steps [aria-current=step] .number{outline:2px solid Highlight}
+  #progress [data-state=success]{background:Highlight}
+  .cover{forced-color-adjust:none}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="artwork" viewBox="0 0 24 24"><path d="M4 4h13a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2V4Zm4-3h13v14M4 15l5-5 5 5 2-2 3 3"/><circle cx="14.7" cy="8.2" r="1"/></symbol>
+    <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="M8 5H4v14h4M16 5h4v14h-4M10 10l-2 2 2 2m4-4 2 2-2 2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="stop-mark" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4v-.2"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="sheet" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5m-10 4h7m-7 4h5"/></symbol>
+    <symbol id="redo" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2.3 7"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  </defs>
+</svg>
+<main id="app" data-phase="reading">
+  <div class="context">
+    <span class="brand"><svg class="icon" aria-hidden="true"><use href="#artwork"/></svg>图册整理助手</span>
+    <span>离线模拟 · 不修改真实文件</span>
+  </div>
+  <div class="sheet">
+    <header>
+      <div class="heading">
+        <h1>整理三张封面</h1>
+        <span id="phase"><svg class="icon" aria-hidden="true"><use id="phaseIcon" href="#clock"/></svg><span id="status">读取清单</span></span>
+      </div>
+      <ol id="steps" aria-label="任务步骤">
+        <li><span class="number">1</span><span>读取<span class="long">清单</span></span></li>
+        <li><span class="number">2</span><span>生成<span class="long">方案</span></span></li>
+        <li><span class="number">3</span><span>确认<span class="long">范围</span></span></li>
+        <li><span class="number">4</span><span>模拟<span class="long">执行</span></span></li>
+      </ol>
+    </header>
+    <div class="workspace">
+      <section class="review" aria-labelledby="listTitle">
+        <div class="section-heading">
+          <h2 id="listTitle">封面清单</h2>
+          <span id="count">3 张图片</span>
+        </div>
+        <p class="scope" id="scope">仅修改这三张封面的文件名，图像和位置保持不变。</p>
+        <div id="covers">
+          <figure data-item="1" data-state="pending" data-attempts="0">
+            <svg class="cover" role="img" aria-label="落潮，橘红色落日下的灯塔和潮汐" viewBox="0 0 210 280" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#fed8b3"/><stop offset=".58" stop-color="#f49f73"/><stop offset="1" stop-color="#e36348"/></linearGradient>
+                <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#427487"/><stop offset="1" stop-color="#092e46"/></linearGradient>
+              </defs>
+              <rect width="210" height="280" fill="url(#sky)"/>
+              <circle cx="139" cy="105" r="46" fill="#f55534"/>
+              <g fill="#ffd5ab"><path d="M0 92q12-5 19-3 15-9 30-2 8-4 20 0h29l-19 4Z"/><path d="M139 64h30q12-4 17-1 8-4 24-3v5h-71Z"/></g>
+              <path d="m0 145 24-7 15 1 16-5 12 1 12-4 14 4 9 6 26 6H0Z" fill="#c76550"/>
+              <path d="m210 131-13 3-8 4-12-1-15 6-32 4h80Z" fill="#9b554d"/>
+              <path d="M0 146h210v134H0Z" fill="url(#sea)"/>
+              <g stroke="#f9a174" stroke-linecap="round">
+                <path d="M104 148h70m-54 4h39m-42 3h46m-32 3h18m-33 4h33m5 0h5m-32 4h24m-31 6h35m-25 5h18m-35 5h23m-2 6h19m-40 7h25m12 0h8m-30 8h26m-34 5h10" stroke-width="2"/>
+                <path d="M36 153h28m-45 5h20m34 6h26m71-9h27m-5 16h18m-52 18h12m-90-16h28m57 33h24m-83 16h19m34 10h39"/>
+              </g>
+              <path fill="#13364a" d="m0 180 23-14 12 1 19-12 14-5 10 4 6 5 15 5-6 5 7 3-9 5-39 6-17 15-35 6Z"/>
+              <path fill="#fff0d4" d="m47 158 5-46h10l5 41-11 4Z"/>
+              <path fill="#b44437" d="m50 129 14-3 1 7-16 4Zm1-10 1-6 10-1 1 5Z"/>
+              <path fill="#173242" d="M48 110h17v3H48Zm3-7 6-6 6 6Zm2 1h8v6h-8Z"/>
+              <path fill="#ffd473" d="M55 104h5v5h-5Z"/>
+              <path stroke="#173242" fill="none" d="M57 101v-7m12-25q4-3 8 2 4-6 9-4m-10 11q3-3 7 0 3-3 6-3m-37-8q4-2 8 0 2-4 6-4"/>
+              <path fill="#0a273a" d="M0 216q28-23 55-21l17 7 24 15 18 1 7 8 34 5 27 10 28-2v41H0Z"/>
+              <text x="17" y="24" fill="#452922" class="series">FIELD NOTES</text><text x="192" y="24" fill="#452922" class="edition" text-anchor="end">01</text>
+              <text x="15" y="243" fill="#fff2d8" class="title">落潮</text><text x="17" y="263" class="edition" fill="#ffd7b4">LOW TIDE</text>
+            </svg>
+            <figcaption>
+              <span class="before">IMG_71.png</span>
+              <strong class="filename" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg><span>01-落潮.png</span></strong>
+              <span class="item-state"></span>
+            </figcaption>
+          </figure>
+          <figure data-item="2" data-state="pending" data-attempts="0">
+            <svg class="cover" role="img" aria-label="山径，杉林之间通向雪峰的金色小路" viewBox="0 0 210 280" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#b9d8cf"/><stop offset="1" stop-color="#fff5cb"/></linearGradient>
+                <path id="pine" d="m0 0-4 12 2-1-5 10 3-1-6 12 4-2-6 11h11v6h2v-6h11L6 30l4 2-6-12 3 1-5-10 2 1Z"/>
+              </defs>
+              <rect width="210" height="280" fill="url(#mist)"/>
+              <circle cx="75" cy="85" r="37" fill="#fff3c6"/>
+              <path fill="#8eb3a8" d="M0 109 20 73l15 19 13-16 24 32 52-63 27 34 8-9 19 25 32-31v112H0Z"/>
+              <path fill="#537e79" d="m0 122 20-49 6 27 8 4 15 30Zm61-4 63-73-8 39 6 7-18 30Zm72-7 26-41-4 23 11 27Zm34 8 43-55v79Z"/>
+              <path fill="#fff8e4" d="m95 78 29-33 24 30-17-9 4 12-11-8-6 16-2-22-10 11 2-8Zm-86 14 11-19 9 12-9-3-1 7-3-4Z"/>
+              <path fill="#a1bc89" d="M0 109q46 4 84 20 82 22 126-21v172H0Z"/>
+              <path fill="#52836a" d="M0 135q82 28 149-6l61-30v181H0Z"/>
+              <path fill="#346450" d="M0 121q47 10 76 37t134 1v121H0Z"/>
+              <path fill="#e9c165" d="M118 137q-24 7-7 10t-2 11q-24 9-8 16t-4 12q-31 6-21 23l-33 10q-2-22 42-37 11-2 3-8-15-11 16-19 15-5 4-6-17-4 10-12Z"/>
+              <g fill="#234e40"><use href="#pine" x="28" y="115"/><use href="#pine" x="48" y="132"/><use href="#pine" x="176" y="110"/><use href="#pine" x="156" y="126"/><use href="#pine" x="141" y="140"/></g>
+              <g fill="#143a31">
+                <path d="M0 155q30-3 64 32t66-3q45-40 80-29v125H0Z"/>
+                <use href="#pine" transform="translate(10 86) scale(2.4)"/><use href="#pine" transform="translate(42 126) scale(1.45)"/>
+                <use href="#pine" transform="translate(197 89) scale(2.25)"/><use href="#pine" transform="translate(163 123) scale(1.7)"/>
+                <use href="#pine" x="126" y="152"/>
+              </g>
+              <path fill="#eebf55" d="M94 182q55 9 6 26t26 35q28 5 28 37h56q-11-44-75-48-49-5-12-22 38-19-29-28Z"/>
+              <text x="17" y="24" fill="#163f34" class="series">FIELD NOTES</text><text x="192" y="24" fill="#163f34" class="edition" text-anchor="end">02</text>
+              <text x="15" y="243" fill="#f8f0ca" class="title">山径</text><text x="17" y="263" class="edition" fill="#f8f0ca">THE TRAIL</text>
+            </svg>
+            <figcaption>
+              <span class="before">IMG_89.png</span>
+              <strong class="filename" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg><span>02-山径.png</span></strong>
+              <span class="item-state"></span>
+            </figcaption>
+          </figure>
+          <figure data-item="3" data-state="pending" data-attempts="0">
+            <svg class="cover" role="img" aria-label="夜窗，猫在拱形窗前看月亮和星光" viewBox="0 0 210 280" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="night" x2="0" y2="1"><stop stop-color="#142256"/><stop offset=".66" stop-color="#4b57a3"/><stop offset="1" stop-color="#ed979c"/></linearGradient>
+                <clipPath id="arch"><path d="M32 201V102a73 73 0 0 1 146 0v99Z"/></clipPath>
+                <path id="star" d="M0-6Q1-1 5 0 1 1 0 6-1 1-5 0-1-1 0-6Z"/>
+              </defs>
+              <rect width="210" height="280" fill="#221d4c"/>
+              <path d="M25 200v-98a80 80 0 0 1 160 0v98" fill="none" stroke="#a888b6"/>
+              <g clip-path="url(#arch)">
+                <rect y="27" width="210" height="178" fill="url(#night)"/>
+                <path fill="#ffe6ae" d="M139 55a26 26 0 1 0 12 38 24 24 0 0 1-12-38Z"/>
+                <g fill="#ffefc3"><use href="#star" x="83" y="69"/><use href="#star" x="62" y="107"/><use href="#star" x="150" y="124"/><use href="#star" x="101" y="119"/>
+                  <circle cx="54" cy="80" r="1.2"/><circle cx="96" cy="44" r="1"/><circle cx="155" cy="81" r="1.5"/><circle cx="91" cy="91" r="1.4"/><circle cx="44" cy="131" r="1.6"/><circle cx="130" cy="107" r="1"/><circle cx="75" cy="126" r="1.1"/>
+                </g>
+                <path d="m40 138 38-23m15-15 6-4" stroke="#eecbff" stroke-linecap="round"/>
+                <path d="M0 161q43-16 87 3t75-9q20-18 48-11v59H0Z" fill="#4b427e"/>
+                <path d="M0 184h42v-20l12-8 12 8v5h16v25h21v-11h13v-30l17-15 17 15v7h26v-8h34v51H0Z" fill="#282854"/>
+                <path d="M122 156h4v7h-4zm14 0h5v7h-5zm-14 15h4v7h-4zm30 5h9v5h-9zm-105-9h5v6h-5Z" fill="#ffcc9d"/>
+                <path fill="#141536" d="M71 203q-5-20 10-36-8-6-6-14l-1-14 11 8q6-2 12 0l10-9-1 15q2 7-7 14 14 12 12 36Z"/>
+              </g>
+              <path d="M22 202h166" stroke="#ebbb9e" stroke-width="3"/>
+              <path d="M101 195q44 1 41 21t-20 15" fill="none" stroke="#141536" stroke-width="7" stroke-linecap="round"/>
+              <text x="17" y="18" fill="#f7dfc8" class="series">FIELD NOTES</text><text x="192" y="18" fill="#f7dfc8" class="edition" text-anchor="end">03</text>
+              <text x="15" y="243" fill="#f9dac8" class="title">夜窗</text><text x="17" y="263" class="edition" fill="#f9dac8">AFTER DARK</text>
+            </svg>
+            <figcaption>
+              <span class="before">IMG_96.png</span>
+              <strong class="filename" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg><span>03-夜窗.png</span></strong>
+              <span class="item-state"></span>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="decision">
+          <div id="progress" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+          <p id="message" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">正在读取演示清单…</p>
+          <div class="actions">
+            <label class="option" id="option" hidden><input type="checkbox" id="inject">模拟第 2 项失败一次</label>
+            <button type="button" id="stop"><svg class="icon" aria-hidden="true"><use href="#stop-mark"/></svg>停止</button>
+            <button type="button" class="push" id="reject" hidden>拒绝</button>
+            <button type="button" class="primary" id="approve" aria-describedby="scope" hidden><svg class="icon" aria-hidden="true"><use href="#ok"/></svg>确认修改</button>
+            <button type="button" id="reset" hidden><svg class="icon" aria-hidden="true"><use href="#redo"/></svg>重新演示</button>
+            <button type="button" class="primary push" id="retry" hidden>仅重试第 2 项</button>
+          </div>
+        </div>
+      </section>
+      <section class="history" aria-labelledby="historyTitle">
+        <div class="section-heading">
+          <h2 id="historyTitle">执行记录</h2>
+          <button type="button" class="quiet" id="follow" aria-controls="log" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="#down"/></svg><span id="followText">跟随最新</span>
+          </button>
+        </div>
+        <div id="log" data-follow="true" tabindex="0" role="region" aria-label="步骤历史，可滚动阅读">
+          <ol id="events"></ol>
+        </div>
+        <details id="details">
+          <summary><svg class="icon" aria-hidden="true"><use href="#box"/></svg>调用参数与结果<svg class="icon chevron" aria-hidden="true"><use href="#down"/></svg></summary>
+          <div class="payload">
+            <p>模拟参数</p>
+            <pre id="params"></pre>
+            <p id="resultHint">尚无执行结果</p>
+            <pre id="result" hidden></pre>
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+  <p id="exportStatus" role="status"></p>
+</main>
+<footer>
+  <div class="footline">
+    <span>交互参考
+      <span id="credits">affectUI 与 BoardUI</span>
+      <span id="links" hidden>
+        <a href="https://github.com/flohoeller/affectui/blob/a4e167e722a339204e4df293816d6df5c47effdc/components/tool-call-card.tsx#L25" target="_blank" rel="noopener noreferrer">affectUI</a> 与
+        <a href="https://github.com/BoardUI/boardui/blob/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/application/agent-log/agent-log.tsx#L83" target="_blank" rel="noopener noreferrer">BoardUI</a>
+      </span>
+      （MIT） · UI-Vault 原创演示
+    </span>
+    <button type="button" class="quiet" id="export" disabled>
+      <svg class="icon" aria-hidden="true"><use href="#save"/></svg>导出模拟摘要
+    </button>
+  </div>
+</footer>
+<script>
+'use strict';
+const READ_MS=360, PLAN_MS=440, ITEM_MS=760;
+const el=id=>document.getElementById(id);
+const covers=Array.from(el('covers').querySelectorAll('figure'),(element,index)=>({
+  element,
+  id:index+1,
+  before:element.querySelector('.before').textContent,
+  after:element.querySelector('.filename span').textContent,
+  state:'pending',attempts:0
+}));
+const stages={
+  reading:['读取清单',0,'clock'],
+  planning:['生成方案',1,'sheet'],
+  awaiting:['等待确认',2,'pause'],
+  running:['模拟执行',3,'clock'],
+  partial:['部分失败',3,'warn'],
+  complete:['整理完成',4,'ok'],
+  rejected:['已拒绝',2,'cross'],
+  stopped:['已停止',0,'stop-mark']
+};
+const terminal=new Set(['partial','complete','rejected','stopped']);
+let phase='reading',epoch=0,timer=null,authorized=false,inject=false,stopAt=0;
+let following=true,unread=0;
+const log=el('log'),events=el('events');
+if(window.self===window.top){
+  el('links').hidden=false;
+  el('credits').hidden=true;
+}
+
+function icon(name){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const use=document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href','#'+name);
+  svg.append(use);
+  svg.classList.add('icon');
+  svg.setAttribute('aria-hidden','true');
+  return svg;
+}
+function nearEnd(){
+  return log.scrollHeight-log.clientHeight-log.scrollTop<=5;
+}
+function updateFollow(){
+  log.dataset.follow=String(following);
+  el('follow').setAttribute('aria-pressed',String(following));
+  el('followText').textContent=following?'跟随最新':'回到最新'+(unread?' · '+unread:'');
+}
+function setFollow(on){
+  following=on;
+  if(on){
+    unread=0;
+    log.scrollTop=log.scrollHeight;
+  }
+  updateFollow();
+}
+el('follow').addEventListener('click',()=>setFollow(!following));
+log.addEventListener('scroll',()=>{
+  if(following&&!nearEnd())setFollow(false);
+});
+log.addEventListener('keydown',event=>{
+  if(['ArrowUp','PageUp','Home'].includes(event.key))setFollow(false);
+});
+function record(type,title,note,mark,child=false){
+  // 在追加之前判断是否仍在底部，避免尚未派发的 scroll 事件造成误跟随。
+  if(following&&!nearEnd())setFollow(false);
+  const li=document.createElement('li');
+  li.dataset.event=type;
+  if(child)li.className='child';
+  const stamp=document.createElement('span'),body=document.createElement('div');
+  const heading=document.createElement('div'),label=document.createElement('strong');
+  const seq=document.createElement('span'),detail=document.createElement('span');
+  stamp.className='stamp';stamp.append(icon(mark));
+  heading.className='entry';label.textContent=title;
+  seq.className='seq';seq.textContent=String(events.children.length+1).padStart(2,'0');
+  seq.setAttribute('aria-hidden','true');
+  detail.className='note';detail.textContent=note;
+  heading.append(label,seq);body.append(heading,detail);li.append(stamp,body);
+  events.append(li);
+  if(following)log.scrollTop=log.scrollHeight;
+  else{unread++;updateFollow();}
+}
+function count(state){return covers.filter(item=>item.state===state).length;}
+function renderItems(){
+  const planned=authorized||phase==='awaiting'||phase==='rejected';
+  const pendingLabel=phase==='rejected'?'未执行':phase==='stopped'?'未开始':
+    authorized?'等待执行':planned?'待确认':'原文件名';
+  const labels={
+    pending:[pendingLabel,'clock'],running:['处理中','clock'],success:['已修改','ok'],
+    error:['写入超时','warn'],stopped:['已停止','stop-mark']
+  };
+  covers.forEach(({element,state,attempts},i)=>{
+    element.dataset.state=state;
+    element.dataset.attempts=String(attempts);
+    element.querySelector('.filename').hidden=!planned;
+    const [text,marker]=labels[state];
+    element.querySelector('.item-state').replaceChildren(icon(marker),text);
+    el('progress').children[i].dataset.state=state;
+  });
+  el('listTitle').textContent=planned?'文件名变更':'封面清单';
+  el('count').textContent=authorized?'已成功 '+count('success')+' / 3':'3 张图片';
+  el('progress').hidden=!authorized;
+  el('params').textContent=JSON.stringify({
+    mode:'simulation',action:'rename',count:3,
+    ...(planned?{names:covers.map(item=>item.after),failSecondOnce:authorized?inject:el('inject').checked}:{})
+  },null,2);
+  const results=covers.filter(item=>item.state==='success'||item.state==='error')
+    .map(item=>({item:item.id,state:item.state,attempts:item.attempts}));
+  el('resultHint').textContent=results.length?'模拟结果':'尚无执行结果';
+  el('result').hidden=!results.length;
+  el('result').textContent=results.length?JSON.stringify(results,null,2):'';
+}
+function present(next,message){
+  const focused=document.activeElement;
+  if(following&&!nearEnd())setFollow(false);
+  phase=next;
+  el('app').dataset.phase=next;
+  const [name,index,mark]=stages[phase],step=phase==='stopped'?stopAt:index;
+  el('status').textContent=name;
+  el('phaseIcon').setAttribute('href','#'+mark);
+  Array.from(el('steps').children).forEach((li,i)=>{
+    const done=i<step;
+    li.dataset.state=done?'done':i===step?'current':'pending';
+    if(i===step)li.setAttribute('aria-current','step');
+    else li.removeAttribute('aria-current');
+    li.querySelector('.number').replaceChildren(done?icon('ok'):String(i+1));
+  });
+  const awaiting=phase==='awaiting';
+  el('option').hidden=!awaiting;
+  el('inject').disabled=!awaiting;
+  el('approve').hidden=!awaiting;
+  el('reject').hidden=!awaiting;
+  el('stop').hidden=!['reading','planning','running'].includes(phase);
+  el('retry').hidden=phase!=='partial';
+  el('reset').hidden=!terminal.has(phase);
+  el('export').disabled=!terminal.has(phase);
+  el('message').textContent=message;
+  renderItems();
+  if(following)log.scrollTop=log.scrollHeight;
+  // 只在原操作消失时交还焦点，避免打断正在阅读记录的人。
+  if(focused?.closest('.actions')&&(focused.closest('[hidden]')||focused.disabled)){
+    const destination=phase==='partial'?'retry':terminal.has(phase)?'reset':'message';
+    el(destination).focus({preventScroll:true});
+  }
+}
+// 每轮只有一个待处理回调。即使旧回调已经进入任务队列，也必须匹配当前轮次。
+function invalidate(){
+  epoch++;
+  clearTimeout(timer);
+  timer=null;
+}
+function later(delay,callback){
+  const token=epoch,expected=phase;
+  timer=setTimeout(()=>{
+    if(token!==epoch||phase!==expected)return;
+    timer=null;
+    callback();
+  },delay);
+}
+function start(){
+  invalidate();
+  authorized=false;inject=false;
+  for(const item of covers){item.state='pending';item.attempts=0;}
+  el('inject').checked=false;
+  el('details').open=false;
+  el('exportStatus').textContent='';
+  events.replaceChildren();
+  setFollow(true);
+  present('reading','正在读取演示清单…');
+  record('reading','读取清单','从内置示例中读取封面名称','sheet');
+  later(READ_MS,()=>{
+    present('planning','正按序号和作品名生成方案…');
+    record('read','读取完成','找到 3 张 PNG 封面','ok');
+    record('planning','生成方案','按图册顺序排列名称','sheet');
+    later(PLAN_MS,()=>{
+      present('awaiting','确认将这 3 个文件名改为「序号-作品名」？');
+      record('planned','方案已生成','三个目标名称互不重复','ok');
+      record('awaiting','等待你的确认','尚未修改任何名称','pause');
+    });
+  });
+}
+// 依次处理已明确确认的范围。结果逐项保留，第二张失败不会阻止第三张。
+function processItems(queue){
+  if(!authorized||phase!=='running')return;
+  const [item,...rest]=queue;
+  if(!item){
+    if(count('error')){
+      present('partial','第 2 项「山径」写入超时。其余两项已完成，可单独重试。');
+      record('partial','2 项成功，1 项失败','仅「山径」需要重试','warn');
+    }else{
+      present('complete','三张封面已按图册顺序命名。所有变更仅在本页模拟。');
+      record('complete','整理完成','3 个名称已更新，图像未改动','ok');
+    }
+    return;
+  }
+  item.state='running';
+  item.attempts++;
+  const retry=item.attempts>1;
+  present('running',(retry?'正在重试':'正在处理')+'第 '+item.id+' 项 · '+item.after+'，已成功 '+count('success')+' 项。');
+  record('running','处理第 '+item.id+' 项',item.before+' → '+item.after,'clock',true);
+  later(ITEM_MS,()=>{
+    if(inject&&item.id===2&&item.attempts===1){
+      item.state='error';
+      record('error','山径 · 写入超时','保留原名称，可单独重试','warn',true);
+    }else{
+      item.state='success';
+      record('success',item.after+' 已修改','第 '+item.attempts+' 次尝试成功','ok',true);
+    }
+    processItems(rest);
+  });
+}
+// 按钮切换后，原地双击可能命中新按钮，且浏览器会重新计算 click.detail。
+let lastPointerAction=null;
+document.querySelector('.actions').addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||event.detail===0){lastPointerAction=null;return;}
+  const now=performance.now(),previous=lastPointerAction;
+  if(previous&&previous.button!==button&&previous.button.hidden&&
+     now-previous.time<450&&Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=5){
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  lastPointerAction={button,time:now,x:event.clientX,y:event.clientY};
+},true);
+el('inject').addEventListener('change',()=>{
+  if(phase==='awaiting')renderItems();
+});
+el('approve').addEventListener('click',()=>{
+  if(phase!=='awaiting'||authorized)return;
+  authorized=true;
+  inject=el('inject').checked;
+  invalidate();
+  el('exportStatus').textContent='';
+  record('approved','已确认修改','授权范围为清单中的 3 张封面','ok');
+  present('running','已确认，开始模拟修改。');
+  processItems(covers);
+});
+el('reject').addEventListener('click',()=>{
+  if(phase!=='awaiting'||authorized)return;
+  invalidate();
+  present('rejected','已拒绝，未执行任何修改。三个名称均保持原样。');
+  record('rejected','已拒绝','未执行，保留全部原名称','cross');
+});
+el('retry').addEventListener('click',()=>{
+  if(phase!=='partial'||!authorized)return;
+  const failed=covers.filter(item=>item.state==='error');
+  if(!failed.length)return;
+  invalidate();
+  el('exportStatus').textContent='';
+  record('retry','重试第 2 项','保留 2 项成功记录','redo');
+  present('running','仅重试失败项。');
+  processItems(failed);
+});
+el('stop').addEventListener('click',()=>{
+  if(!['reading','planning','running'].includes(phase))return;
+  stopAt=stages[phase][1];
+  invalidate();
+  for(const item of covers)if(item.state==='running')item.state='stopped';
+  const message=authorized?'已停止。保留 '+count('success')+' 项成功结果，剩余项目不再执行。':'已停止，未执行任何修改。';
+  present('stopped',message);
+  record('stopped','已停止',message,'stop-mark');
+});
+el('reset').addEventListener('click',()=>{
+  if(terminal.has(phase))start();
+});
+document.addEventListener('keydown',event=>{
+  if(event.repeat&&event.target instanceof HTMLButtonElement&&['Enter',' '].includes(event.key))event.preventDefault();
+});
+// 摘要只构造固定字段，不序列化日志、参数、页面内容或环境信息。
+el('export').addEventListener('click',()=>{
+  if(!terminal.has(phase))return;
+  const summary={
+    simulated:true,task:'整理三张封面',phase,total:3,
+    succeeded:count('success'),failed:count('error'),
+    stopped:count('stopped'),notStarted:count('pending'),
+    attempts:covers.reduce((sum,item)=>sum+item.attempts,0)
+  };
+  let url;
+  try{
+    const data=new Blob([JSON.stringify(summary,null,2)+'\n'],{type:'application/json'});
+    url=URL.createObjectURL(data);
+    const link=document.createElement('a');
+    link.href=url;link.download='simulated-cover-summary.json';
+    document.body.append(link);
+    try{link.click();}finally{link.remove();}
+    el('exportStatus').textContent='已请求下载模拟摘要。文件只含任务名、模拟标记、状态与计数。';
+  }catch{
+    el('exportStatus').textContent='当前环境无法下载，请单独打开演示后再试。';
+  }finally{
+    if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+});
+start();
+</script>
+</body>
+</html>

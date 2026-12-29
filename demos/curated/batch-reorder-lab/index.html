@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>素材清单成组排序 · 岸线编辑部</title>
+<style>
+/* TUNING · --accent 选区，--mark 落点，--cover 封面宽度。640px 以下操作栏分行。
+   脚本中的 dragThreshold 控制拖动起点，edge 控制触屏边缘滚动范围。 */
+:root {
+  color-scheme: light dark;
+  --paper: #faf9f4;
+  --ink: #192e2c;
+  --muted: #516562;
+  --rule: #ced6cc;
+  --accent: #12594d;
+  --on-accent: #fff;
+  --selected: #dfeee5;
+  --hover: #ebefe7;
+  --mark: #a13e18;
+  --cover: 96px;
+  --book: Georgia, "Songti SC", STSong, SimSun, serif;
+  font: 15px/1.5 system-ui, -apple-system, "PingFang SC", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #172220;
+    --ink: #f5f4e9;
+    --muted: #bccdc5;
+    --rule: #445a53;
+    --accent: #a3e4ca;
+    --on-accent: #112b24;
+    --selected: #28423a;
+    --hover: #21322e;
+    --mark: #ffaf83;
+  }
+}
+*, *::before, *::after { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--paper); color: var(--ink) }
+main { width: min(808px, 100% - 48px); margin: 0 auto; padding: clamp(20px, 5vh, 52px) 0 18px }
+button {
+  font: inherit;
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  transition: background-color 140ms, box-shadow 140ms;
+  touch-action: manipulation;
+}
+button:disabled { cursor: default }
+button:hover:enabled { background-color: var(--hover) }
+button:active:enabled { box-shadow: inset 0 0 0 2px var(--accent); transition-duration: 80ms }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+p, h1, ol { margin: 0 }
+.strap, .headline, .tools, .filters, .actions, #destinations, footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.strap { justify-content: space-between; gap: 4px 12px; padding-bottom: 10px; border-bottom: 2px solid var(--ink) }
+.strap b { font: bold 18px var(--book); letter-spacing: .18em }
+.strap span { font-size: 13px; color: var(--muted); letter-spacing: .06em }
+.headline { justify-content: space-between; gap: 8px; margin: 16px 0 }
+h1 { font: bold clamp(25px, 4.6vw, 35px)/1.3 var(--book); letter-spacing: .04em }
+.proof { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13px }
+#sequence { font: 600 17px/1.4 ui-monospace, monospace; letter-spacing: .11em; color: var(--accent) }
+.previewing #sequence { color: var(--mark) }
+.tools { gap: 8px 14px; font-size: 14px }
+.filters { gap: 3px }
+.filters button { color: var(--muted); font-weight: 550; padding: 0 10px }
+.filters [aria-pressed=true] { color: var(--accent); box-shadow: inset 0 -3px var(--accent); border-radius: 0 }
+#scope { margin-left: auto; font-weight: 600; color: var(--accent) }
+.actions { gap: 8px }
+#move { background: var(--accent); color: var(--on-accent); font-weight: 600; min-width: 96px }
+#move:enabled:hover { background-color: var(--accent); box-shadow: inset 0 0 0 3px var(--on-accent), 0 0 0 1px var(--accent) }
+#move:enabled:active { box-shadow: inset 0 0 0 4px var(--on-accent) }
+#undo, #cancel { border-color: var(--rule) }
+.actions button:disabled { opacity: .5 }
+#status { margin: 8px 0 12px; min-height: 1.5em; font-size: 14px; color: var(--muted) }
+.previewing #status, .blocked #scope, .blocked #status { color: var(--mark) }
+#destinations { gap: 6px; font-size: 14px; margin-top: 12px }
+#destinations button { border: 1px solid var(--rule) }
+#destinations button[data-target] { background-color: var(--selected); border-color: var(--accent); color: var(--accent) }
+.ledger { position: relative }
+ol { list-style: none; padding: 0; border-top: 1px solid var(--rule) }
+li { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; border-bottom: 1px solid var(--rule) }
+li.selected { background-color: var(--selected) }
+.pick {
+  display: grid;
+  grid-template-columns: 18px 22px var(--cover) minmax(0, 1fr) auto;
+  gap: clamp(10px, 2vw, 20px);
+  align-items: center;
+  padding: 10px 16px;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+}
+.pick:focus-visible { outline-offset: -3px }
+.pick:hover:enabled { background: color-mix(in srgb, var(--accent) 7%, transparent) }
+.box { height: 18px; width: 18px; border: 1.5px solid var(--muted); border-radius: 4px; display: grid; place-items: center }
+[aria-pressed=true] .box { background: var(--accent); border-color: var(--accent) }
+[aria-pressed=true] .box::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(42deg);
+}
+.letter { font: italic 22px/1 var(--book); text-align: center }
+.cover { width: 100%; height: auto; display: block; border-radius: 3px }
+.copy { min-width: 0; overflow-wrap: anywhere }
+.copy strong { display: block; font-size: 16px; font-weight: 620; line-height: 1.45 }
+.copy small, .length { font-size: 13px; color: var(--muted); line-height: 1.5 }
+.length { font-variant-numeric: tabular-nums }
+.handle {
+  display: grid;
+  justify-self: center;
+  place-items: center;
+  padding: 0;
+  cursor: grab;
+  color: var(--muted);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.handle:enabled:hover, .handle[aria-pressed=true] { color: var(--accent); border-color: var(--accent) }
+.handle:active, .dragging, .dragging .handle { cursor: grabbing }
+.handle:disabled { opacity: .4 }
+.grip {
+  width: 12px;
+  height: 18px;
+  pointer-events: none;
+  background: radial-gradient(currentColor 1.8px, transparent 2px) 0 0 / 6px 6px;
+}
+.previewing .selected { box-shadow: inset 3px 0 var(--accent) }
+.dragging { user-select: none; -webkit-user-select: none }
+#line {
+  position: absolute;
+  z-index: 1;
+  height: 3px;
+  left: 0;
+  right: 0;
+  transform: translateY(-2px);
+  background: var(--mark);
+  pointer-events: none;
+  scroll-margin: 60px;
+}
+#line::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: inherit;
+}
+#landing {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  padding: 1px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px 4px 0 0;
+  background: var(--mark);
+  color: var(--paper);
+}
+#line.first #landing { top: 0; bottom: auto; border-radius: 0 0 4px 4px }
+#ghost {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 6px;
+  box-shadow: 0 5px 14px #102b242b;
+}
+#ghost .cover { width: 42px; margin-right: -24px; border: 1px solid var(--paper) }
+#ghost span { margin-left: 32px }
+#keys, footer { font-size: 13px; color: var(--muted) }
+#keys { margin: 15px 0 4px; line-height: 1.7 }
+footer { gap: 0 14px }
+footer a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--accent); text-underline-offset: 3px }
+footer a:hover { text-decoration-thickness: 2px }
+footer a:active { color: var(--ink); text-decoration: underline double }
+@media (max-width: 640px) {
+  :root { --cover: 76px }
+  main { width: calc(100% - 28px) }
+  .headline { margin: 12px 0 }
+  .tools { gap: 6px }
+  .filters { flex: 1 0 100%; border-bottom: 1px solid var(--rule) }
+  #scope { margin: 0 auto 0 0 }
+  .pick { grid-template-columns: 18px 18px var(--cover) minmax(0, 1fr); padding: 10px 8px; gap: 10px }
+  .length { display: none }
+  li { grid-template-columns: minmax(0, 1fr) 48px }
+  .copy strong { font-size: 15px }
+  .letter { font-size: 18px }
+  #status { font-size: 13px; min-height: 3em }
+}
+@media (max-width: 400px) {
+  :root { --cover: 56px }
+  .strap b { font-size: 16px }
+  .strap span { font-size: 12px }
+  .proof { gap: 8px }
+  #sequence { font-size: 15px }
+  .pick { padding: 10px 4px; gap: 6px }
+  .copy strong { font-size: 14px }
+  .copy small { font-size: 12px }
+  .actions { gap: 4px }
+  .actions button { padding: 0 8px }
+  #move { min-width: 78px }
+}
+@media (forced-colors: active) {
+  :root { --accent: Highlight; --on-accent: HighlightText; --paper: Canvas; --ink: CanvasText; --mark: Highlight }
+  .cover, .box, #line, #landing, .grip { forced-color-adjust: none }
+  .box { border-color: CanvasText }
+  .grip { color: ButtonText }
+  [aria-pressed=true] { outline: 1px solid Highlight; outline-offset: -2px }
+  button:focus-visible { outline: 3px solid Highlight; outline-offset: -4px }
+  #landing { color: HighlightText }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="strap"><b>岸线编辑部</b><span>第 08 期　沿港而行</span></div>
+    <div class="headline">
+      <h1>素材编排</h1>
+      <p class="proof"><span id="mode">刊发顺序</span><span id="sequence">A B C D E F</span></p>
+    </div>
+  </header>
+  <div class="tools">
+    <div class="filters" role="group" aria-label="素材类型">
+      <button type="button" data-filter="all" aria-pressed="true">全部</button>
+      <button type="button" data-filter="photo" aria-pressed="false">影像</button>
+      <button type="button" data-filter="note" aria-pressed="false">手记</button>
+    </div>
+    <span id="scope">已选 2 项</span>
+    <div class="actions">
+      <button type="button" id="move" aria-expanded="false" aria-controls="destinations">移动到…</button>
+      <button type="button" id="undo" disabled>撤销</button>
+      <button type="button" id="cancel" hidden>取消</button>
+    </div>
+  </div>
+  <div id="destinations" role="group" aria-label="选择插入位置" hidden></div>
+  <p id="status" role="status" aria-live="polite" aria-atomic="true">拖动 B 或 D 的把手，放在 E 下方。也可以点「移动到…」。</p>
+  <div class="ledger">
+    <ol id="list" aria-label="素材清单" role="list">
+      <li data-id="A" data-kind="photo">
+        <button class="pick" type="button" aria-pressed="false">
+          <span class="box" aria-hidden="true"></span><span class="letter">A</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#94d2d2" d="M0 0h120v72H0z"/>
+            <circle cx="83" cy="20" r="12" fill="#ffecb9"/>
+            <path fill="#c9e9df" d="M0 16h21l13 4h39l-28 4H0zm67 13h53v6H89z"/>
+            <path fill="#287b89" d="M0 41l14-5 20 5h86v31H0z"/>
+            <path fill="#234550" d="M0 48l18-5 33 1 20 7 3 6 16 5 17 10H0z"/>
+            <path fill="#777f56" d="M0 48l12-5 31-2 17 5 12 7-26-5-17 3-11-3-18 6z"/>
+            <path fill="#fae6c3" d="M30 44l3-27h10l4 27z"/>
+            <path fill="#d65133" d="M32 24h12l1 7H31zm-1-10 7-6 7 6zm1 23h14l1 7H30z"/>
+            <path fill="#163d4e" d="M31 14h14v5H31zm6 26h4v4h-4z"/>
+            <path fill="#fff2bf" d="M34 15h6v3h-6z"/>
+            <path stroke="#b7e5d4" stroke-width="1.5" d="M69 46h27m5 3h13m-41 3h14m12 4h26m-35 5h13m4 7h12"/>
+            <path fill="none" stroke="#163d4e" stroke-width="1.5" d="M56 10l4 2 4-3m40 8 3 2 4-3"/>
+          </svg>
+          <span class="copy"><strong>雾散时的灯塔</strong><small>影像 · 北岬</small></span><span class="length">8 张</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 A 雾散时的灯塔" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+      <li data-id="B" data-kind="photo">
+        <button class="pick" type="button" aria-pressed="true">
+          <span class="box" aria-hidden="true"></span><span class="letter">B</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#294f82" d="M0 0h120v72H0z"/>
+            <path fill="#8dbcca" d="M8 40V24a14 14 0 0 1 28 0v16zm38 0V24a14 14 0 0 1 28 0v16zm38 0V24a14 14 0 0 1 28 0v16z"/>
+            <path fill="#fbe4a4" d="M8 28h28v11H8zm38 0h28v11H46zm38 0h28v11H84z"/>
+            <path fill="#457984" d="M8 34h28v5H8zm38 0h28v5H46zm38 0h28v5H84z"/>
+            <path fill="#f8f2d2" d="M55 32l7-9v9zm9 0v-6l5 6z"/>
+            <path fill="none" stroke="#173c63" stroke-width="2" d="M22 9v31M8 24h28m24-15v31M46 24h28M98 9v31M84 24h28"/>
+            <path fill="#173c63" d="M0 49h120v23H0z"/>
+            <path fill="#577e9a" d="M9 49h27L14 72H0v-9zm38 0h26L52 72H26zm39 0h26L91 72H65z"/>
+            <path fill="#efa155" d="M24 42h28v9H24zm32 0h28v9H56zm-34 11h64v3H22z"/>
+            <path stroke="#172c46" stroke-width="3" d="M28 56v7m52-7v7"/>
+            <path fill="#ca5037" d="M92 50h12v12H92z"/>
+            <path fill="none" stroke="#ffe5ac" stroke-width="1.5" d="M95 50v-3h6v3m-5 1v10"/>
+          </svg>
+          <span class="copy"><strong>蓝色候船室</strong><small>影像 · 旧港</small></span><span class="length">12 张</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 B 蓝色候船室" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+      <li data-id="C" data-kind="note">
+        <button class="pick" type="button" aria-pressed="false">
+          <span class="box" aria-hidden="true"></span><span class="letter">C</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#f1c46c" d="M0 0h120v72H0z"/>
+            <path fill="#ffdf98" d="M0 0h44l-5 72H0zM76 0h16l9 72H81z"/>
+            <path fill="#376e58" d="M0 30Q14 12 36 22 17 35 0 30m31-11Q15 12 20 0q17 3 11 19m38 21q17-22 49-20-14 24-49 20m12-15Q69 3 57 4q0 18 24 21"/>
+            <ellipse cx="55" cy="48" rx="43" ry="19" fill="#cd8942"/>
+            <ellipse cx="53" cy="43" rx="41" ry="20" fill="#fcf3d2"/>
+            <ellipse cx="51" cy="44" rx="31" ry="14" fill="none" stroke="#386f68" stroke-width="2"/>
+            <circle cx="39" cy="34" r="18" fill="#e96828"/>
+            <path d="M26 30q5-11 13-10" fill="none" stroke="#ffae4e" stroke-width="3"/>
+            <path fill="#184941" d="M36 21Q44 5 60 12q-6 11-24 9"/>
+            <circle cx="68" cy="42" r="16" fill="#ea6d31" stroke="#ffd775" stroke-width="4"/>
+            <path stroke="#ffebad" stroke-width="1.5" d="M54 42h28M68 28v28M58 32l20 20m0-20L58 52"/>
+            <path fill="#f17f36" d="M99 56q12-13 21-9v25H93z"/>
+            <path fill="#175349" d="M105 54Q87 52 83 62q19 7 22-8"/>
+          </svg>
+          <span class="copy"><strong>海风里的橘子</strong><small>手记 · 早市</small></span><span class="length">860 字</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 C 海风里的橘子" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+      <li data-id="D" data-kind="note">
+        <button class="pick" type="button" aria-pressed="true">
+          <span class="box" aria-hidden="true"></span><span class="letter">D</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#f6b899" d="M0 0h120v72H0z"/>
+            <path fill="#ffcfa8" d="M0 4h120v15H0z"/>
+            <path fill="#ce6952" d="M0 31l15-8 12 6 14-7 14 8 31 2 19-10 15 6v44H0z"/>
+            <path fill="#205e61" d="M0 39h120v33H0z"/>
+            <path fill="#9cc7af" d="M0 44h120v4H0zm60 9h43v2H60zm45 5h15v3h-15z"/>
+            <path fill="#b37d50" d="M0 53l120 11v8H0z"/>
+            <path fill="none" stroke="#4e3e36" stroke-width="3" d="M21 66l8-18 8 18m29-1 6-18 9 19M52 36V7m0 1 30 16"/>
+            <path fill="#fff0cb" d="M43 27h23l6 12H41z"/>
+            <path fill="#31575a" d="M47 30h7v5h-7zm10 0h7v5h-7z"/>
+            <path fill="#173e43" d="M9 31q48 12 87-1L77 54H31z"/>
+            <path fill="#d95736" d="M21 43q38 9 65-1l-9 12H31z"/>
+            <path fill="none" stroke="#ffe7af" stroke-width="2" d="M9 31q48 12 87-1M29 39l5 22m2-20 5 22m-11-17h7m-6 5h7m-6 5h7"/>
+            <path fill="#173e43" d="M98 0h4v64h-4zm-7 3h20v3H91z"/>
+            <path fill="none" stroke="#173e43" stroke-width="1.5" d="M52 7q21 19 48-1m0 0q13 10 20 7"/>
+          </svg>
+          <span class="copy"><strong>船坞的午后</strong><small>手记 · 南湾</small></span><span class="length">1,240 字</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 D 船坞的午后" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+      <li data-id="E" data-kind="photo">
+        <button class="pick" type="button" aria-pressed="false">
+          <span class="box" aria-hidden="true"></span><span class="letter">E</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#ef8669" d="M0 0h120v72H0z"/>
+            <path fill="#ffb67e" d="M0 21h120v22H0z"/>
+            <circle fill="#ffe39a" cx="43" cy="31" r="20"/>
+            <path fill="#925373" d="M0 39l12-6 23 6 16-1 18 4 15-7 36-3v27H0z"/>
+            <path fill="#513e67" d="M0 44h120v28H0z"/>
+            <path fill="#f69c7d" d="M17 45h48v2H17zm9 5h33v2H26zm6 5h21v2H32zm-8 5h16v2H24zm16 4h14v2H40z"/>
+            <path fill="#fdf0cc" d="M78 14v32H58q12-9 20-32m3 6 12 26H81z"/>
+            <path fill="#302e4c" d="M55 48h40l-6 6H62zm24-36h1v37h-1z"/>
+            <path fill="#b76b83" d="M64 57h30v2H64zm8 5h18v2H72zm-9 5h21v2H63z"/>
+            <path fill="none" stroke="#56344a" stroke-width="1.6" d="M12 14l5 2 5-4m74 0 5 2 5-4m2 9 3 2 4-2"/>
+          </svg>
+          <span class="copy"><strong>晚霞中的白帆</strong><small>影像 · 西堤</small></span><span class="length">6 张</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 E 晚霞中的白帆" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+      <li data-id="F" data-kind="note">
+        <button class="pick" type="button" aria-pressed="false">
+          <span class="box" aria-hidden="true"></span><span class="letter">F</span>
+          <svg class="cover" aria-hidden="true" viewBox="0 0 120 72">
+            <path fill="#17344d" d="M0 0h120v72H0z"/>
+            <circle fill="#ffe3a2" cx="91" cy="16" r="9"/>
+            <circle fill="#17344d" cx="87" cy="13" r="8"/>
+            <path fill="#2e626e" d="M0 41l18-15 7 5 10-8 21 15 14-3 18 3 20-8 12 3v39H0z"/>
+            <path fill="#122835" d="M0 48h120v24H0z"/>
+            <path stroke="#62aba4" stroke-width="2" d="M0 55h24m-8 6h15m4-3h44m-18 5h29m5-10h25M3 68h18m20 1h42"/>
+            <path fill="#153b49" d="M25 41h72l-8 13H32z"/>
+            <path fill="#d66348" d="M29 49h63l-3 5H32zm15-31h6v17h-6z"/>
+            <path fill="#c6d8bd" d="M33 34h50v9H33zm22-9h16l6 9H55z"/>
+            <path fill="#24475b" d="M36 36h44v5H36zm22-9h12l3 5H58z"/>
+            <path stroke="#ffc469" stroke-width="4" stroke-dasharray="5 4" d="M36 38.5h42m-20-9h13"/>
+            <path stroke="#ebad66" stroke-width="1.5" d="M41 56h10m5 4h11m-33 5h21m21-9h7m8 5h13m-9 5h7"/>
+            <path stroke="#f8edc5" stroke-width="1.5" d="M15 11h2m47 4h2m43 8h2M33 6h2m-9 13h2"/>
+          </svg>
+          <span class="copy"><strong>最后一班渡轮</strong><small>手记 · 海峡</small></span><span class="length">980 字</span>
+        </button>
+        <button class="handle" type="button" aria-label="移动 F 最后一班渡轮" aria-describedby="keys" aria-pressed="false"><span class="grip" aria-hidden="true"></span></button>
+      </li>
+    </ol>
+    <div id="line" aria-hidden="true" hidden><span id="landing"></span></div>
+  </div>
+  <p id="keys">点选素材可多选。拖动未选项只移动这一项。聚焦把手后按空格或回车提起，上下键选位置，再按一次放下。Esc 取消。</p>
+  <footer>交互参考
+    <a href="https://github.com/clauderic/dnd-kit/blob/5fb553acf8c1b76812db82f595290903ebd56508/apps/docs/docs/react/guides/multiple-sortable-lists.mdx#L133" target="_blank" rel="noopener noreferrer">dnd-kit · MIT</a>
+    <a href="https://react-aria.adobe.com/dnd" target="_blank" rel="noopener noreferrer">React Aria · Apache-2.0</a>
+  </footer>
+</main>
+<div id="ghost" aria-hidden="true" hidden></div>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const list = byId('list'), sequence = byId('sequence'), statusEl = byId('status');
+const moveButton = byId('move'), undoButton = byId('undo'), cancelButton = byId('cancel');
+const destinations = byId('destinations'), line = byId('line'), ghost = byId('ghost');
+const filters = [...document.querySelectorAll('[data-filter]')];
+const rows = new Map([...list.children].map(row => [row.dataset.id, row]));
+const dragThreshold = 5, edge = 48;
+let order = [...rows.keys()], selected = new Set(['B', 'D']), filter = 'all';
+let action = null, historyEntry = null, press = null, scrollFrame = null;
+
+// 嵌入时保留署名，独立打开时可以访问参考原文。
+if (window.self !== window.top) {
+  for (const link of document.querySelectorAll('footer a')) {
+    const credit = document.createElement('span');
+    credit.textContent = link.textContent;
+    link.replaceWith(credit);
+  }
+}
+const isVisible = id => filter === 'all' || rows.get(id).dataset.kind === filter;
+const hiddenSelection = () => order.filter(id => selected.has(id) && !isVisible(id));
+const placement = after => after === '' ? '置顶' : '放在 ' + after + ' 后';
+const describeScope = ids => '已选 ' + ids.size + ' 项';
+function announce(message) {
+  statusEl.textContent = message;
+}
+
+function render() {
+  const current = action ? action.items : selected;
+  const visible = order.filter(isVisible);
+  const hidden = hiddenSelection();
+  const locked = hidden.length > 0 || current.size === visible.length;
+  document.body.classList.toggle('blocked', hidden.length > 0);
+  document.body.classList.toggle('previewing', !!action);
+  document.body.classList.toggle('dragging', action?.method === 'pointer');
+  byId('scope').textContent = describeScope(current) + (hidden.length ? ' · 隐藏 ' + hidden.join('、') : '');
+  for (const button of filters) {
+    button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+    button.disabled = !!action;
+  }
+  moveButton.disabled = action ? action.trigger !== moveButton : locked || !current.size;
+  moveButton.setAttribute('aria-expanded', String(action?.trigger === moveButton));
+  undoButton.hidden = !!action;
+  undoButton.disabled = !historyEntry || !!action;
+  cancelButton.hidden = !action;
+  destinations.hidden = action?.method !== 'choice';
+  for (const id of order) {
+    const row = rows.get(id), pick = row.querySelector('.pick'), handle = row.querySelector('.handle');
+    row.hidden = !isVisible(id);
+    row.classList.toggle('selected', current.has(id));
+    pick.setAttribute('aria-pressed', String(current.has(id)));
+    pick.disabled = !!action;
+    handle.disabled = action ? handle !== action.trigger : locked;
+    handle.setAttribute('aria-pressed', String(handle === action?.trigger));
+  }
+  if (!action) {
+    // 只在提交或撤销时调整文档顺序，预览期间保留指针捕获和原来的焦点节点。
+    if (order.some((id, i) => list.children[i] !== rows.get(id))) {
+      for (const id of order) list.appendChild(rows.get(id));
+    }
+    destinations.replaceChildren();
+    line.hidden = true;
+    ghost.hidden = true;
+    byId('mode').textContent = '刊发顺序';
+    sequence.textContent = order.join(' ');
+  }
+}
+
+function describeSelection() {
+  const hidden = hiddenSelection();
+  if (hidden.length) {
+    announce(describeScope(selected) + '，' + hidden.join('、') + ' 被隐藏。请切回「全部」再移动。');
+  } else if (!selected.size) {
+    announce('点选要移动的素材，也可直接拖动一项。');
+  } else if (selected.size === order.filter(isVisible).length) {
+    announce('当前素材已全选。请留出至少一项作为落点。');
+  } else {
+    const ids = order.filter(id => selected.has(id));
+    announce(describeScope(selected) + '，' + ids.join('、') + (filter === 'all' ? '。按清单顺序一起移动。' : '。只调整可见位置。'));
+  }
+}
+
+for (const button of filters) {
+  button.addEventListener('click', () => {
+    if (action || press) return;
+    filter = button.dataset.filter;
+    render();
+    describeSelection();
+  });
+}
+for (const [id, row] of rows) {
+  row.querySelector('.pick').addEventListener('click', () => {
+    if (action || press) return;
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    render();
+    describeSelection();
+  });
+}
+
+// 先分出移动组和剩余项，以剩余项的 ID 表示落点。空串表示首位，null 表示无效。
+function begin(method, trigger) {
+  if (action || trigger.disabled || hiddenSelection().length) return false;
+  const focusId = trigger.closest('li')?.dataset.id;
+  const scope = focusId && !selected.has(focusId) ? new Set([focusId]) : selected;
+  const visible = order.filter(isVisible);
+  const items = new Set(visible.filter(id => scope.has(id)));
+  const rest = visible.filter(id => !items.has(id));
+  if (!items.size || !rest.length) return false;
+  const before = {order: order.slice(), selected: new Set(selected), filter, trigger};
+  action = {method, trigger, before, items, rest, slots: ['', ...rest], after: undefined};
+  render();
+  return true;
+}
+
+function candidate(after) {
+  const {items, rest, slots, before} = action;
+  const index = slots.indexOf(after);
+  if (index < 0) return before.order;
+  const result = [...rest.slice(0, index), ...items, ...rest.slice(index)];
+  // 筛选只重排可见位置，隐藏项始终留在原来那一格。
+  let cursor = 0;
+  return before.order.map(id => isVisible(id) ? result[cursor++] : id);
+}
+
+function positionLine() {
+  if (action?.after == null) {
+    line.hidden = true;
+    return;
+  }
+  const after = action.after;
+  const top = list.getBoundingClientRect().top;
+  line.classList.toggle('first', after === '');
+  line.style.top = (after ? rows.get(after).getBoundingClientRect().bottom - top : 0) + 'px';
+  byId('landing').textContent = placement(after);
+  line.hidden = false;
+}
+
+function preview(after) {
+  if (!action || action.after === after) return;
+  action.after = after;
+  byId('mode').textContent = '预览顺序';
+  sequence.textContent = candidate(after).join(' ');
+  for (const button of destinations.children) {
+    button.toggleAttribute('data-target', button.dataset.after === after);
+  }
+  const prompt = {keyboard: '，回车放下。', choice: '，点选确认。', pointer: '，松手放下。'};
+  const target = after === null ? '请指向未选素材，松手取消。' : placement(after) + prompt[action.method];
+  announce(action.items.size + ' 项，' + target);
+  positionLine();
+  if (action.method === 'keyboard') line.scrollIntoView?.({block: 'nearest'});
+}
+
+function release() {
+  if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+  scrollFrame = null;
+  const saved = press;
+  press = null;
+  if (saved && saved.handle.hasPointerCapture?.(saved.id)) saved.handle.releasePointerCapture(saved.id);
+}
+
+function returnFocus(trigger) {
+  trigger.focus({preventScroll: true});
+  trigger.scrollIntoView?.({block: 'nearest'});
+}
+
+function restore(entry, message, focus = true) {
+  order = entry.order;
+  selected = entry.selected;
+  filter = entry.filter;
+  action = null;
+  render();
+  if (focus) returnFocus(entry.trigger);
+  announce(message + '，' + describeScope(selected) + '。');
+}
+
+function cancel(focus = true) {
+  release();
+  if (action) restore(action.before, '已取消移动', focus);
+}
+
+function commit() {
+  if (action?.after == null) {
+    cancel();
+    return;
+  }
+  release();
+  const {before, items, after} = action;
+  const next = candidate(after);
+  if (next.every((id, i) => id === order[i])) {
+    restore(before, '顺序未变');
+    return;
+  }
+  historyEntry = before;
+  order = next;
+  selected = items;
+  action = null;
+  render();
+  returnFocus(before.trigger);
+  announce('已将 ' + items.size + ' 项' + placement(after) + '，可撤销。');
+}
+
+undoButton.addEventListener('click', () => {
+  if (!historyEntry || action || press) return;
+  const entry = historyEntry;
+  historyEntry = null;
+  restore(entry, '已撤销移动');
+});
+cancelButton.addEventListener('click', () => cancel());
+
+function openChoices(trigger) {
+  if (!begin('choice', trigger)) return;
+  const preferred = action.rest.includes('E') ? 'E' : action.rest.at(-1);
+  for (const after of action.slots) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.after = after;
+    button.textContent = after ? after + ' 后' : '置顶';
+    button.setAttribute('aria-label', placement(after));
+    button.addEventListener('focus', () => preview(after));
+    button.addEventListener('click', () => {
+      if (action?.method !== 'choice') return;
+      preview(after);
+      commit();
+    });
+    destinations.appendChild(button);
+  }
+  const target = [...destinations.children].find(button => button.dataset.after === preferred);
+  target.focus();
+}
+moveButton.addEventListener('click', () => {
+  if (press) return;
+  if (action) cancel();
+  else openChoices(moveButton);
+});
+
+function startKeyboard(handle) {
+  if (!begin('keyboard', handle)) return;
+  const first = order.findIndex(id => action.items.has(id));
+  const preceding = order.slice(0, first).filter(isVisible).at(-1);
+  preview(preceding || '');
+}
+
+document.addEventListener('keydown', event => {
+  if (event.isComposing || event.keyCode === 229 || event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key;
+  if ((action || press) && key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+    return;
+  }
+  if (key === 'Tab' && (press || action?.method === 'keyboard')) {
+    cancel();
+    return;
+  }
+  if (press) return;
+  const handle = event.target.closest?.('.handle');
+  if (handle && (key === 'Enter' || key === ' ')) {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (!action) startKeyboard(handle);
+    else if (action.method === 'keyboard') commit();
+    else cancel();
+    return;
+  }
+  if (!action) return;
+  const keys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
+  if (action.method === 'choice') keys.push('ArrowLeft', 'ArrowRight');
+  if (!keys.includes(key)) return;
+  event.preventDefault();
+  const {slots, after} = action;
+  const current = slots.indexOf(after);
+  const delta = key === 'ArrowDown' || key === 'ArrowRight' ? 1 : -1;
+  const index = key === 'Home' ? 0 : key === 'End' ? slots.length - 1 :
+    Math.max(0, Math.min(slots.length - 1, current + delta));
+  if (action.method === 'choice') destinations.children[index].focus();
+  else preview(slots[index]);
+});
+
+function showGhost() {
+  ghost.replaceChildren();
+  for (const id of [...action.items].slice(0, 3)) {
+    ghost.appendChild(rows.get(id).querySelector('.cover').cloneNode(true));
+  }
+  const label = document.createElement('span');
+  label.textContent = [...action.items].join(' · ');
+  ghost.appendChild(label);
+  ghost.hidden = false;
+}
+
+function pointerTarget(x, y) {
+  const bounds = list.getBoundingClientRect();
+  if (x < bounds.left - 8 || x > bounds.right + 8 || y < bounds.top - 8 || y > bounds.bottom + 8) {
+    return null;
+  }
+  // 在原地松手不应把相隔的选项合拢。边缘仍留作相邻落点的命中区域。
+  for (const id of action.items) {
+    const row = rows.get(id).getBoundingClientRect();
+    if (y > row.top + 8 && y < row.bottom - 8) return null;
+  }
+  let after = '';
+  for (const id of action.rest) {
+    const row = rows.get(id).getBoundingClientRect();
+    if (y < (row.top + row.bottom) / 2) break;
+    after = id;
+  }
+  return after;
+}
+
+function followPointer() {
+  const {x, y} = press;
+  const w = ghost.offsetWidth, h = ghost.offsetHeight;
+  ghost.style.left = Math.max(8, Math.min(x - w - 20, innerWidth - w - 8)) + 'px';
+  ghost.style.top = (y > h + 24 ? y - h - 14 : y + 14) + 'px';
+  preview(pointerTarget(x, y));
+}
+
+function scrollAtEdge() {
+  scrollFrame = null;
+  if (!press || action?.method !== 'pointer') return;
+  const {x, y} = press;
+  const rect = list.getBoundingClientRect();
+  if (x < rect.left - 8 || x > rect.right + 8) return;
+  const goingUp = y < edge && rect.top < 0;
+  const goingDown = innerHeight - y < edge && rect.bottom > innerHeight;
+  if (!goingUp && !goingDown) return;
+  const oldY = window.scrollY;
+  window.scrollBy(0, goingUp ? -9 : 9);
+  if (oldY === window.scrollY) return;
+  followPointer();
+  scrollFrame = requestAnimationFrame(scrollAtEdge);
+}
+
+for (const row of rows.values()) {
+  const handle = row.querySelector('.handle');
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary || press || action || handle.disabled) return;
+    handle.focus({preventScroll: true});
+    press = {handle, id: event.pointerId, x: event.clientX, y: event.clientY};
+    handle.setPointerCapture(event.pointerId);
+  });
+  // 支持仅发送 click 的辅助技术。鼠标和触屏交给 pointerup，避免重复提交。
+  handle.addEventListener('click', event => {
+    if (event.detail === 0 && !action && !press) openChoices(handle);
+  });
+}
+
+function drag(event) {
+  if (!press || event.pointerId !== press.id) return;
+  const x = event.clientX, y = event.clientY;
+  if (!action) {
+    if (Math.hypot(x - press.x, y - press.y) < dragThreshold) return;
+    if (!begin('pointer', press.handle)) {
+      release();
+      return;
+    }
+    showGhost();
+  }
+  press.x = x;
+  press.y = y;
+  followPointer();
+  if (scrollFrame === null) scrollFrame = requestAnimationFrame(scrollAtEdge);
+}
+window.addEventListener('pointermove', drag);
+window.addEventListener('pointerup', event => {
+  if (!press || event.pointerId !== press.id) return;
+  const {handle} = press;
+  drag(event);
+  release();
+  if (action) commit();
+  else openChoices(handle);
+});
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  window.addEventListener(type, event => {
+    if (press && event.pointerId === press.id) cancel();
+  }, true);
+}
+window.addEventListener('blur', () => cancel(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(false); });
+window.addEventListener('resize', positionLine);
+document.addEventListener('focusin', event => {
+  if (action?.method !== 'choice') return;
+  if (!destinations.contains(event.target) && event.target !== action.trigger && event.target !== cancelButton) {
+    cancel(false);
+  }
+});
+render();
+</script>
+</body>
+</html>

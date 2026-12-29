@@ -10,6 +10,15 @@ const byId=new Map(decodeAssetManifest(read('content/assets.json')).map(item=>[i
 const schema=read('catalog/asset.schema.json');
 const categories=read('content/categories.json');
 
+test('三个独立交互案例中仅虚构任务摘要需要下载权限',()=>{
+  for(const id of ['amount-transition-lab','batch-reorder-lab','agent-approval-lab']){
+    const asset=byId.get(id);
+    assert.equal(asset.source,'local');
+    assert.equal(asset.copyable,true);
+    assert.equal(getPreviewPolicy(asset).sandbox,id==='agent-approval-lab'?'allow-scripts allow-downloads':'allow-scripts');
+  }
+});
+
 test('预览能力由资源清单驱动，默认不放宽同源隔离',()=>{
   for(const id of ['aurora-field','fileatlas-browser-ui','emboss-poster-lab','fluxnav-start-page','liquid-orb','liquid-orb-thinking-dialog']){
     const policy=getPreviewPolicy(byId.get(id));
