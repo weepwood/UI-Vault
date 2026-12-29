@@ -3,7 +3,8 @@
 import fieldFixtures from './field-fixtures.json' with {type: 'json'};
 
 const option = '<b>选项</b><span>说明</span>';
-const priced = option + '<span class="price">价格</span>';
+// 第 72 批。金额列沿用各页的 span、b 或表格单元格结构。
+const quoteTotal = (label, amount) => '<li class="total"><span>' + label + '</span><span>' + amount + '</span></li>';
 const choice = '<label class="choice"><input type="radio">选择</label>';
 // 第 29 批。静态与脚本生成的分段键使用同一套按钮和选中态检查。
 export const segmentedButtonLabs = `
@@ -38,9 +39,10 @@ function detailedStages(wrapper) {
 const filterChip = '<button class="chip" aria-pressed="true">筛选</button>';
 const serviceOption = '<button class="option" aria-pressed="true">' + option + '</button>';
 const availableSlot = '<button class="slot" aria-pressed="true">' + option + '</button>';
-const slotRow = '<tr><td><button class="slot free">10:00<small>可约</small></button></td>' +
-  '<td><button class="slot taken" disabled>11:00<small>已约</small></button></td></tr>';
-const senior = '<span><b>姓名<span class="tag">资深</span></b><span>说明</span><span class="price">价格</span></span>';
+const slotRow = '<tr><th scope="row">10:00</th><td><button class="slot free" aria-pressed="false">10:00<small>可约</small></button></td>' +
+  '<td><button class="slot taken" disabled>10:00<small>已约</small></button></td></tr>';
+const pickedSlot = '<tr><th scope="row">14:00</th><td><button class="slot picked" aria-pressed="true">14:00<small>已选</small></button></td></tr>';
+const senior = rate => '<span><b>姓名<span class="tag">资深</span></b><span>说明</span><span class="price">' + rate + '</span></span>';
 const addon = '<div class="addon on"><div>' + option + '</div><button class="act" data-addon aria-pressed="true">移除</button></div>';
 const lesson = {'#packages': serviceOption, '#addons': filterChip, '#slots': availableSlot};
 // 默认取刚下单的进度。试听完成后，试听与正式课各保留一个当前阶段。
@@ -63,6 +65,9 @@ const fixtures = {
     '<div class="acc-item"><h3 class="acc-head"><button class="acc-btn" aria-disabled="true" aria-expanded="false">' +
     '团体接待如何申请？<span class="acc-tag">暂不可用</span></button></h3></div></div>'},
   'activity-rings': {...fieldFixtures['activity-rings-lab'],
+    '#metrics': '<div class="metric"><div class="top"><b>活动</b><span class="val">560 / 600 千卡 · 93%</span></div>' +
+      '<div class="note">还差 40 千卡</div></div>',
+    '#stats': '<div class="stat"><b>3 / 7 天</b><span>三环全部达标</span></div>',
     '#days': '<button class="day" data-day="0" aria-pressed="true" aria-label="周一 12月1日">' +
       '<b>一</b>1日<span class="dot" aria-hidden="true"></span></button>',
     '#metric-tabs': '<button data-metric="move" aria-pressed="true">活动</button>',
@@ -76,7 +81,9 @@ const fixtures = {
     '<button class="act" aria-pressed="true">确认动作</button></div>'},
   'audio-waveform': {'#chapters': '<button class="chapter" aria-pressed="false">章节</button>', '#ruler': '<span>0:00.0</span>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
-  'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': detailedStages('span')},
+  'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#orderBox': detailedStages('span'),
+    '#slotGrid': '<button class="slot" aria-pressed="true"><b>今天 10:00</b><span>可约</span></button>',
+    '#quoteList': '<li class="total"><span>预估维修区间</span><b>¥80.00 – ¥1,150.00</b></li>'},
   'breadcrumb': {'#stage': '<nav class="crumb-bar"><ol class="crumbs">' +
     '<li class="crumb"><a class="crumb-link" href="#crumb-home" data-kind="crumb">首页</a></li>' +
     '<li class="crumb"><span class="ellipsis-wrap"><button class="ellipsis-btn" aria-expanded="true">…</button>' +
@@ -84,9 +91,10 @@ const fixtures = {
     '<li class="crumb"><span class="current" data-kind="current" aria-current="page">当前页</span></li></ol></nav>'},
   'calligraphy': {...lesson, '#chars-area': practice,
     '#order': bookedStages(['待点评', '点评中', '已反馈'], 1)},
-  'car-maintenance': {'#vehicleChips': '<button type="button" class="chip" data-vehicle="sedan" aria-pressed="true">虚构家轿 A <small>1.5L 自然吸气 · 2021 款</small></button>', '#slotTable': slotRow,
+  'car-maintenance': {'#vehicleChips': '<button type="button" class="chip" data-vehicle="sedan" aria-pressed="true">虚构家轿 A <small>1.5L 自然吸气 · 2021 款</small></button>', '#slotTable': slotRow + pickedSlot,
     ...fieldFixtures['car-maintenance-lab'], '#orderBody': orderSteps(['已预约', '接车', '检测', '施工', '质检', '交车'], 2),
-    '#shopGrid': '<button class="shop">' + priced + '</button>'},
+    '#quoteList': quoteTotal('应付（模拟）', '¥3110.00'),
+    '#shopGrid': '<button class="shop" aria-pressed="true">' + option + '<span class="price">工时 ¥120.00/小时</span></button>'},
   'coding': {'#level-chips': filterChip, '#problems': serviceOption,
     '#judge': bookedStages(['排队', '编译', '运行用例', '完成'], 2)},
   'cascade-tree': {
@@ -183,8 +191,10 @@ const fixtures = {
     '#pad': digitKey
   },
   'whack-mole': {'#difficulty-row': difficulty, '#board': '<div role="row"><button class="hole" role="gridcell">1</button></div>'},
-  'counseling': {'#areaChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow,
-    '#counselorGrid': '<button class="counselor" aria-pressed="true">' + senior + '</button>', ...fieldFixtures['counseling-lab'],
+  'counseling': {'#areaChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow + pickedSlot,
+    '#durationGrid': '<button class="option" aria-pressed="true"><b>50 分钟</b><span>咨询费 ¥420.00</span></button>',
+    '#quoteList': quoteTotal('应付（模拟）', '¥420.00'),
+    '#counselorGrid': '<button class="counselor" aria-pressed="true">' + senior('¥680.00 / 50 分钟起') + '</button>', ...fieldFixtures['counseling-lab'],
     '#orderBody': orderSteps(['待咨询', '咨询中', '咨询结束'], 1)},
   'coupon-promo': {
     '#cart': fieldFixtures['coupon-promo-lab']['#cart'],
@@ -240,16 +250,24 @@ const fixtures = {
     '#options': levelChip, '#board': '<button class="point" role="gridcell"><span class="ghost"></span></button>',
     '#moves': '<ol><li tabindex="0" class="now">黑 D4</li><li tabindex="0">白 F6</li></ol>'
   },
-  'eyewear': {'#shapeChips': filterChip, '#frameOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': detailedStages('div')},
+  'eyewear': {'#shapeChips': filterChip, '#orderBox': detailedStages('div'),
+    '#frameOptions': '<button class="option" aria-pressed="true"><b>云杉圆框 · ¥699.00</b><span>圆框 / 钛 · 评分 4.8</span></button>',
+    '#lensOptions': '<button class="option" aria-pressed="true"><b>1.56 基础 · ¥299.00</b><span>低度数日常选择（演示）</span><span>最大厚度粗估 3.20 mm</span></button>',
+    '#slotGrid': '<button class="slot" aria-pressed="true"><b>10:00</b><span>可约 · 门店</span></button>',
+    '#quoteList': quoteTotal('合计（整数分试算）', '¥1128.00')},
   'fitness-live': {
     '#stage': '<div class="stage"><div class="danmaku-static"><ul aria-label="弹幕列表（减少动效静止呈现）">' +
       '<li>示例弹幕</li></ul></div></div>',
     '#follow': '<ol class="moves"><li class="now"><span aria-hidden="true">▶</span>' +
     '<span class="grow"><b>动态热身</b><span>5 分钟 · 进行中</span></span></li></ol>',
     '#schedule': '<button class="act" data-reserve aria-pressed="true">取消预约</button>'},
-  'florist': {'#addonChips': filterChip, '#styleOptions': serviceOption, '#slotGrid': availableSlot,
+  'florist': {'#addonChips': filterChip, '#styleOptions': serviceOption,
+    '#slotGrid': '<button class="slot" aria-pressed="true"><b>10:00–12:00</b><span>可约</span></button>',
     '#dateChips': '<button class="chip" aria-pressed="true">配送日期 <span class="tag">节日 ×1.2</span></button>', '#orderBox': detailedStages('span'),
-    '#stemBox': '<div class="stem"><div class="stepper"><button disabled>−</button><output>0</output><button>+</button></div></div>'},
+    '#packOptions': '<button class="option" aria-pressed="true"><b>精致礼盒</b><span>硬质礼盒 + 丝带 · ¥39.00</span></button>',
+    '#quoteList': quoteTotal('合计', '¥171.00'),
+    '#stemBox': '<div class="stem"><div class="name"><b>红玫瑰</b><span>主花 · 经典款 · ¥8.00/支</span></div>' +
+      '<div class="stepper"><button disabled>−</button><output aria-label="红玫瑰支数">0 支</output><button>+</button></div></div>'},
   'floating-panel': {'#panelStage': '<div class="fpanel"><div class="fpanel-bar">面板<span class="fpanel-z">z 1 · 第 4 位</span></div></div>'},
   'flow-graph': {'#edgeLayer': '<svg><path class="edge"></path></svg>',
     '#nodeLayer': '<article class="node selected" data-kind="task" tabindex="0"><div class="kind"><span class="dot"></span>审批</div><div class="label">直属主管审批</div><div class="desc">一级审批</div>' +
@@ -291,7 +309,9 @@ const fixtures = {
       '<button class="fret target"><span class="dot"></span><span class="tfinger">1指</span></button>',
     '#progression': '<span class="step now">C</span>'},
   'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
-  'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow,
+  'housekeeping': {'#layoutChips': filterChip, '#addonGrid': addon, '#slotTable': slotRow + pickedSlot,
+    '#svcGrid': '<button class="svc" aria-pressed="true">' + option + '<span class="price">¥45.00/小时</span></button>',
+    '#quoteList': quoteTotal('应付（模拟）', '¥157.50'),
     '#orderBody': orderSteps(['已下单', '派单中', '已接单', '已完成'], 1)},
   'hover-preview-list': {'#projectList': '<li class="project is-active"><button class="project-row" type="button" aria-expanded="false">' +
     '<span class="index">01</span><span class="project-main"><span class="project-name">项目</span>' +
@@ -309,8 +329,10 @@ const fixtures = {
     '#sizeChips': '<button class="chip" aria-pressed="false">尺寸</button>',
     '#themeSwatches': '<button class="swatch" aria-pressed="true" aria-label="主题"></button>'
   },
-  'legal-consult': {'#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow,
-    '#lawyerGrid': '<button class="lawyer" aria-pressed="true">' + senior + '</button>',
+  'legal-consult': {'#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow + pickedSlot,
+    '#durationGrid': '<button class="option" aria-pressed="true"><b>30 分钟</b><span>咨询费 ¥300.00</span></button>',
+    '#quoteList': quoteTotal('应付（模拟）', '¥300.00'),
+    '#lawyerGrid': '<button class="lawyer" aria-pressed="true">' + senior('¥500.00 / 30 分钟起') + '</button>',
     '#orderBody': orderSteps(['待咨询', '咨询中', '咨询结束'], 2) +
       orderSteps(['材料收集中', '初稿', '修订', '定稿'], 0) + fieldFixtures['legal-consult-lab']['#orderBody']},
   // 第 59 批。连连看用符号显示图案，名称由网格单元的可访问标签提供。
@@ -358,13 +380,13 @@ const fixtures = {
     ['work', 'meet', 'deadline', 'leave'].map(c =>
       '<button class="event-bar cat-' + c + '" aria-pressed="false">事件</button>').join('') +
     '<button class="more-btn" aria-expanded="false">+1</button></div></div></div>'},
-  'moving-service': {'#addonGrid': addon, '#slotTable': slotRow +
-    '<tr><td><button class="slot picked" aria-pressed="true">14:00<small>已选</small></button></td></tr>',
+  'moving-service': {'#addonGrid': addon, '#slotTable': slotRow + pickedSlot,
+    '#quoteList': quoteTotal('应付（模拟）', '¥608.00'),
     '#itemGrid': '<div class="item on"><div><b>三人沙发</b><span>2.2m³ · 65kg/件</span></div>' +
       '<span class="stepper" role="group" aria-label="三人沙发数量"><button data-item="sofa" data-delta="-1" aria-label="减少三人沙发">−</button>' +
       '<b>1</b><button data-item="sofa" data-delta="1" aria-label="增加三人沙发">＋</button></span></div>',
     '#orderBody': orderSteps(['打包', '装车', '运输', '卸货', '验收'], 2),
-    '#vehicleGrid': '<button class="vehicle" aria-pressed="true"><b>车型<span class="tag">推荐</span></b><span>说明</span><span class="price">价格</span></button>' +
+    '#vehicleGrid': '<button class="vehicle" aria-pressed="true"><b>车型<span class="tag">推荐</span></b><span>说明</span><span class="price">¥198.00 起</span></button>' +
       '<button class="vehicle" aria-pressed="false"><b>小型车<span class="tag over">装不下</span></b></button>'},
   'multi-cursor': {'#editor': '<div class="line current"><span class="no">1</span><span class="text">文本</span></div>'},
   'online-meeting': {
@@ -441,12 +463,16 @@ const fixtures = {
   'pet-boarding': {'#transport': filterChip,
     '#pets': [['ok', '疫苗有效'], ['warn', '疫苗即将到期'], ['bad', '疫苗已过期']].map(([state, label]) =>
       '<button class="card" aria-pressed="' + (state === 'ok') + '"><b>宠物<span class="tag ' + state + '">' + label + '</span></b></button>').join(''),
-    '#rooms': '<button class="card" aria-pressed="true">' + option + '<span class="price-line">价格</span></button>',
+    '#rooms': '<button class="card" aria-pressed="true">' + option + '<span>接待：猫咪 · 体重上限 8kg · 共 4 间</span><span class="price-line">¥88.00 / 晚</span></button>',
+    '#quote': '<tr><td>房费</td><td>¥352.00</td></tr><tr class="total"><td>总价<span class="sub">预付定金 30%：¥120.00</span></td><td>¥400.00</td></tr>',
     '#order': '<ol class="steps"><li class="now">已预订</li><li>入住中</li><li>待接回</li><li>已离店</li></ol>',
     ...fieldFixtures['pet-boarding-lab'],
     '#availability': '<button class="night within" aria-pressed="true"><span>12月1</span><b>2</b></button>'},
   'pet-grooming': {...lesson, '#order': bookedStages(['待接宠', '洗护中', '造型中', '待接回', '已完成']), '#care-area': practice},
-  'pet-medical': {'#deptChips': filterChip, '#petOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': detailedStages('div')},
+  'pet-medical': {'#deptChips': filterChip, '#petOptions': serviceOption, '#orderBox': detailedStages('div'),
+    '#visitOptions': '<button class="option" aria-pressed="true"><b>普通门诊 · ¥80.00</b><span>面诊评估（演示）</span></button>',
+    '#slotGrid': '<button class="slot" aria-pressed="true"><b>10:00</b><span>可约 · 医生</span></button>',
+    '#quoteList': quoteTotal('合计（整数分试算）', '¥210.00')},
   'progress-bar': {'#stage': '<div class="task"><div class="thead"><span class="tname">上传</span><span class="tag live">进行中 · 确定型</span></div></div>'},
   'photography': {...lesson, '#order': bookedStages(['待拍摄', '拍摄中', '选片中', '精修中', '已交付'], 2),
     '#proofs-area': '<div class="proofs"><button class="proof" aria-pressed="true"><b>01 · 窗边</b>' +
@@ -483,6 +509,8 @@ const fixtures = {
       label + '</span></b><span>开具日期</span></button>').join(''),
     '#reviewBody': '<ol class="steps"><li class="done">已提交</li><li class="now">药师审核中</li><li>审核结果</li></ol>',
     '#orderBody': '<ol class="steps"><li class="now">待配药</li><li>已打包</li><li>加急配送中</li><li>已送达</li></ol>',
+    '#settlementTable': '<tr><td>药品合计<span class="sub">医保基数 ¥48.60</span></td><td>¥48.60</td></tr>' +
+      '<tr class="total"><td>个人自付</td><td>¥48.60</td></tr>',
     ...fieldFixtures['prescription-refill-lab']},
   'price-range': {'#presets': '<button data-low="0" data-high="200" aria-pressed="true">200 元以内</button>'},
   'radio-group': {
@@ -494,9 +522,10 @@ const fixtures = {
       '<span class="option-main"><span class="option-name">同城闪送<span class="badge">暂未开通</span></span></span></button>'
   },
   'renovation': {'#layoutChips': filterChip, '#modeOptions': serviceOption,
-    '#slotTable': slotRow + '<tr><td><button class="slot free picked" aria-pressed="true">14:00<small>已选</small></button></td></tr>',
+    '#quoteList': quoteTotal('预估总价', '¥85,709.78'),
+    '#slotTable': slotRow + '<tr><th scope="row">14:00</th><td><button class="slot free picked" aria-pressed="true">14:00<small>已选</small></button></td></tr>',
     '#orderBox': '<ol class="stages"><li class="now"><span class="dot" aria-hidden="true">1</span><span><b>拆改</b><span>施工中，待验收</span></span></li></ol>',
-    '#spaceGrid': '<button class="space" aria-pressed="true">' + option + '<span class="amt">金额</span></button>',
+    '#spaceGrid': '<button class="space" aria-pressed="true">' + option + '<span class="amt">¥12,800.00</span></button>',
     '#floor-plan': '<button data-room="l" data-kind="living" aria-pressed="true"><span>客厅</span><i aria-hidden="true"></i></button>'},
   'rental-viewing': {'#districtChips': filterChip, '#rentChips': filterChip,
     '#dayChips': '<button class="chip" aria-pressed="true">明天</button>',
@@ -556,7 +585,7 @@ const fixtures = {
     '<li class="current" aria-current="step"><span class="dot">2</span><div><div class="t">卖家发货</div><div class="d">卖家寄出并上传运单号</div></div></li>' +
     '<li><span class="dot">3</span><div><div class="t">买家验货确认</div></div></li>',
     '#phoneSvg': '<g class="marker"><circle r="11"></circle><text>1</text></g>',
-    '#reportBody': '<tr><td>屏幕</td><td><span class="badge flaw">瑕疵</span></td></tr>'},
+    '#reportBody': '<tr><td>屏幕</td><td><span class="badge flaw">瑕疵</span></td><td class="note">轻微划痕</td><td>-2</td></tr>'},
   'segmented-control': {'#seg-track': '<div class="seg-indicator"></div>' +
     '<button type="button" class="seg" role="radio" aria-checked="true" tabindex="0">日视图</button>' +
     '<button type="button" class="seg" role="radio" aria-checked="false" tabindex="-1">周视图</button>' +
@@ -661,7 +690,9 @@ const fixtures = {
     '<div class="day-column" data-day="0" role="group" aria-label="周一 12月7日日程"><div class="lunch-band"><span>午休</span></div>' + calendarEntries() + '</div></div>'},
   'wizard': {'#stepsBar': '<button class="step-dot"><span class="n">1</span></button>', ...fieldFixtures['wizard-lab']},
   'translation': {'#domainChips': filterChip,
-    '#directionOptions': '<button class="option" aria-pressed="true"><b>中译英</b><span>简体中文到英文</span><span>单价 / 千计费单位</span></button>',
+    '#countGrid': '<div class="count"><b>104</b><span>计费单位</span></div>',
+    '#quoteList': '<li class="total"><span>合计</span><b>¥100.80</b></li>',
+    '#directionOptions': '<button class="option" aria-pressed="true"><b>中译英</b><span>简体中文到英文</span><span>¥180.00 / 千计费单位</span></button>',
     '#rushOptions': '<button class="option" aria-pressed="true"><b>标准 ×1</b><span>常规交付</span><span>约 800 单位/小时</span></button>',
     '#orderBox': detailedStages('span')},
   'tutoring': {'#subject-chips': filterChip, '#packages': serviceOption, '#durations': filterChip, '#addons': filterChip,
@@ -669,7 +700,11 @@ const fixtures = {
     '#trial-slots': availableSlot, '#lesson-slots': availableSlot,
     '#homework-area': '<div class="tasks"><button class="task" aria-pressed="true"><b>课后作业</b><span>已完成</span></button></div>',
     '#order': bookedStages(['待试听', '试听中', '反馈中', '试听完成'], 3) + bookedStages(['待上课', '上课中', '已完成'])},
-  'wedding-planning': {...fieldFixtures['wedding-planning-lab'], '#catChips': filterChip, '#supplierGrid': '<div class="supplier"><b>工作室<span class="tag">摄影</span></b><button class="act primary">预订婚期档期</button></div>'},
+  'wedding-planning': {...fieldFixtures['wedding-planning-lab'], '#catChips': filterChip,
+    '#summaryList': quoteTotal('已订合计（0/6 个品类）', '¥0.00'),
+    '#supplierGrid': '<div class="supplier"><b>工作室<span class="tag">摄影</span></b><span>说明 · 评分 4.8</span>' +
+      '<span class="price">¥15,000.00 · 订金 50%（¥7,500.00）</span><span class="state">婚期当天可订</span>' +
+      '<button class="act primary">预订婚期档期</button></div>'},
   'yoga-course': {...lesson, '#style-chips': filterChip,
     '#courses': '<button class="option" aria-pressed="true"><b>基础瑜伽</b><span>强度 1 · 30 分钟</span><span>评分 · 单节价格</span></button>',
     '#poses-area': '<div class="tasks"><button class="task" aria-pressed="true"><b>山式</b><span>已完成</span></button>' +
@@ -742,7 +777,7 @@ const fixtures = {
     '<div class="rowline exit"><button class="seat" aria-pressed="true">A</button>' +
     '<button class="seat legroom" aria-pressed="true">B</button><button class="seat" aria-pressed="false" disabled>C</button>' +
     '<span class="aisle" aria-hidden="true">6</span></div>',
-    '#chips': '<button class="chip"><b>1A</b> 移除</button>'},
+    '#chips': '<button class="chip" aria-label="取消 1A 优选座位，选座费 180 元"><b>1A</b> 优选座位 ¥180<span aria-hidden="true"> ×</span></button>'},
   'flow-allocation': {'#chart': '<button class="node" aria-pressed="true">节点<strong>1</strong></button>'},
   'gradient-mesh-background': {'#paletteSeg': '<button aria-pressed="true">配色</button>'},
   'hierarchy-resource-tree': {'#tree': '<li class="treeitem" role="treeitem" tabindex="0" aria-selected="true">' +
@@ -952,9 +987,6 @@ export function prepare(name, document, targets, source) {
     const chip = document.querySelector('#rooms .device .chip');
     chip.classList.add('on');
     chip.textContent = '● 开启';
-  }
-  if (name === 'prescription-refill-lab') {
-    add('#medicineList .med', '<div class="price"><b>金额</b><span>单价 / 盒</span></div>');
   }
   if (name === 'secondhand-inspection-lab') document.querySelector('#escrowPanel').hidden = false;
   if (name === 'otp-input-lab') document.querySelector('#otpInputStage .filled').setAttribute('aria-current', 'true');
