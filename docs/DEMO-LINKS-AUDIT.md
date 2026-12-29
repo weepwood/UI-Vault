@@ -1,18 +1,20 @@
-# 链接与导航项状态审计 · 第 49–54 批
+# 链接与导航项状态审计 · 第 49–56 批
 
 基线 `4ba949a`。沿用[选中态对比度专项](../tests/curated-selected-contrast.test.mjs)与[输入控件审计](DEMO-FIELDS-AUDIT.md)的单文件范围，扫描 `demos/components/*/index.html` 和 `demos/curated/*/index.html`。去掉跳转入口与外部脚本、外部样式表依赖后，共 364 个入口（116 个组件、248 个精选实验）。
 
-## 五类候选（修复前基线）
+## 五类候选（第 56 批已完成）
 
 [扫描脚本](../scripts/audit-demo-links.py)按入口统计。一个入口中任一目标、任一测量组合缺一项，该家族就计一次。不同家族可以重叠。只统计实际控件，CSS 中出现类名、正文提到交互或脚本含有 HTML 字符串都不单独计数。
 
-| 候选 | 含目标的入口 | 有缺口的入口 | 检查内容 |
-| --- | ---: | ---: | --- |
-| 链接与导航项 | 249 | 242 | 悬停、键盘聚焦、按下、已有当前项 |
-| 列表行 | 31 | 15 | 可操作行的悬停 |
-| 开关、复选、单选 | 88 | 4 | 悬停、键盘聚焦、勾选、禁用 |
-| 标签页与分段控件 | 43 | 3 | 悬停、键盘聚焦、按下、选中 |
-| 可点击卡片 | 15 | 0 | 整卡操作区、指针事件、键盘入口 |
+| 候选 | 含目标的入口 | 第 49 批前缺口 | 第 56 批修复 | 剩余入口 | 检查内容 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 链接与导航项 | 249 | 242 | 31 | 0 | 悬停、键盘聚焦、按下、已有当前项 |
+| 列表行 | 31 | 15 | 15 | 0 | 可操作行的悬停 |
+| 开关、复选、单选 | 88 | 4 | 4 | 0 | 悬停、键盘聚焦、勾选、禁用 |
+| 标签页与分段控件 | 43 | 3 | 3 | 0 | 悬停、键盘聚焦、按下、选中 |
+| 可点击卡片 | 15 | 0 | 0 | 0 | 整卡操作区、指针事件、键盘入口 |
+
+第 56 批消除 53 个家族入口缺口，按页面去重为 **49 个入口**（5 个组件、44 个精选实验）。`liquid-orb` 同时计入列表行、开关和标签页，`segmented-control-lab` 计入单选和分段控件，`xiangqi-lab` 计入链接和列表行。
 
 - 取 Firefox 页面初始化后的 DOM，阻断外部请求，开启减少动效。390px 与 1280px 各测浅、深两种环境，保留固定配色。对手动主题按页面自身属性切换。除下述展开步骤外，未进入的业务流程及未生成的控件不推定通过。
 - 列表取可操作的选项、树节点、列表项中的单一按钮、可聚焦列表项、行或条目按钮和标签、带选行控件的表格行。导航地标另计。标签页取 `role=tab` 和明确命名的标签、分段键与键组。
@@ -21,7 +23,7 @@
 
 候选数反映可由 CSS 表达但未测得的状态，不等同于功能故障数。菜单勾号的显隐、开关滑块的左右位置、插画标签页与父层同步的选中类均纳入复核。纯脚本更新字形、星级填充或指示层的效果，不能由伪类模拟完全判定。卡片的 0 项限于上述命中范围，不推断所有内容卡的设计意图。
 
-按入口去重后，链接与导航项的缺口最多。249 个入口中，242 个缺少按下反馈，另外 7 个仅有导航控件且已具备对应状态。
+第 49 批前，链接与导航项缺口最多。249 个入口中，242 个缺少按下反馈，另外 7 个仅有导航控件且已具备对应状态。八组修复后，249 个入口均无缺项。
 
 ## 链接与导航项口径
 
@@ -32,15 +34,17 @@
 
 ## 修复进度
 
-| 缺项 | 基线入口 | 第一组消除 | 第二组消除 | 第三组消除 | 第四组消除 | 第五组消除 | 第六组消除 | 剩余入口 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 悬停 | 239 | 27 | 30 | 30 | 30 | 30 | 30 | 62 |
-| 键盘聚焦 | 165 | 15 | 22 | 17 | 21 | 20 | 23 | 47 |
-| 按下 | 242 | 30 | 30 | 30 | 30 | 30 | 30 | 62 |
-| 已有当前项与普通项无样式差异 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **至少一项缺口** | **242** | **30** | **30** | **30** | **30** | **30** | **30** | **62** |
+下表只统计链接与导航项，第一至第八组依次对应第 49–56 批。
 
-同页同一维度只计一次。各维度共 646 项，前六组分别消除 72、82、77、81、80、83 项，剩余 171 项。按入口去重后，组件区 8 个缺口已清零，精选区从 234 个依次降至 212、182、152、122、92、**62 个**。
+| 缺项 | 基线入口 | 第一组消除 | 第二组消除 | 第三组消除 | 第四组消除 | 第五组消除 | 第六组消除 | 第七组消除 | 第八组消除 | 剩余入口 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 悬停 | 239 | 27 | 30 | 30 | 30 | 30 | 30 | 31 | 31 | 0 |
+| 键盘聚焦 | 165 | 15 | 22 | 17 | 21 | 20 | 23 | 24 | 23 | 0 |
+| 按下 | 242 | 30 | 30 | 30 | 30 | 30 | 30 | 31 | 31 | 0 |
+| 已有当前项与普通项无样式差异 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **至少一项缺口** | **242** | **30** | **30** | **30** | **30** | **30** | **30** | **31** | **31** | **0** |
+
+同页同一维度只计一次。各维度共 646 项，前七组分别消除 72、82、77、81、80、83、86 项，第八组消除 85 项，剩余 0 项。按入口去重后，组件区 8 个缺口已清零，精选区从 234 个依次降至 212、182、152、122、92、62、31、**0 个**。
 
 ## 第一组（第 49 批）
 
@@ -142,6 +146,44 @@
 
 [选中态夹具](../tests/helpers/selected-fixtures.mjs)区分当前与普通章节、当前集的名称与状态、姿势卡片的名称与分类、担保交易的已完成和当前步骤。原先姿势卡片悬停或按下时，通用内描边覆盖了当前项的标记。现在当前项始终保留主题强调色，静止、悬停和按下时内描边分别为 2、3、4px。[链接测试](../tests/demo-links.test.mjs)对比当前与普通卡片、章节的三种状态。普通来源链接不添加当前项标记。
 
+## 第七组（第 55 批）
+
+从 `e3b386e7` 剩余的 62 个入口中按目录顺序取前 31 个，共 43 个链接。支持悬停时加粗下划线，按下改用本页正文色和双下划线，触屏按下不依赖悬停。24 页补上键盘焦点环，另 7 页保留原有轮廓。保留来源、链接地址和脚本。
+
+| 入口 | 核对要点 |
+| --- | --- |
+| `spring-cursor-lab`、`sticky-scrollytelling-lab` | 顶部来源和页脚分别取色。弹簧光标舞台的「来源文档」使用舞台表面色衬底，滚动叙事保留当前导航序号与章节 |
+| `select-lab`、`signature-pad-lab`、`splash-cursor-lab`、`split-text-lab` | 保留靛蓝、青绿、紫色与各自的焦点色 |
+| `shimmer-button-lab`、`slider-lab`、`sortable-table-lab`、`switch-group-lab`、`tabs-lab` | 沿用系统明暗主题与表格页的三个 44px 高来源链接 |
+| `segmented-control-lab`、`skeleton-load-lab`、`spotlight-lab`、`tag-input-lab` | 每页两处参考、文档或仓库链接分别检查 |
+| `sliding-puzzle-lab`、`snake-lab`、`sokoban-lab`、`sudoku-lab`、`sudoku-race-lab` | 保留红色强调、数独深色变体和棋盘焦点 |
+| `smart-home-lab`、`telehealth-lab`、`sticky-card-stack-lab` | 智能家居页脚将行内金色移入 CSS，保留浅绿焦点。另查问诊进度和当前卡片文字 |
+| `sparkles-lab`、`split-pane-lab`、`spreadsheet-formula-lab`、`spring-bounce-lab`、`star-border-lab`、`stepper-lab`、`sticky-footer-lab`、`sticky-sidebar-lab` | 保留各页蓝色强调、正文色与原有操作区 |
+
+[选中态夹具](../tests/helpers/selected-fixtures.mjs)按实际结构补齐分段键的选中与普通项、滚动叙事的五个步骤导航按钮，以及问诊从选医生到取药的四步进度。当前问诊步骤使用「排队候诊」，选中态专项检查步骤文字、当前叙事序号与标题。普通来源链接不添加当前页标记。
+
+## 第八组（第 56 批）
+
+从 `d3d624c1` 的最后 31 个精选入口中按目录顺序收尾，共 36 个来源链接。31 页在支持悬停的设备上加粗下划线，按下显示双下划线和本页正文色。23 页新增键盘焦点环，8 页沿用已有轮廓。视频时间轴与白板页沿用各自已有的深蓝链接色，婚礼页焦点环使用酒红强调色，避免降低原页面对比度。
+
+| 入口 | 核对要点 |
+| --- | --- |
+| `text-pressure-lab`、`threads-lab`、`tilt-lab`、`time-input-lab`、`timer-lab`、`toast-lab`、`tooltip-lab`、`tracing-beam-lab` | Carbon、Motion、React Bits、Ark UI 与 Aceternity 来源链接，各自复用页面强调色与焦点色 |
+| `translation-lab`、`treegrid-lab`、`true-focus-lab`、`tutoring-lab`、`tweet-card-lab`、`two-way-stroke-lab`、`typewriter-lab`、`typing-lab` | 表单、树表格、课程和文字动效页的来源链接，保留浅深主题 |
+| `undo-history-lab`、`video-dialog-lab`、`video-timeline-lab`、`virtual-scroll-lab`、`vocabulary-lab`、`vortex-lab`、`wedding-planning-lab`、`week-schedule-lab` | 编辑器、时间轴、虚拟列表、词汇、Vortex、婚礼和日程页的来源链接与焦点色 |
+| `whack-mole-lab`、`whiteboard-freehand-lab`、`wobble-card-lab`、`word-reveal-lab`、`word-rotate-lab`、`xiangqi-lab`、`yoga-course-lab` | 保留游戏、画布、卡片和课程页主题，来源链接按下时不依赖悬停 |
+
+### 同批修复的另外三类候选
+
+| 家族 | 入口 | 核对要点 |
+| --- | --- | --- |
+| 列表行（5 个组件） | `arc-picker`、`wheel-picker`、`form-controls`、`hierarchy-resource-tree`、`liquid-orb` | 弧形与滚轮选项、开关标签、树行、对话框文字行。树的子行悬停不同时点亮祖先，保留选中底色 |
+| 列表行（10 个精选） | `cascade-tree-lab`、`gr8r-task-workbench`、`listbox-lab`、`notification-center-lab`、`particle-burst-lab`、`podcast-queue-lab`、`press-charge-lab`、`rare-interactions`、`ripple-lab`、`xiangqi-lab` | 聚焦行、任务标签、选项、已读和未读通知、三种舞台行按钮、当前集、模型选择与当前棋谱 |
+| 开关、复选、单选（4 个） | `liquid-orb`、`checkbox-group-lab`、`rating-lab`、`segmented-control-lab` | 3 页缺悬停、2 页缺勾选、2 页缺禁用样式。三态框按实际子元素着色，半星用底部标记区分已提交值，保留星形预览和键盘轮廓 |
+| 标签页与分段控件（3 个） | `liquid-orb`、`magic-bento-lab`、`segmented-control-lab` | 3 页均补齐悬停和按下，选中键保留底色与指示层，禁用分段不响应指针样式 |
+
+[选中态夹具](../tests/helpers/selected-fixtures.mjs)补齐树行的标签和计数、复选框的父子结构、班次、通知、评分星左右半区、舞台行按钮、试听与正式课进度、瑜伽课进度和象棋当前手次。[选中态专项](../tests/curated-selected-contrast.test.mjs)要求命中对应文字。[交互测试](../tests/demo-links.test.mjs)另核对无文字的评分半区、可操作行、开关和分段键。普通来源链接不添加当前页语义。
+
 ## 复查
 
 从仓库根目录运行。浏览器扫描执行本地单文件 Demo 的脚本，使用项目已有的 Playwright Firefox。可用 `--executable` 指定浏览器，用 `--demos` 指定基线导出的同名目录。全库报告候选分布。分组专项核对每页目标数、当前项与状态缺项，第一组另测折叠菜单，失败时返回非零。
@@ -154,7 +196,9 @@ python3 scripts/audit-demo-links.py --third-group
 python3 scripts/audit-demo-links.py --fourth-group
 python3 scripts/audit-demo-links.py --fifth-group
 python3 scripts/audit-demo-links.py --sixth-group
-node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{demo-links,demo-fields,curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,motion-button-states,motion-demo-shells,component-families,field-lab,flight-checkin-lab,gantt-lab,magic-bento-lab,otp-input-lab,endfield-nav-tab,theme-studio-colors}.test.mjs
+python3 scripts/audit-demo-links.py --seventh-group
+python3 scripts/audit-demo-links.py --eighth-group
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{demo-links,demo-fields,curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,motion-button-states,motion-demo-shells,component-families,field-lab,flight-checkin-lab,gantt-lab,magic-bento-lab,otp-input-lab,endfield-nav-tab,theme-studio-colors,rare-interactions,virtual-scroll-lab,liquid-orb*}.test.mjs
 git diff --check
 ```
 
@@ -177,3 +221,13 @@ git diff --check
 Firefox 逐一实测 Tab 聚焦、悬停、按下与释放。富文本与滚动吸附页从折叠区的 `summary` 按 Tab 进入页脚。144 次交互中，链接文字最低对比度为 4.542∶1，焦点环最低为 4.295∶1。320、390、768、1280px 浅深环境均未发现页面横向溢出。另实测播客章节与队列切换、姿势切换、搜索建议键盘导航、选座取消和担保交易推进，共 20 次。未截图，未做视觉验收。
 
 富文本编辑区的占位链接只演示格式，点击时脚本阻止跳转。样式测试覆盖其悬停和按下规则。Firefox 实测悬停可见，按下时焦点仍在 `contenteditable` 编辑区，未触发占位链接的原生 `:active`。保留原有文字选择和编辑行为，该项不计入页脚交互通过数。
+
+第七组在 Firefox 390px 和 1280px 浅深两种环境中各测 43 个链接，共 172 次目标测量，链接均无缺项。与第 54 批报告比对，链接数量和类型不变。用复测结果更新这 31 页，其余 333 页沿用上批报告。未截图，未做视觉验收。
+
+第八组在 Firefox 390px 和 1280px 浅深两种环境中各测 36 个链接，共 144 次目标测量。逐一实测 Tab 聚焦、悬停、按下与释放，通知、提示框和虚拟滚动页从折叠区的 `summary` 按 Tab 进入页脚。链接文字最低对比度为 4.542∶1，焦点环最低为 4.295∶1。补测 320px 和 768px 浅深环境，四种宽度均未发现本组 31 页横向溢出。
+
+以 `d3d624c1` 的 49 个改动前入口复现全部缺口，再用 Firefox 复扫全库 364 个入口。与第 55 批报告逐页比对，四种测量组合中的目标类型、标识和数量均未变化，五类候选剩余均为 0。49 页只改 CSS，来源地址、页面结构和业务脚本未变。
+
+另在 390px 浅色和 1280px 深色环境各选取 15 个列表入口的代表行，悬停与移出恢复共 30 次。资源树、列表框、三态复选、半星评分、三处分段或标签控件、试听转正式课、瑜伽跟练和象棋复盘共 20 次交互复核通过。未截图，未做视觉验收。
+
+上述 26 个相关测试文件共 494 项通过，无失败或跳过。`curated-selected-contrast` 在浅色测得 1114 项文字配色，深色测得 1109 项，低于 4.5∶1 的均为 0。静态取色仍有浅色 1 项、深色 6 项已知未解析，涉及插画标签和动态主题，分别由 `endfield-nav-tab` 和 `theme-studio-colors` 专项复核。两项专项均通过。`git diff --check` 通过。

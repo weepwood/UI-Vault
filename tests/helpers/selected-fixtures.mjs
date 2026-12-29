@@ -45,10 +45,12 @@ const slotRow = '<tr><td><button class="slot free">10:00<small>可约</small></b
 const senior = '<span><b>姓名<span class="tag">资深</span></b><span>说明</span><span class="price">价格</span></span>';
 const addon = '<div class="addon on"><div>' + option + '</div><button class="act" data-addon aria-pressed="true">移除</button></div>';
 const lesson = {'#packages': serviceOption, '#addons': filterChip, '#slots': availableSlot};
-// 第 53 批。首个阶段是下单后的当前项，后续阶段不带当前标记。
-function bookedStages(labels) {
-  return '<div class="stages">' + labels.map((label, i) =>
-    (i ? '<span class="stage">' : '<span class="stage now" aria-current="step">') + label + '</span>').join('') + '</div>';
+// 默认取刚下单的进度。试听完成后，试听与正式课各保留一个当前阶段。
+function bookedStages(labels, current = 0) {
+  return '<div class="stages">' + labels.map((label, i) => {
+    const state = i === current ? ' now' : i < current ? ' done' : '';
+    return '<span class="stage' + state + '"' + (i === current ? ' aria-current="step"' : '') + '>' + label + '</span>';
+  }).join('') + '</div>';
 }
 const practiceStages = bookedStages(['待上课', '陪练中', '反馈中', '已完成']);
 const practice = '<button class="task" aria-pressed="true">' + option + '</button>';
@@ -82,12 +84,19 @@ const fixtures = {
     ...fieldFixtures['car-maintenance-lab'], '#shopGrid': '<button class="shop">' + priced + '</button>'},
   'coding': {'#level-chips': filterChip, '#problems': serviceOption},
   'cascade-tree': {
-    '#treeRoot': '<div class="row" aria-expanded="true"><button class="chev" tabindex="-1" aria-hidden="true"></button><span class="box"></span>节点</div>',
+    '#treeRoot': '<div class="row is-focused" role="treeitem" tabindex="0" aria-expanded="true" aria-checked="true">' +
+      '<button class="chev" tabindex="-1" aria-hidden="true"></button><span class="box" aria-hidden="true">✓</span>' +
+      '<span class="label">内容</span><span class="meta">2 / 2</span></div>',
     '#chipBox': '<span class="chip">节点<button aria-label="移除节点">×</button></span>'
   },
   'character-mix': {'#slotHair': '<button class="act" aria-pressed="true">发型</button>', '#slotSkin': '<button class="swatch" aria-label="肤色" aria-pressed="true"></button>'},
   'chart-brush': {'#chart': '<svg><circle class="point"></circle></svg>', '#detail-list': '<div class="detail-row">数据</div>'},
-  'checkbox-group': {'#stage': '<span class="chk box">✓</span>'},
+  'checkbox-group': {'#stage': '<div class="group" role="group">' +
+    '<div class="chk parent" role="checkbox" tabindex="0" aria-checked="mixed"><span class="box">–</span>' +
+    '<span>订阅</span><span class="cnt">已选 1 / 2 · 半选</span></div>' +
+    '<div class="chk leaf" role="checkbox" tabindex="0" aria-checked="true"><span class="box">✓</span><span>气温</span></div>' +
+    '<div class="chk leaf" role="checkbox" tabindex="0" aria-checked="false"><span class="box"></span><span>风速</span></div>' +
+    '<div class="chk leaf" role="checkbox" tabindex="-1" aria-checked="false" aria-disabled="true"><span class="box"></span><span>土壤湿度</span></div></div>'},
   'color-picker': {
     ...fieldFixtures['color-picker-lab'],
     '#presets': '<button class="swatch" data-preset="0"><span class="chip"></span><span class="nm">告警红</span><span class="hx">#D12A1A</span></button>',
@@ -255,7 +264,12 @@ const fixtures = {
     '#orderBody': orderSteps(['待咨询', '咨询中', '咨询结束'], 2) +
       orderSteps(['材料收集中', '初稿', '修订', '定稿'], 0) + fieldFixtures['legal-consult-lab']['#orderBody']},
   'link-match': {'#board': '<button class="tile"><span class="face">图案</span></button>'},
-  'listbox': {'#listbox': '<li class="opt"><span>名称</span><span class="shift">班次</span></li>'},
+  'listbox': {'#listbox': '<div class="opt focused" role="option" aria-selected="true" tabindex="0">' +
+    '<span class="check" aria-hidden="true">✓</span><span>林远</span><span class="shift">白班</span></div>' +
+    '<div class="opt" role="option" aria-selected="false" tabindex="-1">' +
+    '<span class="check" aria-hidden="true">✓</span><span>周宁</span><span class="shift">夜班</span></div>' +
+    '<div class="opt" role="option" aria-selected="false" aria-disabled="true" tabindex="-1">' +
+    '<span class="check" aria-hidden="true">✓</span><span>徐静</span><span class="shift">白班 · 外出培训</span></div>'},
   'logo-loop': {'#loopTrack': '<div class="set set-a"></div>'},
   'logo-wall': {'#catChips': '<button class="chip" aria-pressed="true">类别<span class="chip-count">1</span></button>',
     '#logoWall': '<button class="logo-tile" aria-pressed="true"><span class="tile-cat">类别</span></button>'},
@@ -311,7 +325,11 @@ const fixtures = {
       '<a class="panel-link" href="#visit/map"><strong>导览</strong><span>路线说明</span></a></div></div></div>'
   },
   'notification-center': {
-    ...fieldFixtures['notification-center-lab'],
+    '#groups': '<ul class="items">' + ['is-unread', 'is-read'].map((state, i) =>
+      '<li tabindex="' + (i ? '-1' : '0') + '" class="item ' + state + (i ? '' : ' is-selected') + '">' +
+      '<label class="item-check"><input type="checkbox" aria-label="选择通知"' + (i ? '' : ' checked') + '></label>' +
+      '<div class="item-main"><div class="item-title">通知</div><div class="item-body">内容更新</div>' +
+      '<div class="item-meta"><span>今天</span></div></div><div class="item-actions"><button>删除</button></div></li>').join('') + '</ul>',
     '#cntAll': '12', '#cntUnread': '5', '#cntRead': '7'
   },
   'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
@@ -351,6 +369,7 @@ const fixtures = {
   'piano-practice': {...lesson, '#order': practiceStages, '#sections-area': practice, '#beats': '<span class="beat">1</span>',
     '#keyboard': '<div class="octave"><button class="key target"><span class="note">C4</span></button><button class="key black"><span class="note">C#4</span></button></div>'},
   'pinned-horizontal-scroll': {'#track': '<article class="exhibit"><div class="exhibit-body"><p class="exhibit-index">1</p><h2 class="exhibit-name">标题</h2><p class="exhibit-desc">说明</p><p class="exhibit-meta">类别</p></div></article>', '#dots': '<button class="dot" aria-current="true">01</button>'},
+  'particle-burst': {'#stage': '<button class="pb row" id="pb-row"><span class="lbl"><b>通知设置</b></span></button>'},
   'pivot-table': {'#zones': ['维度', '数值'].map((kind, i) =>
     '<span class="chip selected' + (i ? ' measure' : '') + '"><button data-field aria-pressed="true">字段<span class="kind">' +
     kind + '</span></button><button class="x" data-remove>×</button></span>').join('') +
@@ -384,6 +403,12 @@ const fixtures = {
   'rental-viewing': {'#districtChips': filterChip, '#listingGrid': '<article class="card"><h3>房源<span class="badge">街区</span></h3>' +
     '<div class="row"><button class="act" aria-pressed="true">已收藏</button></div></article>',
     '#slotGrid': '<button class="slot" aria-pressed="true">10:00<small>可约</small></button>'},
+  'press-charge': {'#stage': '<button class="pc row" id="pc-record"><span class="fill" role="progressbar"></span>' +
+    '<span class="lbl"><b>按住录制</b><span class="sub2">待机 · 0%</span></span></button>'},
+  'rating': {'#stars': '<span class="star" data-star="0"><span class="base">★</span>' +
+    '<span class="fillwrap" style="width:50%"><span class="fill">★</span></span>' +
+    '<span class="half left" role="radio" data-value="0.5" aria-checked="true" tabindex="0" aria-label="0.5 星"></span>' +
+    '<span class="half right" role="radio" data-value="1" aria-checked="false" tabindex="-1" aria-label="1 星"></span></span>'},
   'rare-interactions': {
     '#notificationList': '<li class="unread">组件规范已更新 · 5 分钟前</li>',
     '#toastHost': '<div class="toast-item" role="status"><div><b>操作完成</b><p>演示状态已更新。</p></div></div>'
@@ -400,6 +425,7 @@ const fixtures = {
       '<p class="kicker">Fixture · 选中</p><p class="value">层级样本</p>' +
       '<p class="note">用于浅深主题选中态对比度扫描。</p></article>'
   },
+  'ripple': {'#stage': '<button class="rip row" id="rip-row"><span class="lbl"><b>通知设置</b></span></button>'},
   'screenshot-beautify': {
     '#presetChips': '<span class="chip-wrap"><button class="chip" aria-pressed="true">预设</button><button class="del">×</button></span>',
     '#gradientSwatches': '<button class="swatch" aria-pressed="true" aria-label="渐变"></button>',
@@ -423,7 +449,10 @@ const fixtures = {
     '<li><span class="dot">3</span><div><div class="t">买家验货确认</div></div></li>',
     '#phoneSvg': '<g class="marker"><circle r="11"></circle><text>1</text></g>',
     '#reportBody': '<tr><td>屏幕</td><td><span class="badge flaw">瑕疵</span></td></tr>'},
-  'segmented-control': {'#seg-track': '<i class="seg-indicator"></i><button class="seg">选项</button>'},
+  'segmented-control': {'#seg-track': '<div class="seg-indicator"></div>' +
+    '<button type="button" class="seg" role="radio" aria-checked="true" tabindex="0">日视图</button>' +
+    '<button type="button" class="seg" role="radio" aria-checked="false" tabindex="-1">周视图</button>' +
+    '<button type="button" class="seg" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1">季度</button>'},
   'smart-home': {
     '#scenes': '<button class="scene" aria-pressed="true"><b>场景</b><small>说明</small><span class="key">1</span></button>',
     ...fieldFixtures['smart-home-lab'],
@@ -441,7 +470,8 @@ const fixtures = {
     '#legend': '<span class="chip"><i></i>A1<button data-goto="A1">定位</button></span>',
     '#errList': '<button data-goto="H2">H2 · #CIRC!</button>'
   },
-  'sticky-scrollytelling': {'#step-dots': '<button aria-current="step">1</button>'},
+  'sticky-scrollytelling': {'#step-dots': [1, 2, 3, 4, 5].map(step =>
+    '<button type="button" aria-label="跳到第 ' + step + ' 步"' + (step === 1 ? ' aria-current="step"' : '') + '>' + step + '</button>').join('')},
   'sudoku': {
     '#pad': digitKey,
     '#levels': '<button class="chip" aria-pressed="true">入门</button>',
@@ -459,6 +489,7 @@ const fixtures = {
   'tabs': {'#stage': '<button class="tab" role="tab" aria-selected="true">标签</button>'},
   'tag-input': {'#chips': '<span class="chip">标签<button class="rm">×</button></span>'},
   'telehealth': {...fieldFixtures['telehealth-lab'], '#deptChips': filterChip, '#quickReplies': '<button class="chip">回复</button>',
+    '#stepBar': '<li class="done">1 选医生</li><li aria-current="step">2 排队候诊</li><li>3 图文问诊</li><li>4 处方取药</li>',
     '#doctorList': ['<span class="badge">可接诊</span>', '<span class="badge busy">忙碌中</span>'].map(badge =>
       '<button class="doctor" aria-pressed="false"><span class="name">医生</span><div class="meta">科室</div>' +
       '<div class="row">' + badge + '<span class="meta">前方 2 人</span><span class="fee">费用</span></div></button>').join('')},
@@ -494,10 +525,13 @@ const fixtures = {
   'wizard': {'#stepsBar': '<button class="step-dot"><span class="n">1</span></button>', ...fieldFixtures['wizard-lab']},
   'translation': {'#domainChips': filterChip, '#directionOptions': serviceOption,
     '#orderBox': detailedStages('span')},
-  'tutoring': {'#subject-chips': filterChip, '#packages': serviceOption, '#lesson-slots': availableSlot, '#homework-area': practice},
+  'tutoring': {'#subject-chips': filterChip, '#packages': serviceOption, '#lesson-slots': availableSlot, '#homework-area': practice,
+    '#order': bookedStages(['待试听', '试听中', '反馈中', '试听完成'], 3) + bookedStages(['待上课', '上课中', '已完成'])},
   'wedding-planning': {...fieldFixtures['wedding-planning-lab'], '#catChips': filterChip, '#supplierGrid': '<div class="supplier"><b>工作室<span class="tag">摄影</span></b><button class="act primary">预订婚期档期</button></div>'},
-  'yoga-course': {...lesson, '#poses-area': practice},
+  'yoga-course': {...lesson, '#poses-area': practice, '#order': bookedStages(['待上课', '跟练中', '反馈中', '已完成'])},
   'xiangqi': {'#puzzles': '<button class="puzzle" aria-pressed="true"><b>残局</b><span class="tag">入门</span><span>一步取胜</span></button>',
+    '#moves': '<li tabindex="0" data-move="0" aria-current="false">开局 · 双车临门</li>' +
+      '<li tabindex="0" data-move="1" class="now" aria-current="true">红方 车 (1,2)→(5,2) 将军</li>',
     '#difficulty-chips': filterChip, '#level-chips': levelChip, '#board': '<button class="cell red"><span class="piece">帅</span></button><button class="cell black"><span class="piece">将</span></button>'},
   'adaptive-stepper': {'#stepper': '<button class="step current" aria-current="step">' +
     '<span class="dot">1</span><span class="sname">填写信息</span></button>'},
@@ -561,7 +595,8 @@ const fixtures = {
     '#chips': '<button class="chip"><b>1A</b> 移除</button>'},
   'flow-allocation': {'#chart': '<button class="node" aria-pressed="true">节点<strong>1</strong></button>'},
   'gradient-mesh-background': {'#paletteSeg': '<button aria-pressed="true">配色</button>'},
-  'hierarchy-resource-tree': {'#tree': '<li class="treeitem"><div class="tree-row"><span class="name">目录</span><span class="badge">2 项已选</span></div></li>'},
+  'hierarchy-resource-tree': {'#tree': '<li class="treeitem" role="treeitem" tabindex="0" aria-selected="true">' +
+    '<div class="tree-row"><span class="name">目录</span><span class="badge">2 项已选</span></div></li>'},
   'image-viewer-lightbox': {'#gallery': '<button class="thumb"><span class="pic"><svg></svg></span><span class="cap">标题</span></button>'},
   'linked-activity-timeline': {'#total-note': '1260 分钟 / 14 天', '#peak-note': '210 分钟'},
   'liquid-orb': {'#status': 'WebGPU 不可用 · CSS 简化预览'},
@@ -579,7 +614,8 @@ const fixtures = {
   'timeline-range-selector': {'#wave': '<i></i>'},
   'transfer-picker': fieldFixtures['transfer-picker'],
   'typing-text': {'#dots': '<button type="button" aria-current="true"><i></i></button>'},
-  'wheel-picker': {'#wheel': '<div class="opt" id="opt-2" role="option" aria-selected="true">15 分钟</div>'},
+  'wheel-picker': {'#wheel': '<div class="opt" id="opt-2" role="option" aria-selected="true">15 分钟</div>' +
+    '<div class="opt" id="opt-3" role="option" aria-selected="false">20 分钟</div>'},
   'zone-planner': {'#cities': '<button aria-pressed="true"><svg aria-hidden="true"><path></path></svg>城市</button>'}
 };
 
