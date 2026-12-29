@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = re.compile(r"""<meta\b[^>]*http-equiv=["']refresh["']|<script\b[^>]*\bsrc\s*=|<link\b[^>]*rel=["']stylesheet["']""", re.I)
 FAMILIES = ('media', 'headings', 'touch', 'motion', 'scroll', 'labels', 'signals')
-# Only the source links in the footer were below 44 px on these pages.
+# Expected footer link counts per entry. Additional source links are tracked separately.
 FIRST_GROUP = {
     'accordion-lab': 1, 'alert-dialog-lab': 1, 'anchor-nav-lab': 2, 'angle-slider-lab': 2,
     'animated-beam-lab': 1, 'appliance-repair-lab': 1, 'audio-waveform-lab': 1, 'avatar-group-lab': 1,
@@ -42,7 +42,99 @@ THIRD_GROUP = {
     'mention-completion-lab': 1, 'menu-button-lab': 2, 'merge-conflict-lab': 2, 'meta-balls-lab': 1,
     'meter-lab': 1, 'minesweeper-lab': 1,
 }
-GROUPS = {'first': FIRST_GROUP, 'second': SECOND_GROUP, 'third': THIRD_GROUP}
+FOURTH_GROUP = {
+    'month-calendar-lab': 3, 'moving-service-lab': 1, 'multi-cursor-lab': 1, 'music-practice-lab': 1,
+    'neon-gradient-card-lab': 1, 'nonogram-lab': 1, 'nonogram-race-lab': 1, 'notification-center-lab': 2,
+    'number-input-lab': 1, 'number-merge-lab': 1, 'one-stroke-lab': 1, 'online-course-lab': 1,
+    'online-meeting-lab': 1, 'order-timeline-lab': 1, 'otp-input-lab': 1, 'packet-journey-lab': 1,
+    'paddle-ball-lab': 1, 'painting-lab': 1, 'palette-context-lab': 1, 'parallax-lab': 2,
+    'particle-burst-lab': 2, 'password-input-lab': 2, 'permission-matrix-lab': 1, 'personal-training-lab': 1,
+    'pet-adoption-lab': 1, 'pet-boarding-lab': 1, 'pet-grooming-lab': 1, 'pet-medical-lab': 1,
+    'photography-lab': 1, 'piano-practice-lab': 1,
+}
+FIFTH_GROUP = {
+    'pinned-horizontal-scroll-lab': 1, 'pivot-table-lab': 1, 'pixel-trail-lab': 1, 'podcast-queue-lab': 1,
+    'popover-lab': 1, 'pose-reference-lab': 1, 'prescription-refill-lab': 1, 'presence-lab': 2,
+    'press-charge-lab': 2, 'price-range-lab': 1, 'prize-wheel-lab': 1, 'progress-bar-lab': 2,
+    'radio-group-lab': 2, 'rainbow-button-lab': 1, 'renovation-lab': 1, 'rental-viewing-lab': 1,
+    'retro-grid-lab': 1, 'rhythm-tap-lab': 1, 'ribbons-lab': 1, 'ripple-lab': 2,
+    'scramble-text-lab': 1, 'screenshot-beautify-lab': 1, 'scroll-area-lab': 2, 'scroll-reveal-lab': 1,
+    'scroll-snap-lab': 1, 'scroll-velocity-lab': 1, 'search-suggest-lab': 1, 'seat-map-lab': 1,
+    'secondhand-inspection-lab': 1, 'segmented-control-lab': 2,
+}
+SIXTH_GROUP = {
+    'select-lab': 1, 'shimmer-button-lab': 2, 'signature-pad-lab': 2, 'skeleton-load-lab': 2,
+    'sliding-puzzle-lab': 1, 'smart-home-lab': 1, 'snake-lab': 1, 'sokoban-lab': 1,
+    'sparkles-lab': 1, 'splash-cursor-lab': 1, 'split-pane-lab': 1, 'split-text-lab': 1,
+    'spotlight-lab': 2, 'spreadsheet-formula-lab': 1, 'spring-bounce-lab': 1, 'star-border-lab': 1,
+    'stepper-lab': 1, 'sticky-card-stack-lab': 1, 'sticky-footer-lab': 1, 'sticky-sidebar-lab': 1,
+    'sudoku-lab': 1, 'sudoku-race-lab': 1, 'switch-group-lab': 1, 'tabs-lab': 1,
+    'tag-input-lab': 2, 'telehealth-lab': 1, 'text-pressure-lab': 1, 'threads-lab': 1,
+    'tilt-lab': 2, 'time-input-lab': 2,
+}
+SEVENTH_GROUP = {
+    'chart-brush-lab': 2, 'flip-grid-lab': 2, 'glass-panel': 8, 'inertia-throw-lab': 2,
+    'mega-footer-section': 18, 'spring-cursor-lab': 2, 'sticky-scrollytelling-lab': 1, 'timer-lab': 1,
+    'toast-lab': 1, 'tooltip-lab': 1, 'tracing-beam-lab': 1, 'translation-lab': 1,
+    'true-focus-lab': 1, 'tutoring-lab': 1, 'tweet-card-lab': 1, 'two-way-stroke-lab': 1,
+    'typewriter-lab': 2, 'typing-lab': 1, 'undo-history-lab': 1, 'video-dialog-lab': 1,
+    'vocabulary-lab': 1, 'vortex-lab': 1, 'wedding-planning-lab': 1, 'week-schedule-lab': 2,
+    'whack-mole-lab': 1, 'whiteboard-freehand-lab': 1, 'wobble-card-lab': 1, 'word-reveal-lab': 1,
+    'word-rotate-lab': 1, 'yoga-course-lab': 1,
+}
+# Five entries also have source links outside the footer.
+SOURCE_LINKS = {
+    'chart-brush-lab': 1, 'flip-grid-lab': 1, 'inertia-throw-lab': 1, 'spring-cursor-lab': 2,
+    'sticky-scrollytelling-lab': 1,
+}
+GROUP_WIDTHS = (320, 390, 768, 1280)
+FOOTER = ':is(footer,.footer,.foot) a[href]'
+# The breadcrumb collapses progressively. The pricing navigation is hidden below 821px.
+EIGHTH_GROUP = {
+    'animated-breadcrumb': {'a.clink[href]': {320: 1, 390: 2, 768: 6, 1280: 6}},
+    'animated-hero-section': {'.hnav nav a[href]': 4},
+    'changelog-page': {'nav.rail a[href]': 5},
+    'dashboard-overview-page': {'nav a[href]': 5},
+    'elastic-range-slider': {'.thumb[role=slider]': 1},
+    'pricing-page-section': {'.topnav nav a[href]': {320: 0, 390: 0, 768: 0, 1280: 4}},
+    'range-slider-wave': {'.thumb[role=slider]': 1},
+    'wheel-picker': {'.opt[role=option]': 9},
+    'activity-rings-lab': {FOOTER: 1, 'summary': 1},
+    'breadcrumb-lab': {FOOTER: 1, 'a.crumb-link[href]': 2},
+    'cascade-tree-lab': {FOOTER: 1, '.row[role=treeitem]': 10},
+    'checkbox-group-lab': {FOOTER: 1, '.chk[role=checkbox]': 15},
+    'compare-slider-lab': {'#compareHandle[role=slider]': 1},
+    'coupon-promo-lab': {FOOTER: 1, '.item .check-target': 8, '.promo .check-target': 8},
+    'drop-upload-lab': {FOOTER: 2, '.source a[href]': 1, 'summary': 1},
+    'email-thread-lab': {FOOTER: 1, '.thread-check': 7},
+    'frozen-panes-lab': {FOOTER: 1, 'summary': 1},
+    'inline-edit-lab': {FOOTER: 2, '.source a[href]': 1, 'summary': 1},
+    'kanban-drag-lab': {FOOTER: 2, 'summary': 1},
+    'link-preview-lab': {FOOTER: 1, 'a.pv-link[href]': 4},
+    'listbox-lab': {FOOTER: 1, '.opt[role=option]': 13},
+    'multi-step-form-lab': {FOOTER: 2, 'summary': 1},
+    'navigation-menu-lab': {FOOTER: 1, 'a.nav-plain[href]': 1},
+    'rare-interactions': {FOOTER: 2, '.sample-foot a[href]': 8},
+    'rating-lab': {FOOTER: 1, '.half[role=radio]': 10},
+    'slider-lab': {FOOTER: 1, '.thumb[role=slider]': 3, 'summary': 1},
+    'treegrid-lab': {FOOTER: 1, 'summary': 1},
+    'video-timeline-lab': {FOOTER: 1, '#ruler[role=slider]': 1},
+    'xiangqi-lab': {FOOTER: 1, '.moves li[tabindex][data-move]': 1},
+}
+
+
+def footer_targets(counts):
+    return {name: {FOOTER: count} for name, count in counts.items()}
+
+
+GROUPS = {
+    'first': footer_targets(FIRST_GROUP), 'second': footer_targets(SECOND_GROUP),
+    'third': footer_targets(THIRD_GROUP), 'fourth': footer_targets(FOURTH_GROUP),
+    'fifth': footer_targets(FIFTH_GROUP), 'sixth': footer_targets(SIXTH_GROUP),
+    'seventh': footer_targets(SEVENTH_GROUP), 'eighth': EIGHTH_GROUP,
+}
+for name, count in SOURCE_LINKS.items():
+    GROUPS['seventh'][name][':is(.source,.stage-foot) a[href]'] = count
 
 PROBE = r"""({name, dark}) => {
   const theme = dark ? 'dark' : 'light';
@@ -158,21 +250,36 @@ PROBE = r"""({name, dark}) => {
 
 # The group check uses hit testing after scrolling. A large bounding box alone
 # cannot establish that the full touch target receives input.
-CHECK_FOOTER = r"""expected => {
-  const links = [...document.querySelectorAll(':is(footer,.footer,.foot) a[href]')];
+CHECK_TARGETS = r"""counts => {
   const errors = [];
-  if (links.length!==expected) errors.push('expected '+expected+' footer links, found '+links.length);
-  for (const [index, link] of links.entries()) {
-    link.scrollIntoView({block:'center',behavior:'instant'});
-    const rect = link.getBoundingClientRect();
-    if (rect.width<44 || rect.height<44 || link.getClientRects().length!==1 ||
-        rect.left<0 || rect.right>innerWidth || link.scrollWidth>link.clientWidth+1) {
-      errors.push('link '+index+' clipped, fragmented or undersized');
-    }
-    const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
-    for (const dx of [-20,0,20]) {
-      for (const dy of [-20,0,20]) {
-        if (!link.contains(document.elementFromPoint(x+dx,y+dy))) errors.push('link '+index+' missed '+dx+','+dy);
+  const checked = new Set();
+  for (const [selector, expected] of Object.entries(counts)) {
+    const targets = [...document.querySelectorAll(selector)].filter(el =>
+      el.getClientRects().length && getComputedStyle(el).visibility === 'visible' &&
+      !el.matches(':disabled,[aria-disabled=true]') && !el.closest('[inert]'));
+    if (targets.length!==expected) errors.push(selector+' expected '+expected+', found '+targets.length);
+    for (const [index, target] of targets.entries()) {
+      const id = selector+'['+index+']';
+      if (checked.has(target)) errors.push(id+' counted twice');
+      checked.add(target);
+      if (target.matches('label') && !target.control?.matches('input[type=checkbox]:enabled')) {
+        errors.push(id+' missing enabled checkbox');
+      }
+      target.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+      const rect = target.getBoundingClientRect();
+      // Only the time ruler pans horizontally. Its scrollport must fit in the page.
+      const scroller = target.matches('#ruler[role=slider]') && target.closest('.tl-scroll');
+      const bounds = scroller ? scroller.getBoundingClientRect() : rect;
+      if (rect.width<44 || rect.height<44 || target.getClientRects().length!==1 ||
+          bounds.left<0 || bounds.right>innerWidth ||
+          (!scroller && target.scrollWidth>target.clientWidth+1)) {
+        errors.push(id+' clipped, fragmented or undersized');
+      }
+      const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+      for (const dx of [-20,0,20]) {
+        for (const dy of [-20,0,20]) {
+          if (!target.contains(document.elementFromPoint(x+dx,y+dy))) errors.push(id+' missed '+dx+','+dy);
+        }
       }
     }
   }
@@ -180,7 +287,7 @@ CHECK_FOOTER = r"""expected => {
 }"""
 
 
-def scan(browser, entries, modes, footer_counts=None):
+def scan(browser, entries, modes, target_counts=None):
     result = {name: {} for name in entries}
     for width, theme in modes:
         mode = f'{width}-{theme}'
@@ -198,8 +305,10 @@ def scan(browser, entries, modes, footer_counts=None):
             page.goto('about:blank')
             page.set_content(html, wait_until='domcontentloaded')
             result[name][mode] = page.evaluate(PROBE, dict(name=name, dark=theme == 'dark'))
-            if footer_counts is not None:
-                errors.extend(page.evaluate(CHECK_FOOTER, footer_counts[name]))
+            if target_counts is not None:
+                counts = {selector: count[width] if isinstance(count, dict) else count
+                          for selector, count in target_counts[name].items()}
+                errors.extend(page.evaluate(CHECK_TARGETS, counts))
                 for row in result[name][mode]:
                     if row['family'] == 'touch' and row['miss']:
                         errors.append(f"{row['target']} {row['width']} x {row['height']}")
@@ -231,7 +340,7 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     for group in GROUPS:
         selection.add_argument(f'--{group}-group', dest='group', action='store_const', const=group,
-                               help=f'Check footer counts and hit areas for the {group} group')
+                               help=f'Check target counts and hit areas for the {group} group')
     args = parser.parse_args()
     entries = {}
     for section in ('components', 'curated'):
@@ -243,15 +352,15 @@ def main():
             if name in entries:
                 raise ValueError(f'Duplicate Demo directory: {name}')
             entries[name] = html
-    footer_counts = GROUPS.get(args.group)
-    if footer_counts is not None:
-        entries = {name: entries[name] for name in footer_counts}
+    target_counts = GROUPS.get(args.group)
+    if target_counts is not None:
+        entries = {name: entries[name] for name in target_counts}
     print('entries', len(entries), flush=True)
     with sync_playwright() as pw:
         browser = pw.firefox.launch(executable_path=args.executable)
-        widths = (320, 390, 768, 1280) if footer_counts is not None else (390, 1280)
+        widths = GROUP_WIDTHS if target_counts is not None else (390, 1280)
         modes = [(width, theme) for width in widths for theme in ('light', 'dark')]
-        results = scan(browser, entries, modes, footer_counts)
+        results = scan(browser, entries, modes, target_counts)
         browser.close()
     if args.json:
         args.json.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding='utf8')
