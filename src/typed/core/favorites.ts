@@ -76,9 +76,12 @@ export function createFavoritesStore({storage,locks}:FavoritesStoreOptions={}):F
    if(pending.get(id)!==intent)return true;
    const latest=readFavorites(storage);
    if(!latest)return false;
-   setMembership(latest,id,liked);
-   if(!saveFavorites(latest,storage))return false;
+   // 即使后续写入失败，也要保留锁内读到的其它标签页变更。
    known=latest;
+   const next=new Set(latest);
+   setMembership(next,id,liked);
+   if(!saveFavorites(next,storage))return false;
+   known=next;
    pending.delete(id);
    return true;
   });
@@ -107,8 +110,10 @@ export function createFavoritesStore({storage,locks}:FavoritesStoreOptions={}):F
    const persisted=stored!==null&&((append&&stored.size===next.size)||saveFavorites(next,storage));
    if(persisted)known=next;
    for(const id of touched){
-    if(pending.get(id)!==previous.get(id))continue; // 等待锁期间有更新的单项意图。
-    if(persisted)pending.delete(id);
+    const intent=pending.get(id);
+    if(intent&&intent!==previous.get(id))continue; // 等待锁期间有更新的单项意图。
+    // 失败的批次只覆盖实际差异。重复导入已落盘的 ID 不能遮住其它页后续的取消收藏。
+    if(persisted||known.has(id)===next.has(id))pending.delete(id);
     else pending.set(id,{liked:next.has(id)});
    }
    return {persisted,added,total:overlay(known).size};

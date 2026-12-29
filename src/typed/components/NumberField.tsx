@@ -57,6 +57,7 @@ export function NumberField({value,label,unit,min,max,step,disabled=false,onComm
     value={active?model.format(active.next):text??model.format(value)}
     onChange={e=>setDraft({base:value,text:e.currentTarget.value})}
     onBlur={commitDraft} onKeyDown={e=>{
+     if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return;
      if(e.key==='Escape'&&text!==null){e.preventDefault();e.stopPropagation();setDraft(null);}
      else if(e.key==='Enter'){e.preventDefault();commitDraft();}
      else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?1:-1);}

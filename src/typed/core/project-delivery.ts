@@ -1,13 +1,9 @@
-import {getSourceFiles,safeSourcePath} from './source-files.js';
+import {getSingleFilePath,getSourceFiles,isPrivateSourceAsset} from './source-files.js';
 import type {SourceAsset} from './source-files.js';
-
-function isArchive(asset:SourceAsset):boolean{
-  return Boolean(asset?.privateSnapshot||String(asset?.id||'').startsWith('private-'));
-}
 
 // 外部仓库保持独立；仅对明确的 GitHub 仓库地址提供整仓下载快照。
 export function getRepositoryArchiveUrl(asset:SourceAsset):string|null{
-  if(asset?.source!=='external')return null;
+  if(asset?.source!=='external'||isPrivateSourceAsset(asset))return null;
   const source=asset.originRepo||asset.url;
   if(typeof source!=='string')return null;
   try{
@@ -21,14 +17,14 @@ export function getRepositoryArchiveUrl(asset:SourceAsset):string|null{
   }catch{return null;}
 }
 export function getStandaloneBundlePath(asset:SourceAsset):string|null{
-  if(asset?.source!=='local'||isArchive(asset)||!Array.isArray(asset.bundleFiles)||!asset.bundleFiles.length)return null;
+  if(asset?.source!=='local'||isPrivateSourceAsset(asset)||!Array.isArray(asset.bundleFiles)||!asset.bundleFiles.length)return null;
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(asset.id||''))return null;
   return 'downloads/'+asset.id+'.zip';
 }
 
 // 独立工程仅限已审查的 Foundation 自有源码；不是任意 sourceFiles 的归档。
 export function getFoundationProjectPath(asset:SourceAsset):string|null{
-  return asset?.source==='local'&&asset.id==='ui-foundation-kit'&&asset.preview==='demos/experiments/ui-foundation-kit/index.html'?'downloads/ui-foundation-kit-project.zip':null;
+  return asset?.source==='local'&&!isPrivateSourceAsset(asset)&&asset.id==='ui-foundation-kit'&&asset.preview==='demos/experiments/ui-foundation-kit/index.html'?'downloads/ui-foundation-kit-project.zip':null;
 }
 
 // 交付标签描述能取得的文件，不代表安装或兼容性认证。
@@ -37,12 +33,11 @@ const DELIVERY_LABELS=Object.freeze({
 });
 export type PreviewKind='local'|'external'|'reference'|'archive';
 export function getAssetCapabilities(asset:SourceAsset){
-  const archive=isArchive(asset);
+  const archive=isPrivateSourceAsset(asset);
   const externalReference=!archive&&asset?.source==='external';
   const previewKind:PreviewKind=archive?'archive':asset?.source==='local'?'local':
     externalReference&&asset.siteUrl?'external':'reference';
-  const singleFile=!archive&&asset?.source==='local'&&asset.copyable===true&&typeof asset.code==='string'&&
-    asset.code.endsWith('.html')&&safeSourcePath(asset.code,undefined);
+  const singleFile=getSingleFilePath(asset)!==null;
   const standaloneBundle=getStandaloneBundlePath(asset)!==null;
   const browsableSources=getSourceFiles(asset);
   const deliveryLabel=archive?DELIVERY_LABELS.private:

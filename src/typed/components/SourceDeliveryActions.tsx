@@ -1,7 +1,8 @@
 import {useState,type ReactNode} from 'react';
 import type {Asset,CopyText,Notify} from '../workbench-types.js';
 import {resolveAsset} from '../core/render.js';
-import {downloadSourceText,safeSourcePath,type SourceFile} from '../core/source-files.js';
+import {isCatalogHttps} from '../core/catalog-runtime-validation.js';
+import {downloadSourceText,getSingleFilePath,isPrivateSourceAsset,safeSourcePath,type SourceFile} from '../core/source-files.js';
 import {type getAssetCapabilities,getRepositoryArchiveUrl,getStandaloneBundlePath} from '../core/project-delivery.js';
 import {githubSourceLink} from '../core/github-source-link.js';
 import {parameterSchemaFor} from '../core/demo-parameters.js';
@@ -9,10 +10,13 @@ import {canCopyAIContext} from '../core/ai-context-policy.js';
 import {AIQuickCopy} from './AIQuickCopy.jsx';
 import {Icon} from './Icon.jsx';
 
-function sourceLink(asset:Asset,file?:{path:string}){
-  if(asset.privateSnapshot||asset.privateLive)return;
-  if(asset.source==='local')return githubSourceLink(file?{source:asset.source,code:file.path}:asset)??undefined;
-  return asset.sourceUrl||asset.url||asset.originRepo||'https://github.com/weepwood/UI-Vault';
+export function sourceLink(asset:Asset,file?:{path:string}){
+  if(isPrivateSourceAsset(asset))return;
+  if(asset.source==='local'){
+    const href=githubSourceLink(file?{id:asset.id,source:asset.source,code:file.path}:asset);
+    return href?new URL(href):undefined;
+  }
+  return firstHttps([asset.sourceUrl,asset.url,asset.originRepo,asset.siteUrl]);
 }
 
 interface DeliveryProps {
@@ -38,17 +42,14 @@ function BundleLink({path,id,notify,inline=false}:{path:string;id:string;notify:
   </a>;
 }
 
+function firstHttps(candidates:unknown[]){
+  const href=candidates.find(isCatalogHttps);
+  return href?new URL(href):undefined;
+}
 function originLink(asset:Asset){
-  const candidates=asset.source==='external'
-    ?[asset.url,asset.originRepo,asset.sourceUrl,asset.siteUrl]
-    :[asset.sourceUrl,asset.originRepo,asset.originDemoUrl,safeSourcePath(asset.code,asset.id)&&sourceLink(asset)];
-  for(const value of candidates){
-    if(typeof value!=='string'||!value.startsWith('https://'))continue;
-    try{
-      const url=new URL(value);
-      if(!url.username&&!url.password)return url;
-    }catch{continue;}
-  }
+  return asset.source==='external'
+    ?firstHttps([asset.url,asset.originRepo,asset.sourceUrl,asset.siteUrl])
+    :firstHttps([asset.sourceUrl,asset.originRepo,asset.originDemoUrl])??(asset.code?sourceLink(asset):undefined);
 }
 
 // 当前版本可阅读的文件、独立交付能力和第三方许可分别判断。
@@ -56,7 +57,7 @@ export function SourceUsage({asset,capabilities,selectedFile,source,version,deta
   DeliveryProps & {capabilities:ReturnType<typeof getAssetCapabilities>;version:string;detailReady:boolean}){
   const [expanded,setExpanded]=useState(true);
   const {deliveryLabel,previewKind,singleFile,externalReference}=capabilities;
-  const archived=previewKind==='archive'||asset.privateLive;
+  const archived=previewKind==='archive';
   const local=!archived&&asset.source==='local';
   const bundle=local&&getStandaloneBundlePath(asset);
   const standalone=singleFile&&selectedFile?.path===asset.code;
@@ -105,6 +106,7 @@ export function SourceDeliveryActions({asset,selectedFile,source,onCopyText,noti
   // 独立交付文件通过静态白名单生成；外部仓库由 GitHub 提供整仓快照。
   const standaloneBundle=getStandaloneBundlePath(asset);
   const repositoryArchive=getRepositoryArchiveUrl(asset);
+  const upstream=sourceLink(asset,selectedFile);
   function downloadCurrent(){
     if(!source.ready||!selectedFile)return;
     try{const name=downloadSourceText(source.text,selectedFile.name);notify('已下载 '+name);}
@@ -126,17 +128,17 @@ export function SourceDeliveryActions({asset,selectedFile,source,onCopyText,noti
             title="包含 GitHub 仓库全部目录">
             <Icon name="download"/><span>下载完整仓库 ZIP</span>
           </a>}
-          <a id="source-repo" hidden={asset.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
-            <Icon name="external-link"/><span>GitHub 源码</span>
-          </a>
+          {upstream&&<a id="source-repo" className="source-upstream-action" href={upstream.href} target="_blank" rel="noopener noreferrer">
+            <Icon name="external-link"/><span>{upstream.hostname==='github.com'?'GitHub 源码':'查看来源'}</span>
+          </a>}
         </div>
       </div>
       <p className="source-delivery-note" role="note">
-        {asset.privateSnapshot?'历史源码与版本证据请看预览，无独立交付包。':asset.source==='external'
-          ?'仓库 ZIP 包含完整项目，请核对许可与依赖。'
+        {isPrivateSourceAsset(asset)?'历史源码与版本证据请看预览，无独立交付包。':asset.source==='external'
+          ?repositoryArchive?'仓库 ZIP 包含完整项目，请核对许可与依赖。':'外部参考请在原站核对用法和许可。'
           :standaloneBundle
             ?'独立演示 ZIP 含已审核的运行文件，可独立打开。'
-            :asset.copyable===true
+            :getSingleFilePath(asset)===selectedFile?.path
               ?'可独立保存为单文件。复用请保留来源与许可。'
               :'源码供参考，依赖与构建请查阅原项目。'}
       </p>

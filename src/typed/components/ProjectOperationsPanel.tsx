@@ -31,7 +31,7 @@ function assetEvidence(asset:CatalogAsset,preview:unknown){
  const entry=snapshotRow(preview,asset.id);
  if(asset.source==='local')return '本地静态文件已纳入发布；未证实浏览器渲染';
  if(!asset.siteUrl)return '没有在线演示地址';
- if(!entry||entry.stale)return '尚无近期站点探测结果';
+ if(entry?.kind!=='external-site'||entry.stale)return '尚无近期站点探测结果';
  if(entry.framePolicy==='blocked')return '明确拒绝嵌入：'+(entry.detail||'响应头');
  if(entry.http==='missing')return 'HTTP '+entry.httpStatus+'：演示地址未找到';
  if(entry.http==='reachable')return 'HTTP '+entry.httpStatus+' 已响应；iframe 渲染仍需手工验收';

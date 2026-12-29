@@ -8,12 +8,17 @@ export interface PreviewLayout {width:number;height:number;left:number;scale:num
 export function isPreviewMode(mode: unknown): mode is PreviewMode {
   return mode === 'custom' || (typeof mode==='string' && Object.hasOwn(PREVIEW_WIDTHS, mode));
 }
+// 允许数字和输入框的数字文本，不把损坏的存储值（如 null、数组）隐式转成宽度。
+function widthNumber(value:unknown):number{
+  return typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):NaN;
+}
 export function normalizeCustomWidth(value: unknown, fallback = DEFAULT_CUSTOM_WIDTH): number {
-  const n = Number(value);
+  const n = widthNumber(value);
   return Number.isInteger(n) ? Math.max(MIN_CUSTOM_WIDTH,Math.min(MAX_CUSTOM_WIDTH,n)) : fallback;
 }
 export function isValidCustomWidth(value: unknown): boolean {
-  return Number.isInteger(Number(value)) && Number(value)>=MIN_CUSTOM_WIDTH && Number(value)<=MAX_CUSTOM_WIDTH;
+  const n=widthNumber(value);
+  return Number.isInteger(n) && n>=MIN_CUSTOM_WIDTH && n<=MAX_CUSTOM_WIDTH;
 }
 
 export function calculatePreviewLayout(areaWidth: number, areaHeight: number, mode: PreviewMode = 'fluid', customWidth: number = DEFAULT_CUSTOM_WIDTH): PreviewLayout|null {

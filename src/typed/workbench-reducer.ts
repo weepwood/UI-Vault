@@ -112,10 +112,14 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   case 'reset':resetCatalogFilters(next);return chooseVisible(next);
   // 只更新搜索列表，不因每次键入/删字反复卸载正在运行的 iframe。
   // 用户点击结果时再切换预览，保持 WebGPU 等重型 Demo 的连续运行。
-  case 'query':setCatalogQuery(next,action.value);return next;
+  case 'query':{
+   setCatalogQuery(next,action.value);
+   // 无结果的查询链接没有活动预览。移除搜索条件后，恢复首个可见项。
+   return !next.active&&!next.query.trim()?chooseVisible(next):next;
+  }
   case 'sort':setCatalogSort(next,action.value);return next;
   case 'group':setCatalogGroup(next,action.value);return next;
-  case 'preset':Object.assign(next,snapshotFilters(action.filters));return chooseVisible(next);
+  case 'preset':applyDirectoryFilters(next,snapshotFilters(action.filters));return chooseVisible(next);
   case 'tag':setCatalogTag(next,action.value);return chooseVisible(next);
   case 'reuse':setCatalogReuse(next,action.value);return chooseVisible(next);
   case 'facet':setCatalogFacet(next,action.key,action.value);return chooseVisible(next);
@@ -151,20 +155,21 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
   }
   case 'preference':{
    next.preferences={...current.preferences,[action.key]:action.value};
-   if(action.key==='preview'&&next.active?.source==='local')changePreviewMode(next,action.value);
+   // 默认尺寸也要在外部资源或空目录下更新，供下一个本地预览使用。
+   if(action.key==='preview')changePreviewMode(next,action.value);
    return next;
   }
   case 'preferences':{
    if((Object.keys(DEFAULT_SETTINGS) as (keyof WorkbenchPreferences)[]).every(key=>current.preferences[key]===action.values[key]))return current;
    next.preferences=action.values;
    // Theme/font sync must not overwrite the session's explicit preview choice.
-   if(current.preferences.preview!==action.values.preview&&next.active?.source==='local')
+   if(current.preferences.preview!==action.values.preview)
     changePreviewMode(next,action.values.preview);
    return next;
   }
   case 'resetPreferences':{
    next.preferences={...DEFAULT_SETTINGS};
-   if(next.active?.source==='local')changePreviewMode(next,next.preferences.preview);
+   changePreviewMode(next,next.preferences.preview);
    return next;
   }
   case 'previewMode':
@@ -186,7 +191,8 @@ function reduceWorkbench(current:WorkbenchSession,action:WorkbenchAction,chooseV
    if(!next.loading&&!next.error&&action.asset!=null&&!asset)return showMissingAsset(next,action.asset);
    next.missingAssetId=null;
    if(asset)activateAsset(next,asset,next.previewSize);
-   else if(current.missingAssetId!=null||filtersChanged)chooseVisible(next);
+   // 从无匹配项的目录通过全局搜索选中资产再后退时，筛选值可能完全相同。
+   else if(action.asset===null||current.missingAssetId!=null||filtersChanged)chooseVisible(next);
    next.versionId=resolveVersionId(next.active,action.variant);
    return next;
   }

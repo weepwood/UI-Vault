@@ -4,7 +4,7 @@ import {readSourceText,SourceReadError} from '../core/source-files.js';
 import {getAssetCapabilities} from '../core/project-delivery.js';
 import {Icon} from './Icon.jsx';
 import {SourceCode} from './SourceCode.jsx';
-import {SourceDeliveryActions,SourceUsage} from './SourceDeliveryActions.jsx';
+import {sourceLink,SourceDeliveryActions,SourceUsage} from './SourceDeliveryActions.jsx';
 
 interface SourceResult {path:string;text:string;status:string;ready:boolean}
 const DISPLAY_LIMIT=128*1024;
@@ -14,7 +14,7 @@ export function SourceReader({asset,active,inline=false,version='original',detai
   asset:Asset;active:boolean;inline?:boolean;version?:string;detailReady?:boolean;onCopyText:CopyText;notify:Notify;
 }){
   const capabilities=useMemo(()=>getAssetCapabilities(asset),[asset]);
-  const files=asset.privateLive?[]:capabilities.browsableSources;
+  const files=capabilities.browsableSources;
   const [filePath,setFilePath]=useState('');
   const selectedFile=files.find(file=>file.path===filePath)||files[0];
   const path=selectedFile?.path,language=selectedFile?.language;
@@ -41,9 +41,9 @@ export function SourceReader({asset,active,inline=false,version='original',detai
   const source=current??(selectedFile
     ?active?{text:'正在加载本地源码…',status:'正在读取 '+selectedFile.name,ready:false}
       :{text:'',status:'选择源码标签后加载',ready:false}
-    :asset.source==='external'
-      ?{text:'此项目的源代码保存在原始仓库中，请通过 GitHub 源码链接查看。',status:'外部项目 · 不复制第三方源代码',ready:false}
-      :{text:asset.privateSnapshot?'真实历史源码在主预览区的「历史与源码」中。':'此多文件项目尚未登记可直接查看的源码文件，请在 GitHub 查看完整实现。',status:'尚未登记可下载文件',ready:false});
+    :capabilities.externalReference
+      ?{text:sourceLink(asset)?.hostname==='github.com'?'此项目的源代码保存在原始仓库中，请通过 GitHub 源码链接查看。':'本站仅登记外部参考，请在来源网站查看可用资料。',status:'外部项目 · 不复制第三方源代码',ready:false}
+      :{text:capabilities.previewKind==='archive'?'真实历史源码在主预览区的「历史与源码」中。':'此多文件项目尚未登记可直接查看的源码文件，请在 GitHub 查看完整实现。',status:'尚未登记可下载文件',ready:false});
   const truncated=inline&&source.text.length>DISPLAY_LIMIT;
   const status=<div className="source-file-controls">
     {files.length===1&&selectedFile&&<span className="source-file-label" title={path}>{selectedFile.name}</span>}

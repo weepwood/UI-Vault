@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { facetSelection, normalizeFacetSelection } from '../../assets/core/catalog.js';
 import { groupStyleOptions } from '../../assets/core/style-taxonomy.js';
@@ -23,7 +23,7 @@ const facetFields = [
 ];
 function facetLabel(key, value, projects) {
     if (key === 'source')
-        return ({ local: '本地演示', external: '外部参考' })[value] || value;
+        return value === 'local' ? '本地演示' : value === 'external' ? '外部参考' : value;
     if (key === 'projectId')
         return projects.find(project => project.id === value)?.name || value;
     return value;
@@ -31,17 +31,24 @@ function facetLabel(key, value, projects) {
 export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, searching, retrySearch, toolsRoot, onDensity, favoriteCount = 0, onSearchFavorites, onCopyCategory, onClearQuery }) {
     const [expanded, setExpanded] = useState(false);
     const [presets, setPresets] = useState(() => readFilterPresets());
+    const latestPresets = useRef(presets);
     const [presetName, setPresetName] = useState('');
     const [presetChoice, setPresetChoice] = useState('');
     const [presetStatus, setPresetStatus] = useState('');
     const group = state.sort === 'project' ? 'project' : state.groupBy || 'none';
+    // 文件读取期间允许继续增删或导入，合并必须使用最近一次写入的方案。
+    function updatePresets(next) {
+        latestPresets.current = next;
+        setPresets(next);
+        return writeFilterPresets(next);
+    }
     function savePreset() {
         try {
-            const next = putFilterPreset(presets, presetName, state);
-            setPresets(next);
+            const next = putFilterPreset(latestPresets.current, presetName, state);
+            const saved = updatePresets(next);
             setPresetChoice(next[0].name);
             setPresetName('');
-            setPresetStatus(writeFilterPresets(next) ? '方案已保存' : '浏览器存储不可用，仅本次会话保留');
+            setPresetStatus(saved ? '方案已保存' : '浏览器存储不可用，仅本次会话保留');
         }
         catch (error) {
             setPresetStatus((error instanceof Error ? error.message : String(error)));
@@ -50,26 +57,28 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
     function deletePreset() {
         if (!presetChoice)
             return;
-        const next = presets.filter(item => item.name !== presetChoice);
-        setPresets(next);
+        const saved = updatePresets(latestPresets.current.filter(item => item.name !== presetChoice));
         setPresetChoice('');
-        setPresetStatus(writeFilterPresets(next) ? '方案已删除' : '浏览器存储不可用，删除仅本次会话生效');
+        setPresetStatus(saved ? '方案已删除' : '浏览器存储不可用，删除仅本次会话生效');
     }
     const { trigger: filterTrigger, panel: filterPanel, prepare: prepareFilterMotion } = useDirectoryDisclosure(expanded, toolsRoot);
     const selected = facetFields.flatMap(field => facetSelection(state[field.key]).map(value => ({ ...field, value })));
     function removeFacet(key, value) { onFacet(key, normalizeFacetSelection(facetSelection(state[key]).filter(item => item !== value))); }
     function addFacet(key, value) { onFacet(key, value ? normalizeFacetSelection([...facetSelection(state[key]), value]) : ''); }
     async function restorePresets(event) {
-        const file = event.target.files?.[0];
-        event.target.value = '';
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = '';
         if (!file)
             return;
         try {
             if (file.size > 256 * 1024)
                 throw new RangeError('方案文件不得超过 256 KB');
-            const restored = importFilterPresets(await file.text(), presets);
-            setPresets(restored.presets);
-            const saved = writeFilterPresets(restored.presets);
+            const text = await file.text();
+            if (!input.isConnected)
+                return;
+            const restored = importFilterPresets(text, latestPresets.current);
+            const saved = updatePresets(restored.presets);
             setPresetStatus('导入 ' + restored.added + ' 项，保留同名 ' + restored.skipped + ' 项' + (saved ? '' : '；仅本次会话保留'));
         }
         catch (error) {
@@ -145,7 +154,7 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
         </select>
         <button type="button" onClick={browse.toggleAll}>{browse.allOpen ? '全部收起' : '全部展开'}</button>
       </div>}
-      {group !== 'none' && <div className="directory-group-status"><UIIcon name="folder"/><span>{groupOptions.find(option => option.value === group)?.label}</span><button type="button" onClick={() => onGroup('none')} aria-label="取消分组"><UIIcon name="x"/></button></div>}
+      {group !== 'none' && <div className="directory-group-status"><UIIcon name="folder"/><span>{groupOptions.find(option => option.value === group)?.label}</span><button type="button" onClick={event => applyFilterRemoval(event, () => onGroup('none'))} aria-label="取消分组"><UIIcon name="x"/></button></div>}
       {presets.length > 0 && <div className="directory-preset-quick">
         <select aria-label="常用筛选方案" id="directory-preset" value={presetChoice} onChange={event => {
                     const name = event.target.value;
@@ -201,7 +210,7 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
             <button type="button" onClick={savePreset} disabled={!presetName.trim()}>保存</button>
           </div>
           <span className="directory-preset-hint">同名方案将更新，最多 20 个，仅保存在本机。</span>
-          {presetChoice && <button className="directory-clear directory-reset" type="button" onClick={deletePreset}>删除所选方案</button>}
+          {presetChoice && <button className="directory-clear directory-reset" type="button" onClick={event => applyFilterRemoval(event, deletePreset)}>删除所选方案</button>}
           <div className="directory-backup-actions">
             <button type="button" onClick={downloadPresets} disabled={!presets.length}>导出 JSON</button>
             <label className="directory-import-label">导入 JSON<input type="file" accept=".json,application/json" onChange={restorePresets}/></label>

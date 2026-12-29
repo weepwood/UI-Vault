@@ -74,7 +74,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
   // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
   // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
-  const dialogKey=(selected?.id||'')+'|'+(startActive?'library':state.view);
+  const dialogKey=(selected?.id||'')+'|'+state.view;
   const [dialogState,setDialogState]=useState<{key:string;open:boolean;source?:boolean}>({key:dialogKey,open:false});
   if(dialogState.key!==dialogKey)setDialogState({key:dialogKey,open:false});
   const dialogOpen=dialogState.open;
@@ -106,7 +106,8 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const projectCount=useMemo(()=>projectId?projectAssetCount(state.assets,projectId):0,[state.assets,projectId]);
   const relatedComponents=useMemo(()=>dialogOpen?relatedComponentAssets(effectiveAsset,state.assets):[],[dialogOpen,effectiveAsset,state.assets]);
   const relatedThemes=useMemo(()=>dialogOpen?relatedThemeAssets(effectiveAsset,state.assets):[],[dialogOpen,effectiveAsset,state.assets]);
-  const dockKey=dialogKey+'|'+(effectiveAsset?.preview||'');
+  // 进入指南时保留参数编辑进度，项目对话框则随视图退出。
+  const dockKey=(selected?.id||'')+'|'+(startActive?'library':state.view)+'|'+(effectiveAsset?.preview||'');
   const defaultDock=isMotionDemo(effectiveAsset);
   const [dockState,setDockState]=useState({key:dockKey,open:defaultDock});
   if(dockState.key!==dockKey)setDockState({key:dockKey,open:defaultDock});
@@ -138,18 +139,6 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     nodes.parameterDock.toggleAttribute('hidden',startActive||!dockOpen||codeOpen);
     nodes.topbar.toggleAttribute('hidden',startActive);
   },[nodes,codeOpen,dockOpen,startActive]);
-  useLayoutEffect(()=>{
-    const wasInside=nodes.start.contains(document.activeElement);
-    nodes.main.classList.toggle('is-start',startActive);
-    nodes.start.toggleAttribute('hidden',!startActive);
-    if(startActive){
-      closeDropdowns();
-      nodes.start.scrollTo(0,0);
-      document.getElementById('start-title')?.focus({preventScroll:true});
-    }else if(wasInside){
-      document.getElementById('preview-title')?.focus({preventScroll:true});
-    }
-  },[nodes,startActive]);
   useLayoutEffect(()=>{
     if(dockOpen)nodes.parameterDock.scrollTo(0,0);
   },[nodes,dockOpen,dockKey]);
@@ -296,7 +285,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       });
     };
     const onStorage=(event:StorageEvent)=>{
-      if(event.key===NAV_COLLAPSED_KEY)setNavCollapsed(event.newValue==='true');
+      if(event.key===NAV_COLLAPSED_KEY||event.key===null)setNavCollapsed(readNavCollapsed());
     };
     nodes.collapseToggle.addEventListener('click',onToggle);
     window.addEventListener('storage',onStorage);
@@ -319,6 +308,9 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     // tests/mobile-navigation.test.mjs、tests/settings-location.test.mjs 锁定。
     // eslint-disable-next-line react-hooks/immutability -- 只写 DOM 属性，不修改 React props
     nodes.settings.hidden=!settingsActive;
+    nodes.skipLink.setAttribute('href',settingsActive?'#settings-view':startActive?'#start-view':'#main');
+    nodes.skipLink.replaceChildren(settingsActive?'跳转到工作台设置':startActive?'跳转到入门指南':'跳转到预览工作区');
+    nodes.skipLink.toggleAttribute('hidden',menuOpen);
     nodes.projectPanel.inert=notLibrary;
     nodes.rail.classList.toggle('is-open',menuOpen);
     nodes.shade.hidden=!menuOpen;
@@ -326,7 +318,20 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     nodes.settings.inert=menuOpen||!settingsActive;
     nodes.rail.inert=mobile&&!menuOpen;
     if(notLibrary||menuOpen)closeDropdowns();
-  },[nodes,settingsActive,notLibrary,menuOpen,mobile]);
+  },[nodes,settingsActive,startActive,notLibrary,menuOpen,mobile]);
+  // 从手机目录或设置进入指南时，先解除主区 inert，再将焦点交给标题。
+  useLayoutEffect(()=>{
+    const wasInside=nodes.start.contains(document.activeElement);
+    nodes.main.classList.toggle('is-start',startActive);
+    nodes.start.toggleAttribute('hidden',!startActive);
+    if(startActive){
+      closeDropdowns();
+      nodes.start.scrollTo(0,0);
+      document.getElementById('start-title')?.focus({preventScroll:true});
+    }else if(wasInside){
+      document.getElementById('preview-title')?.focus({preventScroll:true});
+    }
+  },[nodes,startActive]);
   useEffect(()=>{
     if(!settingsActive||!SettingsPanel)return;
     const frame=requestAnimationFrame(()=>document.getElementById('settings-title')?.focus({preventScroll:true}));
@@ -558,9 +563,11 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       aria-current={settingsActive?'page':undefined}
       onPointerEnter={()=>preloadPanel(loadSettingsPanel)} onFocus={()=>preloadPanel(loadSettingsPanel)}
       onClick={event=>{
+        if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
         event.preventDefault();
         menu(false);
         openView('settings');
+        if(settingsActive)requestAnimationFrame(()=>document.getElementById('settings-title')?.focus({preventScroll:true}));
         setDialogOpen(false);
       }}>
       <UIIcon name="settings"/><span>设置</span>

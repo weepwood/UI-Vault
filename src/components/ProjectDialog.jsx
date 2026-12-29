@@ -2,6 +2,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { projectInfoMarkup } from '../../assets/core/workbench.js';
+import { isCatalogHttps } from '../../assets/core/catalog-runtime-validation.js';
+import { isPrivateSourceAsset } from '../../assets/core/source-files.js';
 import { Icon } from './WorkbenchSelect.jsx';
 import { ShowcaseGuide } from './ShowcaseGuide.jsx';
 import { DesignGuide } from './DesignGuide.jsx';
@@ -129,6 +131,8 @@ const PageInfoPanel = memo(function PageInfoPanel({ info, asset }) {
  */
 export function ProjectDialog({ root, takePendingOpener, AIContextPanel, asset, pageInfo = null, versionId = "original", labels, project = null, projectAssetCount = 0, componentFamily, showcaseAssets = [], relatedComponents = [], consolidatedTheme, relatedThemes = [], open, openSource, dockOpen, onOpenChange, onCopySource, onCopyLink, onCopyText, notify, onEditParameters, onRelatedAsset, detailReady = true, retryDetail }) {
     const assetId = asset?.id, assetSource = asset?.source;
+    const archived = isPrivateSourceAsset(asset);
+    const hasGuide = !archived && Boolean(asset?.designGuidePath);
     const sourceKey = assetId + ':' + versionId;
     const direct = Boolean(open && openSource);
     const [entry, setEntry] = useState({ sourceKey, direct });
@@ -269,7 +273,7 @@ export function ProjectDialog({ root, takePendingOpener, AIContextPanel, asset, 
     }
     const overview = open && tab === 'overview';
     const kind = asset ? (labels[asset.type] || asset.type) + ' · ' +
-        (asset.privateSnapshot ? '本地源码档案' : asset.source === 'local' ? '本地 Demo' : asset.siteUrl ? '在线预览' : '外部项目') : '项目资料';
+        (archived ? '本地源码档案' : asset.source === 'local' ? '本地 Demo' : asset.siteUrl ? '在线预览' : '外部项目') : '项目资料';
     return createPortal(<div className="dialog-shell">
     <header className="dialog-header">
       <div className="dialog-heading">
@@ -279,14 +283,14 @@ export function ProjectDialog({ root, takePendingOpener, AIContextPanel, asset, 
       <button type="button" id="dialog-close" className="dialog-close" aria-label="关闭项目说明" onClick={() => onOpenChange(false)}><Icon name="x"/></button>
     </header>
     <div className="dialog-tabs" ref={tabList} role="tablist" aria-label="项目资料类型" onKeyDown={tabKeys} onPointerDownCapture={event => { lastTabPointer.current = event.pointerType === 'touch' ? 'touch' : 'pointer'; }}>
-      {INFO_TABS.map(([id, label, icon]) => id === 'design-guide' && !asset?.designGuidePath ? null :
+      {INFO_TABS.map(([id, label, icon]) => id === 'design-guide' && !hasGuide ? null :
             <button key={id} id={'tab-' + id} type="button" role="tab" data-info-tab={id} aria-selected={tab === id} aria-controls={'dialog-' + id} tabIndex={tab === id ? 0 : -1} onClick={clickTab}>
           <Icon name={icon}/><span>{label}</span>
         </button>)}
       <span className="dialog-tab-indicator" ref={indicator} aria-hidden="true"/>
     </div>
     <section id="dialog-overview" className="dialog-pane" role="tabpanel" aria-labelledby="tab-overview" tabIndex={0} hidden={tab !== 'overview'}>
-      {overview && asset && !asset.privateSnapshot && (retryDetail
+      {overview && asset && !archived && (retryDetail
             ? <p role="alert">资产详情加载失败。<button type="button" className="text-reset" onClick={retryDetail}>重新加载详情</button></p>
             : <AIContextPanel key={sourceKey} asset={asset} version={versionId} notify={notify} onCopyText={onCopyText} detailReady={detailReady}/>)}
       {['ui-foundation-kit', 'workbench-components'].includes(asset?.id || '') && <button type="button" className="parameter-dock-launch" onClick={() => onRelatedAsset?.('interaction-examples')}>查看材质与连续交互组件</button>}
@@ -306,15 +310,15 @@ export function ProjectDialog({ root, takePendingOpener, AIContextPanel, asset, 
           <strong>{project.name}</strong>
           <span>{projectAssetCount} 条资产</span>
         </div>
-        <a hidden={project.privateSnapshot} href={project.repository} target="_blank" rel="noopener noreferrer" title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>
+        {!archived && !project.privateSnapshot && isCatalogHttps(project.repository) && <a href={project.repository} target="_blank" rel="noopener noreferrer" title="打开完整来源仓库，不改变当前预览"><Icon name="external-link"/>查看仓库</a>}
       </section>}
       {pageParameters && onEditParameters && <button className="parameter-dock-launch" type="button" onClick={onEditParameters}><Icon name="sliders-horizontal"/> 在预览旁实时编辑</button>}
       {pageParameters && !dockOpen && asset && (DemoParameterPanel ? <DemoParameterPanel key={asset.id + ':' + asset.preview} asset={asset} notify={notify} onCopy={onCopyText}/> :
             <PanelPending name="参数编辑器" failed={parameters.failed} retry={parameters.retry} close={() => setTab('overview')}/>)}
       <PageInfoPanel info={pageInfo} asset={asset}/>
     </section>
-    {asset?.designGuidePath && <section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel" aria-labelledby="tab-design-guide" tabIndex={0} hidden={tab !== 'design-guide'}>
-      {tab === 'design-guide' && <DesignGuide asset={asset} onCopyText={onCopyText} notify={notify}/>}
+    {hasGuide && <section id="dialog-design-guide" className="dialog-pane design-guide-pane" role="tabpanel" aria-labelledby="tab-design-guide" tabIndex={0} hidden={tab !== 'design-guide'}>
+      {open && tab === 'design-guide' && <DesignGuide asset={asset} onCopyText={onCopyText} notify={notify}/>}
     </section>}
   </div>, root);
 }

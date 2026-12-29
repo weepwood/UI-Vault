@@ -10,7 +10,11 @@ import { selectKnowledgeRecord, knowledgeDelivery } from '../../assets/core/know
 import { decodeAssetManifest } from '../../assets/core/catalog-manifest.js';
 const provenanceLabels = { 'upstream-reference': '上游来源登记', 'external-reference': '外部项目', 'registered-source': '登记源码', 'local-repository': '本地仓库' };
 const deliveryLabels = { 'standalone-zip': '独立 ZIP', 'single-html': '单文件 HTML', 'source-reference': '源码参考', 'external-reference': '外部项目参考' };
-export function KnowledgeRecord({ asset, version, notify, onCopyText, onOpenSource, onOpenGuide, onOpenRegistry }) {
+export function KnowledgeRecord(props) {
+    // 切换主资产或版本时，旧记录、组合和待确认导入都不能沿用。
+    return <KnowledgeRecordSession key={props.asset.id + '/' + props.version} {...props}/>;
+}
+function KnowledgeRecordSession({ asset, version, notify, onCopyText, onOpenSource, onOpenGuide, onOpenRegistry }) {
     const [result, setResult] = useState(null), [attempt, setAttempt] = useState(0);
     const [selection, setSelection] = useState([asset.id + '/' + version]), [context, setContext] = useState('general');
     const [privateRefs, setPrivateRefs] = useState([]);

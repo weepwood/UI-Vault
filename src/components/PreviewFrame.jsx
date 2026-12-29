@@ -35,19 +35,25 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     const external = assetSource === 'external';
     const blocked = hasRecentEmbedBlock(asset, externalEvidence);
     const src = !asset || blocked ? null : asset.source === 'local' ? previewUrl(asset) : asset.siteUrl || null;
-    // iframe 的 src 属性只承担首次挂载：入口地址在组件生命周期内冻结为首个本地预览地址。
+    // iframe 的 src 属性只承担首次挂载：入口地址在同一本地节点的生命周期内冻结。
     // 此后一切子框架导航（切换资产、切换版本）都走 contentWindow.location.replace——
     // 若让 React 改写 src 属性，子框架导航会向顶层联合历史追加条目，浏览器后退将先退
     // 子框架：外壳资产已回退、预览却停在原地（或反之），需要按两次后退才恢复一致。
     // 第十二轮动线实测确认该错位真实存在，故把既有的「同资产版本切换用 replace」推广到全部切换。
     const [iframeEntrySrc, setIframeEntrySrc] = useState(null);
-    // 外部参考地址不能成为本地 Demo 的冻结入口。
-    if (assetSource === 'local' && src && !iframeEntrySrc)
+    // 离开本地预览后旧节点已卸载。下一次直接挂载目标页，避免先用新权限请求旧站点。
+    if (assetSource !== 'local') {
+        if (iframeEntrySrc)
+            setIframeEntrySrc(null);
+    }
+    else if (src && !iframeEntrySrc)
         setIframeEntrySrc(src);
     const lastFrameNavigation = useRef({ frame: null, src: null });
     useLayoutEffect(() => {
-        if (!assetId || assetSource !== 'local' || !frame.current)
+        if (!assetId || assetSource !== 'local' || !frame.current) {
+            lastFrameNavigation.current = { frame: null, src: null };
             return;
+        }
         const previous = lastFrameNavigation.current;
         // 同一个本地 iframe 保留节点与历史；重挂载后以冻结入口为实际初始目标。
         const previousSrc = previous.frame === frame.current ? previous.src : iframeEntrySrc;
@@ -66,8 +72,8 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
         lastFrameNavigation.current = { frame: frame.current, src };
     }, [assetId, assetSource, src, iframeEntrySrc]);
     // 记录“已加载完成的页面”，与当前页面比较即可得出是否在加载，切换项目时无需额外重置。
-    // 只比较 # 之前的部分：仅改动 hash 时 iframe 不会重新加载，也不会触发 load 事件。
-    const page = src ? src.split('#')[0] : null;
+    // 本地同节点只更新 hash 时不会触发 load。外站按完整 URL 隔离节点。
+    const page = external ? src : src ? src.split('#')[0] : null;
     const [navigation, setNavigation] = useState({ page, attempt: 0, status: 'pending' });
     // 渲染期按页面身份重置，避免 A→B→A 时继承 A 的旧加载结果。
     if (navigation.page !== page)
@@ -76,7 +82,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     const status = navigation.page === page ? navigation.status : 'pending';
     const framePending = Boolean(page) && status === 'pending';
     const verified = readySupported && readyProof?.page === page && readyProof?.attempt === attempt && status === 'loaded';
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!readySupported)
             return;
         function receive(event) {
@@ -150,15 +156,17 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
         const stage = frame.current.parentElement;
         if (!stage)
             return;
-        if (!stage)
-            return;
         stage.dataset.size = mode;
         const result = applyPreviewLayout(stage, frame.current, mode, customWidth);
         if (resizeHandle.current && result) {
             const visualWidth = result.width * result.scale;
             // 仅当画面有可拖动的外边缘时展示手柄。大尺寸缩小至满宽时由输入框调节。
             const canResize = mode !== 'fluid' && visualWidth < stage.clientWidth - 18;
-            resizeHandle.current.style.display = (canResize || resizeDrag.current) ? 'grid' : 'none';
+            const visible = canResize || !!resizeDrag.current;
+            if (!visible && document.activeElement === resizeHandle.current) {
+                document.getElementById('viewport-current')?.focus({ preventScroll: true });
+            }
+            resizeHandle.current.style.display = visible ? 'grid' : 'none';
             resizeHandle.current.style.left = Math.max(0, Math.min(stage.clientWidth - 14, result.left + visualWidth - 7)) + 'px';
         }
         if (orbScaleTarget && result) {
@@ -171,6 +179,8 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     // iframe 的 load 事件：收起进度条并按最终文档重新计算一次尺寸。
     const updateFrameLayout = () => { markLoaded(); applyFrameLayout(); };
     useLayoutEffect(() => {
+        if (!resizeHandle.current)
+            resizeDrag.current = null;
         if (!assetId || assetSource !== 'local' || !frame.current)
             return;
         const stage = frame.current.parentElement;
@@ -183,8 +193,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
             return () => window.removeEventListener('resize', resize);
         }
         const observer = new ResizeObserver(resize);
-        if (stage)
-            observer.observe(stage);
+        observer.observe(stage);
         return () => observer.disconnect();
     }, [applyFrameLayout, assetId, assetSource, assetPreview]);
     function dragWidth(event) {
@@ -213,6 +222,8 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
         resizeDrag.current = null;
         if (event.currentTarget.hasPointerCapture?.(event.pointerId))
             event.currentTarget.releasePointerCapture(event.pointerId);
+        // 拖到满宽时手柄只在捕获期间保留；清空 ref 本身不会触发下一次布局。
+        applyFrameLayout();
     }
     function resizeWithKeyboard(event) {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
@@ -271,7 +282,8 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     </div>;
     }
     if (asset.siteUrl) {
-        return <><iframe key="external" ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
+        // 不同外站不复用窗口，避免旧窗口消息被新站点接收，或更改 src 追加子框架历史。
+        return <><iframe key={'external:' + asset.siteUrl} ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
     }
     const href = asset.url || asset.originRepo;
     return <div className="preview-placeholder">
@@ -287,6 +299,8 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
 // React.memo 配合稳定 iframe 元素确保收藏、设置、筛选、通知都不会产生页面重载。
 export const PreviewFrame = memo(PreviewContent, (before, after) => before.asset?.id === after.asset?.id && before.asset?.preview === after.asset?.preview &&
     before.asset?.siteUrl === after.asset?.siteUrl && before.asset?.source === after.asset?.source &&
+    before.asset?.title === after.asset?.title && before.asset?.url === after.asset?.url && before.asset?.originRepo === after.asset?.originRepo &&
+    before.asset?.externalLinkBridge === after.asset?.externalLinkBridge && before.asset?.privateSnapshot === after.asset?.privateSnapshot &&
     before.asset?.privateLive === after.asset?.privateLive && before.asset?.previewCapabilities === after.asset?.previewCapabilities && before.mode === after.mode && before.error === after.error &&
     before.searchStatus === after.searchStatus && before.retrySearch === after.retrySearch &&
     before.loading === after.loading && before.externalEvidence === after.externalEvidence && before.customWidth === after.customWidth &&

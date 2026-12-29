@@ -14,7 +14,12 @@ import {decodeAssetManifest} from '../core/catalog-manifest.js';
 
 const provenanceLabels:Record<string,string>={'upstream-reference':'上游来源登记','external-reference':'外部项目','registered-source':'登记源码','local-repository':'本地仓库'};
 const deliveryLabels:Record<string,string>={'standalone-zip':'独立 ZIP','single-html':'单文件 HTML','source-reference':'源码参考','external-reference':'外部项目参考'};
-export function KnowledgeRecord({asset,version,notify,onCopyText,onOpenSource,onOpenGuide,onOpenRegistry}:{asset:Asset;version:string;notify:Notify;onCopyText:CopyText;onOpenSource:(path:string)=>void;onOpenGuide:Action;onOpenRegistry:Action}){
+type KnowledgeRecordProps={asset:Asset;version:string;notify:Notify;onCopyText:CopyText;onOpenSource:(path:string)=>void;onOpenGuide:Action;onOpenRegistry:Action};
+export function KnowledgeRecord(props:KnowledgeRecordProps){
+ // 切换主资产或版本时，旧记录、组合和待确认导入都不能沿用。
+ return <KnowledgeRecordSession key={props.asset.id+'/'+props.version} {...props}/>;
+}
+function KnowledgeRecordSession({asset,version,notify,onCopyText,onOpenSource,onOpenGuide,onOpenRegistry}:KnowledgeRecordProps){
  const [result,setResult]=useState<Result|null>(null),[attempt,setAttempt]=useState(0);
  const [selection,setSelection]=useState([asset.id+'/'+version]),[context,setContext]=useState('general');
  const [privateRefs,setPrivateRefs]=useState<{asset:string;snapshot:string;revision:string;slot?:unknown}[]>([]);

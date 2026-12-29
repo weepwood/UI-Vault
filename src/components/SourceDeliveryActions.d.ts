@@ -3,6 +3,9 @@ import { type ReactNode } from 'react';
 import type { Asset, CopyText, Notify } from '../typed/workbench-types.js';
 import { type SourceFile } from '../typed/core/source-files.js';
 import { type getAssetCapabilities } from '../typed/core/project-delivery.js';
+export declare function sourceLink(asset: Asset, file?: {
+    path: string;
+}): URL | undefined;
 interface DeliveryProps {
     asset: Asset;
     selectedFile: SourceFile | undefined;

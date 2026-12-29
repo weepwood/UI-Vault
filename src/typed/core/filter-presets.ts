@@ -18,7 +18,7 @@ export function snapshotFilters(input:unknown={}):WorkbenchFilters{
   for(const [key,value] of Object.entries(DEFAULT_FILTERS) as [keyof WorkbenchFilters,WorkbenchFilters[keyof WorkbenchFilters]][]){
     if((FACET_KEYS as readonly string[]).includes(key))target[key]=normalizeFacetSelection(facetSelection(source[key]).map(item=>cleanString(item)));
     else if(typeof value==='boolean')target[key]=source[key]===true;
-    else if(typeof source[key]==='string')target[key]=cleanString(source[key]);
+    else if(typeof source[key]==='string')target[key]=cleanString(source[key],key==='query'?160:200);
   }
   result.category=result.category||'all';
   if(!SORT_MODES.includes(result.sort))result.sort='featured';
@@ -41,12 +41,16 @@ function normalizePresets(raw:unknown):FilterPreset[]{
   for(const item of items.slice(0,MAX_FILTER_PRESETS)){
     const entry=isRecord(item)?item:null;
     const name=cleanString(entry?.name,40);
-    if(name&&entry?.filters&&typeof entry.filters==='object')unique.set(name,{name,filters:snapshotFilters(entry.filters)});
+    const filters=entry?.filters;
+    if(name&&isRecord(filters)&&!Array.isArray(filters))unique.set(name,{name,filters:snapshotFilters(filters)});
   }
   return [...unique.values()];
 }
 export function readFilterPresets(storage?:FilterPresetStorage):FilterPreset[]{
-  try{return normalizePresets(JSON.parse((storage??globalThis.localStorage)?.getItem(FILTER_PRESET_KEY)||'[]'));}
+  try{
+    const target=storage===undefined?globalThis.localStorage:storage;
+    return normalizePresets(JSON.parse(target?.getItem(FILTER_PRESET_KEY)||'[]'));
+  }
   catch{return [];}
 }
 export function putFilterPreset(presets:readonly FilterPreset[],inputName:unknown,filters:unknown):FilterPreset[]{
@@ -57,7 +61,7 @@ export function putFilterPreset(presets:readonly FilterPreset[],inputName:unknow
 }
 export function writeFilterPresets(presets:readonly FilterPreset[],storage?:FilterPresetStorage):boolean{
   try{
-    const target=storage??globalThis.localStorage;
+    const target=storage===undefined?globalThis.localStorage:storage;
     if(!target)return false;
     target.setItem(FILTER_PRESET_KEY,JSON.stringify(normalizePresets(presets)));
     return true;

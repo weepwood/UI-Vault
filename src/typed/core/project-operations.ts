@@ -37,10 +37,12 @@ export function snapshotRow(snapshot:unknown,id:string|number|null|undefined,now
  if(!id||source?.version!==PREVIEW_HEALTH_VERSION||!source.assets||
    typeof source.assets!=='object'||!Object.hasOwn(source.assets,id))return null;
  const row=source.assets[id];
- if(!row||typeof row!=='object')return null;
- const ts=Date.parse(source.checkedAt||'');
+ if(!row||typeof row!=='object'||Array.isArray(row))return null;
+ // 不允许把数组等 JSON 值隐式转换成日期，让损坏的快照阻止正常预览。
+ const checkedAt=typeof source.checkedAt==='string'?source.checkedAt:null;
+ const ts=Date.parse(checkedAt??'');
  const stale=!Number.isFinite(ts)||ts>now+300000||now-ts>OPERATIONS_MAX_AGE_MS;
- return {...row,stale,checkedAt:source.checkedAt};
+ return {...row,stale,checkedAt};
 }
 export function summarizeProjectPreview(assets:readonly CatalogAsset[],projectId:unknown,snapshot:unknown,now=Date.now()):ProjectPreviewSummary{
  const selected=assets.filter(a=>a.projectId===projectId);
@@ -49,7 +51,7 @@ export function summarizeProjectPreview(assets:readonly CatalogAsset[],projectId
    const row=snapshotRow(snapshot,asset.id,now);
    if(asset.source==='local'){counts.local++;continue;}
    if(!asset.siteUrl){counts.none++;continue;}
-   if(!row||row.stale){counts.unverified++;continue;}
+   if(row?.kind!=='external-site'||row.stale){counts.unverified++;continue;}
    if(row.framePolicy==='blocked'){counts.blocked++;continue;}
    if(row.http==='missing'){counts.missing++;continue;}
    if(row.http==='reachable'){counts.reachable++;continue;}
@@ -78,7 +80,7 @@ export function projectStatusRows(projects:readonly CatalogProject[]=[],assets:r
   Number.isFinite(Date.parse(source.checkedAt))&&Date.parse(source.checkedAt)<=now+300000&&
   now-Date.parse(source.checkedAt)<=OPERATIONS_MAX_AGE_MS;
  return projects.map(project=>{
-   const healthRow=(healthFresh&&source?.version===1&&source.projects?.[project.id])||null;
+   const healthRow=(healthFresh&&source?.version===1&&source.projects&&Object.hasOwn(source.projects,project.id)&&source.projects[project.id])||null;
    const code=healthRow?.repositoryStatus==='available'
      ?(['success','failure','running','other','none'].includes(healthRow.actionsStatus)?healthRow.actionsStatus:'unknown')
      :'unknown';
@@ -86,7 +88,7 @@ export function projectStatusRows(projects:readonly CatalogProject[]=[],assets:r
    const assetsForProject=assets.filter(a=>a.projectId===project.id);
    return {project,assets:assetsForProject,health:healthRow||null,code,
      deployment,preview:summarizeProjectPreview(assets,project.id,preview,now),
-     checkedAt:healthFresh?source?.checkedAt??null:null};
+     checkedAt:healthRow?source?.checkedAt??null:null};
  });
 }
 export function filterProjectStatusRows(rows:readonly ProjectStatusRow[],filters:ProjectStatusFilters={}):ProjectStatusRow[]{

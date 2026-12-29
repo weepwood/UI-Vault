@@ -62,6 +62,9 @@ export function compareDesignTokens(baseline:unknown,proposal:unknown){
 export const baselineIdentity=(baseline:Baseline)=>JSON.stringify([baseline.version,...baseline.sourceFiles.map(f=>f.sha256)]);
 const STORE='ui-vault:design-plans:v1';
 export const PLAN_STORAGE_MAX=65536;
+function exceedsStorageLimit(raw:string){
+ return raw.length>PLAN_STORAGE_MAX||new TextEncoder().encode(raw).byteLength>PLAN_STORAGE_MAX;
+}
 const SNAPSHOT_KEYS=['catalogSha256','keys','context','theme','baselineId','tokens'];
 function normalizeSnapshot(p:Snapshot):Snapshot{
  const optional=['materialAttachment','baselineTokens'];
@@ -110,17 +113,18 @@ export function migrateDesignPlan(previous:Snapshot,composition:CompositionBundl
  return {...p,catalogSha256:composition.catalogSha256,baselineId:baselineIdentity(baseline),baselineTokens:baseline.tokens};
 }
 export function readDesignPlans(storage?:PlanStorage){
- try{const raw=(storage??globalThis.localStorage).getItem(STORE);if(raw&&raw.length>PLAN_STORAGE_MAX)throw Error('过大');return {items:normalizePlans(JSON.parse(raw||'[]')),available:true};}catch{return {items:[],available:false};}
+ // 兼容旧版按字符计数写入的记录，允许读出后导出或删减。新写入统一按 UTF-8 字节限制。
+ try{const raw=(storage??globalThis.localStorage).getItem(STORE)??'[]';if(raw.length>PLAN_STORAGE_MAX)throw Error('过大');return {items:normalizePlans(JSON.parse(raw)),available:true};}catch{return {items:[],available:false};}
 }
 export function writeDesignPlans(items:Plan[],storage?:PlanStorage){
- try{const target=storage??globalThis.localStorage;if(!readDesignPlans(target).available)return false;const raw=JSON.stringify(normalizePlans(items));if(raw.length>PLAN_STORAGE_MAX)return false;target.setItem(STORE,raw);return true;}catch{return false;}
+ try{const target=storage??globalThis.localStorage;if(!readDesignPlans(target).available)return false;const raw=JSON.stringify(normalizePlans(items));if(exceedsStorageLimit(raw))return false;target.setItem(STORE,raw);return true;}catch{return false;}
 }
 // Once persistence fails, keep this session authoritative; never overwrite a
 // recovered store with a divergent session snapshot.
 export function updateDesignPlans(state:PlanState,change:(items:Plan[])=>Plan[],storage?:PlanStorage){
  const stored=state.sessionOnly?null:readDesignPlans(storage);
  const items=normalizePlans(change(stored?.available?stored.items:state.items));
- if(JSON.stringify(items).length>PLAN_STORAGE_MAX)throw Error("方案存储容量已满，请导出旧方案或另行清理");
+ if(exceedsStorageLimit(JSON.stringify(items)))throw Error("方案存储容量已满，请导出旧方案或另行清理");
  const persisted=!state.sessionOnly&&stored?.available===true&&writeDesignPlans(items,storage);
  return {items,sessionOnly:!persisted};
 }

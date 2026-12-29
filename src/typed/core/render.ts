@@ -1,4 +1,7 @@
 import {iconMarkup} from './icons.js';
+import {isCatalogDemoPath,isCatalogHttps,isCatalogPath} from './catalog-runtime-validation.js';
+import {getPreviewPolicy} from './preview-policy.js';
+import {getSingleFilePath,isPrivateSourceAsset} from './source-files.js';
 import type {CatalogAsset,CatalogLabels} from './catalog-types.js';
 
 export const escapeHtml=(value:unknown):string=>String(value??'').replace(/[&<>"']/g,c=>
@@ -7,7 +10,7 @@ export const escapeHtml=(value:unknown):string=>String(value??'').replace(/[&<>"
 export const resolveAsset=(path:string):string=>new URL(path,document.baseURI).href;
 
 function referenceVisual(asset:CatalogAsset):string {
-  const safe=escapeHtml, repo=asset.url ? new URL(asset.url).pathname.replace(/^\/|\/$/g,'') : asset.id;
+  const safe=escapeHtml, repo=isCatalogHttps(asset.url) ? new URL(asset.url).pathname.replace(/^\/|\/$/g,'') : asset.id;
   return '<div class="reference-cover">'+
     '<span class="reference-overline"><span>项目参考</span><span>'+iconMarkup('git-branch')+' GitHub</span></span>'+
     '<strong class="reference-name">'+safe(asset.title)+'</strong>'+
@@ -16,11 +19,15 @@ function referenceVisual(asset:CatalogAsset):string {
 function visual(a:CatalogAsset,detail=false):string {
   const safe=escapeHtml;
   // 本仓 Demo 依旧优先运行真实界面，避免展示伪造的装饰封面。
+  const cover=a.coverImage;
+  if(isCatalogPath(cover,'media/')&&(!detail||a.source!=='local'))
+    return '<img class="asset-cover-image" src="'+safe(resolveAsset(cover))+'" alt=""'+(a.source==='local'?' loading="lazy"':'')+'>';
   if(a.source==='local') {
-    if(a.coverImage&&!detail) return '<img class="asset-cover-image" src="'+safe(resolveAsset(a.coverImage))+'" alt="" loading="lazy">';
-    return '<iframe class="'+(detail?'detail-frame':'card-preview')+'" '+(detail?'src':'data-src')+'="'+safe(resolveAsset(a.preview??''))+'" loading="lazy" sandbox="'+(a.type==='resource'?'allow-scripts allow-popups allow-popups-to-escape-sandbox':'allow-scripts')+'" referrerpolicy="no-referrer" '+(detail?'':'tabindex="-1"')+' title="'+safe(a.title)+(detail?' 互动预览':' 预览')+'"></iframe>';
+    if(!isCatalogDemoPath(a.preview,a.privateSnapshot?a.id:undefined))return '<p>本地预览路径无效。</p>';
+    const policy=getPreviewPolicy(a);
+    return '<iframe class="'+(detail?'detail-frame':'card-preview')+'" '+(detail?'src':'data-src')+'="'+safe(resolveAsset(a.preview))+'" loading="lazy" sandbox="'+policy.sandbox+'"'+
+      (policy.allow?' allow="'+safe(policy.allow)+'"':'')+(policy.allowFullScreen?' allowfullscreen':'')+' referrerpolicy="no-referrer" '+(detail?'':'tabindex="-1"')+' title="'+safe(a.title)+(detail?' 互动预览':' 预览')+'"></iframe>';
   }
-  if(a.coverImage) return '<img class="asset-cover-image" src="'+safe(resolveAsset(a.coverImage))+'" alt="">';
   return referenceVisual(a);
 }
 export function cardMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels:CatalogLabels):string {
@@ -37,12 +44,12 @@ export function cardMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels:C
 }
 export function detailMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels:CatalogLabels):string {
   const safe=escapeHtml, local=a.source==='local',liked=favorites.has(a.id);
-  const repoURL=local?'https://github.com/weepwood/UI-Vault/blob/main/'+(a.code??'').split('/').map(encodeURIComponent).join('/'):a.url;
-  const canCopy=local&&a.copyable===true;
+  const repoURL=local&&!isPrivateSourceAsset(a)&&isCatalogDemoPath(a.code)?'https://github.com/weepwood/UI-Vault/blob/main/'+a.code:undefined;
+  const canCopy=Boolean(getSingleFilePath(a));
   const sourceLinks=[
-    ...(a.originRepo?[{label:'原始项目',href:a.originRepo}]:[]),
-    ...(a.sourceUrl?[{label:'关键源码',href:a.sourceUrl}]:[]),
-    ...(a.siteUrl?[{label:'在线演示',href:a.siteUrl}]:[])
+    ...(isCatalogHttps(a.originRepo)?[{label:'原始项目',href:a.originRepo}]:[]),
+    ...(isCatalogHttps(a.sourceUrl)?[{label:'关键源码',href:a.sourceUrl}]:[]),
+    ...(isCatalogHttps(a.siteUrl)?[{label:'在线演示',href:a.siteUrl}]:[])
   ];
   const notesBlock=(a.reuseNotes?.length||sourceLinks.length)?
     '<section class="detail-resource-notes" aria-label="跨仓库资源信息">'+
@@ -65,7 +72,7 @@ export function detailMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels
     '<div class="detail-actions">'+
       (canCopy?'<button class="detail-button primary" type="button" data-copy="'+safe(a.id)+'">'+iconMarkup('code-xml')+'<span>复制 Demo 源码</span></button>':'')+
       (local?'<button class="detail-button" type="button" data-preview="'+safe(a.id)+'">'+iconMarkup('external-link')+'<span>单独打开预览</span></button>':
-        '<a class="detail-button primary" target="_blank" rel="noopener noreferrer" href="'+safe(a.url)+'">'+iconMarkup('git-branch')+'<span>打开原始仓库</span>'+iconMarkup('external-link')+'</a>')+
+        isCatalogHttps(a.url)?'<a class="detail-button primary" target="_blank" rel="noopener noreferrer" href="'+safe(a.url)+'">'+iconMarkup('git-branch')+'<span>打开原始仓库</span>'+iconMarkup('external-link')+'</a>':'')+
       '<button class="detail-button" type="button" data-copy-link="true">'+iconMarkup('copy')+'<span>复制资源链接</span></button>'+
       '<button class="detail-button" type="button" data-detail-favorite="'+safe(a.id)+'" aria-pressed="'+liked+'">'+iconMarkup('heart')+'<span>'+(liked?'已收藏':'收藏')+'</span></button></div>'+
     '<div class="details-label">资源信息</div><div class="details-grid">'+
@@ -73,8 +80,8 @@ export function detailMarkup(a:CatalogAsset,favorites:ReadonlySet<string>,labels
       '<div><small>技术栈</small><span>'+safe(a.technologies.join(' / '))+'</span></div>'+
       '<div><small>收录时间</small><span>'+safe(a.created)+'</span></div>'+
       '<div><small>授权与来源</small><span>'+safe(a.license)+'</span></div></div>'+
-    (local?'<div class="details-label">源代码 <a href="'+safe(repoURL)+'" target="_blank" rel="noopener noreferrer" style="float:right;color:var(--accent)">在 GitHub 中查看 '+iconMarkup('external-link')+'</a></div>'+
+    (repoURL?'<div class="details-label">源代码 <a href="'+safe(repoURL)+'" target="_blank" rel="noopener noreferrer" style="float:right;color:var(--accent)">在 GitHub 中查看 '+iconMarkup('external-link')+'</a></div>'+
       (canCopy?'<pre class="source-code" id="source-code">正在读取源码…</pre>':
         '<p class="detail-note">此 Demo 依赖多文件或构建工具，请通过 GitHub 查看完整实现。</p>'):
-      '<p class="detail-note">本条目是原始仓库的设计索引。具体授权、运行方式与更新记录请以源项目为准。</p>')+notesBlock+tuningBlock;
+      local?'':'<p class="detail-note">本条目是原始仓库的设计索引。具体授权、运行方式与更新记录请以源项目为准。</p>')+notesBlock+tuningBlock;
 }

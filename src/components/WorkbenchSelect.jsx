@@ -30,7 +30,11 @@ export function WorkbenchSelect({ id, label, value, onChange, options, icon = 'b
         // 文档级 pointerdown / focusin 的 target 恒为 Node；非 Node 的 target 视为“外部”。
         const dismiss = (event) => { if (!(event.target instanceof Node) || !host.current?.contains(event.target))
             setOpen(false); };
-        const close = () => setOpen(false);
+        const close = () => {
+            if (menu.current?.contains(document.activeElement))
+                trigger.current?.focus({ preventScroll: true });
+            setOpen(false);
+        };
         document.addEventListener('pointerdown', dismiss);
         document.addEventListener('focusin', dismiss);
         window.addEventListener('resize', close);
@@ -40,8 +44,6 @@ export function WorkbenchSelect({ id, label, value, onChange, options, icon = 'b
             const before = anchorRect.current, now = trigger.current?.getBoundingClientRect();
             if (!before || !now || Math.abs(now.top - before.top) < 1 && Math.abs(now.left - before.left) < 1)
                 return;
-            if (menu.current?.contains(document.activeElement))
-                trigger.current?.focus({ preventScroll: true });
             close();
         };
         scrollParent?.addEventListener('scroll', onScroll, { passive: true });

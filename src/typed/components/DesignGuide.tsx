@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {downloadSourceText,readSourceText,safeSourcePath} from '../core/source-files.js';
+import {downloadSourceText,isPrivateSourceAsset,readSourceText,safeSourcePath} from '../core/source-files.js';
 import type {SourceAsset} from '../core/source-files.js';
 import {resolveAsset} from '../core/render.js';
 import {Icon} from './Icon.jsx';
@@ -23,13 +23,13 @@ function Inline({text}:{text:unknown}){
 const HEADER=/^(#{1,6})\s+(.+)$/;
 const LIST=/^\s*(?:[-*+]|\d+\.)\s+(.+)$/;
 const RULE=/^\s*(?:-{3,}|\*{3,})\s*$/;
-const FENCE='\u0060\u0060\u0060';
+const FENCE=/^(`{3,})([^`]*)$/;
 function tableCells(line:string):string[]{return line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(s=>s.trim());}
 function isTableRule(line:string):boolean{return /^\s*\|?[\s:|-]+\|?\s*$/.test(line)&&line.includes('-');}
 function startsBlock(line:string){
   const value=line.trim();
   return !value||HEADER.test(value)||LIST.test(value)||RULE.test(value)||
-    value.startsWith(FENCE)||value.startsWith('|')||value.startsWith('>');
+    FENCE.test(value)||value.startsWith('|')||value.startsWith('>');
 }
 export function MarkdownGuide({text}:{text:unknown}){
   const lines=String(text).replace(/\r\n?/g,'\n').split('\n'),content:React.ReactNode[]=[];
@@ -37,10 +37,14 @@ export function MarkdownGuide({text}:{text:unknown}){
   while(i<lines.length){
     const line=(lines[i]??'').trim();
     if(!line){i++;continue;}
-    if(line.startsWith(FENCE)){
-      const language=line.slice(FENCE.length).trim(),start=++i,code:string[]=[];
-      while(i<lines.length&&(lines[i]??'').trim().startsWith(FENCE)){code.push(lines[i]??'');i++;}
-      if(i<lines.length)i++;
+    const fence=line.match(FENCE);
+    if(fence?.[1]){
+      const language=fence[2]?.trim(),start=++i,code:string[]=[];
+      while(i<lines.length){
+        const body=lines[i++]??'',closing=body.trim();
+        if(closing.length>=fence[1].length&&/^`+$/.test(closing))break;
+        code.push(body);
+      }
       content.push(<pre className="guide-code" key={start} data-language={language||undefined}><code>{code.join('\n')}</code></pre>);
       continue;
     }
@@ -86,7 +90,7 @@ export interface DesignGuideProps {asset:SourceAsset;onCopyText:(text:string,lab
 export function DesignGuide({asset,onCopyText,notify}:DesignGuideProps){
   const path=asset?.designGuidePath;
   const assetId=asset?.id;
-  const url=asset?.source==='local'&&!asset?.privateSnapshot&&safeSourcePath(path,assetId)&&path.endsWith('.md')?resolveAsset(path):null;
+  const url=asset?.source==='local'&&!isPrivateSourceAsset(asset)&&safeSourcePath(path,assetId)&&path.endsWith('.md')?resolveAsset(path):null;
   const [retry,setRetry]=useState(0);
   // 只保存“真正取回的内容”：缓存命中与加载中的状态不再写进 effect，
   // 而是在渲染期由缓存 + 本次请求键（url+retry）派生。

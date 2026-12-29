@@ -21,6 +21,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
   const frameStatus=useSyncExternalStore(subscribePreviewStatus,previewStatus);
   const waitingForPreview=frameStatus==='pending';
   const [values,setValues]=useState<ParameterValues|null|undefined>(null);
+  const [confirmationRequired,setConfirmationRequired]=useState(false);
   const [status,setStatus]=useState('尚未连接参数接口');
   const [busy,setBusy]=useState(false),[blocking,setBlocking]=useState(false);
   const [drafts,setDrafts]=useState<Record<string,string>>({});
@@ -40,9 +41,13 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
         frame.contentWindow.postMessage(parameterMessage(job.action,id,job.snapshot,asset.id),'*');
         return {id,frame};
       },
-      onState(state){queued=state.queued;setBusy(state.busy||state.queued);setBlocking(state.blocking);if(state.busy||state.queued)setStatus('正在同步最新参数…');},
+      onState(state){
+        if(state.busy||state.queued)setStatus('正在同步最新参数…');
+        else if(queued)setStatus('参数已编辑 · 尚未应用');
+        queued=state.queued;setBusy(state.busy||state.queued);setBlocking(state.blocking);
+      },
       onResult(job:LiveJob<ParameterJob>,result:ParameterJobResult,{queued}:{queued:boolean}){
-        if(job.revision===revision.current&&!queued){setValues(result.values);setDrafts({});setStatus('已连接 · 参数已同步');}
+        if(job.revision===revision.current&&!queued){setValues(result.values);setConfirmationRequired(false);setDrafts({});setStatus('已连接 · 参数已同步');}
         else if(!queued)setStatus('参数已编辑 · 尚未应用');
       },
       onFailure(job:LiveJob<ParameterJob>,message:string){if(job.live)setAutoApply(false);setStatus(message+'；编辑值已保留');}
@@ -90,7 +95,9 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
     fileGeneration.current.value++;
     transportRef.current?.manual({action,snapshot:validated,revision:revision.current});
   }
-  function scheduleLive(next:unknown){
+  function scheduleLive(next:unknown,needsConfirmation=confirmationRequired){
+    // 实时请求包含完整快照。手动确认前，编辑单个字段也不能把导入值一起发给预览。
+    if(needsConfirmation){cancelQueued();setStatus('导入内容尚未确认，请手动应用参数');return;}
     if(!autoApply){cancelQueued();return;}
     try{
       // fields 为空时原 JS 同样在 normalizeParameters 内抛出 TypeError，并由下方 catch 转为状态提示。
@@ -121,6 +128,7 @@ export function useDemoParameters(asset:CatalogAsset,liveEditing?:boolean){
   const cancelQueued=()=>transportRef.current?.cancelQueued();
   return {
     fields,motion,waitingForPreview,values,setValues,status,setStatus,busy,blocking,drafts,setDrafts,
-    markEdited,readImport,autoApply,setAutoApply,request,scheduleLive,cancelQueued
+    markEdited,readImport,autoApply,setAutoApply,request,scheduleLive,cancelQueued,
+    confirmationRequired,setConfirmationRequired
   };
 }

@@ -1,7 +1,7 @@
 import type {WorkbenchSession} from './workbench-reducer.js';
 import type {FacetKey,WorkbenchAsset} from './core/workbench-state.js';
 export type Browse=NonNullable<ReturnType<typeof useCatalogResults>['browse']>;
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {directoryGroups,directoryRows} from './core/catalog-consolidation.js';
 import {hasAssetDetail} from './core/catalog-manifest.js';
 import {filterAssets,catalogFacetOptions,createCatalogFacetMatcher,facetSelection} from './core/catalog.js';
@@ -56,6 +56,12 @@ export function useCatalogResults(state:WorkbenchSession,selector?:ReturnType<ty
   const index=useMemo(()=>directoryGroups(compact?matches:[]),[compact,matches]);
   const [expanded,setExpanded]=useState(()=>new Set<string>());
   const [jump,setJump]=useState<{id:string;index:typeof index}|null>(null);
+  // 定位只投递一次。切换完整列表或跨过虚拟化阈值时，不重放旧跳转并抢占焦点。
+  useEffect(()=>{
+    if(!jump)return;
+    const frame=requestAnimationFrame(()=>setJump(current=>current===jump?null:current));
+    return ()=>cancelAnimationFrame(frame);
+  },[jump]);
   const activeId=state.active&&index.parents.has(state.active.id)?state.active.id:null;
   const filtered=useMemo(()=>directoryRows(matches,index,{activeId,favorites,expanded}),
     [matches,index,activeId,favorites,expanded]);

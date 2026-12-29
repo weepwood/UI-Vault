@@ -55,10 +55,18 @@ function validateMaterialPresets(items:unknown):MaterialPreset[]{
  });
 }
 export function readMaterialPresets(storage?:MaterialStorage):MaterialPreset[]{
- try{return validateMaterialPresets(JSON.parse((storage??globalThis.localStorage).getItem(MATERIAL_STORAGE)||'[]'));}catch{return [];}
+ try{
+  const target=storage===undefined?globalThis.localStorage:storage;
+  return validateMaterialPresets(JSON.parse(target?.getItem(MATERIAL_STORAGE)||'[]'));
+ }catch{return [];}
 }
 export function saveMaterialPresets(items:unknown,storage?:MaterialStorage):boolean{
- try{(storage??globalThis.localStorage).setItem(MATERIAL_STORAGE,JSON.stringify(validateMaterialPresets(items)));return true;}catch{return false;}
+ try{
+  const target=storage===undefined?globalThis.localStorage:storage;
+  if(!target)return false;
+  target.setItem(MATERIAL_STORAGE,JSON.stringify(validateMaterialPresets(items)));
+  return true;
+ }catch{return false;}
 }
 export function addMaterialPreset(items:unknown,name:unknown,values:unknown):MaterialPreset[]{
  name=typeof name==='string'?name.trim():'';

@@ -1,6 +1,6 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import React, { useEffect, useState } from 'react';
-import { downloadSourceText, readSourceText, safeSourcePath } from '../../assets/core/source-files.js';
+import { downloadSourceText, isPrivateSourceAsset, readSourceText, safeSourcePath } from '../../assets/core/source-files.js';
 import { resolveAsset } from '../../assets/core/render.js';
 import { Icon } from './Icon.jsx';
 // 仅缓存用户实际打开的设计指南，不预加载数百篇长文档。
@@ -22,13 +22,13 @@ function Inline({ text }) {
 const HEADER = /^(#{1,6})\s+(.+)$/;
 const LIST = /^\s*(?:[-*+]|\d+\.)\s+(.+)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,})\s*$/;
-const FENCE = '\u0060\u0060\u0060';
+const FENCE = /^(`{3,})([^`]*)$/;
 function tableCells(line) { return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(s => s.trim()); }
 function isTableRule(line) { return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.includes('-'); }
 function startsBlock(line) {
     const value = line.trim();
     return !value || HEADER.test(value) || LIST.test(value) || RULE.test(value) ||
-        value.startsWith(FENCE) || value.startsWith('|') || value.startsWith('>');
+        FENCE.test(value) || value.startsWith('|') || value.startsWith('>');
 }
 export function MarkdownGuide({ text }) {
     const lines = String(text).replace(/\r\n?/g, '\n').split('\n'), content = [];
@@ -39,14 +39,15 @@ export function MarkdownGuide({ text }) {
             i++;
             continue;
         }
-        if (line.startsWith(FENCE)) {
-            const language = line.slice(FENCE.length).trim(), start = ++i, code = [];
-            while (i < lines.length && (lines[i] ?? '').trim().startsWith(FENCE)) {
-                code.push(lines[i] ?? '');
-                i++;
+        const fence = line.match(FENCE);
+        if (fence?.[1]) {
+            const language = fence[2]?.trim(), start = ++i, code = [];
+            while (i < lines.length) {
+                const body = lines[i++] ?? '', closing = body.trim();
+                if (closing.length >= fence[1].length && /^`+$/.test(closing))
+                    break;
+                code.push(body);
             }
-            if (i < lines.length)
-                i++;
             content.push(<pre className="guide-code" key={start} data-language={language || undefined}><code>{code.join('\n')}</code></pre>);
             continue;
         }
@@ -106,7 +107,7 @@ export function MarkdownGuide({ text }) {
 export function DesignGuide({ asset, onCopyText, notify }) {
     const path = asset?.designGuidePath;
     const assetId = asset?.id;
-    const url = asset?.source === 'local' && !asset?.privateSnapshot && safeSourcePath(path, assetId) && path.endsWith('.md') ? resolveAsset(path) : null;
+    const url = asset?.source === 'local' && !isPrivateSourceAsset(asset) && safeSourcePath(path, assetId) && path.endsWith('.md') ? resolveAsset(path) : null;
     const [retry, setRetry] = useState(0);
     // 只保存“真正取回的内容”：缓存命中与加载中的状态不再写进 effect，
     // 而是在渲染期由缓存 + 本次请求键（url+retry）派生。

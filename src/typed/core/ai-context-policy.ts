@@ -1,8 +1,9 @@
 import type {CatalogAsset} from './catalog-types.js';
+import {isPrivateSourceAsset} from './source-files.js';
 
 // 顶栏与按需加载的资料计划共用资格判断。私有源码和临时在线视图都不参与复制。
 export function canCopyAIContext(input:CatalogAsset|null|undefined):input is CatalogAsset{
- return Boolean(input&&!input.privateSnapshot&&!input.privateLive&&typeof input.id==='string'&&!input.id.startsWith('private-'));
+ return Boolean(input&&typeof input.id==='string'&&!isPrivateSourceAsset(input));
 }
 
 /** 取消会使整次操作失效，不能把之前读到的部分内容交给剪贴板。 */

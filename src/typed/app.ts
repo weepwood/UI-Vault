@@ -10,10 +10,15 @@ const SHELL_REQUIRED_IDS=[
   'dialog-overview','dialog-source','dialog-close','preview-info','source-code','source-status',
   'source-repo','source-copy','preview-open','preview-favorite','preview-github',
   'results-count','results-status','empty','empty-message','reset-filters','clear-filters',
+  'main','nav-collapse-toggle','directory-tools','parameter-dock','start-view','start-actions','start-title',
   'sidebar-dismiss','settings-open','settings-view','settings-menu-toggle','settings-reset','settings-status'
 ];
 export function verifyWorkbenchShell(){
   const missing=SHELL_REQUIRED_IDS.filter(id=>!document.getElementById(id));
+  // 某些 Portal 只用类名挂载，旧版静态壳也应走同一套缓存恢复路径。
+  for(const selector of ['.app-shell','.skip-link','.quick-filters','.list-controls','.project-scroll','.topbar','.sidebar-footer']){
+    if(!document.querySelector(selector))missing.push(selector);
+  }
   if(!missing.length)return true;
   // HTML 与 JS 使用相同的部署指纹；旧缓存的 HTML 必须先刷新而不是让 React 在错误 DOM 上挂载。
   const url=new URL(window.location.href);

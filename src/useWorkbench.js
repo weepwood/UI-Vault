@@ -7,7 +7,7 @@ import { validateRuntimeCatalog } from '../assets/core/catalog.js';
 import { decodeAssetDetailShard, decodeAssetIndex, decodeAssetManifest, detailShardOf, detailShardPath, hasAssetDetail } from '../assets/core/catalog-manifest.js';
 import { createCatalogSelector, useCatalogResults } from './useCatalogResults.js';
 import { createFavoritesStore, FAVORITES_KEY } from '../assets/core/favorites.js';
-import { safeSourcePath, readSourceText, writePreparedClipboard } from '../assets/core/source-files.js';
+import { getSingleFilePath, readSourceText, writePreparedClipboard } from '../assets/core/source-files.js';
 import { resolveAsset } from '../assets/core/render.js';
 import { resolveVersionId, selectAssetVersion } from '../assets/core/asset-versions.js';
 import { createWorkbenchRouter } from '../assets/core/workbench-router.js';
@@ -111,7 +111,8 @@ export function useWorkbench() {
     const [notice, setNotice] = useReducer((_old, next) => next, '');
     const [noticeRevision, setNoticeRevision] = useState(0);
     const [previewHealthSnapshot, setPreviewHealthSnapshot] = useState(null);
-    const previousSettings = useRef(state.preferences);
+    const previousSettings = useRef({ preferences: state.preferences, mode: state.previewSize, width: state.customWidth });
+    const syncedSettings = useRef(state.preferences);
     const sourceCopyRequest = useRef(null);
     useLayoutEffect(() => () => sourceCopyRequest.current?.abort(), [state.active?.id, state.versionId, state.view]);
     const notify = useCallback((message) => {
@@ -240,27 +241,30 @@ export function useWorkbench() {
         };
     }, [syncFavorites]);
     useLayoutEffect(() => { applySettings(state.preferences); }, [state.preferences]);
-    // 在固定与自定义视口之间切换时记住上次选择；不污染设置面板的默认预设。
+    // 仅本页的操作需要写入。切换资产、跨页同步或清空存储时，不回写默认值或过期偏好。
     useEffect(() => {
-        if (state.loading || state.active?.source !== 'local')
+        const previous = previousSettings.current;
+        const preferences = state.preferences, mode = state.previewSize, width = state.customWidth;
+        previousSettings.current = { preferences, mode, width };
+        const changed = previous.preferences !== preferences;
+        if (changed && preferences === syncedSettings.current)
             return;
-        saveViewportSession({ mode: state.previewSize, width: state.customWidth });
-    }, [state.loading, state.active?.source, state.previewSize, state.customWidth]);
-    useEffect(() => {
-        if (previousSettings.current === state.preferences)
+        if (previous.mode !== mode || previous.width !== width)
+            saveViewportSession({ mode, width });
+        if (!changed)
             return;
-        previousSettings.current = state.preferences;
         try {
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.preferences));
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(preferences));
         }
         // 存储异常提示用微任务回报，不在 effect 体内同步 setState。
         catch {
             queueMicrotask(() => notify('当前浏览器无法保存设置，刷新后可能恢复默认值'));
         }
-    }, [state.preferences, notify]);
+    }, [state.preferences, state.previewSize, state.customWidth, notify]);
     useEffect(() => {
         const sync = () => {
             const values = loadSettings();
+            syncedSettings.current = values;
             dispatch({ type: 'preferences', values });
         };
         const onStorage = (event) => { if (event.key === SETTINGS_KEY || event.key === null)
@@ -379,13 +383,14 @@ export function useWorkbench() {
     const copySource = useCallback(async (id) => {
         const original = state.assets.find(a => a.id === id);
         const asset = selectAssetVersion(original, id === state.active?.id ? state.versionId : 'original');
-        if (!asset || asset.source !== 'local' || asset.privateSnapshot || asset.copyable !== true || !safeSourcePath(asset.code, asset.id))
+        const path = getSingleFilePath(asset);
+        if (!path)
             return;
         sourceCopyRequest.current?.abort();
         const controller = new AbortController();
         sourceCopyRequest.current = controller;
         try {
-            await writePreparedClipboard(readSourceText(asset.code, { assetId: asset.id, signal: controller.signal }), { signal: controller.signal });
+            await writePreparedClipboard(readSourceText(path, { assetId: id, signal: controller.signal }), { signal: controller.signal });
             if (!controller.signal.aborted)
                 notify('单文件 Demo 源码已复制');
         }

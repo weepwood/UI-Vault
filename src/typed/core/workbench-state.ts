@@ -75,7 +75,7 @@ export function normalizeDirectoryFilters(input:WorkbenchFilterInput={}):Workben
   tag:normalizeFacetSelection(input.tag),
   style:normalizeFacetSelection(input.style),
   technology:normalizeFacetSelection(input.technology),
-  source:normalizeFacetSelection(input.source),
+  source:normalizeFacetSelection(facetSelection(input.source).filter(value=>value==='local'||value==='external')),
   projectId:normalizeFacetSelection(input.projectId),
   reuse:isReuseFilter(reuseValue)?reuseValue:'',
   query:typeof input.query==='string'?input.query.slice(0,160):'',

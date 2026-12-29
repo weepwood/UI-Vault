@@ -47,8 +47,7 @@ export function ViewportSwitcher({
   const [expandedState,setExpandedState]=useState<{visible:boolean;expanded:boolean;input:ViewportInput;revision:number}>({visible,expanded:false,input:'pointer',revision:0});
   if(expandedState.visible!==visible)setExpandedState({visible,expanded:false,input:'pointer',revision:0});
   const expanded=expandedState.expanded;
-  const setExpanded=(next:boolean|((previous:boolean)=>boolean),input?:ViewportInput)=>setExpandedState(previous=>{
-    const open=typeof next==='function'?next(previous.expanded):next;
+  const setExpanded=(open:boolean,input?:ViewportInput)=>setExpandedState(previous=>{
     if(previous.expanded===open)return previous;
     return {...previous,expanded:open,input:input||previous.input,revision:previous.revision+Number(open)};
   });
@@ -205,7 +204,7 @@ export function ViewportSwitcher({
       ref={trigger} aria-expanded={expanded?'true':'false'} aria-controls="viewport-options"
       aria-label={'当前预览：'+current.name+'，点击选择设备'}
       title={current.name+(selectedWidth?' · '+selectedWidth+' px':' · 填满可用区域')}
-      onClick={event=>setExpanded(state=>!state,inputFor(event))}>
+      onClick={event=>expanded?close(true,inputFor(event)):setExpanded(true,inputFor(event))}>
       <span id="viewport-current-icon" className="viewport-current-icon" aria-hidden="true">
         <Icon name={current.icon}/>
       </span>
@@ -236,6 +235,11 @@ export function ViewportSwitcher({
               min={MIN_CUSTOM_WIDTH} max={MAX_CUSTOM_WIDTH} step="1"
               value={draft} aria-invalid={attempted&&!valid?'true':'false'}
               aria-describedby="viewport-width-range"
+              onBlur={()=>{if(!valid)markAttempted();}}
+              onKeyDown={event=>{
+                // 禁用提交按钮时 Enter 不触发 submit，仍需提示输入范围。
+                if(event.key==='Enter'&&!valid){event.preventDefault();markAttempted();}
+              }}
               onChange={event=>editDraft(event.target.value)}/>
             <span aria-hidden="true">px</span>
           </div>

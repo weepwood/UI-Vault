@@ -1,4 +1,4 @@
-import {getSourceFiles} from './source-files.js';
+import {getSourceFiles,isPrivateSourceAsset} from './source-files.js';
 import type {SourceAsset} from './source-files.js';
 import type {DesignRecipe,KnowledgeIndex,KnowledgeRecord} from './knowledge-search.js';
 
@@ -21,9 +21,9 @@ export function selectKnowledgeRecord(index:unknown,asset:SourceAsset&{id:string
  if(knowledge?.format!=='ui-vault-knowledge-index'||knowledge.version!==1||!Array.isArray(knowledge.records)||knowledge.records.length>10000||!Array.isArray(knowledge.recipes)||knowledge.recipes.length>200)throw Error('知识索引协议不兼容');
  const matches=knowledge.records.filter(row=>row?.key===asset.id+'/'+version);
  const row=matches[0];
- if(matches.length!==1||!row||row.id!==asset.id||row.version!==version||row.provenance?.license!==asset.license||
-  (asset.source==='local'&&row.preview?.path!==asset.preview)||
-  (row.guide?.path||null)!==(asset.designGuidePath||null))throw Error('知识记录与当前资产不一致');
+ if(matches.length!==1||!row||isPrivateSourceAsset(asset)||row.id!==asset.id||row.version!==version||row.provenance?.license!==asset.license||
+  (asset.source==='local'?row.preview?.path!==asset.preview:row.preview!=null)||
+  (row.guide?.path||null)!==(asset.designGuidePath||null)||!Array.isArray(row.delivery?.sourceFiles))throw Error('知识记录与当前资产不一致');
  const recipes=knowledge.recipes.filter(recipe=>Array.isArray(recipe.references)&&(recipe.references.includes(asset.id)||(version==='original'&&recipe.implementation?.assetId===asset.id)));
  return {format:'ui-vault-knowledge-record',version:1,catalogSha256:knowledge.catalogSha256,record:row,recipes};
 }

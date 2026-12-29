@@ -12,7 +12,7 @@ export interface VirtualProjectListProps<T extends {id:string}> {
 export function VirtualProjectList<T extends {id:string}>({items,jump,selectedId,scrollRoot,density,renderRow,grouped=false,sessionKey=''}:VirtualProjectListProps<T>){
   const rowHeight=density==='compact'?48:60;
   const host=useRef<HTMLDivElement>(null),pendingFocus=useRef<string|null>(null);
-  const savedAnchor=useRef<VirtualScrollAnchor|null>(null),previousLayout=useRef<{items:readonly T[];rowHeight:number}|null>(null);
+  const savedAnchor=useRef<VirtualScrollAnchor|null>(null),previousLayout=useRef<{items:readonly T[];rowHeight:number;sessionKey:string}|null>(null);
   const [metrics,setMetrics]=useState({top:0,height:800});
   const [focusedId,setFocusedId]=useState<string|null>(null);
   const {start,end}=metrics.height>0?virtualWindow(items.length,metrics.top,metrics.height,rowHeight):{start:0,end:0};
@@ -44,17 +44,20 @@ export function VirtualProjectList<T extends {id:string}>({items,jump,selectedId
     // 分组内嵌小窗口不控制共享滚动容器，避免多个窗口竞争。
     const previous=previousLayout.current;
     if(!grouped&&host.current){
-      const changed=previous&&(previous.items!==items||previous.rowHeight!==rowHeight);
-      const anchor=changed?savedAnchor.current:!previous&&sessionKey?readDirectoryAnchor(sessionKey):null;
-      if(anchor&&(previous||items.some(item=>item.id===anchor.id))){
+      // 搜索与普通浏览可能复用同一实例。进入搜索从首行开始，退出时恢复浏览锚点。
+      const switched=previous&&previous.sessionKey!==sessionKey;
+      if(switched)savedAnchor.current=null;
+      const changed=previous&&!switched&&(previous.items!==items||previous.rowHeight!==rowHeight);
+      const anchor=changed?savedAnchor.current:(!previous||switched)&&sessionKey?readDirectoryAnchor(sessionKey):null;
+      if(anchor&&(changed||items.some(item=>item.id===anchor.id))){
         const offset=host.current.getBoundingClientRect().top-scrollRoot.getBoundingClientRect().top-scrollRoot.clientTop+scrollRoot.scrollTop;
         const top=restoreVirtualScroll(items,anchor,rowHeight);
         // 首行锚点也可能在容器的上内边距下方。补齐详情时保留这段空白，避免整列上移。
         if(top>0||scrollRoot.scrollTop>offset)scrollRoot.scrollTo({top:top>0?offset+top:0});
-      }
+      }else if(switched&&scrollRoot.scrollTop>0)scrollRoot.scrollTo({top:0});
     }
     window.addEventListener('pagehide',persist);
-    previousLayout.current={items,rowHeight};
+    previousLayout.current={items,rowHeight,sessionKey};
     // 初次布局直接采样，后续滚动与 ResizeObserver 使用 rAF 合并。
     sync();
     return ()=>{cancelAnimationFrame(frame);window.clearTimeout(saveTimer);persist();observer?.disconnect();scrollRoot.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('pagehide',persist);};

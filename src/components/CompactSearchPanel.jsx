@@ -201,8 +201,6 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
     const { overlayRef, panelRef, veilRef } = usePaletteMotion(open, motionInput, onExitComplete);
     // 每次查询变化都丢弃旧高亮，不能在 A→B→A 时恢复 A 的旧行号。
     const [selection, setSelection] = useState({ query: value, index: 0 });
-    if (selection.query !== value)
-        setSelection({ query: value, index: 0 });
     const setActive = (index) => setSelection({ query: value, index });
     const [visibleState, setVisibleState] = useState({ query: value, count: RESULT_CHUNK });
     const visible = visibleState.query === value ? visibleState.count : RESULT_CHUNK;
@@ -218,8 +216,10 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
     const { groups, flat, showPlayground } = useMemo(() => ready
         ? deriveCommandResults(items, value, recentIds, visible)
         : { groups: [], flat: [], showPlayground: false }, [ready, items, value, recentIds, visible]);
-    // 异步目录更新导致结果缩短时也不能留下越界的 aria-activedescendant。
+    // 结果缩短后同步丢弃越界行号，避免结果再次增多时选中旧行。
     const active = selection.query === value && selection.index < flat.length ? selection.index : 0;
+    if (selection.query !== value || selection.index !== active)
+        setSelection({ query: value, index: active });
     useLayoutEffect(() => {
         if (!open)
             return;
@@ -272,42 +272,31 @@ export function CompactSearchPanel({ inputRef, value, onChange, items, labels, l
         });
     }, [items.length, value]);
     const moveTo = (index) => {
-        revealRow(index);
+        if (index >= flat.length) {
+            // 向后翻页、从首项反向循环与跳至末项都可能指向尚未渲染的结果。
+            nextPageFocus.current = { query: value, index };
+            setVisibleState({ query: value, count: Math.min(items.length, Math.max(visible + RESULT_CHUNK, index + 1)) });
+        }
+        else
+            revealRow(index);
         setActive(index);
     };
     const move = (offset) => {
         if (loading || !flat.length)
             return;
         const next = active + offset;
-        // 键盘移动到已渲染块末尾时先加载下一块，而不是直接绕回第一项。
-        if (offset > 0 && next >= flat.length && hasQuery && flat.length < items.length) {
-            const target = Math.min(next, items.length - 1);
-            nextPageFocus.current = { query: value, index: target };
-            setActive(target);
-            setVisibleState({ query: value, count: Math.min(items.length, Math.max(visible + RESULT_CHUNK, target + 1)) });
-            return;
-        }
-        moveTo((next % flat.length + flat.length) % flat.length);
+        const total = hasQuery ? items.length : flat.length;
+        moveTo(next >= flat.length && flat.length < total ? Math.min(next, total - 1) : (next % total + total) % total);
     };
     const showMore = () => {
         if (loading || visible >= items.length)
             return;
-        const index = Math.min(visible, items.length - 1);
-        nextPageFocus.current = { query: value, index };
-        setActive(index);
-        setVisibleState({ query: value, count: Math.min(items.length, visible + RESULT_CHUNK) });
+        moveTo(visible);
     };
     const jumpEdge = (last) => {
         if (!flat.length)
             return;
-        if (last && hasQuery && flat.length < items.length) {
-            const index = items.length - 1;
-            nextPageFocus.current = { query: value, index };
-            setActive(index);
-            setVisibleState({ query: value, count: items.length });
-            return;
-        }
-        moveTo(last ? flat.length - 1 : 0);
+        moveTo(last ? (hasQuery ? items.length : flat.length) - 1 : 0);
     };
     const choose = (index) => {
         const item = loading ? null : flat[index];

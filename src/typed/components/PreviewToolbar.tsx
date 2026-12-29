@@ -25,6 +25,8 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
     (missingAssetId!=null?'请检查项目链接，或从目录重新选择。':searchStatus?'':'清除筛选条件以继续浏览。');
   const openUrl=effectiveAsset&&(effectiveAsset.source==='local'?
     new URL(effectiveAsset.preview!,document.baseURI).href:effectiveAsset.siteUrl||effectiveAsset.url||effectiveAsset.originRepo);
+  // 本地 Demo 也可能登记来源站点，但工具栏实际打开的是当前版本的独立预览。
+  const openLabel=effectiveAsset?.source==='external'&&effectiveAsset.siteUrl?'在原站查看':'单独打开';
   const sourceUrl=githubSourceLink(effectiveAsset);
   const versions=Array.isArray(asset?.versions)?asset.versions:[];
   const versionOptions=[{value:'original',label:'V1 · 原版'},...versions.map((v,i)=>({value:v.id,label:'V'+(i+2)+' · '+v.label}))];
@@ -48,7 +50,7 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
     <div className="topbar-tools">
       <ViewportSwitcher mode={previewMode} customWidth={customWidth} onChange={onChangePreview}
         onCustomWidth={onCustomWidth} stageElement={stageElement} visible={!codeOpen&&asset?.source==='local'}/>
-      {(asset?.privateViews?.length)&&<WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId||'archive'} onChange={onPrivateView} options={[{value:'archive',label:'历史与源码'},...(asset.privateViews||[]).map(v=>({value:v.id,label:v.label||v.id}))]} icon="layers" className="select-field--version"/>}
+      {!!asset?.privateViews?.length&&<WorkbenchSelect id="private-view" label="选择资产预览" value={privateViewId||'archive'} onChange={onPrivateView} options={[{value:'archive',label:'历史与源码'},...asset.privateViews.map(v=>({value:v.id,label:v.label||v.id}))]} icon="layers" className="select-field--version"/>}
       {versions.length>0&&<WorkbenchSelect id="asset-version" label="切换设计版本" value={versionId}
         onChange={onChangeVersion} options={versionOptions} icon="layers" className="select-field--version"/>}
       <button id="preview-search" className="topbar-search-action" type="button"
@@ -78,9 +80,9 @@ export function PreviewToolbar({asset,effectiveAsset=asset,missingAssetId,loadin
         </a>
         <a id="preview-open" className="open-action" href={openUrl||'https://github.com/weepwood/UI-Vault'}
           target="_blank" rel="noopener noreferrer" hidden={!openUrl}
-          aria-label={asset?.source==='local'?'单独打开 '+asset.title:'在原网站打开 '+(asset?.title||'项目')}
-          title={asset?.siteUrl?'在原站查看':'单独打开'}>
-          <Icon name="external-link"/><span>{asset?.siteUrl?'在原站查看':'单独打开'}</span>
+          aria-label={openLabel+' '+(asset?.title||'项目')}
+          title={openLabel}>
+          <Icon name="external-link"/><span>{openLabel}</span>
         </a>
       </div>
     </div>

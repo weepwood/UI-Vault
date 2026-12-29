@@ -43,6 +43,10 @@ export interface ClipboardSourceOptions {
 /** 资产参数只读取与源码登记相关的字段。 */
 export type SourceAsset=Partial<CatalogAsset>|null|undefined;
 
+export function isPrivateSourceAsset(asset:SourceAsset):boolean{
+  return Boolean(asset?.privateSnapshot||asset?.privateLive||String(asset?.id||'').startsWith('private-'));
+}
+
 export function safeSourcePath(path:unknown,assetId:unknown):path is string{
   if(typeof path!=='string'||path.toLowerCase().startsWith('demos/private-registry/')||String(assetId||'').startsWith('private-'))return false;
   if(assetId==='interaction-examples'&&INTERACTION_EXAMPLE_FILES.includes(path))return true;
@@ -50,11 +54,16 @@ export function safeSourcePath(path:unknown,assetId:unknown):path is string{
   return typeof path==='string'&&(path.startsWith('demos/')||path.startsWith('subprojects/'))&&!/[\\?#]/.test(path)&&
     path.split('/').every(part=>part&&!part.startsWith('.')&&/^[a-zA-Z0-9_.-]+$/.test(part));
 }
+export function getSingleFilePath(asset:SourceAsset):string|null{
+  return asset?.source==='local'&&!isPrivateSourceAsset(asset)&&asset.copyable===true&&
+    safeSourcePath(asset.code,asset.id)&&asset.code.endsWith('.html')?asset.code:null;
+}
 export function getSourceFiles(asset:SourceAsset):SourceFile[]{
-  if(asset?.source!=='local'||asset.privateSnapshot||String(asset.id||'').startsWith('private-'))return [];
+  if(asset?.source!=='local'||isPrivateSourceAsset(asset))return [];
   // 仅显式允许单文件交付时回退到 code；其它资产必须登记公开源码文件。
+  const fallback=asset.sourceFiles===undefined?getSingleFilePath(asset):null;
   const entries:readonly (Partial<SourceFileEntry>|null|undefined)[]=Array.isArray(asset.sourceFiles)?asset.sourceFiles:
-    asset.copyable===true&&asset.code?[{path:asset.code}]:[];
+    fallback?[{path:fallback}]:[];
   const seen=new Set<string>();
   return entries.map(item=>{
     const path=item?.path;
@@ -75,8 +84,7 @@ export function downloadSourceText(text:BlobPart,filename:unknown,{doc=globalThi
     anchor.href=url;
     anchor.download=name;
     doc.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    try{anchor.click();}finally{anchor.remove();}
   }finally{
     setTimeout(()=>urlAPI.revokeObjectURL(url),1000);
   }
@@ -100,9 +108,11 @@ export class SourceReadError extends Error {
 
 async function readResponse(response:Response,signal:AbortSignal,max:number):Promise<string>{
   signal.throwIfAborted();
-  if(!response.ok||Number(response.headers?.get('content-length'))>max){
+  // 请求的是完整文件。空响应或分段响应也可能带有成功状态，不能用来复制或下载源码。
+  const incomplete=!response.ok||[204,205,206].includes(response.status);
+  if(incomplete||Number(response.headers?.get('content-length'))>max){
     void response.body?.cancel?.().catch(()=>{});
-    if(!response.ok)throw new SourceReadError('request-failed','HTTP '+response.status);
+    if(incomplete)throw new SourceReadError('request-failed','HTTP '+response.status);
     throw new SourceReadError('file-too-large','文件超过大小上限');
   }
   if(!response.body?.getReader){

@@ -18,7 +18,11 @@ const OPTIONS: Readonly<Record<keyof Settings, readonly string[]>>={
   motion:['system','reduced'],preview:['fluid','mobile','tablet','desktop']
 };
 // 调用方只会传入 DEFAULT_SETTINGS 的键；未知键得 undefined，照旧判为不允许。
-const isAllowed=(key:string,value:unknown):boolean=>{const options=OPTIONS[key as keyof Settings];return Boolean(options?.includes(String(value)));};
+function isAllowed(key:string,value:unknown):boolean{
+  // 保留旧版数字字号，损坏的对象或数组只回退该字段，不能影响其他偏好。
+  if(typeof value!=='string'&&!(key==='fontSize'&&typeof value==='number'))return false;
+  return OPTIONS[key as keyof Settings]?.includes(String(value))??false;
+}
 export function loadSettings():Settings {
   try{
     const raw: unknown=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');

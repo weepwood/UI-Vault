@@ -447,7 +447,8 @@ function assetRelevance(asset:CatalogAsset,terms:readonly string[],labels:Catalo
   return score;
 }
 const byTitle=(a:CatalogAsset,b:CatalogAsset)=>a.title.localeCompare(b.title,'zh-CN');
-const byFeatured=(a:CatalogAsset,b:CatalogAsset)=>Number(b.featured)-Number(a.featured)||b.created.localeCompare(a.created)||byTitle(a,b);
+// 旧清单未声明 featured 时按非精选处理，避免 Number(undefined) 让排序跳过精选优先级。
+const byFeatured=(a:CatalogAsset,b:CatalogAsset)=>Number(b.featured===true)-Number(a.featured===true)||b.created.localeCompare(a.created)||byTitle(a,b);
 // 主组互斥。保留原 ID 与优先级，供目录分组、历史清单和 v1 筛选方案使用。
 export type ReuseLevelId='verified'|'installable'|'copyable'|'sample'|'reference';
 export interface ReuseLevel {id:ReuseLevelId;label:string}

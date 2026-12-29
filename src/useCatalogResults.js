@@ -1,5 +1,5 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { directoryGroups, directoryRows } from '../assets/core/catalog-consolidation.js';
 import { hasAssetDetail } from '../assets/core/catalog-manifest.js';
 import { filterAssets, catalogFacetOptions, createCatalogFacetMatcher, facetSelection } from '../assets/core/catalog.js';
@@ -48,6 +48,13 @@ export function useCatalogResults(state, selector) {
     const index = useMemo(() => directoryGroups(compact ? matches : []), [compact, matches]);
     const [expanded, setExpanded] = useState(() => new Set());
     const [jump, setJump] = useState(null);
+    // 定位只投递一次。切换完整列表或跨过虚拟化阈值时，不重放旧跳转并抢占焦点。
+    useEffect(() => {
+        if (!jump)
+            return;
+        const frame = requestAnimationFrame(() => setJump(current => current === jump ? null : current));
+        return () => cancelAnimationFrame(frame);
+    }, [jump]);
     const activeId = state.active && index.parents.has(state.active.id) ? state.active.id : null;
     const filtered = useMemo(() => directoryRows(matches, index, { activeId, favorites, expanded }), [matches, index, activeId, favorites, expanded]);
     const browse = useMemo(() => {

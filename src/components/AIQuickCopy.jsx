@@ -12,7 +12,7 @@ export function AIQuickCopy({ asset, version, notify, onCopyText, detailReady = 
     useLayoutEffect(() => () => {
         pending.current?.abort(new AIContextAbortError('asset-changed'));
         pending.current = null;
-    }, [asset, version]);
+    }, [plan]);
     async function copy() {
         if (!plan || pending.current)
             return;

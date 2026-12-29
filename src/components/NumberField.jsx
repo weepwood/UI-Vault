@@ -52,6 +52,8 @@ export function NumberField({ value, label, unit, min, max, step, disabled = fal
   <label htmlFor={inputId}>{label}</label>
   <div className="ui-number-field-controls">
    <input id={inputId} type="text" role="spinbutton" inputMode="decimal" autoComplete="off" aria-valuemin={min} aria-valuemax={max} aria-valuenow={active?.next ?? current ?? value} aria-valuetext={unit ? String(active?.next ?? current ?? value) + ' ' + unit : undefined} aria-invalid={invalid || undefined} aria-describedby={messageId} disabled={disabled} readOnly={!!active} value={active ? model.format(active.next) : text ?? model.format(value)} onChange={e => setDraft({ base: value, text: e.currentTarget.value })} onBlur={commitDraft} onKeyDown={e => {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
+                return;
             if (e.key === 'Escape' && text !== null) {
                 e.preventDefault();
                 e.stopPropagation();

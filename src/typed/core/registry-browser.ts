@@ -100,6 +100,32 @@ export function assertRegistryModuleMatchesIndex(index:RegistryIndexHeader,row:R
 }
 
 
+// 逐段比较，避免为深层路径反复分配所有父目录的完整字符串。
+export function registryDirectoryConflicts(files:Iterable<RegistryFile>):string[]{
+ type Entry={name:string;children:Map<string,Entry>|null};
+ const root=new Map<string,Entry>(),conflicts=new Set<string>();
+ for(const {path} of files){
+  const parts=path.split('/');
+  let directory:Map<string,Entry>=root;
+  for(const [i,name] of parts.entries()){
+   const key=name.toLowerCase(),leaf=i===parts.length-1;
+   let entry:Entry|undefined=directory.get(key);
+   if(!entry){
+    entry={name,children:leaf?null:new Map<string,Entry>()};
+    directory.set(key,entry);
+   }else if(leaf!==(entry.children===null)){
+    conflicts.add('文件与目录冲突：'+parts.slice(0,i+1).join('/'));
+    break;
+   }else if(entry.name!==name){
+    conflicts.add('目录大小写冲突：'+parts.slice(0,i+1).join('/'));
+    break;
+   }
+   if(entry.children)directory=entry.children;
+  }
+ }
+ return [...conflicts];
+}
+
 // Index-only inspection, not a byte verification or installation claim.
 export function registryClosureSummary(modules:readonly RegistryItem[]):RegistryClosure{
  const files=new Map<string,RegistryFile>(),runtime=new Map<string,string>(),conflicts:string[]=[];
@@ -116,5 +142,7 @@ export function registryClosureSummary(modules:readonly RegistryItem[]):Registry
    else runtime.set(name,range);
   }
  }
+ for(const issue of registryDirectoryConflicts(files.values()))conflicts.push(issue);
+ if(complete&&modules.length&&!files.has('license'))conflicts.push('缺少许可文件');
  return {complete,files:[...files.values()],runtime:[...runtime],conflicts};
 }

@@ -160,13 +160,16 @@ export function mergeAssetDetails(assets:readonly CatalogAsset[],details:Readonl
     const detail=details.get(asset.id);
     if(!detail)return asset;
     const descriptionChanged=asset.description!==detail.description;
-    const notesChanged=detail.reuseNotes!==undefined&&!sameList(asset.reuseNotes,detail.reuseNotes);
-    const tuningChanged=detail.tuningPoints!==undefined&&!sameList(asset.tuningPoints,detail.tuningPoints);
+    const notesChanged=!sameList(asset.reuseNotes,detail.reuseNotes);
+    const tuningChanged=!sameList(asset.tuningPoints,detail.tuningPoints);
     if(!descriptionChanged&&!notesChanged&&!tuningChanged)return asset;
     changed=true;
     const mergedAsset:CatalogAsset={...asset,description:detail.description};
-    if(notesChanged&&detail.reuseNotes!==undefined)mergedAsset.reuseNotes=detail.reuseNotes;
-    if(tuningChanged&&detail.tuningPoints!==undefined)mergedAsset.tuningPoints=detail.tuningPoints;
+    // 分片和完整清单都提供整条正文，缺省的可选字段不能沿用旧快照。
+    if(detail.reuseNotes===undefined)delete mergedAsset.reuseNotes;
+    else if(notesChanged)mergedAsset.reuseNotes=detail.reuseNotes;
+    if(detail.tuningPoints===undefined)delete mergedAsset.tuningPoints;
+    else if(tuningChanged)mergedAsset.tuningPoints=detail.tuningPoints;
     return mergedAsset;
   });
   return changed?merged:assets as CatalogAsset[];

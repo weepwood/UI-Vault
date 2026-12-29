@@ -33,6 +33,8 @@ export declare function useDemoParameters(asset: CatalogAsset, liveEditing?: boo
     autoApply: boolean | undefined;
     setAutoApply: import("react").Dispatch<import("react").SetStateAction<boolean | undefined>>;
     request: (action: string, snapshot?: ParameterValues | null | undefined) => void;
-    scheduleLive: (next: unknown) => void;
+    scheduleLive: (next: unknown, needsConfirmation?: boolean) => void;
     cancelQueued: () => void | undefined;
+    confirmationRequired: boolean;
+    setConfirmationRequired: import("react").Dispatch<import("react").SetStateAction<boolean>>;
 };

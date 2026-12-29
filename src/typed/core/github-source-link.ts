@@ -1,4 +1,4 @@
-import type {CatalogAsset} from './catalog-types.js';
+import {isPrivateSourceAsset,safeSourcePath,type SourceAsset} from './source-files.js';
 
 const UI_VAULT_REPOSITORY='https://github.com/weepwood/UI-Vault';
 
@@ -13,10 +13,11 @@ function githubRepositoryRoot(value:string|null|undefined):string|null{
  }catch{return null;}
 }
 
-export function githubSourceLink(asset:Pick<CatalogAsset,'source'|'code'|'originRepo'|'url'|'sourceUrl'|'privateSnapshot'>|null|undefined):string|null{
- if(!asset||asset.privateSnapshot)return null;
+export function githubSourceLink(asset:SourceAsset):string|null{
+ if(!asset||isPrivateSourceAsset(asset))return null;
  if(asset.source==='local'){
   if(typeof asset.code!=='string'||!asset.code)return UI_VAULT_REPOSITORY;
+  if(!safeSourcePath(asset.code,asset.id))return null;
   const path=asset.code.split('/').map(part=>encodeURIComponent(part)).join('/');
   return `${UI_VAULT_REPOSITORY}/blob/main/${path}`;
  }

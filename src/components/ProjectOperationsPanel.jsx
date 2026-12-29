@@ -28,7 +28,7 @@ function assetEvidence(asset, preview) {
         return '本地静态文件已纳入发布；未证实浏览器渲染';
     if (!asset.siteUrl)
         return '没有在线演示地址';
-    if (!entry || entry.stale)
+    if (entry?.kind !== 'external-site' || entry.stale)
         return '尚无近期站点探测结果';
     if (entry.framePolicy === 'blocked')
         return '明确拒绝嵌入：' + (entry.detail || '响应头');
