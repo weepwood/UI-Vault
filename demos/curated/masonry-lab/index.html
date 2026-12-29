@@ -9,6 +9,7 @@
    主题 Token：--ink 正文与卡片标题、--muted 次级文字、--accent 主操作（蓝）、--ok 均衡绿、--warn 失衡橙、--line 分隔线、--hl 焦点卡高亮底。
    布局阈值：>=900px 双栏（左控制/统计，右瀑布流画布），<900px 单栏；画布列数断点 <560px 1 列、<860px 2 列、<1180px 3 列、否则 4 列（自动模式，可手动覆盖）；卡片高度 = 高度单位 ×24px（3–8 单位），列内与列间间距 GAP_PX=12。
    可调交互：种子与批大小（每批 6 张）、初始卡片数（12 张）、最矮列优先贪心（同高取最左列）、增量追加只放新卡片、重置重排全量重新分配并统计换列数、删除卡片只留空缺不回填、焦点顺序视觉/阅读双模式与方向键步进口径。
+   手动多列时每列至少 210px，单列最多占满画布，宽度不足时仅画布内部滚动。
    与 flip-grid-lab 的区别：对方是 FLIP 动画重排（关注位移动画），本实验关注不等高卡片的列高分配状态机；与 virtual-scroll-lab 的区别：对方是等高行虚拟窗口，本实验是全量渲染的不等高多列分配。
    数据边界：卡片主题与文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#b06000;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--bar:#8a8f98}
@@ -66,12 +67,14 @@ input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:#b3261e}
 .muted{color:var(--muted);font-size:13px}
+.board-scroll{overflow:auto;margin:-4px;padding:4px}
 .board{display:flex;gap:12px;align-items:flex-start}
-.col{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-.mcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;overflow:hidden;transition:background .15s ease}
+.col{flex:1;display:flex;flex-direction:column;gap:12px;min-width:min(210px,100%)}
+/* 最短卡片只有 72px，先给标题、删除键与列高读数留位，装饰条使用余下空间。 */
+.mcard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 12px;cursor:pointer;overflow:hidden;transition:background .15s ease}
 .mcard.focused{background:var(--hl);border-color:var(--accent)}
-.mcard .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.mcard .badge{font-size:11px;background:var(--soft);border-radius:99px;padding:1px 8px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mcard .head{display:flex;align-items:center;gap:8px;min-width:0}
+.mcard .badge{font-size:12px;background:var(--soft);border-radius:99px;padding:1px 8px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mcard .topic{font-weight:600;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard .del{
   border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;border-radius:6px;
@@ -84,8 +87,9 @@ input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:
 .mcard .del:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){.mcard .del{--press-scale:1;min-width:44px;min-height:44px}}
 @media (prefers-reduced-motion: reduce){.mcard .del:not(:disabled):hover,.mcard .del:not(:disabled):active{transform:none}}
+.mcard .preview{overflow:hidden}
 .mcard .skl{height:8px;border-radius:99px;background:var(--soft);margin:5px 0}
-.mcard .meta{font-size:11px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.mcard .meta{font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -131,7 +135,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 <section class="card" aria-label="瀑布流画布">
 <h2 id="board-title">画布</h2>
-<div class="board" id="board" aria-label="瀑布流卡片画布"></div>
+<div class="board-scroll"><div class="board" id="board" role="group" aria-label="瀑布流卡片画布"></div></div>
 <div class="feedback" id="feedback">正在生成卡片…</div>
 </section>
 </div>
@@ -212,15 +216,18 @@ sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',fun
 document.getElementById('auto-toggle').setAttribute('aria-pressed',state.autoColumns?'true':'false');
 document.getElementById('focus-visual').setAttribute('aria-pressed',state.focusMode==='visual'?'true':'false');
 document.getElementById('focus-reading').setAttribute('aria-pressed',state.focusMode==='reading'?'true':'false');}
-function renderBoard(){boardEl.innerHTML=state.columns.map(function(col,ci){return '<div class="col" data-col="'+ci+'">'+col.map(function(id){const card=state.byId[id];let lines='';for(let k=0;k<card.lines;k++){lines+='<div class="skl" style="width:'+(88-k*13)+'%"></div>';}return '<article class="mcard'+(id===state.focusId?' focused':'')+'" tabindex="0" data-id="'+id+'" aria-label="'+escapeHtml(cardLabel(id))+'" style="height:'+card.height+'px"><div class="head"><span class="badge">#'+(card.index+1)+'</span><span class="topic">'+escapeHtml(card.topic)+'</span><button class="del" type="button" data-del="'+id+'" aria-label="删除卡片 #'+(card.index+1)+'「'+escapeHtml(card.topic)+'」" tabindex="-1">×</button></div>'+lines+'<div class="meta">第 '+(ci+1)+' 列 · 高 '+card.height+'px · 虚构占位</div></article>';}).join('')+'</div>';}).join('');
+function renderBoard(){boardEl.innerHTML=state.columns.map(function(col,ci){return '<div class="col" data-col="'+ci+'">'+col.map(function(id){const card=state.byId[id];let lines='';for(let k=0;k<card.lines;k++){lines+='<div class="skl" style="width:'+(88-k*13)+'%"></div>';}return '<article class="mcard'+(id===state.focusId?' focused':'')+'" tabindex="0" data-id="'+id+'" aria-label="'+escapeHtml(cardLabel(id))+'" style="height:'+card.height+'px"><div class="head"><span class="badge">#'+(card.index+1)+'</span><span class="topic">'+escapeHtml(card.topic)+'</span><button class="del" type="button" data-del="'+id+'" aria-label="删除卡片 #'+(card.index+1)+'「'+escapeHtml(card.topic)+'」" tabindex="-1">×</button></div><div class="preview">'+lines+'</div><div class="meta">第 '+(ci+1)+' 列 · 高 '+card.height+'px · 虚构占位</div></article>';}).join('')+'</div>';}).join('');
 boardEl.querySelectorAll('.mcard').forEach(function(el){const id=el.getAttribute('data-id');
-el.addEventListener('click',function(e){if(e.target.closest('[data-del]'))return;state.focusId=id;renderBoardOnly();el.focus();});
-el.addEventListener('focus',function(){if(state.focusId!==id){state.focusId=id;renderBoardOnly();}});});
+el.addEventListener('click',function(e){if(!e.target.closest('[data-del]'))el.focus();});
+el.addEventListener('focus',function(){
+  state.focusId=id;
+  boardEl.querySelector('.mcard.focused')?.classList.remove('focused');
+  el.classList.add('focused');
+});});
 boardEl.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();removeCard(b.getAttribute('data-del'));});});}
-function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus&&state.focusId){const el=boardEl.querySelector('.mcard[data-id="'+state.focusId+'"]');if(el)el.focus();}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
-function focusCard(id){if(!id||!state.byId[id])return;state.focusId=id;renderBoardOnly();const el=boardEl.querySelector('.mcard[data-id="'+id+'"]');if(el)el.focus();}
+function focusCard(id){if(!id||!state.byId[id])return;const el=boardEl.querySelector('.mcard[data-id="'+id+'"]');if(el)el.focus();}
 function onBoardKeydown(e){const el=e.target.closest?e.target.closest('.mcard'):null;if(!el)return;const id=el.getAttribute('data-id');const k=e.key;
 if(k==='ArrowLeft'){e.preventDefault();focusCard(focusNeighbor(id,'left'));}
 else if(k==='ArrowRight'){e.preventDefault();focusCard(focusNeighbor(id,'right'));}
@@ -237,8 +244,15 @@ document.getElementById('auto-toggle').addEventListener('click',function(){const
 document.getElementById('focus-visual').addEventListener('click',function(){setFocusMode('visual');});
 document.getElementById('focus-reading').addEventListener('click',function(){setFocusMode('reading');});
 let autoTimer=0;
-function scheduleAutoColumns(){if(!state.autoColumns)return;window.clearTimeout(autoTimer);autoTimer=window.setTimeout(function(){setColumns(columnsForWidth(boardEl.clientWidth),true);},150);}
+function scheduleAutoColumns(){
+  if(!state.autoColumns)return;
+  window.clearTimeout(autoTimer);
+  autoTimer=window.setTimeout(function(){
+    if(state.autoColumns)setColumns(columnsForWidth(boardEl.clientWidth),true);
+  },150);
+}
 if(window.ResizeObserver){const ro=new ResizeObserver(function(){scheduleAutoColumns();});ro.observe(boardEl);}
+state.columnCount=columnsForWidth(boardEl.clientWidth);
 newLayout(DEFAULT_SEED);
 </script>
 </body>

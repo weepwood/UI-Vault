@@ -68,14 +68,21 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
   for (const name of ['endfield-nav-tab', 'glass-panel']) assert.ok(entries.has('demos/components/' + name + '/index.html'));
   assert.equal(audited.size, 51);
   assert.equal(family.size, 66);
+  const curatedWithoutLab = new Set(['command-palette', 'rare-interactions', 'gr8r-task-workbench', 'studio-project-workbench']);
   for (const name of [...family, ...Object.keys(required)]) {
-    const section = name.endsWith('-lab') || ['command-palette', 'rare-interactions'].includes(name) ? 'curated' : 'components';
+    const section = name.endsWith('-lab') || curatedWithoutLab.has(name) ? 'curated' : 'components';
     assert.ok(entries.has('demos/' + section + '/' + name + '/index.html'), name);
   }
 });
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 71 批。动态文件行和命令项的次级文字要在各自的选中底色上取色。
+  'gr8r-task-workbench': ['.segmented button[aria-pressed="true"] span', '.filter[aria-pressed="true"] span'],
+  'studio-project-workbench': ['.project-item[aria-current="true"] small', '.nav-item[aria-current="page"] small',
+    '.task-select[aria-pressed="true"] span.task-title', '.file-row[aria-current="true"] strong',
+    '.file-row[aria-current="true"] small', '.file-row[aria-current="true"] span.file-meta',
+    '.command-option[aria-selected="true"] span', '.command-option[aria-selected="true"] small'],
   // 第 64 批。已选优惠券的门槛、叠加限制和金额均在选中底色上取色。
   'coupon-promo-lab': [['.promo.selected label.pname', 2], '.promo.selected div.pdesc',
     ['.promo.selected span.chip', 2], ['.promo.selected div.gap', 2], '.promo.selected span.pamount'],
@@ -117,7 +124,8 @@ const required = {
     [id + '-lab', ['button.act[aria-pressed="true"]']])),
   // 第 59 批。分类计数、图块文字和选中按钮分别取色。
   'isometric-icon-lab': ['.icon-tile[aria-pressed="true"] span.tile-name', '.chip[aria-pressed="true"] span.chip-count'],
-  'logo-wall-lab': ['.logo-tile[aria-pressed="true"] span.tile-cat', '.chip[aria-pressed="true"] span.chip-count'],
+  'logo-wall-lab': ['.logo-tile[aria-pressed="true"] span.tile-cat', '.chip[aria-pressed="true"] span.chip-count',
+    '.logo-tile[aria-pressed="true"] span.wm-name', '.logo-tile[aria-pressed="true"] span.wm-latin'],
   'link-match-lab': ['button.act[aria-pressed="true"]'],
   'masonry-lab': ['button.act[aria-pressed="true"]'],
   'memory-match-lab': ['button.act[aria-pressed="true"]'],

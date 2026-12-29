@@ -22,6 +22,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .search input::placeholder{color:var(--muted)}
 .count{font-size:13px;color:var(--muted);white-space:nowrap}
 .scroll{overflow-x:auto;background:var(--surface);border-block:1px solid var(--rule)}
+.scroll button{scroll-margin-inline:8px}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
 caption{text-align:left;padding:0}
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
@@ -121,6 +122,11 @@ pagesEl=document.getElementById('pages'),prevEl=document.getElementById('prev'),
 nextEl=document.getElementById('next'),readout=document.getElementById('readout');
 let sortKey='name',sortDir=1,page=1,query='',selectedName=null;
 let rowAnimation=null;
+
+// 浏览器可能只露出按钮的一角，横向滚动时一并留出焦点环。
+document.getElementById('tbl').addEventListener('focusin',event=>{
+  if(event.target.matches('button'))event.target.scrollIntoView({block:'nearest',inline:'nearest'});
+});
 
 COLS.forEach(c=>{
   const th=document.createElement('th');

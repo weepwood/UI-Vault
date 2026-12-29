@@ -44,7 +44,8 @@ test('magic-bento-lab 保留八卡层级、选中映射与 4px 间距刻度', t 
   assert.equal(all('.bento-card').length, 8);
   assert.equal(get('#magicBentoStage').style.background, '');
   assert.equal(style('.bento-card').pointerEvents, 'auto');
-  assert.equal(style('.bento-card .kicker').fontSize, '10.5px');
+  assert.equal(style('.bento-card .kicker').fontSize, '12px');
+  assert.equal(style('.bento-card .note').fontSize, '12px');
   assert.equal(style('.bento-card .value').fontFamily, 'Georgia, "Songti SC", serif');
   assert.equal(style('.bento-card .note').maxWidth, '34ch');
   for (const button of all('button')) {

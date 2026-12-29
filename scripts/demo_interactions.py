@@ -17,7 +17,7 @@ SEARCH = {
     'expandable-search': ('#searchInput', '#resultList', '#searchToggle'),
     'multi-select-tags': ('#input', '#list'),
     'transfer-picker': ('input[type=search]', '.empty'),
-    'cascade-tree-lab': ('#searchInput', '#treeRoot'),
+    'cascade-tree-lab': ('#searchInput', '#treeRoot, #treeEmpty'),
     'combobox-lab': ('#comboInput', '#comboListbox'),
     'command-palette': ('#q', '#list'),
     'desktop-shell-lab': ('#command-search', '#commands', '#open-commands'),

@@ -31,7 +31,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
   font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 .line.current{background:var(--code-line)}
 .line.current .no{color:#b8aa93}
-.line .no{position:absolute;left:0;width:44px;text-align:right;padding-right:12px;color:var(--code-muted);user-select:none;font-size:.85em}
+.line .no{position:absolute;left:0;width:44px;text-align:right;padding-right:12px;color:var(--code-muted);user-select:none;font-size:max(12px,.85em)}
 .line .text{position:absolute;left:56px;top:0}
 #overlay{position:absolute;inset:0;pointer-events:none}
 .selRect{position:absolute;border-radius:2px}
@@ -105,7 +105,7 @@ button:disabled{transition:opacity 220ms}
     </div>
     <div id="editorWrap">
       <div id="editor" class="blink" tabindex="0" role="textbox" aria-multiline="true"
-        aria-label="虚构代码编辑区。点击定位，Alt 加点击添加光标，双击选词，Ctrl 或 Command 加 D 选下一个同词，Alt 加拖拽列选择，Esc 收回单光标。"></div>
+        aria-describedby="tabHelp" aria-label="虚构代码编辑区。点击定位，Alt 加点击添加光标，双击选词，Ctrl 或 Command 加 D 选下一个同词，Alt 加拖拽列选择，Esc 收回单光标。"></div>
     </div>
     <div class="readout">
       <span>选区 <b id="selCount">1</b> 个</span>
@@ -117,6 +117,7 @@ button:disabled{transition:opacity 220ms}
       <label>字号 <input type="range" id="fontSize" min="12" max="18" step="1" value="14"> <b id="fontSizeVal">14px</b></label>
       <label><input type="checkbox" id="blinkToggle" checked> 光标闪烁（减少动效时自动停用）</label>
       <label><input type="checkbox" id="wholeWordToggle" checked> 选同词时整词匹配</label>
+      <label id="tabHelp"><input type="checkbox" id="indentToggle"> Tab 插入两个空格（Esc 关闭后可用 Tab 或 Shift+Tab 离开）</label>
     </div>
     <p class="hint">试一试：双击任意一个 <kbd>total</kbd> → 连按 <kbd>Ctrl/⌘+D</kbd> 把其余 total 逐个选上 → 直接打字改名，所有选区同步替换。键盘：方向键移动全部光标，<kbd>Shift</kbd>+方向键扩选，<kbd>Ctrl/⌘+Alt+↑/↓</kbd> 上下加光标，<kbd>Esc</kbd> 收回单光标，<kbd>Ctrl/⌘+Z</kbd> 撤销。Alt+拖拽为列选择。</p>
   </section>
@@ -479,13 +480,22 @@ editor.addEventListener('keydown',e=>{
     e.preventDefault();selections=[{anchor:0,head:doc.length}];mainIndex=0;renderEditor();
     announce('已全选文档');return;
   }
-  if(e.key==='Escape'){e.preventDefault();collapseToMain();return;}
+  if(e.key==='Escape'){
+    e.preventDefault();collapseToMain();
+    if($('indentToggle').checked){
+      $('indentToggle').checked=false;
+      announce('已收回单光标并关闭缩进，按 Tab 或 Shift 加 Tab 离开编辑区。');
+    }
+    return;
+  }
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)){
     e.preventDefault();moveSelections(e.key,e.shiftKey);return;}
   if(e.key==='Backspace'){e.preventDefault();deleteSelections(false);return;}
   if(e.key==='Delete'){e.preventDefault();deleteSelections(true);return;}
   if(e.key==='Enter'){e.preventDefault();replaceSelections('\n');return;}
-  if(e.key==='Tab'){e.preventDefault();replaceSelections('  ');return;}
+  if(e.key==='Tab'&&!e.shiftKey&&!mod&&!e.altKey&&$('indentToggle').checked){
+    e.preventDefault();replaceSelections('  ');return;
+  }
   if(e.key.length===1&&!mod&&!e.altKey){e.preventDefault();replaceSelections(e.key);}
 });
 

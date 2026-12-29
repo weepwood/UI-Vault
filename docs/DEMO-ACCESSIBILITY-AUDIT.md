@@ -1,6 +1,12 @@
-# 单文件 Demo 无障碍复核 · 第 65–66 批
+# 单文件 Demo 无障碍复核 · 第 65–71 批
 
-第 66 批见[选中信号收尾](#第-66-批选中信号收尾)和[六类复核](#第-66-批六类交互与可读性复核)。下列基线、逐页判定及验证记录保留第 65 批原始结果。
+**文字可读性家族已完成**。[第 71 批](#第-71-批-文字可读性家族完成)修复最后 **29 页**，累计 **54 / 54 页**，剩余真缺口 **0 页**。全库复扫仍命中的 8 页小字与第 66 批复核排除项完全一致。
+
+[第 70 批](#第-70-批-四类交互收尾与首组文字可读性)修复首组 25 页文字可读性问题，并关闭焦点、窄屏溢出、空与加载状态、键盘陷阱共 **9 / 9 项**。
+
+**ARIA 误用家族已完成**。[第 69 批](#第-69-批-aria-误用家族完成)修复最后 **28 页**，累计 **113 / 113 页**，剩余真缺口 **0 页**。此结论限于第 66 批确认的 ARIA 误用范围，其他家族单独统计。
+
+历史记录见第 68 批[第三组 ARIA 修复](#第-68-批第三组-aria-修复)、第 67 批[第二组 ARIA 修复](#第-67-批第二组-aria-修复)、第 66 批[选中信号收尾](#第-66-批选中信号收尾)和[六类复核](#第-66-批六类交互与可读性复核)。各批数据保留当时的结果。
 
 基线 `04b63f76`。沿用[第 57–64 批触控审计](DEMO-TOUCH-AUDIT.md)的 364 个入口及[原扫描器](../scripts/audit-demo-accessibility.py)。Playwright Firefox 阻断外网，启用触控与减少动效，分别扫描 390 × 850、1280 × 850 CSS px 的浅深主题。下表按家族、入口去重，同一入口可以跨家族。原始候选的分母仅含初始化时可测到该类目标的入口。
 
@@ -225,7 +231,7 @@ Firefox 专项覆盖 25 页、30 组，320、390、768、1280px 的浅深主题�
 
 复扫仍有两个已修入口触发提醒。`morphing-modal` 的 `aria-controls` 指向折叠对话框，已实测打开、取消、提交和返回触发器。`carousel-lab` 仍有角色描述兼容提示，已核对六个组的可访问名称和切换。两页原角色错误均已消除。由此原始候选减少 23 页，真缺口减少 25 页。未实测特定读屏软件发音。
 
-剩余 **88** 页中，`floating-action-menu`、`hover-card-lab` 和 `navigation-menu-lab` 的 `aria-haspopup=true` 宣称菜单，实际对应普通动作按钮、group 和 region。`rhythm-tap-lab` 的 grid 缺少行。其余 84 页为命名误用，按入口名列出，均在 `demos/curated/` 下。
+第 66 批结束时剩余 **88** 页中，`floating-action-menu`、`hover-card-lab` 和 `navigation-menu-lab` 的 `aria-haspopup=true` 宣称菜单，实际对应普通动作按钮、group 和 region。`rhythm-tap-lab` 的 grid 缺少行。其余 84 页为命名误用，按入口名列出，均在 `demos/curated/` 下。
 
 - `confetti-lab`、`connect-four-lab`、`count-up-lab`、`cursor-glow-lab`、`curved-loop-lab`、`electric-border-lab`、`email-thread-lab`、`evervault-card-lab`、`faceted-filter-lab`、`fitness-live-lab`、`flickering-grid-lab`、`flip-counter-lab`。
 - `flow-graph-lab`、`fuzzy-text-lab`、`gantt-lab`、`glitch-text-lab`、`guided-tour-lab`、`guitar-practice-lab`、`hover-preview-list-lab`、`icon-cloud-lab`、`import-mapping-lab`、`interactive-grid-lab`、`kanban-drag-lab`、`lamp-glow-lab`。
@@ -249,5 +255,231 @@ python3 scripts/verify-demo-aria.py
 python3 scripts/verify-demo-signals.py
 node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,demo-fields,demo-links,curated-button-states,button-family-completion,motion-button-states,motion-demo-shells,endfield-nav-tab,theme-studio-colors,component-families,field-lab,interaction-mechanisms,rare-interactions,liquid-orb-performance,liquid-orb,liquid-orb-unified,layout-motion-assets,demo-parameters,glass-materials,modal-dialog-lab,magic-bento-lab,vocabulary-lab}.test.mjs
 node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{motion-playground,practical-resources,preview-source,related-navigation}.test.mjs
+git diff --check
+```
+
+## 第 67 批第二组 ARIA 修复
+
+基线 `7b586ed6`。按第 66 批命名误用清单顺序，从 `confetti-lab` 到 `map-cluster-lab` 修复 30 页。真实缺口由 88 页降至 **58 页**，累计修复 55 / 113 页。每页只计一次。
+
+本组共 43 处。29 页的 38 个普通容器保留原名称并使用 group。另有一处原生列表命名和四处动态表头。未增加 Tab 停靠、实时播报区或组合控件键盘约定，保留原 CSS、主题和事件处理。
+
+| 入口（均在 `demos/curated/`） | 处理与复核 |
+| --- | --- |
+| `confetti-lab`、`curved-loop-lab`、`electric-border-lab`、`email-thread-lab`、`flickering-grid-lab`、`fuzzy-text-lab`、`guided-tour-lab`、`hover-preview-list-lab`、`lamp-glow-lab`、`lens-lab`、`link-preview-lab` | 保留原读数、计数或汇总的组名。 |
+| `cursor-glow-lab`、`evervault-card-lab`、`flip-counter-lab`、`glitch-text-lab`、`icon-cloud-lab`、`interactive-grid-lab`、`logo-loop-lab`、`magnet-button-lab` | 读数与舞台或轮播带分别命名，保留焦点暂停、键盘操作与减速逻辑。 |
+| `connect-four-lab`、`flow-graph-lab`、`guitar-practice-lab`、`map-cluster-lab` | 按列落子、画布缩放、和弦序列和地图工具区沿用原按钮及 Tab 顺序。 |
+| `count-up-lab`、`gantt-lab`、`kanban-drag-lab`、`magnetic-hover-lab` | 数字看板、图例、任务看板与磁吸元素保留原子项和操作。 |
+| `faceted-filter-lab` | 状态读数和已选条件分别命名，移除条件后恢复空提示。 |
+| `fitness-live-lab` | 减少动效时把名称放在原生 ul 上，开关弹幕后重新检查列表与列表项。 |
+| `import-mapping-lab` | 映射汇总分组。姓名、邮箱、入职日期、工号四个表头用可见星号和隐藏文字「必填」，切换严格校验后仍可读。 |
+
+### 第 67 批结束时剩余 58 页
+
+当时以下 54 个精选入口仍有命名误用，第 68 批从 `masonry-lab` 开始。
+
+- `masonry-lab`、`mental-math-lab`、`mention-completion-lab`、`merge-conflict-lab`、`message-motion-lab`、`moving-service-lab`、`neon-gradient-card-lab`、`noise-overlay-lab`、`number-merge-lab`。
+- `packet-journey-lab`、`paddle-ball-lab`、`palette-context-lab`、`parallax-gallery-lab`、`particle-burst-lab`、`permission-matrix-lab`、`pinned-horizontal-scroll-lab`、`prescription-refill-lab`、`presence-lab`。
+- `press-charge-lab`、`progress-bar-lab`、`pulse-rings-lab`、`rainbow-button-lab`、`retro-grid-lab`、`ripple-lab`、`scroll-velocity-lab`、`search-suggest-lab`、`seat-map-lab`。
+- `shimmer-button-lab`、`skeleton-load-lab`、`snake-lab`、`sokoban-lab`、`sparkles-lab`、`split-text-lab`、`spotlight-lab`、`spreadsheet-formula-lab`、`spring-drawer-lab`。
+- `star-border-lab`、`sticky-card-stack-lab`、`sticky-scrollytelling-lab`、`text-pressure-lab`、`tilt-lab`、`tracing-beam-lab`、`translation-lab`、`true-focus-lab`、`tweet-card-lab`。
+- `undo-history-lab`、`video-dialog-lab`、`vocabulary-lab`、`vortex-lab`、`week-schedule-lab`、`whiteboard-freehand-lab`、`wizard-lab`、`wobble-card-lab`、`word-rotate-lab`。
+
+另有 4 页。`floating-action-menu`、`hover-card-lab`、`navigation-menu-lab` 的弹出类型声明与实际角色不符。`rhythm-tap-lab` 的 grid 缺少行。
+
+### 第 67 批复测
+
+- 仅复扫本组 30 页。使用[六类探针](../scripts/demo_interactions.py)在本地 Firefox 阻断外网，320、390、1280 × 850px 浅深环境各测一次，修复前后分别 180 页次。ARIA 候选从 30 页降至 0 页。390px 浅色下，普通容器命名探针和 axe 的 `aria-prohibited-attr` 各自定位到相同的 43 处，复扫两者均为 0。其余五类候选入口集合不变。全库剩余数按第 66 批清单扣除本次确认修复的入口计算。
+- [ARIA 专项](../scripts/verify-demo-aria.py)覆盖两组合计 55 页，在 320、390、768、1280px 浅深主题下共 440 页次通过。检查四子棋列按钮、筛选条件添加与移除、弹幕关闭与重新开启、严格校验切换前后的表头名称。原扫描器复测本组 624 次非按钮触控尺寸，最小边 44px，零缺口。没有实测特定读屏软件的发音。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)原位更新四子棋落子键、磁吸元素、筛选条件移除键、静止弹幕列表及导入表头。核对字面量、对象展开、`Object.fromEntries` 与分段按钮追加，保持 208 个唯一夹具键、226 个唯一必测入口和 597 条选择器，同一入口无重复。
+- Node 专项 460 项通过，失败、取消、跳过均为 0。选中态对比度浅色测得 1,212 项、深色 1,207 项，低于 4.5∶1 均为 0。保留原浅色 1 项、深色 6 项静态未解析记录及对应专项。`git diff --check` 通过。未执行完整 `check:fast`，未截图，未做视觉验收。
+
+复测时将 `DEMOS` 指向含本组 30 个 `curated/<入口>/index.html` 的临时目录。浏览器脚本支持用 `--executable` 指定本机 Firefox。
+
+```bash
+python3 scripts/audit-demo-accessibility.py --interactions --demos "$DEMOS" --json /tmp/ui-vault-67.json
+python3 scripts/audit-demo-accessibility.py --demos "$DEMOS"
+python3 scripts/verify-demo-aria.py
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,gantt-lab,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families}.test.mjs
+git diff --check
+```
+
+## 第 68 批第三组 ARIA 修复
+
+基线 `0e9d79cd`。按第 67 批清单顺序，从 `masonry-lab` 到 `snake-lab` 修复 **30 页**，累计修复 85 / 113 页，剩余 **28 页**。按入口去重，动态生成的多个同类节点只计一页。
+
+首屏共 58 处命名误用。33 个静态容器与 21 个动态容器使用具名 group，另有 3 个具名 section 和 1 篇 article。保留各页的样式、焦点顺序、按键和播报方式。
+
+| 入口（均在 `demos/curated/`） | 处理与复核 |
+| --- | --- |
+| `masonry-lab`、`seat-map-lab` | 分别命名卡片画布和座位图例，保留卡片、座位与原有导航。 |
+| `mental-math-lab`、`search-suggest-lab`、`scroll-velocity-lab` | 答题区、错题本和搜索结果使用带标题的 section。滚动舞台内长文使用 article，读数另行分组，键盘焦点留在原滚动区。 |
+| `mention-completion-lab`、`permission-matrix-lab` | 提及汇总、变更摘要和矩阵读数分组。保留摘要与可见标题的 `aria-labelledby` 关联。 |
+| `merge-conflict-lab`、`message-motion-lab` | 合并结果与状态读数分别命名。重绘时保留 5 个双方一致段的名称，以及消息气泡的发送者与正文。 |
+| `moving-service-lab`、`prescription-refill-lab` | 搬家页把 10 个数量名称从 b 移到包含增减按钮和数字的控件组。续方页首张处方的 3 个数量组保留原 output 和按钮名称，切换处方后按新条目生成。 |
+| `number-merge-lab`、`paddle-ball-lab`、`snake-lab` | 方向按钮或挡板按钮成组，保留棋盘角色和原生按钮。 |
+| `packet-journey-lab`、`pinned-horizontal-scroll-lab` | 站点和展品索引与各自的读数分组，保留当前项标记。 |
+| `neon-gradient-card-lab`、`parallax-gallery-lab`、`pulse-rings-lab`、`retro-grid-lab` | 舞台与读数各自命名，保留聚焦暂停和方向键平移。 |
+| `noise-overlay-lab`、`palette-context-lab`、`presence-lab`、`rainbow-button-lab`、`shimmer-button-lab` | 仅为原读数补充分组语义。 |
+| `particle-burst-lab`、`press-charge-lab`、`progress-bar-lab`、`ripple-lab`、`skeleton-load-lab` | 命名原舞台或看板，保留内部按钮、任务进度和加载状态。 |
+
+### 第 68 批结束时剩余 28 页
+
+当时以下 24 个精选入口仍有命名误用，第 69 批从 `sokoban-lab` 开始。
+
+- `sokoban-lab`、`sparkles-lab`、`split-text-lab`、`spotlight-lab`、`spreadsheet-formula-lab`、`spring-drawer-lab`。
+- `star-border-lab`、`sticky-card-stack-lab`、`sticky-scrollytelling-lab`、`text-pressure-lab`、`tilt-lab`、`tracing-beam-lab`。
+- `translation-lab`、`true-focus-lab`、`tweet-card-lab`、`undo-history-lab`、`video-dialog-lab`、`vocabulary-lab`。
+- `vortex-lab`、`week-schedule-lab`、`whiteboard-freehand-lab`、`wizard-lab`、`wobble-card-lab`、`word-rotate-lab`。
+
+另有 3 页的弹出类型声明与实际角色不符（`floating-action-menu`、`hover-card-lab`、`navigation-menu-lab`），1 页的 grid 缺少行（`rhythm-tap-lab`）。
+
+### 第 68 批复测
+
+- [六类探针](../scripts/demo_interactions.py)仅复扫本组 30 页。Firefox 阻断外网，使用触控与减少动效，在 320、390、1280 × 850px 浅深环境下修复前后各测 180 页次。390px 浅色的普通容器命名提示从 48 处降至 0，axe 的 `aria-prohibited-attr` 从 58 处降至 0，差额是 10 个搬家数量数字。其余五类候选入口集合不变。全库余量按原清单逐页扣减。
+- ARIA 原始候选由 30 页降至 1 页。`mention-completion-lab` 的 `aria-valid-attr-value` 属于人工复核提示。编辑区的 `aria-controls` 指向折叠时仍在 DOM 中的 `#popup`。插入示例草稿后，关联的 listbox 展开，活动项指向选中的成员，焦点留在编辑区。按 Enter 后列表收起、汇总出现成员，清空后恢复「暂无」。此提示不计作剩余缺口。
+- [ARIA 专项](../scripts/verify-demo-aria.py)覆盖三组合计 85 页，在 320、390、768、1280px 浅深环境下共 680 页次通过。检查合并选择、消息回复与会话切换、增减数量与切换处方、错题移出、搜索确认、站点与展品跳转等操作。页面加载错误按入口记录，沿用 5 秒超时。
+- 请求旅程页初次回归时加载超时。将 6 个站点重复执行的 SVG 路径采样合并为一次，仍采样 2,401 个位置。Firefox 对照修复前后的站点进度、6 个落点及读数、时间轴 1,001 个位置的数据，结果一致。
+- Firefox 另在 320px 浅、390px 深、768px 浅、1280px 深对照本组计算样式、目标尺寸和可聚焦元素顺序。瀑布流首次在 1280px 自动分列前取样出现差异，改为等待列数匹配实际容器宽度，四种环境各复测三次均一致。Chromium 受沙箱限制未能启动。
+- 原扫描器在 390、1280px 浅深环境下复测本组 668 次非按钮触控尺寸，最小边 44px，零缺口。[选中信号专项](../scripts/verify-demo-signals.py)复跑 240 组次通过。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)在已有键内同步错题、提及汇总与活动项、一致段、消息气泡、物品数量、站点与展品索引。续方数量组复用[字段夹具](../tests/helpers/field-fixtures.json)。核对对象字面量、展开项、`Object.fromEntries` 和分段键追加，保持 208 个唯一夹具键、226 个唯一必测入口、597 条选择器，同一入口无重复。
+- Node 专项通过 477 项，失败、取消、跳过均为 0。选中态文字对比度浅色测得 1,212 项、深色 1,207 项，低于 4.5∶1 均为 0。原有浅色 1 项、深色 6 项静态未解析，保留插画与动态主题专项。`git diff --check` 通过。未执行完整 `check:fast`，未截图，未做视觉验收或特定读屏软件发音测试。
+
+复测时将 `DEMOS` 分别指向本组修复前、后的临时目录，每个目录仅含上表 30 个 `curated/<入口>/index.html`。`FF` 指向本机 Playwright Firefox。
+
+```bash
+python3 scripts/audit-demo-accessibility.py --interactions --demos "$DEMOS" --executable "$FF" --json /tmp/ui-vault-68-interactions.json
+python3 scripts/audit-demo-accessibility.py --demos "$DEMOS" --executable "$FF" --json /tmp/ui-vault-68-touch.json
+python3 scripts/verify-demo-aria.py --executable "$FF"
+python3 scripts/verify-demo-signals.py --executable "$FF"
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,shimmer-button-lab,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide}.test.mjs
+git diff --check
+```
+
+## 第 69 批 ARIA 误用家族完成
+
+基线 `8cf3a4d2`。按第 68 批清单修复最后 **28 页**。第 66 至 69 批分别修复 25、30、30、28 页，共 **113 / 113 页**，剩余 **0 页**。四组合并后按入口去重，与第 66 批首组 25 页及当时剩余的 88 页逐项一致。原始 122 个候选中另有 9 页在第 66 批复核时已排除。
+
+### 本批修复
+
+24 页共 37 处命名误用。保留原名称，34 处改用具名 group，1 个可聚焦长文滚动区使用 region，2 个有标题的内容区使用原生 section。另有 3 页校正弹出类型，1 页校正轨道角色。28 页的样式均未改动。
+
+| 入口 | 处理与复核 |
+| --- | --- |
+| `sokoban-lab`、`split-text-lab`、`sticky-scrollytelling-lab` | 方向按钮、预置文案、拆分粒度、交错顺序和步骤导航各自分组。拆分入场读数单独命名。保留推箱子棋盘的 grid 和键盘撤销。 |
+| `sparkles-lab`、`star-border-lab`、`true-focus-lab`、`vortex-lab`、`wobble-card-lab`、`word-rotate-lab` | 读数与可聚焦舞台分别命名，保留各自暂停、冻结或方向键切换行为。 |
+| `spotlight-lab`、`tilt-lab`、`undo-history-lab` | 舞台或画布分组，保留可聚焦文章、原生按钮和可拖动图形各自的角色。 |
+| `spreadsheet-formula-lab`、`translation-lab`、`week-schedule-lab` | 为公式引用图例、字数统计、周日程、当前选中事件和负责人图例分别命名。日程保留按天分组的事件按钮及键盘改期。 |
+| `spring-drawer-lab`、`sticky-card-stack-lab`、`text-pressure-lab`、`tweet-card-lab`、`video-dialog-lab`、`whiteboard-freehand-lab`、`wizard-lab` | 仅为原读数补充分组语义，不增加 Tab 停靠或播报。 |
+| `tracing-beam-lab`、`vocabulary-lab` | 长文舞台保留原焦点入口，滚动读数独立分组。单词复习区和到期队列分别使用带名称的 section。 |
+| `floating-action-menu`（位于 `components/`）、`hover-card-lab`、`navigation-menu-lab` | 移除 9 个触发器的错误菜单声明。快捷动作关联 3 个按钮所在容器，四处提及共享一张 group 卡片，四个导航入口分别控制具名 region。卡片内链接按 Esc 时先归还焦点再关闭，避免触发器重新打开卡片。 |
+| `rhythm-tap-lab` | 音符轨道作为带动态判定和连击说明的图像，四个原生敲击按钮在图像外单独分组。保留 D、F、J、K 敲击、P 暂停和减少动效时的手动步进。 |
+
+### 第 69 批复测
+
+- [ARIA 专项](../scripts/verify-demo-aria.py)在 320、390、768、1280 × 850px 浅深主题下检查全部 113 页，共 **904 页次通过**。实测快捷动作选择与退出、悬停卡片链接按 Esc 后焦点归还、导航跨面板切换、敲击判定与暂停，以及步骤跳转、长文滚动、公式定位、改期和练习模式切换。修正首轮测试中英文预置文案的分词期望值及轨道名称正则匹配方式后，完整复跑通过。
+- [六类探针](../scripts/demo_interactions.py)在本机 Firefox 阻断外网，启用触控和减少动效。对本批 28 页按 320、390、1280 × 850px 浅深主题复扫，修复前后各 168 页次。ARIA 候选从 28 页降至 0 页。390px 浅色下，普通容器命名和 axe 的 `aria-prohibited-attr` 各从 37 处降至 0，菜单声明不符从 9 处降至 0，缺行的 grid 从 1 处降至 0。其他五类候选入口集合未变。三种按键遍历环境前后各记录 1,067 个 Tab 落点，各页落点数一致。
+- 对全部 113 页另在 390px 浅色下复查角色与 ARIA。axe 无违规，仍有 3 页需结合交互判读的 `incomplete` 提示。第 66 批的 `morphing-modal`、第 68 批的 `mention-completion-lab` 关联折叠目标，`carousel-lab` 为角色描述兼容性提示，均沿用已核实的判定。本批 9 个触发器逐一展开复核，受控目标均存在，展开后可见，Esc 后收起。
+- 原扫描器在 390、1280px 浅深主题下修复前后各测 400 次非按钮触控尺寸，逐项一致，最小边 44px，零缺口。[选中信号专项](../scripts/verify-demo-signals.py)覆盖 25 页、30 组，四种宽度浅深主题共 240 组次通过。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)原位同步导航触发器和链接面板、悬停卡片、四个敲击按钮、预置文案、引用图例、日程分组、图形按钮、笔色与词表筛选。检查对象字面量、展开项、共享字段、`Object.fromEntries` 和 21 页分段键追加，保持 208 个唯一夹具键、226 个唯一必测入口和 597 条选择器，同一入口无重复。本批浅深两套夹具均无重复节点 ID 或悬空的 `aria-controls`。
+- Node 专项 480 项通过，失败、取消、跳过均为 0。[选中态对比度](../tests/curated-selected-contrast.test.mjs)扫描 364 个单文件入口，浅色测得 1,218 项、深色 1,213 项，低于 4.5∶1 均为 0。既有浅色 1 项、深色 6 项静态未解析，保留插画与动态主题专项。`git diff --check` 通过。未执行完整 `check:fast`，未截图，未做视觉验收或特定读屏软件发音测试。
+
+复测时将 `DEMOS` 分别指向本批修复前、后的临时目录，保留 `components/floating-action-menu/index.html` 与其余 27 个 `curated/<入口>/index.html`。`FF` 指向本机 Playwright Firefox。
+
+```bash
+python3 scripts/audit-demo-accessibility.py --interactions --demos "$DEMOS" --executable "$FF" --json "$DEMOS/interactions.json"
+python3 scripts/audit-demo-accessibility.py --demos "$DEMOS" --executable "$FF" --json "$DEMOS/touch.json"
+python3 scripts/verify-demo-aria.py --executable "$FF"
+python3 scripts/verify-demo-signals.py --executable "$FF"
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,vocabulary-lab,tweet-card-lab,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide}.test.mjs
+git diff --check
+```
+
+## 第 70 批 四类交互收尾与首组文字可读性
+
+基线 `71631fe3`。沿用第 66 批逐类去重口径。先修复四类交互的 9 个真缺口，再处理 25 页文字可读性。等高卡片、辉光格墙和多光标编辑器各涉及两类，共改动 **31 个不同入口**。此前已完成的 ARIA 误用家族仍为 113 / 113。
+
+| 家族 | 本批修复 | 剩余真缺口 | 入口与处理 |
+| --- | ---: | ---: | --- |
+| 焦点顺序与可见性 | 4 | 0 | `data-table-sortable` 聚焦时在表格内露出排序和选行按钮，给焦点环留边。`equal-height-lab`、`stepper-lab` 仅在双栏时吸顶。`coupon-promo-lab` 的摘要和参数随整个侧栏吸顶，避免遮挡运费和凑单选项。 |
+| 窄屏横向溢出 | 2 | 0 | `magic-bento-lab` 解除网格项最小内容宽度，舞台按容器宽度换行并保持八块相对位置。`popover-lab` 在初次渲染、拖动及调整窗口时都把触发器限制在舞台内，面板按舞台可用宽度收窄，保留翻转和移位开关。 |
+| 空状态或加载状态 | 2 | 0 | `expandable-search` 将无匹配提示与可搜索条目分开。`cascade-tree-lab` 结果为空时在树外显示提示，清空后恢复可见的单一 Tab 入口。原播报保留，两页均为同步筛选。 |
+| 键盘陷阱 | 1 | 0 | `multi-cursor-lab` 默认允许 Tab 和 Shift+Tab 离开。显式开启缩进后 Tab 在各选区插入两个空格，Shift+Tab 仍可退出。Esc 收回多余光标并关闭缩进，保留撤销。 |
+| 文字可读性 | 25 | 29 | 先取原扫描顺序中 23 个实际小字入口，再一并修复本批已改布局或操作的辉光格墙与多光标编辑器。 |
+
+### 文字可读性首组
+
+在修改前的独立样本上复用[文字探针](../scripts/demo_interactions.py)，按 320、390、1280 × 850px 浅深主题重测 364 页，共 2,184 页次。62 页出现低于 12px 的渲染文字，沿用第 66 批排除的八类样本，得到 54 页。排除项为 `circular-text`、`editorial-composition-study`、`icon-cloud-lab`、`image-trail-lab`、`lens-lab`、`loaders-collection`、`packet-journey-lab` 和 `screenshot-beautify-lab`。保留原阈值、主题及交互。
+
+| 入口 | 本批处理 |
+| --- | --- |
+| `animated-color-selector`、`color-picker-pro`、`calendar-picker`、`combobox-search`、`date-range-picker`、`image-viewer-lightbox`、`multi-select-tags` | 调整键盘说明、色值格式和选项代码，保留原字体及快捷键。 |
+| `changelog-page`、`flight-seat-map`、`glass-panel`、`liquid-orb`、`theme-studio-page` | 调整版本日期、标签、机头标识、材质参数、滑杆读数、提示及令牌文本。 |
+| `dashboard-overview-page`、`eyewear-lab` | 将周几与渠道文字放到 SVG 外的对应坐标轴，避免跟随图形缩小。试戴图加大框宽和脸宽标注，并扩展尺寸线中间的空隙。 |
+| `anchor-nav-lab`、`car-maintenance-lab`、`chart-brush-lab`、`count-up-lab`、`day-night-lab` | 调整章节编号与已读标记、车型说明、图表单位、计数器状态、时段和时间。 |
+| `desktop-shell-lab`、`equal-height-lab`、`floating-panel-lab`、`gooey-nav-lab` | 调整工作区信息、卡片高度与偏差、面板层级和窄屏导航。显式设置工作区两处原生 small 字号，避免继承后再次缩小。 |
+| `magic-bento-lab`、`multi-cursor-lab` | 格墙分类和说明提升到 12px，行号设置 12px 下限，继续跟随编辑器字号放大。 |
+
+### 第 70 批结束时剩余 29 页
+
+以下为第 70 批结束时的历史清单，均在 `demos/curated/`，按原始入口顺序列出。处理结果见[第 71 批](#第-71-批-文字可读性家族完成)。
+
+- `gr8r-task-workbench`、`inertia-throw-lab`、`isometric-icon-lab`、`logo-wall-lab`、`magnetic-hover-lab`、`marquee-lab`。
+- `masonry-lab`、`message-motion-lab`、`parallax-lab`、`pose-reference-lab`、`press-charge-lab`、`prize-wheel-lab`。
+- `radio-group-lab`、`rental-viewing-lab`、`scroll-reveal-lab`、`scroll-snap-lab`、`seat-map-lab`、`skeleton-load-lab`。
+- `split-pane-lab`、`spotlight-lab`、`spring-bounce-lab`、`spring-cursor-lab`、`sticky-footer-lab`、`sticky-sidebar-lab`。
+- `studio-project-workbench`、`tilt-lab`、`typewriter-lab`、`video-timeline-lab`、`word-reveal-lab`。
+
+### 第 70 批复测
+
+- 修复前在 9 页重现全部交互缺口。修复后按六种环境复查 31 页共 186 页次，桌面工作区和浮层的最终结果使用改后复扫数据。原有四处焦点遮挡、整页溢出和越界触发器、两处空白结果以及阻止 Tab 的路径均已关闭。低于 12px 的文字命中从本组 25 页降至 0。另有 `floating-panel-lab`、`gooey-nav-lab`、`magic-bento-lab`、`popover-lab` 保留跨行标题等行距候选，继续按第 66 批口径单列。
+- [交互与可读性专项](../scripts/verify-demo-interactions.py)在阻断外网、启用触控和减少动效的 Firefox 中覆盖 320、390、768、1280 × 850px 浅深主题，31 页共 248 页次通过。核查正反向键盘导航、焦点九点命中、空结果与恢复、编辑器缩进和撤销、浮层预设与退出、格墙裁切。首轮发现 Firefox 会额外聚焦局部滚动区，测试纳入该落点后仍要求实际到达目标。等高卡片按索引精确定位。
+- 修复后的原扫描器在 390、1280px 浅深主题测量 622 次非按钮触控尺寸，最小边 44px，零缺口。[选中信号专项](../scripts/verify-demo-signals.py)25 页、30 组共 240 组次通过。表格搜索框沿用包裹层焦点反馈，表格和编辑器的局部滚动、脚本中的 Tab 处理保留。其他家族原有启发式候选不按本批修复计数。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)在原键内更新五个排序按钮、树节点、车型说明、卡片高度、浮动面板层级以及格墙文字。检查对象字面量、共享字段、展开、`Object.fromEntries` 及分段键追加，仍为 208 个唯一夹具键、226 个唯一必测入口和 597 条选择器，同一入口无重复。
+- Node 专项 509 项通过，失败、跳过、取消均为 0，含 [curated-selected-contrast](../tests/curated-selected-contrast.test.mjs)。浅色测得 1,220 项、深色 1,215 项，低于 4.5∶1 均为 0。既有浅色 1 项、深色 6 项静态未解析，保留插画与动态主题专项。`git diff --check` 通过。未运行完整 `check:fast`，未截图，未做视觉验收或特定读屏软件发音测试。
+
+复测时以 `DEMOS` 指向上述 31 个入口的独立副本，保留 `components/` 和 `curated/` 路径。`FF` 为本机 Playwright Firefox。
+
+```bash
+python3 scripts/audit-demo-accessibility.py --interactions --demos "$DEMOS" --executable "$FF" --json "$DEMOS/interactions.json"
+python3 scripts/audit-demo-accessibility.py --demos "$DEMOS" --executable "$FF" --json "$DEMOS/touch.json"
+python3 scripts/verify-demo-interactions.py --executable "$FF"
+python3 scripts/verify-demo-signals.py --executable "$FF"
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,coupon-promo,magic-bento-lab,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide,glass-materials,liquid-orb,liquid-orb-performance,liquid-orb-unified,liquid-orb-mode-resize,liquid-orb-dialog}.test.mjs
+git diff --check
+```
+
+## 第 71 批 文字可读性家族完成
+
+基线 `d2a0fe88`。第 70 批留下的 29 页在修复前全部复现小于 12px 的文字。沿用[第 66 批的判定](#选择依据与排除项)，按入口去重。保留各页配色、字体、主题切换和交互，只在原组件内调整字号与容纳文字所需的空间。
+
+| 入口 | 文字与布局处理 |
+| --- | --- |
+| `gr8r-task-workbench`、`studio-project-workbench` | 调整导航、筛选计数、任务优先级、看板、文件、命令、日志、状态栏和对话框。显式设置原生 small 和 kbd 字号，保留等宽字体。 |
+| `inertia-throw-lab`、`spring-cursor-lab`、`split-pane-lab` | 调整边界提示、投掷卡片的操作说明、悬停光标文字和主次栏标签。 |
+| `isometric-icon-lab`、`logo-wall-lab`、`pose-reference-lab`、`radio-group-lab` | 调整分类计数、拉丁字标、行业标签、计时单位、禁用原因及手动选择时的待确认提示。 |
+| `magnetic-hover-lab`、`marquee-lab`、`parallax-lab`、`press-charge-lab`、`scroll-reveal-lab`、`scroll-snap-lab` | 把位移、播放、图层、蓄力、显现与吸附状态标签提升至 12px。 |
+| `skeleton-load-lab`、`spotlight-lab`、`tilt-lab`、`typewriter-lab`、`word-reveal-lab` | 处理加载、光斑、倾斜、打字和逐句读数。光斑公式的指数保留上标位置。 |
+| `masonry-lab`、`message-motion-lab` | 瀑布流保留种子、卡片高度与列数断点，先容纳编号、标题和列高，再绘制装饰条。手动多列过窄时在画布内滚动。会话页调整时间、回复、反应、参数与反馈。 |
+| `prize-wheel-lab`、`rental-viewing-lab`、`seat-map-lab`、`video-timeline-lab` | 调整奖项权重、座位编号和片段时长。户型图说明放入图外的 figcaption，避免随 SVG 缩放。时间轴减小片段上下内边距，短片段聚焦后仍能读到完整时长和源入点。 |
+| `spring-bounce-lab`、`sticky-footer-lab`、`sticky-sidebar-lab` | 给弹簧位置和刻度留出两行空间，调整停靠临界值、页眉高度与轨道标线文字。 |
+
+### 第 71 批复测
+
+- 按[原扫描器](../scripts/audit-demo-accessibility.py)的单文件过滤规则，使用[文字探针](../scripts/demo_interactions.py)复扫 364 页。Firefox 阻断外网和 Service Worker，启用触控与减少动效，320、390、1280 × 850px 浅深主题共 **2,184 页次**。两批修复的 **54 页均无小字命中**。全库仍有 8 页装饰或样本小字，名单见[首组复核](#文字可读性首组)。另有 38 页跨行行距候选，与小字重合 1 页，合并为 45 页原始候选。沿用第 66 批的判定，未增加排除项或放宽阈值。
+- 本批 29 页修复前后各测 174 页次。小于 12px 的文字从 29 页降至 **0 页**，仅 `pose-reference-lab`、`radio-group-lab`、`spring-cursor-lab` 的标题仍命中原行距筛查。选座和时间轴保留原局部滚动。最终两页修订使用 `masonry-lab` 与 `studio-project-workbench` 的单独复测结果替换同入口旧记录。三组实际按键遍历共 1,536 个 Tab 落点，无焦点逆序、整页横向溢出、越界控件或键盘陷阱。390、1280px 浅深主题测量 468 次非按钮触控尺寸，最小边 44px，零缺口。
+- [交互与可读性专项](../scripts/verify-demo-interactions.py)覆盖两批 60 个不同入口，320、390、768、1280 × 850px 浅深主题共 **480 页次通过**。追加检查任务看板、文件与命令、配送待确认、紧凑字标、图外说明、四列短卡、弹簧刻度和短片段完整读数。[选中信号专项](../scripts/verify-demo-signals.py)覆盖 25 页、30 组，共 240 组次通过。
+- 首轮复测发现瀑布流排队中的自动布局会覆盖手选四列，聚焦时重建卡片还会干扰 Tab 遍历。改为首屏按实宽分列，延时回调复查自动模式，聚焦仅移动标记。另将工作台日志行高保留在 18px。四种宽度浅深主题实测追加、跨列、删除、恢复自动列数，以及输出、问题和终端页签，卡片读数与日志均能容纳。
+- [选中态夹具](../tests/helpers/selected-fixtures.mjs)与[共享字段](../tests/helpers/field-fixtures.json)在原键内同步任务、文件与命令行、筛选计数、字标、单选、瀑布流、户型图和座位。核对对象字面量、共享字段展开、`Object.fromEntries` 与 21 页分段键追加，共 **208 个唯一夹具键、228 个唯一必测入口、609 条选择器**，同一入口内无重复。
+- Node 专项 **505 项通过**，失败、跳过、取消均为 0。补齐文件列表容器，并按名称区分两个精选工作台与组件目录的画布工作台后，[curated-selected-contrast](../tests/curated-selected-contrast.test.mjs)浅色测得 1,225 项、深色 1,220 项，低于 4.5∶1 均为 0。既有浅色 1 项、深色 6 项静态未解析，保留插画与动态主题专项。`git diff --check` 通过。未运行完整 `check:fast`，未截图，未做视觉验收或特定读屏软件测试。
+
+复测时以 `DEMOS` 指向本批 29 页的独立副本，保留 `curated/<入口>/index.html`。交互与可读性专项直接读取仓库中的两批入口。`FF` 为本机 Playwright Firefox。
+
+```bash
+python3 scripts/audit-demo-accessibility.py --interactions --demos "$DEMOS" --executable "$FF" --json "$DEMOS/interactions.json"
+python3 scripts/audit-demo-accessibility.py --demos "$DEMOS" --executable "$FF" --json "$DEMOS/touch.json"
+python3 scripts/verify-demo-interactions.py --executable "$FF"
+python3 scripts/verify-demo-signals.py --executable "$FF"
+node --test --test-isolation=none --import ./tests/helpers/jsx-register.mjs tests/{curated-selected-contrast,curated-demos,curated-button-states,button-family-completion,demo-fields,demo-links,motion-button-states,motion-demo-shells,theme-studio-colors,endfield-nav-tab,studio-project-workbench.behavior,interaction-mechanisms,field-lab,layout-motion-assets,demo-parameters,component-families,demo-icons,catalog,showcase-guide,ai-context,magic-bento-lab}.test.mjs
 git diff --check
 ```

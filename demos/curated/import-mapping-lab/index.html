@@ -121,7 +121,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <button class="btn" id="clear-btn" type="button">清空映射</button>
 <label class="switch"><input type="checkbox" id="strict-toggle" checked> 严格校验（软错误也算失败行）</label>
 </div>
-<div class="summary" id="summary" aria-label="映射汇总"></div>
+<div class="summary" id="summary" role="group" aria-label="映射汇总"></div>
 <div class="table-scroll" tabindex="0" role="region" aria-labelledby="map-title">
 <table aria-label="源列到目标字段的映射">
 <thead><tr><th scope="col">源列（CSV 表头）</th><th scope="col">样例值</th><th scope="col">推断类型</th><th scope="col">目标字段</th><th scope="col">置信度</th><th scope="col">状态</th></tr></thead>
@@ -415,7 +415,7 @@ function renderPreview(validated){
  const colOfField=new Map();
  mapping.forEach((fieldId,i)=>{if(fieldId&&!colOfField.has(fieldId))colOfField.set(fieldId,i);});
  $('preview-head').innerHTML='<tr><th scope="col">行</th>'+TARGET_FIELDS.map(f=>
-  '<th scope="col">'+f.label+(f.required?' <span class="req" aria-label="必填">*</span>':'')+
+  '<th scope="col">'+f.label+(f.required?' <span class="req" aria-hidden="true">*</span><span class="sr-only">必填</span>':'')+
   (colOfField.has(f.id)?'':'<br><span class="status bad">未映射</span>')+'</th>').join('')+
   '<th scope="col">行状态</th></tr>';
  const body=$('preview-body');

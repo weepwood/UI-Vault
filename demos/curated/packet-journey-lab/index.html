@@ -179,7 +179,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
     </svg>
   </section>
 
-  <div class="stations" id="stations" aria-label="站点索引"></div>
+  <div class="stations" id="stations" role="group" aria-label="站点索引"></div>
 
   <div class="below">
     <section class="panel" aria-label="当前阶段">
@@ -197,7 +197,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
     </section>
   </div>
 
-  <div class="readout" aria-label="状态读数">
+  <div class="readout" role="group" aria-label="状态读数">
     <span>journeyProgress <strong id="progressReadout">0%</strong></span>
     <span>packet <strong id="packetReadout">—</strong></span>
     <span>cumulativeLatency <strong id="latencyReadout">0 ms</strong></span>
@@ -269,17 +269,21 @@ routeBase.setAttribute('d',pathD);
 routeTrail.setAttribute('d',pathD);
 const pathLength=routeBase.getTotalLength();
 
-// 站点在路径上的进度位置：采样找距站点中心最近的弧长，步进落点因此精确压在节点上。
-const stationFractions=stations.map(station=>{
-  let best=0,bestDist=Infinity;
+// 每个弧长位置只读取一次 SVG 坐标，各站分别保留离中心最近的采样点。
+function measureStationFractions(){
   const samples=2400;
+  const fractions=stations.map(()=>0);
+  const bestDist=stations.map(()=>Infinity);
   for(let i=0;i<=samples;i++){
     const p=routeBase.getPointAtLength(pathLength*i/samples);
-    const dist=(p.x-station.x)**2+(p.y-station.y)**2;
-    if(dist<bestDist){bestDist=dist;best=i/samples;}
+    stations.forEach((station,index)=>{
+      const dist=(p.x-station.x)**2+(p.y-station.y)**2;
+      if(dist<bestDist[index]){bestDist[index]=dist;fractions[index]=i/samples;}
+    });
   }
-  return best;
-});
+  return fractions;
+}
+const stationFractions=measureStationFractions();
 stationFractions[0]=0;
 stationFractions[stationFractions.length-1]=1;
 

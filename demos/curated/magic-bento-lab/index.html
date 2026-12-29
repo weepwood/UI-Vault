@@ -67,13 +67,13 @@ button{font:inherit}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
 .layout{display:grid;grid-template-columns:7fr 5fr;gap:var(--space-4);align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:var(--space-5)}
+.card,.side{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:var(--space-5)}
 .card-title{margin:0 0 var(--space-1);font-size:19px;font-weight:700}
 .card-sub{margin:0 0 var(--space-4);color:var(--muted);font-size:13.5px;line-height:1.7}
 
-#magicBentoStage{position:relative;border:1px solid var(--stage-line);border-radius:16px;background:var(--stage);padding:var(--space-3);overflow:hidden}
+#magicBentoStage{position:relative;container-type:inline-size;border:1px solid var(--stage-line);border-radius:16px;background:var(--stage);padding:var(--space-3);overflow:hidden}
 .stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--card-kicker)}
-.stage-area{position:relative;min-height:180px;aspect-ratio:720/440;overflow:hidden;border-radius:10px;cursor:crosshair;touch-action:none;background:var(--stage)}
+.stage-area{position:relative;width:100%;min-height:520px;aspect-ratio:720/440;overflow:hidden;border-radius:10px;cursor:crosshair;touch-action:none;background:var(--stage)}
 .stage-area:focus-visible{outline:3px solid var(--stage-focus);outline-offset:3px;box-shadow:inset 0 0 0 1px var(--stage-focus)}
 .bento-card{
   position:absolute;border-radius:14px;padding:var(--space-3) var(--space-4);pointer-events:auto;
@@ -111,9 +111,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   transition:transform var(--motion-slow) var(--ease-out);pointer-events:none;
 }
 .bento-card[data-selected="true"]::after{transform:scaleX(1)}
-.bento-card .kicker{margin:0 0 var(--space-1);font-size:10.5px;font-weight:750;letter-spacing:.12em;color:var(--card-kicker);text-transform:uppercase}
-.bento-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(17px,2.6vw,27px);font-weight:650;line-height:1.15;letter-spacing:-.01em}
-.bento-card .note{margin:var(--space-2) 0 0;font-size:11.5px;line-height:1.55;color:var(--card-note);max-width:34ch}
+.bento-card .kicker{margin:0 0 var(--space-1);font-size:12px;line-height:1.35;font-weight:750;letter-spacing:.12em;color:var(--card-kicker);text-transform:uppercase}
+.bento-card .value{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(17px,4cqi,27px);font-weight:650;line-height:1.25;letter-spacing:-.01em}
+.bento-card .note{margin:var(--space-2) 0 0;font-size:12px;line-height:1.55;color:var(--card-note);max-width:34ch}
 .bento-card[data-selected="true"] .kicker,.bento-card[data-selected="true"] .note{color:var(--card-kicker)}
 .pointer-marker{
   position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
@@ -164,9 +164,21 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 @media (max-width:860px){
   .layout{grid-template-columns:1fr}
 }
+/* 仍按原来的八块比例定位，为换行后的读数保留高度。 */
+@container (max-width:600px){
+  .bento-card{padding:var(--space-2);overflow-wrap:anywhere}
+  .bento-card .kicker{letter-spacing:.02em}
+  .bento-card .note{margin-top:var(--space-1)}
+  .stage-area{min-height:680px}
+}
 @media (max-width:560px){
-  .bento-card{padding:var(--space-2) var(--space-3)}
   .bento-card .note{display:none}
+  .stage-area{min-height:420px}
+}
+@container (max-width:320px){
+  .bento-card{padding:var(--space-1)}
+  .bento-card .value{font-size:14px}
+  .stage-area{min-height:520px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
