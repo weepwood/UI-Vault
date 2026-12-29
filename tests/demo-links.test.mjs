@@ -106,6 +106,53 @@ function mount(window, section, name, theme) {
   return document;
 }
 
+// 这里锁定尺寸声明与来源语义，实际触控区域由 Firefox 的九点命中检查覆盖。
+const firstTouchFooters = footerLabs(`
+  accordion alert-dialog anchor-nav angle-slider animated-beam appliance-repair audio-waveform avatar-group
+  ballpit breakout calligraphy car-maintenance card-swap carousel character-mix chess circular-text click-spark
+  clipboard coding collab-cursor color-picker combobox confetti connect-four counseling count-badge count-up
+  curved-loop dance-course
+`);
+const secondTouchFooters = footerLabs(`
+  date-input day-night decay-card diff-viewer dock-magnify electric-border equal-height evervault-card
+  eyewear faceted-filter falling-blocks feed fitness-live flickering-grid flight-checkin floating-panel
+  florist flow-graph flowing-menu fuzzy-text gantt glitch-text go-game gomoku gooey-nav guitar-practice
+  hex-minesweeper housekeeping hover-card hover-preview-list
+`);
+const thirdTouchFooters = footerLabs(`
+  hyperspeed icon-cloud image-crop image-trail import-mapping infinite-menu interactive-grid
+  isometric-icon lamp-glow lanyard legal-consult lens link-match logo-loop
+  logo-wall magic-bento magnet-button magnet-lines magnetic-hover map-cluster marquee
+  masonry memory-match mental-math mention-completion menu-button merge-conflict meta-balls
+  meter minesweeper
+`);
+
+function testTouchFooters(batch, touchFooters, expected, theme) {
+  test('第 ' + batch + ' 批页脚链接为独立的 44px 触控目标 · ' + theme, async () => {
+    let count = 0;
+    for (const [name, [selector]] of Object.entries(touchFooters)) {
+      const window = createWindow(theme);
+      try {
+        const document = mount(window, 'curated', name, theme);
+        const links = document.querySelectorAll(selector);
+        assert.ok(links.length, name + ' 未命中页脚链接');
+        for (const link of links) {
+          const css = window.getComputedStyle(link);
+          assert.equal(css.display, 'inline-flex', name);
+          assert.equal(css.minWidth, '44px', name);
+          assert.equal(css.minHeight, '44px', name);
+          assert.equal(css.maxWidth, '100%', name);
+          assert.ok(link.matches('a[href]:not([aria-current])') && link.textContent.trim(), name);
+          count++;
+        }
+      } finally {
+        await window.happyDOM.close();
+      }
+    }
+    assert.equal(count, expected);
+  });
+}
+
 function feedback(css) {
   return [css.color, css.backgroundColor, css.boxShadow, css.textDecoration, css.textDecorationThickness, css.textUnderlineOffset].join('|');
 }
@@ -289,4 +336,7 @@ for (const theme of ['light', 'dark']) {
   testLinks(54, {curated: sixthGroup}, theme);
   testLinks(55, {curated: seventhGroup}, theme);
   testLinks(56, {curated: eighthGroup}, theme);
+  testTouchFooters(57, firstTouchFooters, 38, theme);
+  testTouchFooters(58, secondTouchFooters, 33, theme);
+  testTouchFooters(59, thirdTouchFooters, 35, theme);
 }
