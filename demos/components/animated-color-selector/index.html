@@ -4,12 +4,17 @@
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+main{width:min(890px,100% - 28px);margin:auto;padding:clamp(24px,8vh,84px) 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3.5vw,29px);font-weight:650;line-height:1.35;letter-spacing:-.03em}
+header .muted{margin-top:6px;font-size:14px}
 .muted{color:var(--muted);font-size:13px}
-.panel{container-type:inline-size;padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:clamp(22px,4vw,44px);margin-top:22px}
+.panel{container-type:inline-size}
+@media(max-width:700px){
+  main{max-width:428px;padding-block:clamp(22px,4vh,40px)}
+  .layout{grid-template-columns:minmax(0,1fr);gap:22px}
+}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left}
 .trigger .dot{width:30px;height:30px;border-radius:50%;background:var(--sel,#e5484d);flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.12);transition:background .25s ease}
@@ -28,16 +33,25 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
 .fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
 .fmt .k{font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:40px;flex:none}
-.fmt .v{font-variant-numeric:tabular-nums}
+.fmt .v{font-family:ui-monospace,monospace;font-size:14px;font-variant-numeric:tabular-nums}
 .fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
-.status{min-height:1.6em;text-align:center;color:var(--accent);font-weight:600;margin:12px 0 0}
-.preview{margin-top:18px;border:1px dashed var(--rule);border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px}
-.preview .avatar{width:44px;height:44px;border-radius:12px;background:var(--sel,#e5484d);flex:none;transition:background .25s ease}
-.preview .bar{height:9px;border-radius:99px;background:var(--sel,#e5484d);width:46%;transition:background .25s ease}
-.preview .bar2{height:9px;border-radius:99px;background:var(--rule);width:70%;margin-top:8px}
-.preview .txt{flex:1;min-width:0}
-.preview .sample-action{border-radius:9px;background:var(--sel,#e5484d);color:var(--on-sel,#000);font-weight:600;padding:8px 14px;flex:none}
-.kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+.status{color:var(--accent);font-size:14px;font-weight:600;margin-top:10px;overflow-wrap:anywhere}
+.status:empty{margin:0}
+.preview{background:var(--surface);border-radius:18px;box-shadow:0 16px 28px -22px #243b3640;border:1px solid var(--rule);padding:clamp(17px,3vw,24px)}
+.banner{position:relative;overflow:hidden;border-radius:12px;background:var(--sel);color:var(--on-sel);padding:20px;isolation:isolate}
+.banner svg{position:absolute;right:0;top:0;height:100%;width:auto;z-index:-1;opacity:.22}
+.banner h2{font-size:22px;letter-spacing:-.02em;margin:18px 0 0}
+.banner p{font-size:13px}
+.summary{margin:18px 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.avatar{font-weight:650;background:var(--sel);color:var(--on-sel);font-size:13px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%}
+.bar{height:8px;background:var(--rule);border-radius:20px}
+.bar span{display:block;height:100%;width:75%;background:var(--sel);border-radius:inherit}
+.match{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:22px}
+#pair{font-variant-numeric:tabular-nums}
+.sample-action{font:inherit;font-weight:650;font-size:14px;min-height:44px;border-radius:10px;border:1px solid transparent;background:var(--sel);color:var(--on-sel);padding:8px 14px;cursor:pointer}
+.sample-action:enabled:hover{box-shadow:inset 0 0 0 2px var(--on-sel)}
+.sample-action:enabled:active{box-shadow:inset 0 2px 4px #0003}
+.kbd{font-size:13px;color:var(--muted);margin-top:12px}
 #manual{width:100%;border:1px solid var(--muted);font:16px ui-monospace,monospace;color:var(--ink);background:var(--surface);padding:10px;border-radius:8px;min-height:44px;cursor:text}
 #manual:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 #manual:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -75,10 +89,11 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 </style></head>
 <body><main>
 <header>
-  <h1>动效颜色选择器</h1>
-  <p class="muted">展开色板挑选颜色，再点按 HEX、RGB 或 HSL 色值复制。</p>
+  <h1>项目主题色</h1>
+  <p class="muted">点开色板为项目卡片换色，可复制单个色值或整组文字与背景色。</p>
 </header>
-<section class="panel">
+<div class="layout">
+<section class="panel" aria-label="色板与色值">
   <button class="trigger" id="trigger" type="button" aria-expanded="false" aria-controls="palwrap">
     <span class="dot" id="tdot"></span>
     <span class="name" id="tname">朱红</span>
@@ -95,13 +110,29 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
   <div class="formats" id="formats" role="group" aria-label="色值格式，点按复制"></div>
   <p class="status" role="status" id="status"></p>
   <input type="text" id="manual" readonly hidden aria-label="选中色值，手动复制">
-  <div class="preview" aria-hidden="true">
-    <div class="avatar"></div>
-    <div class="txt"><div class="bar"></div><div class="bar2"></div></div>
-    <span class="sample-action">按钮预览</span>
-  </div>
-  <p class="kbd">方向键在色板里切换颜色 · Esc 收起色板</p>
+  <p class="kbd">方向键切换颜色，Esc 收起色板。</p>
 </section>
+<section class="preview" aria-label="项目卡片配色示例">
+  <div class="banner">
+    <svg viewBox="0 0 154 128" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="6" fill="none" transform="rotate(-24 90 66)">
+        <rect x="24" y="-2" width="144" height="144" rx="32"/>
+        <rect x="38" y="12" width="116" height="116" rx="26"/>
+        <rect x="52" y="26" width="88" height="88" rx="20"/>
+        <rect x="66" y="40" width="60" height="60" rx="14"/>
+        <rect x="80" y="54" width="32" height="32" rx="8"/>
+      </g>
+    </svg>
+    <p>设计团队 · 项目预览</p>
+    <h2>城市导视系统</h2>
+  </div>
+  <div class="summary"><span class="avatar">林</span><strong>图标绘制</strong><span class="muted" style="margin-left:auto">完成 9 / 12</span></div>
+  <div class="bar" aria-hidden="true"><span></span></div>
+  <div class="match"><p id="pair" class="muted"></p>
+    <button type="button" id="copyPair" class="sample-action">复制配色 CSS</button>
+  </div>
+</section>
+</div>
 </main>
 <script>
 const COLORS=[
@@ -146,10 +177,11 @@ function renderFormats(){
     formatsEl.appendChild(b);
   });
 }
-function foreground(hex){
+function colorPair(hex){
   const [r,g,b]=hexToRgb(hex).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
   const y=.2126*r+.7152*g+.0722*b;
-  return (y+.05)/.05>=1.05/(y+.05)?'#000':'#fff';
+  const black=(y+.05)/.05,white=1.05/(y+.05);
+  return {ink:black>=white?'#000':'#fff',contrast:Math.max(black,white)};
 }
 async function copyText(value){
   const id=++request;
@@ -168,13 +200,19 @@ async function copyText(value){
 function select(i){
   ++request;statusEl.textContent='';manual.hidden=true;
   sel=i;const c=COLORS[i];
-  document.documentElement.style.setProperty('--on-sel',foreground(c.hex));
+  const {ink,contrast}=colorPair(c.hex);
+  document.documentElement.style.setProperty('--on-sel',ink);
+  document.getElementById('pair').textContent=(ink==='#000'?'黑字':'白字')+'对比度 '+contrast.toFixed(2)+'∶1';
   document.documentElement.style.setProperty('--sel',c.hex);
   document.getElementById('tname').textContent=c.name;
   document.getElementById('thex').textContent=c.hex;
   swatches.forEach((s,j)=>{s.setAttribute('aria-checked',j===i?'true':'false');s.tabIndex=j===i?0:-1;});
   renderFormats();moveMarker();
 }
+document.getElementById('copyPair').addEventListener('click',()=>{
+  const hex=COLORS[sel].hex;
+  copyText('background-color: '+hex+'; color: '+colorPair(hex).ink+';');
+});
 function setOpen(v){
   if(!v&&palwrap.contains(document.activeElement))trigger.focus();
   palwrap.inert=!v;

@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 充能填充（蓝）、--ok 已触发（绿）、--warn 过充（橙红）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为流式排布区（flex wrap、间隙 34px、内边距 40px），六个虚构按钮尺寸各异（168×52 主按钮 / 148×44 次按钮 / 240×140 服务卡 / 320×64 列表项 / 160×160 方形卡 / 300×96 横幅），填充层在按钮内 overflow:hidden 裁切。
+   布局阈值：>=900px 双栏（左舞台、右控制），窄屏先展示舞台。六个按钮按 ELEMENTS 的 w 分配同排剩余宽度、h 限定最低高度，内容与进度条始终可见。
    充能口径：唯一状态 state（chargeMs 充能时长 / threshold 触发阈值 / decayRate 回落速率 + 每按钮 charge/held/triggered/overMs）。pressStart 开始充能，stepFrame 以逻辑时钟推进（单步 dt 钳制 50ms）：按住时 chargeAdvance 按 dt/chargeMs×100 推进充能；充能达到阈值即触发一次并计数（triggered 置位，一次充能周期只触发一次，充能回落归零后才重置）；充满 100% 后继续按住进入过充区，overMs 累计、达 OVER_LIMIT_MS=800ms 自动释放（overs 计数）并转入回落。
    回落口径：松手（pressEnd）后未充满的充能按 decayRate（%/s）线性衰减归零，不触发；已触发的同样回落，回落归零时 triggered 与里程碑一并重置。参数中途修改统一结算（存量充能按新 chargeMs/threshold/decayRate 继续），与 ripple-lab 的时长统一结算口径一致。
    可调交互：充能时长滑杆（600–3000ms）、触发阈值滑杆（50–100%）、回落速率滑杆（60–300%/s），推进 250ms 按钮（advanceTime 手动驱动同一 stepFrame，主要供减少动效口径），全部复位（清充能与统计、保留参数）。
@@ -15,23 +15,27 @@
    减少动效口径：prefers-reduced-motion 时不做连续充能动画，点按一次 = 步进充能 STEP_MS=250ms 等效时长（tapCharge 走同一 chargeAdvance 状态机，达阈值同样触发、充满后继续点按同样累计过充并自动释放）；回落由「推进 250ms」按钮手动驱动 stepFrame 完成。充能数值与阶段读数仍完整呈现，只去掉连续运动过程。
    与 ripple-lab 的区别：对方在 pointerdown 瞬间生成扩散圆、与按压时长无关；本实验的进度、触发与过充完全由持续按压时长驱动。与 particle-burst-lab 的区别：对方按下即发射一批粒子；本实验按下只开始充能，达不到阈值松手什么都不会发生。与普通资产 hold-to-confirm-button 的区别：对方是单个删除确认按钮的固定口径成品组件（固定约 1.2s、固定回退、无参数与读数）；本实验是六个场景按钮的对照实验台，充能时长/阈值/回落速率可调，有过充区与逐按钮读数。
    数据边界：按钮文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#1c2638;--muted:#525e70;--accent:#235dcc;--ok:#126346;--warn:#ae352e;--line:#d6deea;--card:#fff;--bg:#f1f5f9;--soft:#e8eef6;--hl:#e5eeff}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+main{max-width:1000px;margin:0 auto;padding:22px 16px 32px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:14px;margin:0}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 304px;align-items:start}}
+.grid>.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.totals{margin-top:20px}
+.totals summary{font-size:14px;cursor:pointer;line-height:44px;font-weight:650}
+.totals summary:hover{color:var(--accent)}
+.totals summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card>.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.act{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button:focus-visible,input[type="range"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);height:44px;margin:0;cursor:pointer}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;text-align:center;margin-top:16px}
 .stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
@@ -41,23 +45,30 @@ table.items td.num{text-align:right;font-weight:600}
 .tag.live{background:var(--hl);color:var(--accent)}
 .tag.armed{background:#e6f4ea;color:var(--ok)}
 .tag.over{background:#fce8e6;color:var(--warn)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:12px 14px;margin-top:12px;font-size:14px;background:var(--soft);min-height:5.1em}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stage{position:relative;display:flex;flex-wrap:wrap;gap:34px;align-items:center;align-content:flex-start;padding:40px;border:1px dashed var(--line);border-radius:12px;background:repeating-linear-gradient(#fff 0 35px,#fafafa 35px 36px);min-height:360px}
-.pc{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:12px;cursor:pointer;font-size:14px;color:var(--ink);padding:10px 14px;text-align:left;flex:none;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none}
-.pc .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--hl);pointer-events:none}
-.pc.armed .fill{background:#c8e6c9}
-.pc.over .fill{background:#f5c6c2}
-.pc .lbl{position:relative;z-index:2;display:block;pointer-events:none}
-.pc .lbl b{display:block;font-size:15px}
-.pc .lbl span{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.pc.primary{border-color:var(--warn);color:var(--warn);text-align:center}
-.pc.primary .lbl span{color:#a50e0e}
-.pc.ghost{background:#fff;color:var(--accent);border-color:var(--accent);text-align:center}
-.pc.banner{background:linear-gradient(90deg,#e8f0fe,#fff)}
-.pc.tile{background:#f0f7ee}
+.stage{display:flex;flex-wrap:wrap;gap:12px}
+.pc{position:relative;overflow:hidden;flex:1 0 max(36%,142px);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;align-content:center;min-width:0;max-width:100%;padding:14px 16px 20px;border:1px solid var(--line);background:#fff;border-radius:13px;cursor:pointer;color:var(--ink);text-align:left;font:inherit;touch-action:none;user-select:none;-webkit-user-select:none}
+.pc svg{width:36px;height:36px;padding:7px;background:var(--tint);color:var(--tone);border-radius:10px;position:relative;flex:none;pointer-events:none}
+.pc .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--hl);pointer-events:none;border-bottom:6px solid var(--accent)}
+.pc.armed .fill{background:#d6f4e5;border-color:var(--ok)}
+.pc.over .fill{background:#f9ded9;border-color:var(--warn)}
+.pc::before{content:"";position:absolute;inset:auto 0 0;height:6px;background:var(--soft)}
+.pc::after{content:"";position:absolute;bottom:0;height:10px;left:min(var(--threshold),calc(100% - 8px));width:2px;background:var(--ink)}
+.pc .lbl{position:relative;display:block;pointer-events:none}
+.pc .lbl b{display:block;font-size:16px}
+.pc .lbl span{display:block;color:#38495f;font-size:12px;font-variant-numeric:tabular-nums;white-space:pre-line}
+.pc.primary{--tone:#b83228;--tint:#ffe7e1}
+.pc.ghost{--tone:#2165c8;--tint:#e5f0ff}
+.pc.card{--tone:#5548bb;--tint:#efeaff}
+.pc.row{--tone:#b01c54;--tint:#ffe8f1}
+.pc.tile{--tone:#157050;--tint:#ddf5eb}
+.pc.banner{--tone:#985210;--tint:#ffeacc}
+@media(hover:hover){.pc:hover{border-color:var(--tone);box-shadow:0 5px 14px #0b22470c}}
+.pc:active,.pc.armed{border-color:var(--ok)}
+.pc.over{border-color:var(--warn)}
 .pc:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -66,10 +77,17 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-/* 舞台内的控件仍按自身几何响应指针，窄列只收窄卡面和留白。 */
-.stage>*{max-width:100%;min-width:0}
-@media(max-width:500px){.stage{padding:20px 14px;gap:24px}}
-
+@media(max-width:560px){
+  main{padding:16px 12px}
+  .stage{gap:8px}
+  .pc{padding:12px 10px 16px;align-content:flex-start;flex-basis:calc(50% - 4px)}
+  .pc svg{width:30px;height:30px;padding:5px}
+  .pc .lbl{width:100%}
+  .pc .lbl b{font-size:14px}
+  .pc .lbl span{min-height:3.1em}
+  .stats{grid-template-columns:1fr 1fr}
+  .totals{overflow-x:auto}
+}
 /* 第 28 批按钮状态。保留原选中底色，只为操作键补齐悬停、按压、禁用和触控口径。 */
 button.act{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -111,11 +129,17 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 </head>
 <body>
 <main>
-<h1>在线长按蓄力 · 按住充能、阈值触发与过充回落</h1>
-<p class="sub">虚构演示（动效实验）：按住右侧舞台的六个虚构按钮持续充能——充能达到阈值即触发一次，充满后继续按住进入过充区、过充超时自动释放；未达阈值就松手，充能按回落速率衰减归零、不会触发。充能时长、触发阈值与回落速率可调；键盘按住空格/回车等价充能。减少动效偏好下改为点按步进充能（每次点按等于按住 250ms），回落用「推进 250ms」按钮手动驱动。状态只在页面内存，不联网。</p>
+<h1>长按蓄力</h1>
+<p class="sub">按住按钮或用空格、回车充能。进度越过竖线时计一次，提前松手则回落。所有操作均为模拟。</p>
 <div class="grid">
+<section aria-label="长按舞台">
+<h2 id="stage-title" class="sr">六种长按操作</h2>
+<div class="stage" id="stage" role="group" aria-label="长按舞台：在按钮上按住充能，达到阈值触发，充满后过充超时自动释放"></div>
+<div class="feedback" id="feedback">正在初始化舞台…</div>
+<div class="stats" id="stats"></div>
+</section>
 <section class="card" aria-label="控制与读数">
-<h2>充能时长（充满一轮）</h2>
+<h2>充满所需时间</h2>
 <div class="row">
 <input type="range" id="charge-slider" min="600" max="3000" step="100" value="1500" aria-label="充能时长（毫秒）">
 <span class="rval" id="charge-val">1500ms</span>
@@ -125,30 +149,25 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 <input type="range" id="threshold-slider" min="50" max="100" step="5" value="80" aria-label="触发阈值（百分比）">
 <span class="rval" id="threshold-val">80%</span>
 </div>
-<p class="muted">充能达到阈值即触发一次并计数；一次充能周期只触发一次，充能回落归零后才重置、可再次触发。</p>
+
 <h2 style="margin-top:14px">回落速率（%/s）</h2>
 <div class="row">
 <input type="range" id="decay-slider" min="60" max="300" step="20" value="150" aria-label="回落速率（每秒百分比）">
 <span class="rval" id="decay-val">150%/s</span>
 </div>
-<p class="muted">松手后充能按此速率线性衰减；速率越高，未达阈值的误按越快清零。</p>
+
 <div class="row">
 <button class="act" type="button" id="advance-time">推进 250ms</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<p class="muted">「推进 250ms」手动驱动同一逻辑时钟（减少动效口径下用它完成回落；普通口径下也可用来逐段观察充能）。</p>
-<h2 style="margin-top:18px">状态读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各按钮充能读数"></table>
-<div class="feedback" id="feedback">正在初始化舞台…</div>
-</section>
-<section class="card" aria-label="长按舞台">
-<h2 id="stage-title">舞台 · 六个虚构按钮</h2>
-<div class="stage" id="stage" role="group" aria-label="长按舞台：在按钮上按住充能，达到阈值触发，充满后过充超时自动释放"></div>
-<p class="muted">指针：在按钮上按住不放充能，松手回落；把阈值调到 100% 看「充满才触发」，把充能时长调短看快速过充。键盘：Tab 聚焦按钮后按住空格/回车充能、松开回落（自动重复不重复起充）。触屏长按同指针。全部数值读数在左侧表格中。</p>
+<p class="muted">充满后继续按住 800ms 会自动释放。减少动效时，每点一次充能 250ms，按「推进 250ms」手动回落。</p>
 </section>
 </div>
-<footer>长按手势方向参考 <a href="https://motion.dev/docs/react-gestures">Motion · Gestures</a> 的 press / tap hold 方向（`tap` 的 `hold` 要求按住达到指定时长才触发、提前松手改为取消，`press` 的 `onHold` 给出按住进度，onTapStart 可在按下时启动一条与 hold 等长的填充动画；回车按下/抬起与失焦分别对应开始/触发/取消），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖；充能/阈值/过充/回落的状态机口径为本实验自定。按钮文案均为自写虚构。</footer>
+<details class="totals">
+<summary>各按钮实时读数</summary>
+<table class="items" id="item-table" aria-label="各按钮充能读数"></table>
+</details>
+<footer>手势参考 <a href="https://motion.dev/docs/react-gestures">Motion · Gestures</a>，上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT）。独立实现，未复制源码或依赖。仅在本页计数。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -231,13 +250,23 @@ maxBest:Math.round(state.items.reduce(function(m,it){return Math.max(m,it.best);
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stageEl=document.getElementById('stage');
 const itemEls={};
+const paths={
+  confirm:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6',
+  water:'M12 3c-2 4-7 8-7 12a7 7 0 1 0 14 0c0-4-5-8-7-12ZM9 15q0 2 2 3',
+  launch:'M7 14Q11 3 21 3q0 10-11 14Zm6-8H7L3 11l5 1m10-1v6l-5 4-1-5M6 17l-3 4 4-2M15 9h.1',
+  record:'M9 6a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v3M9 21h6',
+  unlock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
+  jump:'M12 17V4m-6 6 6-6 6 6M4 20h16'
+};
 ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='pc '+e.kind;b.id='pc-'+e.id;
-b.style.width=e.w+'px';b.style.height=e.h+'px';b.setAttribute('aria-label',e.name+'（虚构按钮，按住充能）');
+b.style.flexGrow=String(e.w);b.style.minHeight=e.h+'px';b.setAttribute('aria-label',e.name+'（虚构按钮，按住充能）');
 const fill=document.createElement('span');fill.className='fill';fill.setAttribute('role','progressbar');
 fill.setAttribute('aria-label',e.name+' 充能进度');fill.setAttribute('aria-valuemin','0');fill.setAttribute('aria-valuemax','100');fill.setAttribute('aria-valuenow','0');
 const lbl=document.createElement('span');lbl.className='lbl';const bold=document.createElement('b');bold.textContent=e.name.split(' · ')[1]||e.name;
 const sub=document.createElement('span');sub.className='sub2';sub.textContent='待机 · 0%';lbl.appendChild(bold);lbl.appendChild(sub);
-b.appendChild(fill);b.appendChild(lbl);stageEl.appendChild(b);itemEls[e.id]={btn:b,fill:fill,sub:sub};});
+b.appendChild(fill);
+b.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+paths[e.id]+'"/></svg>');
+b.appendChild(lbl);stageEl.appendChild(b);itemEls[e.id]={btn:b,fill:fill,sub:sub};});
 let rafId=0,lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
 function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
@@ -245,10 +274,12 @@ let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderAll(){const s=summary();const r=itemReadout();
+stageEl.style.setProperty('--threshold',state.threshold+'%');
 ELEMENTS.forEach(function(e){const o=r.find(function(x){return x.id===e.id;});const els=itemEls[e.id];
 els.fill.style.width=o.charge+'%';els.fill.setAttribute('aria-valuenow',String(o.charge));
 els.btn.classList.toggle('armed',o.phase==='armed');els.btn.classList.toggle('over',o.phase==='over');
-els.sub.textContent=o.phaseLabel+' · '+o.charge+'%'+(o.phase==='over'?' · 过充 '+o.over+'%':'')+' · 触发 '+o.triggers+' 次';});
+const phase=o.phase==='armed'?'已触发':o.phaseLabel;
+els.sub.textContent=phase+' · '+o.charge+'%\n'+(o.phase==='over'?'过充 '+o.over+'%':'触发 '+o.triggers+' 次');});
 document.getElementById('stats').innerHTML='<div><b>'+s.presses+' 次</b><span>累计按压</span></div><div><b>'+s.triggers+' 次</b><span>累计触发</span></div><div><b>'+s.overs+' 次</b><span>过充自动释放</span></div><div><b>'+s.maxBest+'%</b><span>单次最高充能</span></div>';
 document.getElementById('item-table').innerHTML='<tr><th>按钮</th><th>状态</th><th style="text-align:right">充能</th><th style="text-align:right">触发</th><th style="text-align:right">过充</th></tr>'+ELEMENTS.map(function(e){const o=r.find(function(x){return x.id===e.id;});
 const cls=o.phase==='armed'?'tag armed':(o.phase==='over'?'tag over':(o.phase==='charging'||o.phase==='decaying'?'tag live':'tag'));
@@ -291,7 +322,7 @@ if(state.feedback===before)setFeedback('已手动推进 250ms：按住中的按�
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：已切换为点按步进充能口径——点按按钮每次 +250ms 等效充能，回落用「推进 250ms」按钮驱动。','',false);}
-else{setFeedback('舞台就绪：按住任意按钮开始充能，达到 '+state.threshold+'% 触发；未达阈值松手只回落、不触发。','',false);}
+else{setFeedback('试试长按「蓄力发射」，充能达到竖线后松手。进度归零才可再次触发。','',false);}
 renderAll();
 </script>
 </main>

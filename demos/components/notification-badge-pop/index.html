@@ -1,20 +1,19 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>通知徽章 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f1ef,#241e20);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f4f6,#211c22);--surface:light-dark(#fff,#302831);--ink:light-dark(#302631,#fff4fa);--muted:light-dark(#655766,#cbbdca);--rule:light-dark(#e2dbe2,#594b59);--accent:light-dark(#773956,#f5b8d1);--on:light-dark(#fff,#37152a);--soft:light-dark(#f8edf2,#492f41);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+main{width:min(640px,100% - 32px);margin:auto;padding:clamp(20px,7vh,68px) 0}
+header{margin-bottom:20px}
+h1{margin:0;font-size:clamp(22px,4vw,26px);letter-spacing:-.025em;line-height:1.35}
+.muted{color:var(--muted);font-size:14px;margin:6px 0 0}
+.panel{background:var(--surface);border-radius:16px;padding:clamp(16px,4vw,30px);box-shadow:0 8px 33px #44203909}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#f8edf2,#492f41);--press-fill:light-dark(#f1dde6,#51354a);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
 button.primary{background:var(--accent);color:var(--on);border-color:transparent}
@@ -32,15 +31,34 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
-.badge-row{display:flex;gap:26px;align-items:flex-start;padding:8px 0 2px}
-.icon-btn{position:relative;width:52px;height:52px;min-height:52px;border-radius:14px;display:grid;place-items:center;font-size:22px;padding:0}
-.badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:99px;background:light-dark(#c93a4e,#e0566e);color:#fff;font-size:12px;line-height:1.35;font-weight:700;display:grid;place-items:center;padding:0 6px;border:2px solid var(--surface);transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.4,1)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.controls button{min-height:44px;font-size:14px}
+#addMany{margin-left:auto}
+#addOne{--hover-fill:light-dark(#632f4a,#ffcee2);--press-fill:light-dark(#50233a,#ffe0ed)}
+#live{margin-top:14px;min-height:24px;overflow-wrap:anywhere}
+.total{margin-right:auto;min-width:0}
+.total span{display:block;color:var(--muted);font-size:14px}
+.total strong{display:block;font-size:clamp(34px,6vw,46px);line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.04em;overflow-wrap:anywhere}
+.mode{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-top:1px solid var(--rule);margin-bottom:10px}
+.mode p{margin:0;font-size:13px;flex:1}
+#dotBtn{min-height:44px}
+@media(max-width:530px){
+ .controls{display:grid;grid-template-columns:1fr 1fr}
+ #addMany{grid-column:1/-1;grid-row:2}
+ #addMany{margin:0}
+ .panel .badge-row{gap:18px;padding-inline:0 8px}
+ .controls button{padding-inline:8px}
+ .mode{gap:8px}
+ #dotBtn{padding-inline:8px}
+}
+.badge-row{display:flex;gap:30px;align-items:center;padding:8px 12px 24px 0}
+.icon-btn{position:relative;width:56px;height:56px;min-height:56px;border-radius:14px;display:grid;place-items:center;font-size:22px;padding:0}
+.badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:99px;background:#b92a44;color:#fff;font-size:12px;line-height:1.35;font-weight:700;display:grid;place-items:center;padding:0 6px;border:2px solid var(--surface);transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.4,1)}
 .badge.show{transform:scale(1)}
 .badge.dot{min-width:12px;width:12px;height:12px;padding:0;top:-3px;right:-3px}
 .badge.pop{animation:popb .32s cubic-bezier(.3,2,.4,1)}
 @keyframes popb{40%{transform:scale(1.35)}}
-.icon-name{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+.icon-name{font-size:14px;color:var(--muted);text-align:center;margin-top:6px}
 .badge-cell{display:flex;flex-direction:column;align-items:center}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media (any-pointer: coarse){
@@ -50,26 +68,29 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>通知徽章</h1>
-  <p class="muted">试试「批量 +30 通知、+12 消息」，再点铃铛把通知标为已读。</p>
+  <p class="muted">点击铃铛或信封，可将对应类别的未读内容清零。</p>
 </header>
 <section class="panel">
   <div class="badge-row">
+    <div class="total"><span>全部未读</span><strong id="total">3</strong></div>
     <div class="badge-cell">
-      <button type="button" class="icon-btn" id="bellBtn" aria-label="通知，未读 3 条"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge show" id="bellBadge">3</span></button>
+      <button type="button" class="icon-btn" id="bellBtn" aria-label="通知，未读 3 条"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge show" aria-hidden="true" id="bellBadge">3</span></button>
       <span class="icon-name">通知</span>
     </div>
     <div class="badge-cell">
-      <button type="button" class="icon-btn" id="mailBtn" aria-label="消息，未读 0 条"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span class="badge" id="mailBadge">0</span></button>
+      <button type="button" class="icon-btn" id="mailBtn" aria-label="消息，未读 0 条"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span class="badge" aria-hidden="true" id="mailBadge">0</span></button>
       <span class="icon-name">消息</span>
     </div>
   </div>
-  <div class="controls" style="margin-top:18px">
-    <button type="button" id="addOne">新通知 +1</button>
-    <button type="button" id="addMany">批量 +30 通知、+12 消息</button>
-    <button type="button" id="clearBtn">全部已读（清零）</button>
-    <button type="button" id="dotBtn" aria-pressed="false">切换点状模式</button>
+  <div class="mode">
+    <p class="muted" id="mode-note">数字超过 99 时显示 99+，未读总数仍按实际条数累计。</p>
+    <button type="button" id="dotBtn" aria-pressed="false" aria-describedby="mode-note">点状模式</button>
   </div>
-  <p class="muted">数字变化时徽章弹性跳一下；超过 99 显示「99+」；清零时徽章缩没；点状模式只显示小红点不带数字。点铃铛或信封可单独清零。</p>
+  <div class="controls">
+    <button type="button" class="primary" id="addOne">新通知 +1</button>
+    <button type="button" id="clearBtn">全部已读</button>
+    <button type="button" id="addMany">批量 +30 通知、+12 消息</button>
+  </div>
   <p class="muted" id="live" role="status">通知未读 3 条，暂无未读消息。</p>
 </section>
 
@@ -84,6 +105,8 @@ function render(badge,n){
 }
 function update(pop=true){
   render(bellBadge,bell);render(mailBadge,mail);
+  document.getElementById('total').textContent=(bell+mail).toLocaleString('zh-CN');
+  document.getElementById('mode-note').textContent=dot?'红点只提示有未读内容，清零后会自动消失。':'数字超过 99 时显示 99+，未读总数仍按实际条数累计。';
   bellBtn.setAttribute('aria-label',`通知，未读 ${bell} 条`);
   mailBtn.setAttribute('aria-label',`消息，未读 ${mail} 条`);
   for(const [b,n] of [[bellBadge,bell],[mailBadge,mail]]){
@@ -93,7 +116,7 @@ function update(pop=true){
     if(pop&&n>0){void b.offsetWidth;b.classList.add('pop');}
   }
 }
-document.getElementById('addOne').addEventListener('click',()=>{bell++;update();live.textContent=`新通知 1 条，未读共 ${bell} 条`;});
+document.getElementById('addOne').addEventListener('click',()=>{bell++;update();live.textContent=`新通知 1 条，通知未读 ${bell} 条，消息未读 ${mail} 条`;});
 document.getElementById('addMany').addEventListener('click',()=>{bell+=30;mail+=12;update();live.textContent=`批量到达，通知未读 ${bell} 条，消息未读 ${mail} 条`;});
 document.getElementById('clearBtn').addEventListener('click',()=>{bell=0;mail=0;update();live.textContent='已全部标为已读';});
 bellBtn.addEventListener('click',()=>{

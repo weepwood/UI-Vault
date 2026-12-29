@@ -1,15 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>悬浮动作菜单 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f0f4f4,#151e23);--surface:light-dark(#fff,#212c32);--ink:light-dark(#192e35,#edf6f6);--muted:light-dark(#50666d,#adc4c9);--rule:light-dark(#dbe5e7,#3f5055);--accent:light-dark(#125b69,#9ad9e2);--on:light-dark(#fff,#133439);--soft:light-dark(#edf5f5,#26363c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+main{width:min(580px,100% - 28px);margin:auto;padding:clamp(18px,4vw,36px) 0}
+h1{margin:0;font-size:clamp(21px,3.6vw,24px);line-height:1.35}
+.muted{color:var(--muted);font-size:13px;margin:6px 0 0}
+.panel{margin-top:16px}
+#live{margin-top:12px}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -17,7 +16,6 @@ button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
-button.primary{background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
 @media (hover: hover){
   button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
@@ -28,22 +26,44 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
-.fab-stage{position:relative;height:330px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden}
-.fab-root{position:absolute;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.fab-stage{position:relative;border:1px solid var(--rule);border-radius:18px;background:var(--surface);overflow:hidden;box-shadow:0 12px 32px #1931390d}
+.cover{position:relative;background:#c9e4e6;color:#193f4d;overflow:hidden}
+.cover svg{position:absolute;right:0;bottom:0;width:63%;height:100%}
+.cover h2{font-size:clamp(19px,4vw,24px);font-weight:680;position:relative;margin:0;padding:24px 0 6px 22px}
+.cover p{position:relative;margin:0;padding:0 0 26px 22px;font-size:13px}
+.notes{list-style:none;margin:0;padding:0 18px;height:230px;overflow:auto;scrollbar-width:thin;scroll-padding-bottom:74px}
+.notes li{min-height:76px;display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:14px;padding-right:62px}
+.notes li+li{border-top:1px solid var(--rule)}
+.notes .art{height:40px;border-radius:8px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.notes .art svg{width:24px;color:var(--accent)}
+.notes .image svg,.notes .voice svg{width:100%}
+.notes .voice{background:light-dark(#fff1e6,#493729)}
+.notes .voice svg{color:light-dark(#a94f13,#ffb67e)}
+.notes strong,.notes small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.notes strong{font-size:14px}
+.notes small{color:var(--muted);font-size:12px;margin-top:4px}
+.notes .new strong{color:var(--accent)}
+.fab-root{position:absolute;right:16px;bottom:12px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.fab-root.open::before{content:"";position:absolute;inset:-14px -16px -12px -14px;background:var(--soft);opacity:.93;border-top-left-radius:20px;pointer-events:none}
+.fab-root>*{position:relative}
+@media(max-width:380px){
+  .cover h2,.cover p{padding-left:15px}
+  .cover svg{width:51%}
+  .notes{padding-inline:12px}.notes li{gap:10px;padding-right:54px}
+  .fab-root{right:9px}
+}
 .fab-item{visibility:hidden;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(12px) scale(.85);pointer-events:none;transition:opacity 160ms,transform 220ms cubic-bezier(.3,1.4,.4,1),visibility 220ms}
 .fab-root.open .fab-item{visibility:visible;opacity:1;transform:none;pointer-events:auto}
 .fab-root.open .fab-item:nth-child(1){transition-delay:.07s}
 .fab-root.open .fab-item:nth-child(2){transition-delay:.04s}
 .fab-root.open .fab-item:nth-child(3){transition-delay:0s}
-.fab-item .chip{cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:3px 9px;font-size:12px}
-.fab-item .mini{width:42px;height:42px;min-height:42px;border-radius:50%;background:var(--surface);border:1px solid var(--rule);font-size:16px;padding:0;display:grid;place-items:center}
+.fab-item .chip{cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:550}
+.fab-item .mini{width:44px;height:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--accent);border:1px solid var(--rule);font-size:16px;padding:0;display:grid;place-items:center;box-shadow:0 3px 10px #18344614}
 .fab-item .mini svg{width:20px;height:20px;display:block}
-.fab-main{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);width:56px;height:56px;min-height:56px;border-radius:50%;background:var(--accent);color:var(--on);border:0;font-size:24px;padding:0;box-shadow:0 10px 22px rgb(0 0 0/.22)}
+.fab-main{--hover-fill:light-dark(#0a4856,#b2e6ed);--press-fill:light-dark(#083d48,#ccf6fc);width:56px;height:56px;min-height:56px;border-radius:50%;background:var(--accent);color:var(--on);border:0;font-size:24px;padding:0;box-shadow:0 10px 22px rgb(0 0 0/.22)}
 .fab-main .plus{display:inline-block;transition:transform var(--motion-slow) cubic-bezier(.3,1.3,.4,1)}
 .fab-root.open .fab-main .plus{transform:rotate(45deg)}
-@media (prefers-reduced-motion: reduce){.fab-item,.fab-main .plus{transition:none}}
+@media (prefers-reduced-motion: reduce){.fab-item,.fab-main .plus{transition:none!important}}
 @media (any-pointer: coarse){
   .fab-item .mini,button{--press-scale:1;min-width:44px;min-height:44px}
 }
@@ -51,35 +71,83 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>悬浮动作菜单</h1>
-  <p class="muted">点右下角的加号展开新建菜单，按 Esc 收起。</p>
+  <p class="muted">点右下角的加号添加示例笔记。图片和语音使用内置样例。</p>
 </header>
 <section class="panel">
   <div class="fab-stage">
-    <p class="muted" style="margin:14px">以笔记应用的快捷新建为例：点右下角的主按钮，新建文档、上传图片、录制语音三个子动作以交错节奏从下方升起；选中任意子动作或按 Esc 收起。</p>
+    <div class="cover">
+      <svg viewBox="0 0 330 115" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+        <circle cx="240" cy="40" r="26" fill="#fff0bf"/>
+        <path fill="#8fbdbf" d="M46 94Q92 42 138 69T229 60Q288 33 330 57V115H46Z"/>
+        <path fill="#4b939e" d="M0 115Q54 76 136 87T330 68v47Z"/>
+        <path fill="#216276" d="M72 115Q127 91 180 102T330 86v29Z"/>
+        <path fill="#fff8ec" d="M169 76h25l-5-40h-15Z"/><path fill="#b44e32" d="m171 35 10-9 11 9ZM173 45h17l1 9h-19z"/>
+        <path d="M167 37h29M180 64v11" stroke="#204853" stroke-width="4"/>
+        <path d="M112 28q6-2 10 4 5-7 12-6M82 40q5-2 9 3 4-5 9-5" stroke="#214e62" stroke-width="2" fill="none"/>
+        <path fill="#244f5f" d="m134 88 18-17 37 2 21 12-30 5Z"/>
+        <path stroke="#e2f1ec" stroke-width="2" d="M89 99h33m110-8h18m-60 18h33m25-8h22"/>
+      </svg>
+      <h2>海岛采风手记</h2>
+      <p id="total">3 条笔记</p>
+    </div>
+    <ul class="notes" id="notes" tabindex="0" aria-label="最近的采风记录"></ul>
     <div class="fab-root" id="fabRoot">
-      <div class="fab-item" id="fabDocument"><label class="chip" for="new-doc">新建文档</label><button type="button" class="mini" id="new-doc" data-act="新建文档" aria-label="新建文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></button></div>
-      <div class="fab-item" id="fabImage"><label class="chip" for="new-image">上传图片</label><button type="button" class="mini" id="new-image" data-act="上传图片" aria-label="上传图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 5"/></svg></button></div>
-      <div class="fab-item" id="fabVoice"><label class="chip" for="new-voice">录制语音</label><button type="button" class="mini" id="new-voice" data-act="录制语音" aria-label="录制语音"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button></div>
+      <div class="fab-item" inert id="fabDocument"><label class="chip" for="new-doc">新建文档</label><button type="button" class="mini" id="new-doc" data-act="新建文档" aria-label="新建文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></button></div>
+      <div class="fab-item" inert id="fabImage"><label class="chip" for="new-image">上传图片</label><button type="button" class="mini" id="new-image" data-act="上传图片" aria-label="上传图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 5"/></svg></button></div>
+      <div class="fab-item" inert id="fabVoice"><label class="chip" for="new-voice">录制语音</label><button type="button" class="mini" id="new-voice" data-act="录制语音" aria-label="录制语音"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button></div>
       <button type="button" class="fab-main" id="fabMain" aria-expanded="false" aria-controls="fabDocument fabImage fabVoice" aria-label="展开快捷动作"><span class="plus" aria-hidden="true">＋</span></button>
     </div>
   </div>
-  <p class="muted" id="live" role="status">选择快捷动作查看演示反馈。</p>
+  <p class="muted" id="live" role="status">记录只在本页显示，不会上传文件或开启麦克风。</p>
 </section>
 
 </main>
 <script>
 const root=document.getElementById('fabRoot'),main=document.getElementById('fabMain'),live=document.getElementById('live');
-let open=false;
+const notes=document.getElementById('notes'),total=document.getElementById('total');
+const illustrations={
+  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg>',
+  image:'<svg viewBox="0 0 48 40"><path fill="#c3e1e4" d="M0 0h48v40H0z"/><circle cx="33" cy="11" r="6" fill="#fff0bf"/><path fill="#78aeb6" d="m0 23 14-12 34 17v12H0z"/><path fill="#256076" d="m0 32 48-13v21H0z"/><path d="M23 32h14m-25 4h11" stroke="white"/></svg>',
+  voice:'<svg viewBox="0 0 48 40" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 18v4m4-9v14m4-18v22m4-16v10m4-8v6m4-11v16m4-19v22m4-17v12m4-10v8m4-6v4"/></svg>'
+};
+const sample={
+  doc:['采风草稿','文档 · 尚未填写'],
+  image:['海边晚霞','图片样例 · 海湾'],
+  voice:['傍晚的海浪','语音样例 · 00:18']
+};
+function insertNote(kind,title,description,isNew=false){
+  const row=document.createElement('li'),art=document.createElement('div');
+  const copy=document.createElement('div'),heading=document.createElement('strong'),detail=document.createElement('small');
+  art.className='art '+kind;art.setAttribute('aria-hidden','true');art.innerHTML=illustrations[kind];
+  heading.textContent=title;detail.textContent=description;
+  copy.append(heading,detail);row.append(art,copy);
+  notes.querySelector('.new')?.classList.remove('new');
+  row.classList.toggle('new',isNew);
+  notes.prepend(row);notes.scrollTop=0;
+  total.textContent=notes.children.length+' 条笔记';
+}
+insertNote('doc','码头走访提纲','文档 · 昨天');
+insertNote('voice','渡轮靠岸的声音','语音样例 · 00:24');
+insertNote('image','灯塔下的潮汐线','图片样例 · 今天');
+let open=false,enterActions=false,created=0;
 function setOpen(v,message){
   open=v;root.classList.toggle('open',v);
   root.querySelectorAll('.fab-item').forEach(item=>item.inert=!v);
+  enterActions=v;
   main.setAttribute('aria-expanded',String(v));
   main.setAttribute('aria-label',v?'收起快捷动作':'展开快捷动作');
-  live.textContent=message||(v?'快捷动作已展开':'快捷动作已收起');
+  live.textContent=message||(v?'快捷动作已展开，Tab 选择动作，Esc 收起。':'快捷动作已收起');
 }
-main.addEventListener('click',event=>{
-  setOpen(!open);
-  if(open&&event.detail===0)root.querySelector('.mini').focus();
+main.addEventListener('click',()=>setOpen(!open));
+main.addEventListener('keydown',event=>{
+  if(!open)return;
+  if(event.key==='Tab'&&!event.shiftKey&&enterActions){
+    event.preventDefault();
+    root.querySelector('.mini').focus();
+  }
+});
+root.addEventListener('focusin',event=>{
+  if(event.target.matches('.mini'))enterActions=false;
 });
 root.addEventListener('focusout',event=>{
   if(open&&event.relatedTarget&&!root.contains(event.relatedTarget))setOpen(false);
@@ -88,7 +156,10 @@ document.addEventListener('pointerdown',event=>{
   if(open&&!root.contains(event.target))setOpen(false);
 });
 root.querySelectorAll('.mini').forEach(b=>b.addEventListener('click',()=>{
-  main.focus();setOpen(false,`已选择：${b.dataset.act}（演示）`);
+  const kind=b.id.slice(4),[title,description]=sample[kind];
+  const label=title+' '+(++created);
+  insertNote(kind,label,description,true);
+  main.focus();setOpen(false,b.dataset.act+'（演示）已添加「'+label+'」，共 '+notes.children.length+' 条笔记。');
 }));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){setOpen(false);main.focus();}});
 

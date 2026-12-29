@@ -11,20 +11,28 @@
    布局阈值：900px 以下工具栏换行、编辑器横向滚动，行高与字宽由脚本测量。
    可调交互：脚本顶部 PARAMS（字号、光标闪烁、整词匹配、撤销上限），
    界面内滑杆与开关与 PARAMS 同源。 */
-:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#7a7264;--line:#ddd5c4;--accent:#b3541e;--second:#2e6f6a;--radius:14px;
+:root{--bg:#f6f4f0;--panel:#fffdf9;--ink:#23201a;--muted:#625b50;--line:#d8d2c9;--accent:#b3541e;--second:#2e6f6a;--radius:14px;
 --code-bg:#26221c;--code-ink:#ece5d8;--code-muted:#9a8f7a;--code-line:rgba(255,255,255,.06);--sel-main:rgba(224,122,58,.45);--sel-second:rgba(72,169,160,.4)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1080px;margin:0 auto;padding:28px 20px 40px}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 28px}
 h1{font-size:24px;margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 18px;max-width:74ch}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 14px;max-width:74ch;font-size:14px}
+.card{min-width:0}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#undoBtn{margin-left:auto}
+.filebar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#38332c;border-radius:10px 10px 0 0;color:#eee5d8;padding:11px 16px;font-size:13px}
+.filebar code{color:#f1c68e}
+.filebar span{display:flex;align-items:center;gap:6px}
+.filebar i{width:9px;height:9px;border-radius:2px;background:#f0954f}
+.filebar i+i{margin-left:6px;background:#5fc4b8}
+@media(max-width:700px){.toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.toolbar button{padding:5px 1px;font-size:13px}#undoBtn{margin:0}#collapseBtn{grid-column:span 2}}
+@media(max-width:460px){.toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}#collapseBtn{grid-column:auto}#resetBtn{grid-column:1/-1}}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;min-height:44px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#editorWrap{overflow:auto;border-radius:10px;background:var(--code-bg);max-height:460px}
+#editorWrap{overflow:auto;border-radius:0 0 10px 10px;background:var(--code-bg);max-height:460px}
 #editor{position:relative;min-height:300px;padding:12px 0;cursor:text;outline-offset:-2px}
 #editor:focus-visible{outline:2px solid var(--accent)}
 .line{position:relative;height:22px;line-height:22px;white-space:pre;color:var(--code-ink);
@@ -42,9 +50,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .cursorBar.second{background:#5fc4b8}
 .blink .cursorBar{animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-.readout{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:13px;margin-top:10px}
+.readout{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--muted);font-size:13px;margin:10px 2px}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
-.controls{display:grid;gap:10px;margin-top:14px;font-size:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:2px 22px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
 .controls label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px}
 .controls input[type=range]{flex:1;min-width:120px;max-width:320px;min-height:44px;accent-color:var(--accent)}
 .controls input[type=checkbox]{accent-color:var(--accent)}
@@ -54,13 +62,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .controls input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .controls input:disabled{opacity:.6;cursor:not-allowed}
 .hint{color:var(--muted);font-size:13px;margin-top:10px}
+#live{color:var(--second);font-weight:600;min-height:1.55em;overflow-wrap:anywhere}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff;font:12px ui-monospace,monospace}
 footer{color:var(--muted);font-size:13px;margin-top:22px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:#9c4719;text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){#editorWrap{max-height:380px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
@@ -92,7 +100,7 @@ button:disabled{transition:opacity 220ms}
 <body>
 <main>
   <h1>代码编辑多光标</h1>
-  <p class="sub">虚构代码文本上的多选区编辑：Alt+点击添加光标、双击选词后 Ctrl/⌘+D 逐个选同词、Alt+拖拽列选择，打字与退格在所有选区同步生效，重叠选区自动合并。主选区为橙色，次选区为青色。</p>
+  <p class="sub">试试全选 <code>total</code>，输入新变量名同步替换。Alt + 单击可添加光标，Alt + 拖动可按列选择。</p>
   <section class="card" aria-label="多光标编辑器">
     <div class="toolbar">
       <button type="button" id="nextBtn" class="primary">选下一个同词</button>
@@ -103,6 +111,7 @@ button:disabled{transition:opacity 220ms}
       <button type="button" id="undoBtn">撤销</button>
       <button type="button" id="resetBtn">重置演示</button>
     </div>
+    <div class="filebar"><code>orders.js</code><span><i></i>主选区<i></i>次选区</span></div>
     <div id="editorWrap">
       <div id="editor" class="blink" tabindex="0" role="textbox" aria-multiline="true"
         aria-describedby="tabHelp" aria-label="虚构代码编辑区。点击定位，Alt 加点击添加光标，双击选词，Ctrl 或 Command 加 D 选下一个同词，Alt 加拖拽列选择，Esc 收回单光标。"></div>
@@ -113,6 +122,7 @@ button:disabled{transition:opacity 220ms}
       <span>已选字符 <b id="selChars">0</b></span>
       <span>文档 <b id="docInfo">—</b></span>
     </div>
+    <p id="live" class="hint" aria-live="polite">双击代码中的单词，用 Ctrl / ⌘ + D 逐个选择同词。</p>
     <div class="controls">
       <label>字号 <input type="range" id="fontSize" min="12" max="18" step="1" value="14"> <b id="fontSizeVal">14px</b></label>
       <label><input type="checkbox" id="blinkToggle" checked> 光标闪烁（减少动效时自动停用）</label>
@@ -122,7 +132,6 @@ button:disabled{transition:opacity 220ms}
     <p class="hint">试一试：双击任意一个 <kbd>total</kbd> → 连按 <kbd>Ctrl/⌘+D</kbd> 把其余 total 逐个选上 → 直接打字改名，所有选区同步替换。键盘：方向键移动全部光标，<kbd>Shift</kbd>+方向键扩选，<kbd>Ctrl/⌘+Alt+↑/↓</kbd> 上下加光标，<kbd>Esc</kbd> 收回单光标，<kbd>Ctrl/⌘+Z</kbd> 撤销。Alt+拖拽为列选择。</p>
   </section>
   <footer>设计参考 <a href="https://codemirror.net/docs/ref/">CodeMirror 6 多选区</a>（MIT 许可证）的交互方向：<code>EditorState.allowMultipleSelections</code> 允许多个选区范围、<code>drawSelection</code> 自绘主/次选区与光标、重叠范围自动合并排序、一个范围标记为主选区、<code>replaceSelection</code> / <code>changeByRange</code> 对每个选区同步应用编辑。本页为独立重实现，未复制或移植 CodeMirror 源码，未引入任何依赖；代码文本为虚构演示数据，不保存、不外发。</footer>
-  <p class="sr-only" aria-live="polite" id="live"></p>
 </main>
 <script>
 'use strict';
@@ -159,7 +168,7 @@ let charW=8.4;
 
 const $=id=>document.getElementById(id);
 const editor=$('editor'),live=$('live');
-function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function announce(msg){live.textContent=msg;}
 
 /* ---------- 坐标换算：文档是扁平字符串，行列由偏移派生 ---------- */
 function lineStarts(){
@@ -303,6 +312,7 @@ function selectAllOccurrences(){
   const w=r.from===r.to?wordAt(r.from):{from:r.from,to:r.to,text:doc.slice(r.from,r.to)};
   if(!w){announce('光标处没有可选取的词');return;}
   const occ=occurrencesOf(w.text);
+  if(!occ.length){announce('没有完整匹配。请选取整个单词，或取消整词匹配。');return;}
   selections=occ.map(o=>({anchor:o.from,head:o.to}));
   mainIndex=Math.max(0,occ.findIndex(o=>o.from===w.from));
   normalizeSelections(false);renderEditor();
@@ -377,7 +387,19 @@ function measureChar(){
   ctx.font=PARAMS.fontSize+'px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
   charW=ctx.measureText('MMMMMMMMMM').width/10;
 }
+// 初始光标在注释开头，工具栏提供可直接操作的示例词。手动定位后按原选区工作。
+function atExampleStart(){
+  return doc===INITIAL_DOC&&selections.length===1&&selections[0].anchor===0&&selections[0].head===0;
+}
+function chooseExample(){
+  if(!atExampleStart())return;
+  const pos=doc.indexOf('total');
+  if(pos>=0)selections[0]={anchor:pos,head:pos};
+}
 function renderEditor(){
+  const useExample=atExampleStart();
+  $('nextBtn').textContent=useExample?'选中 total':'下一个同词';
+  $('allBtn').textContent=useExample?'全选 total':'全选同词';
   const lines=doc.split('\n');
   const mainLine=posToLineCol(selections[mainIndex].head).line;
   const maxLen=Math.max(...lines.map(l=>l.length),10);
@@ -507,8 +529,8 @@ editor.addEventListener('keydown',e=>{
 });
 
 /* ---------- 工具栏与参数 ---------- */
-$('nextBtn').addEventListener('click',()=>{editor.focus();selectNextOccurrence();});
-$('allBtn').addEventListener('click',()=>{editor.focus();selectAllOccurrences();});
+$('nextBtn').addEventListener('click',()=>{editor.focus();chooseExample();selectNextOccurrence();});
+$('allBtn').addEventListener('click',()=>{editor.focus();chooseExample();selectAllOccurrences();});
 $('aboveBtn').addEventListener('click',()=>{editor.focus();addCursorVertical(-1);});
 $('belowBtn').addEventListener('click',()=>{editor.focus();addCursorVertical(1);});
 $('collapseBtn').addEventListener('click',()=>{editor.focus();collapseToMain();});

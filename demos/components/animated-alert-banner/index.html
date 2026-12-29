@@ -1,26 +1,27 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动效警告横幅 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fff,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+main{width:min(768px,100% - 32px);margin:auto;padding:clamp(22px,6vh,48px) 0}
+h1{margin:0;font-size:clamp(22px,4vw,27px);letter-spacing:-.02em;line-height:1.35}
+.muted{margin:6px 0 0;color:var(--muted);font-size:14px}
+.panel{margin-top:22px}
+.tray{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0 18px;font-size:13px}
+#queueCount{font-variant-numeric:tabular-nums;font-weight:600}
+#queueCount[data-waiting]{color:light-dark(#7a4a0c,#ffcd93)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stack{display:grid;gap:10px;margin-bottom:18px}
+.stack{display:grid;gap:10px;margin-bottom:16px}
 .stack:empty{margin-bottom:0}
-.banner{display:flex;gap:11px;align-items:flex-start;border:1px solid;border-radius:12px;padding:12px 14px;animation:bin .38s cubic-bezier(.3,1.25,.4,1)}
+.banner{position:relative;display:flex;gap:11px;align-items:flex-start;border:1px solid;border-radius:12px;padding:12px 14px;animation:bin .38s cubic-bezier(.3,1.25,.4,1)}
 .banner.leaving{animation:bout .3s ease forwards}
 @keyframes bin{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes bout{to{opacity:0;transform:translateY(-6px) scale(.98)}}
 .banner .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:#fff;margin-top:1px}
 .banner .tx{flex:1;min-width:0;font-size:13.5px}
-.banner .tx b{display:block;font-size:14px;margin-bottom:1px}
-.banner .x{flex:none;border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 5px;cursor:pointer;border-radius:6px;opacity:.75}
+.banner .tx b{display:block;font-size:15px;margin-bottom:1px}
+.banner .x{flex:none;min-width:32px;min-height:32px;border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 5px;cursor:pointer;border-radius:6px;opacity:.75}
 .b-info{background:light-dark(#e8f0fb,#22344d);border-color:light-dark(#b9cfe9,#3d5a80);color:light-dark(#1d3f6e,#cfe2f7)}
 .b-info .ic{background:light-dark(#2f6fb4,#5b93d6)}
 .b-success{background:light-dark(#e6f3e4,#22392a);border-color:light-dark(#b3d9ae,#3f6b4c);color:light-dark(#1e5631,#cdf0d2)}
@@ -29,13 +30,34 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .b-warning .ic{background:light-dark(#a97b12,#c9a227)}
 .b-error{background:light-dark(#fbe7e4,#472723);border-color:light-dark(#efa89f,#7c443c);color:light-dark(#7c2115,#f8d2cc)}
 .b-error .ic{background:light-dark(#c03a2a,#d96a58)}
-.article{border-top:1px solid var(--rule);padding-top:16px}
-.article h2{font-size:16.5px;margin:0 0 6px}
-.article p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
-.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;border-top:1px solid var(--rule);padding-top:16px}
+.banner .tx small{display:block;font-size:12px;margin-top:5px}
+.banner .ic{color:light-dark(#fff,#13202b)}
+.b-warning .ic{background:light-dark(#825d04,#e7ba4d)}
+.article{padding:clamp(16px,3vw,24px);border-radius:12px;background:var(--surface)}
+.article h2{font-size:18px;margin:0 0 18px}
+.article p{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.quota{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:8px;flex-wrap:wrap}
+.quota strong{font-size:20px;font-variant-numeric:tabular-nums}
+.quota span{font-size:14px;color:var(--muted)}
+.storage{display:flex;gap:3px;overflow:hidden;border-radius:6px;background:var(--rule);height:12px}
+.storage i{width:var(--size);background:var(--tone)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0 0;padding:0;list-style:none;color:var(--muted);font-size:13px}
+.legend li::before,.btn[data-fire]::before{content:"";width:9px;height:9px;border-radius:3px;display:inline-block;vertical-align:1px;margin-right:7px;background:var(--tone)}
+.controls{display:flex;flex-wrap:wrap;gap:8px}
+[data-fire=info]{--tone:light-dark(#2f6fb4,#85b5ee)}
+[data-fire=success]{--tone:light-dark(#2e7d3f,#76c98b)}
+[data-fire=warning]{--tone:light-dark(#a47710,#e7ba4d)}
+[data-fire=error]{--tone:light-dark(#c03a2a,#fb9e91)}
+#rotateBtn{margin-left:auto}
+@media(max-width:536px){
+ .controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .controls button{padding-inline:3px}
+ #rotateBtn{grid-column:1/-1;margin:0}
+ .article{padding:16px}
+}
 .btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;border-radius:9px;padding:7px 13px;cursor:pointer}
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
-.status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:12px 0 0}
+.status{font-size:13px;color:var(--muted);margin:0}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 .btn{
@@ -68,15 +90,9 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 <body><main>
 <header>
   <h1>动效警告横幅</h1>
-  <p class="muted">点选通知类型生成示例。最多显示三条，关闭后依次补位。</p>
+  <p class="muted">选择通知类型。横幅最多同时显示三条，悬停或聚焦可暂停计时。</p>
 </header>
 <section class="panel">
-  <div class="stack" id="stack" role="group" aria-label="通知横幅区"></div>
-  <div class="article">
-    <h2>本周工作区动态</h2>
-    <p>横幅出现时会把正文自然推下、收起时正文回位——这是内嵌横幅与浮层通知最直观的区别：它不遮挡内容，也不要求用户先处理完才能继续阅读。</p>
-    <p>信息与成功横幅 8 秒后自动收起，警告 12 秒，错误不自动消失、必须手动关闭；悬停或键盘聚焦到横幅区时，全部自动计时冻结。</p>
-  </div>
   <div class="controls">
     <button class="btn" type="button" data-fire="info">信息</button>
     <button class="btn" type="button" data-fire="success">成功</button>
@@ -84,7 +100,18 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
     <button class="btn" type="button" data-fire="error">错误</button>
     <button class="btn" type="button" id="rotateBtn" aria-pressed="false">自动轮换：关</button>
   </div>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <div class="tray">
+    <span id="queueCount"></span>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="stack" id="stack" role="group" aria-label="通知横幅区"></div>
+  <div class="article" style="--media:light-dark(#3a806c,#80ccb3);--docs:light-dark(#5078a2,#99bce1);--exports:light-dark(#d1963a,#efbc7d)">
+    <h2>工作区存储</h2>
+    <div class="quota"><strong>92 GB / 100 GB</strong><span>剩余 8 GB</span></div>
+    <div class="storage" aria-hidden="true"><i style="--size:52%;--tone:var(--media)"></i><i style="--size:26%;--tone:var(--docs)"></i><i style="--size:14%;--tone:var(--exports)"></i></div>
+    <ul class="legend"><li style="--tone:var(--media)">素材 52 GB</li><li style="--tone:var(--docs)">文档 26 GB</li><li style="--tone:var(--exports)">导出 14 GB</li></ul>
+    <p>示例工作区。横幅在这里推开内容，不会遮挡用量明细。</p>
+  </div>
 </section>
 </main>
 <script>
@@ -101,7 +128,12 @@ const stack=document.getElementById('stack'),status=document.getElementById('sta
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let queue=[],rotateTimer=null,rotateIdx=0,seq=0;
 function visible(){return stack.querySelectorAll('.banner').length;}
-function announce(msg){status.textContent=msg;}
+function announce(msg){
+  const count=document.getElementById('queueCount');
+  count.textContent='显示 '+visible()+' / '+MAXV+' 条 · 等待 '+queue.length+' 条';
+  count.toggleAttribute('data-waiting',queue.length>0);
+  status.textContent=msg;
+}
 function armTimer(el,type){
   const ttl=TYPES[type].ttl;
   if(!ttl)return;
@@ -120,7 +152,9 @@ function armTimer(el,type){
 }
 function setPausedAll(v){
   stack.querySelectorAll('.banner').forEach(el=>{
-    if(!el._start)return;
+    if(!el._start||el.classList.contains('leaving'))return;
+    const note=el.querySelector('small');
+    note.textContent=v?'自动收起已暂停':note.dataset.label;
     if(v&&!el._paused){el._paused=true;el._freeze&&el._freeze();}
     else if(!v&&el._paused){el._paused=false;el._start();}
   });
@@ -141,14 +175,17 @@ function show(type){
   const tx=document.createElement('div');tx.className='tx';
   const b=document.createElement('b');b.textContent=T.title;
   const body=document.createElement('span');body.textContent=T.body;
-  tx.append(b,body);
+  const note=document.createElement('small');
+  note.dataset.label=T.ttl?'自动收起 · '+T.ttl/1000+' 秒':'需手动关闭';
+  note.textContent=T.ttl&&isPaused()?'自动收起已暂停':note.dataset.label;
+  tx.append(b,body,note);
   const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';
   x.setAttribute('aria-label','关闭这条'+T.label+'通知');
   x.addEventListener('click',()=>dismiss(el,true));
   el.append(ic,tx,x);
   stack.appendChild(el);
   armTimer(el,type);
-  announce('已显示一条'+T.label+'通知：'+T.title+(queue.length?'（队列中还有 '+queue.length+' 条）':''));
+  announce('已显示「'+T.title+'」');
 }
 function dismiss(el,manual){
   if(!el.isConnected||el.classList.contains('leaving'))return;
@@ -159,6 +196,7 @@ function dismiss(el,manual){
     const near=el.nextElementSibling||el.previousElementSibling;
     el.remove();
     if(queue.length&&visible()<MAXV)show(queue.shift());
+    else announce('已收起「'+TYPES[el.dataset.type].title+'」');
     if(restore)(near?.querySelector('.x')||stack.querySelector('.x')||document.querySelector('[data-fire="'+el.dataset.type+'"]')).focus();
     syncPause();
   };
@@ -169,7 +207,7 @@ function dismiss(el,manual){
 }
 function fire(type){
   if(visible()<MAXV)show(type);
-  else{queue.push(type);announce('显示区已满，这条'+TYPES[type].label+'通知已排队（队列 '+queue.length+' 条）');}
+  else{queue.push(type);announce('「'+TYPES[type].title+'」已排队');}
 }
 document.querySelectorAll('[data-fire]').forEach(btn=>{
   btn.addEventListener('click',()=>fire(btn.dataset.fire));

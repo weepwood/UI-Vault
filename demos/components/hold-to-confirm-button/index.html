@@ -1,14 +1,25 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>长按确认按钮 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f1ea,#241f1c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f2ef,#201e1d);--surface:light-dark(#fff,#292624);--ink:light-dark(#292623,#f7f3ef);--muted:light-dark(#655d59,#ccc1ba);--rule:light-dark(#e3dcd7,#564e49);--accent:light-dark(#25624b,#a6d8bd);--soft:light-dark(#e8f3ee,#33443b);--error:light-dark(#9e3722,#ffc0b2)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
+body{margin:0;background:var(--bg);color:var(--ink);display:grid;min-height:100dvh;align-items:center}
+main{width:min(438px,100% - 28px);min-width:0;margin:auto;padding:20px 0}
+h1{margin:0 0 16px;font-size:23px;font-weight:680;line-height:1.35}
 .muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+.panel{padding:clamp(18px,5vw,28px);border-radius:18px;background:var(--surface);box-shadow:0 1px 4px #28180e0f,0 14px 42px #28180e09}
+h2{font-size:19px;margin:0 0 5px;line-height:1.4}
+.panel p{margin:0}
+.record{display:flex;align-items:center;gap:12px;border-block:1px solid var(--rule);margin:18px 0;padding:14px 0}
+.record svg{width:40px;height:44px;color:var(--muted);flex:none}
+.record strong{font-size:14px;display:block}
+.record small{font-size:12px;color:var(--muted)}
+.record.cleared{color:var(--muted)}
+.record.cleared strong{text-decoration:line-through}
+.meter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--error);font-variant-numeric:tabular-nums}
+#holdState{font-weight:650}
+#resetBtn{align-self:center;color:var(--accent);border-color:transparent;min-height:44px}
+#resetBtn[hidden]{display:none}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -16,7 +27,6 @@ button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
-button.primary{background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
 .hold-btn{--hover-fill:light-dark(#fff2ed,#402d28);--press-fill:light-dark(#fbe4dc,#4e3128)}
 @media (hover: hover){
@@ -29,20 +39,19 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:not(:disabled):not(.done):hover,button:not(:disabled):not(.done):active,button.hold-btn:not(:disabled).holding{transform:none}
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
-.hold-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
-.hold-btn{position:relative;overflow:hidden;min-width:230px;min-height:52px;border-radius:12px;border:1px solid light-dark(#c98a7a,#7a4a3e);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.hold-wrap{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.hold-btn{position:relative;overflow:hidden;min-height:54px;border-radius:12px;border:1px solid light-dark(#cd8a7b,#ab675b);background:light-dark(#fff9f6,#332523);color:var(--error);font-weight:670;font-size:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .hold-btn .fill{position:absolute;inset:0;width:100%;transform:scaleX(0);transform-origin:left center;background:light-dark(#f3d2c8,#5c3226);z-index:0;transition:none}
 .hold-btn .label{position:relative;z-index:1}
-.hold-btn.done{border-color:var(--accent);background:var(--soft)}
+.hold-btn.done{border-color:var(--accent);color:var(--accent);background:var(--soft);cursor:default}
 .hold-btn.done .fill{background:var(--soft);transform:scaleX(1)}
-.progress-note{font-variant-numeric:tabular-nums}
+.panel:has(.done) .meter{color:var(--accent)}
+.panel:has(.done) #duration{display:none}
+#holdHint{line-height:1.65}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-.embedded body{display:grid;min-height:100dvh;align-items:center}
-.embedded main{padding-block:16px;min-width:0}
+.embedded main{padding-block:14px}
 .embedded header{position:absolute;padding:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.embedded .panel{margin-top:0}
 .hold-btn{min-width:min(230px,100%)}
 @media (any-pointer: coarse){
   button{--press-scale:1;min-width:44px;min-height:44px}
@@ -52,14 +61,23 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <header>
   <h1>长按确认按钮</h1>
 </header>
-<section class="panel">
+<section class="panel" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">删除这条记录？</h2>
+  <p class="muted">仅影响当前演示，可以重置恢复。</p>
+  <div class="record" id="record">
+    <svg aria-hidden="true" viewBox="0 0 40 44" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+      <path d="M6 9h23l5 5v27H6Z" fill="currentColor" opacity=".15" stroke="none"/>
+      <path d="M9 3h16l8 8v26H9zM25 3v9h8M15 17h12m-12 6h12m-12 6h8"/>
+    </svg>
+    <div><strong>春季展陈讨论稿</strong><small id="recordStatus">会议记录 · 仅供演示</small></div>
+  </div>
   <div class="hold-wrap">
-    <button type="button" class="hold-btn" id="holdBtn" aria-describedby="holdHint">
+    <div class="meter"><span id="duration">长按 1.2 秒确认</span><span id="holdState">当前进度：0%</span></div>
+    <button type="button" class="hold-btn" id="holdBtn" aria-describedby="duration holdHint">
       <span class="fill" id="holdFill" aria-hidden="true"></span>
       <span class="label" id="holdLabel">长按删除演示记录</span>
     </button>
-    <p class="muted" id="holdHint" style="margin:0">按住按钮约 1.2 秒才会执行，松手或移出按钮即可取消。键盘可按住空格或回车，按 Esc 取消。</p>
-    <p class="muted progress-note" id="holdState" style="margin:0">当前进度：0%</p>
+    <p class="muted" id="holdHint">松手或移出按钮即可取消。键盘可按住空格或回车，按 Esc 取消。</p>
     <button type="button" id="resetBtn" hidden>重置演示</button>
   </div>
   <p class="sr-only" id="live" role="status"></p>
@@ -138,6 +156,15 @@ function connectMotion(update,read=()=>settings){
 /* 参数协议结束 */
 if(window.parent!==window)document.documentElement.classList.add('embedded');
 const btn=document.getElementById('holdBtn'),fill=document.getElementById('holdFill'),label=document.getElementById('holdLabel'),state=document.getElementById('holdState'),live=document.getElementById('live'),resetBtn=document.getElementById('resetBtn');
+const record=document.getElementById('record'),recordStatus=document.getElementById('recordStatus');
+function showRecord(){
+  record.classList.toggle('cleared',done);
+  recordStatus.textContent=done?'已删除 · 重置可恢复':'会议记录 · 仅供演示';
+  document.getElementById('confirmTitle').textContent=done?'已删除演示记录':'删除这条记录？';
+  btn.setAttribute('aria-disabled',String(done));
+  btn.setAttribute('aria-describedby',done?'recordStatus':'duration holdHint');
+  document.getElementById('holdHint').hidden=done;
+}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let DURATION=1200;let raf=null,startAt=null,progress=0,done=false,holding=false;
 function render(){fill.style.transform=`scaleX(${progress.toFixed(3)})`;state.textContent=done?'已执行删除（演示）':`当前进度：${Math.round(progress*100)}%`;}
@@ -161,9 +188,12 @@ function complete(){
   done=true;holding=false;btn.classList.remove('holding');btn.classList.add('done');
   label.textContent='已删除（演示）';render();
   live.textContent='长按完成，演示记录已删除';
-  resetBtn.hidden=false;
+  resetBtn.hidden=false;showRecord();
 }
-btn.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();btn.setPointerCapture(e.pointerId);begin();});
+btn.addEventListener('pointerdown',e=>{
+  if(done||!e.isPrimary||e.button!==0)return;
+  e.preventDefault();btn.focus({preventScroll:true});btn.setPointerCapture(e.pointerId);begin();
+});
 btn.addEventListener('pointermove',event=>{
   if(!holding||!btn.hasPointerCapture(event.pointerId))return;
   const rect=btn.getBoundingClientRect();
@@ -181,7 +211,7 @@ btn.addEventListener('keyup',e=>{
 btn.addEventListener('click',e=>{e.preventDefault();if(!done)live.textContent='需要按住不放约 '+DURATION/1000+' 秒才会执行';});
 resetBtn.addEventListener('click',()=>{
   done=false;progress=0;btn.classList.remove('done');label.textContent='长按删除演示记录';
-  resetBtn.hidden=true;render();live.textContent='演示已重置';btn.focus();
+  resetBtn.hidden=true;showRecord();render();live.textContent='演示已重置';btn.focus();
 });
 render();
 
@@ -196,7 +226,7 @@ connectMotion(next=>{
   if(!done)progress=0;
   DURATION=next.duration;
   btn.style.borderRadius=next.radius+'px';
-  document.getElementById('holdHint').textContent='按住按钮约 '+DURATION/1000+' 秒才会执行，松手或移出按钮即可取消。键盘可按住空格或回车，按 Esc 取消。';
+  document.getElementById('duration').textContent='长按 '+DURATION/1000+' 秒确认';
   render();
 });
 </script></body></html>

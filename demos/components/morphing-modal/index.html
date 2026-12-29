@@ -1,14 +1,29 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>形变弹窗 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f5f4f9,#191920);--surface:light-dark(#ffffff,#282833);--ink:light-dark(#252538,#f5f3ff);--muted:light-dark(#605e73,#c1bfd6);--rule:light-dark(#deddeb,#4b4a5d);--accent:light-dark(#4f44a6,#c6bdff);--on:light-dark(#fff,#211849);--soft:light-dark(#efedff,#36334b)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+main{width:min(668px,100% - 32px);margin:auto;padding:clamp(18px,4vw,36px) 0}
+h1{margin:0;font-size:clamp(21px,3.6vw,25px);font-weight:680;line-height:1.35}
+header .muted{margin:6px 0 0;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{background:var(--surface);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:16px}
+.panel{margin-top:20px}
+#status{text-align:center;margin:14px 0 22px;overflow-wrap:anywhere}
+.section-title{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--rule);gap:14px;margin-bottom:15px;padding-bottom:10px}
+.section-title h2{margin:0;font-size:16px}
+.projects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 14px;margin:0;padding:0;list-style:none}
+.projects svg{border-radius:10px;width:100%;display:block}
+.projects strong,.projects small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.projects strong{margin:8px 0 2px;font-size:14px}
+.projects small{color:var(--muted);font-size:12px}
+.projects .recent small{color:var(--accent);font-weight:600}
+@media(max-width:460px){
+  .projects{grid-template-columns:1fr;gap:12px}
+  .projects li{display:grid;grid-template-columns:88px minmax(0,1fr);column-gap:14px}
+  .projects svg{grid-row:span 2;align-self:center}
+  .projects strong{margin:0;align-self:end}
+}
 button{font:inherit;color:inherit;cursor:pointer}
 input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:6px 12px;width:100%;min-width:0;font-size:16px}
 input::placeholder{color:var(--muted);opacity:1}
@@ -16,39 +31,40 @@ input:enabled:hover{border-color:var(--accent)}
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{background:var(--soft);border:1px dashed var(--muted);color:var(--muted);opacity:1;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.stage{display:grid;place-items:start center;min-height:290px;padding-top:8px}
- .morph{--open-width:min(400px,calc(100vw - 100px));position:relative;width:168px;height:52px;border:1px solid transparent;border-radius:999px;background:var(--accent);color:var(--on);overflow:hidden;transition:width .42s cubic-bezier(.32,.9,.3,1),height .42s cubic-bezier(.32,.9,.3,1),border-radius .42s,background .25s,color .25s,border-color .25s;box-shadow:0 14px 30px rgb(0 0 0/.16)}
+.stage{display:grid;place-items:start center;padding-top:4px}
+.morph{--open-width:min(400px,calc(100vw - 32px));position:relative;width:168px;height:52px;border:1px solid transparent;border-radius:999px;background:var(--accent);color:var(--on);overflow:hidden;transition:width .42s cubic-bezier(.32,.9,.3,1),height .42s cubic-bezier(.32,.9,.3,1),border-radius .42s,background .25s,color .25s,border-color .25s;box-shadow:0 6px 18px #312e7833}
 .morph.open{width:var(--open-width);height:var(--open-height,252px);border-radius:16px;background:var(--surface);color:var(--ink);border-color:var(--rule)}
 .trigger{position:absolute;top:0;left:0;width:166px;height:50px;border:0;background:transparent;color:inherit;font-weight:650;font-size:15px;opacity:1;visibility:visible;transition:opacity 120ms ease}
 .morph.open .trigger{opacity:0;visibility:hidden;pointer-events:none}
 .form{position:absolute;top:0;left:0;width:calc(var(--open-width) - 2px);padding:20px;margin:0;opacity:0;visibility:hidden;transform:translateY(6px);pointer-events:none;transition:opacity 150ms ease,transform 180ms ease,visibility 0s linear 180ms}
 .morph.open .form{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity 180ms ease 80ms,transform 180ms ease 80ms,visibility 0s}
 .form h2{margin:0 0 4px;font-size:18px}
+.form p{margin:0;text-wrap:pretty}
 .form label{display:grid;gap:5px;font-size:13px;font-weight:650;margin-top:12px}
-.actions{display:flex;gap:8px;margin-top:18px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .actions button{min-height:42px;border-radius:8px;padding:5px 16px;font-weight:650;font-size:13px}
 .primary{background:var(--accent);border:1px solid var(--accent);color:var(--on)}
 .ghost{background:var(--surface);border:1px solid var(--rule)}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
 
 .actions button{
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#ece9ff,#353349);--press-fill:light-dark(#e0dbff,#444062);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
-.actions .primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
+.actions .primary{--hover-fill:light-dark(#423791,#d8d1ff);--press-fill:light-dark(#372f78,#e4dfff)}
 .trigger:focus-visible{outline-offset:-5px;outline-color:var(--on)}
 @media (hover: hover){
   .actions button:not(:disabled):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
   }
-  .trigger:not(:disabled):hover{background-color:light-dark(#1c4e3a,#b6e2c9)}
+  .trigger:not(:disabled):hover{background-color:light-dark(#423791,#d8d1ff)}
 }
 .actions button:not(:disabled):active{
   background-color:var(--press-fill);border-color:var(--accent);
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
-.trigger:not(:disabled):active{background-color:light-dark(#143e2d,#c8eed8);box-shadow:inset 0 1px 3px #0003}
+.trigger:not(:disabled):active{background-color:light-dark(#372f78,#e4dfff);box-shadow:inset 0 1px 3px #0003}
 button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
   .actions button{min-width:44px;min-height:44px;--press-scale:1}
@@ -61,7 +77,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <body><main>
 <header>
   <h1>形变弹窗</h1>
-  <p class="muted">点「新建项目」，按钮会展开成表单。按 Esc 返回。</p>
+  <p class="muted">点「新建项目」展开表单，创建后可在下方查看。记录仅在本页有效。</p>
 </header>
 <section class="panel">
   <div class="stage">
@@ -69,9 +85,9 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
       <button type="button" class="trigger" id="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="form">＋ 新建项目</button>
       <div class="form" id="form" role="dialog" aria-modal="false" aria-labelledby="form-title" inert aria-hidden="true">
         <h2 id="form-title">新建项目</h2>
-        <p class="muted">弹窗由按钮本身展开，关闭后焦点回到按钮。</p>
+        <p class="muted">输入名称后按回车创建，按 Esc 返回并保留草稿。</p>
         <form>
-          <label>项目名称<input id="name" type="text" placeholder="例如：组件库第二批" autocomplete="off"></label>
+          <label>项目名称<input id="name" type="text" placeholder="例如：春季展览手册" autocomplete="off"></label>
           <div class="actions">
             <button type="submit" class="primary">创建项目</button>
             <button type="button" class="ghost" id="cancel">取消</button>
@@ -80,13 +96,53 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
       </div>
     </div>
   </div>
-  <p class="muted" style="overflow-wrap:anywhere" id="status" role="status">点击「新建项目」观察形变；Esc 可关闭。</p>
+  <p class="muted" id="status" role="status">新项目会排在作品集最前面。</p>
+  <div class="section-title"><h2>我的作品集</h2><span class="muted" id="count">3 个项目</span></div>
+  <ul class="projects" id="projects">
+    <li>
+      <svg viewBox="0 0 200 114" aria-hidden="true">
+        <path fill="#244765" d="M0 0h200v114H0z"/>
+        <circle fill="#f1af8b" cx="152" cy="34" r="18"/>
+        <path fill="#77a8c1" d="m-10 74 58-38 68 36 21-10 76 34v25H0Z"/>
+        <path fill="#d7e6eb" d="m0 77 43-14 31 18 36-2 36 11 54-17v41H0Z"/>
+        <path fill="#426e89" d="M0 102q39-18 102-1t98-9v22H0z"/>
+      </svg>
+      <strong>山海采样集</strong><small>插画 · 今天</small>
+    </li>
+    <li>
+      <svg viewBox="0 0 200 114" aria-hidden="true">
+        <path fill="#e9cbb3" d="M0 0h200v114H0z"/>
+        <circle fill="#ae503c" cx="74" cy="57" r="45"/>
+        <path fill="#321f2f" d="M74 12a45 45 0 0 1 0 90zM122 12h45v90h-45z"/>
+        <path fill="#fae4c8" d="M74 12h45v45H74zM122 102l45-45v45Z"/>
+      </svg>
+      <strong>形与色</strong><small>海报 · 昨天</small>
+    </li>
+    <li>
+      <svg viewBox="0 0 200 114" aria-hidden="true">
+        <path fill="#cfd3bd" d="M0 0h200v114H0z"/>
+        <path fill="#315948" d="M99 114Q46 107 44 47q52 3 55 67m2 0q-1-77 66-85-4 71-66 85M93 72Q59 40 79 4q41 27 14 68"/>
+        <path stroke="#f2ecd9" fill="none" d="M100 114 56 60m45 54 52-68M93 70 82 14"/>
+        <circle cx="126" cy="27" r="12" fill="#df7849"/>
+      </svg>
+      <strong>植物观察笔记</strong><small>手册 · 周三</small>
+    </li>
+  </ul>
 </section>
 </main>
 <script>
 const morph=document.getElementById('morph'),trigger=document.getElementById('trigger'),form=document.getElementById('form'),
 nameInput=document.getElementById('name'),status=document.getElementById('status');
 let openState=false;
+const projects=document.getElementById('projects');
+function addProject(name){
+  const row=document.createElement('li'),heading=document.createElement('strong'),meta=document.createElement('small');
+  row.innerHTML='<svg viewBox="0 0 200 114" aria-hidden="true"><path fill="#dcd9f2" d="M0 0h200v114H0z"/><path fill="#8d84d2" d="M53 29h37l10 9h47v48H53z"/><path fill="#6256ba" d="M46 44h108l-7 42H53z"/></svg>';
+  heading.textContent=name;heading.title=name;
+  meta.textContent='新建 · 空白项目';
+  row.className='recent';row.append(heading,meta);projects.prepend(row);
+  document.getElementById('count').textContent=projects.children.length+' 个项目';
+}
 function measure(){morph.style.setProperty('--open-height',(form.scrollHeight+2)+'px');}
 new ResizeObserver(measure).observe(form);
 measure();
@@ -97,6 +153,7 @@ function setOpen(next){
   trigger.setAttribute('aria-expanded',String(next));
   if(next){
     trigger.inert=true;form.inert=false;form.removeAttribute('aria-hidden');
+    status.textContent='留空时会使用「未命名项目」。';
     measure();nameInput.focus({preventScroll:true});
   }else{
     form.inert=true;form.setAttribute('aria-hidden','true');trigger.inert=false;
@@ -109,6 +166,7 @@ function createProject(e){
   e.preventDefault();
   if(!openState)return;
   const name=nameInput.value.trim()||'未命名项目';
+  addProject(name);
   setOpen(false);status.textContent=`项目「${name}」已创建（演示）。`;
   nameInput.value='';
 }

@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 加载强调（蓝）、--ok 已落位（绿）、--warn 超时/拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底、--skel 骨架底色。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为内容块网格（>=560px 两列，指标卡组横跨两列），骨架条与真实内容同高同构，落位时不产生布局跳动。
+   布局阈值：>=900px 双栏（左看板、右参数），<900px 单栏；舞台为内容块网格（>=560px 两列，指标卡组横跨两列），骨架条与真实内容同高同构，落位时不产生布局跳动。
    状态口径：唯一状态 state（timeMs 全局逻辑时钟 / timeoutMs 总时限 / staggerMs 错峰偏移 / reduced 减少动效 + 每块 origin 起始时刻、skipDelay、timeoutAnnounced、retries）。每块状态不单独存，由 blockStateAt 按已用时纯函数派生：未到延迟为 waiting 等待中、延迟后未就绪未超时为 loading 骨架闪烁、就绪时刻先到为 ready 已落位、总时限先到为 timeout 已超时。就绪与超时的先后由 readyAt 与 timeoutMs 的大小决定——readyAt 大于总时限的块在本轮内不可能落位，只会超时。
    时钟口径：一切推进只经 stepFrame（单步 dt 钳制 DT_CLAMP=100ms，advanceTime 按此分片）；超时块单独重试 retryBlock 只重置该块的 origin 并跳过等待延迟（skipDelay），其余块的时钟不动；restartLoad 统一重置全部块的 origin；参数（总时限/错峰）在 stepFrame 之外修改时经 scanTransitions 立即按新口径重新派生与结算。
    闪烁口径：闪烁相位 phaseOf 由全局时钟与块下标同源派生——相位 =（timeMs + 下标 × staggerMs）对 SHIMMER_MS=1200 取模归一，staggerMs=0 时全块同相位、调大则逐块错峰；相位只驱动骨架高光位置，不影响状态派生。
@@ -16,14 +16,31 @@
    减少动效口径：prefers-reduced-motion 时停闪（phaseOf 恒为 0、骨架静态呈现）且自动时钟停转，改用「推进 250ms」手动步进同一状态机；状态派生、超时与重试口径完全不变。
    与 count-up-lab 的区别：对方是目标数值驱动的多计数器补间（显示值随进度连续变化）；本实验是离散的加载状态派生（等待/闪烁/落位/超时），数字只出现在读数里。与 press-charge-lab 的区别：对方是按压时长驱动的单值充能—阈值状态机；本实验是多块并行、各自就绪时刻与统一总时限的对照。与普通资产 skeleton-shimmer 的区别：对方是微光扫过 + 内容淡入的成品动效组件（固定时序、无读数）；本实验把就绪时刻、总时限、错峰与重试口径摊开成可调实验台。
    数据边界：看板与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--skel:#e3e3de}
+:root{--ink:#19283c;--muted:#536378;--accent:#205ba9;--ok:#127353;--warn:#a23b25;--line:#dce5ed;--card:#fff;--bg:#f1f5f9;--soft:#ecf1f7;--hl:#e7effe;--skel:#dce4ef}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1080px;margin:auto;padding:22px 16px 30px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:14px}
+.heading{display:flex;align-items:center;gap:13px}
+.heading svg{width:54px;flex:none}
+.heading p{margin:0}
+header button.act{min-height:44px}
+#restart-load{display:flex;align-items:center;gap:8px;color:var(--accent);font-weight:650}
+#restart-load svg{width:17px;height:17px}
+@media(max-width:480px){header .row{width:100%;gap:5px}header .row button.act{font-size:13px;padding:6px;flex:auto;justify-content:center}#restart-load svg{display:none}}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 300px}}
+section{min-width:0}
+.readout{margin-top:18px;overflow:auto}
+summary{cursor:pointer;line-height:44px;font-size:14px;font-weight:650}
+summary:hover{color:var(--accent)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#ready{font-size:14px;font-variant-numeric:tabular-nums}
+.track{margin:10px 0 0;height:6px;background:var(--line);border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--ok);border-radius:5px}
+@media(max-width:899px){.card{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -33,7 +50,7 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);height:44p
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:8px;text-align:center;margin-top:6px}
 .stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
@@ -43,13 +60,20 @@ table.items td.num{text-align:right;font-weight:600}
 .tag.live{background:var(--hl);color:var(--accent)}
 .tag.armed{background:#e6f4ea;color:var(--ok)}
 .tag.bad{background:#fce8e6;color:#a50e0e}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:13px;background:var(--soft)}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stage{display:grid;grid-template-columns:1fr;gap:14px}
+.stage{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:560px){.stage{grid-template-columns:1fr 1fr}.block.wide{grid-column:1/-1}}
-.block{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;min-height:150px;display:flex;flex-direction:column}
+.block{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff;min-height:162px;display:flex;flex-direction:column}
+.block.wide{min-height:136px}
+.block[data-stage="timeout"]{border-color:#deaea6}
+.block.wide .skelwrap{flex-direction:row}
+.block.wide .skel{flex:1}
+.block .real svg{display:block}
+.block .bname>span:first-child{font-weight:650;color:var(--ink);font-size:14px}
+.block .tag{white-space:nowrap}
 .block .bname{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .skelwrap{display:flex;flex-direction:column;gap:8px}
 .skel{position:relative;overflow:hidden;background:var(--skel);border-radius:6px;height:14px}
@@ -60,12 +84,18 @@ table.items td.num{text-align:right;font-weight:600}
 .skelwrap.waiting .skel{opacity:.55}
 .real{font-size:14px}
 .real .minis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.real .minis b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.real .minis div+div{border-left:1px solid var(--line)}
+.real .minis b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .real .minis span{font-size:12px;color:var(--muted)}
-.real ul{margin:0;padding-left:18px}
+.real ul{margin:0;padding:0;list-style:none}
+.real li{display:flex;align-items:center;gap:8px}
+.real li::before{content:"";width:7px;height:7px;border-radius:50%;background:#168766}
+.real li:last-child::before{background:#a1aec0}
+.real li span{margin-left:auto;color:var(--muted);font-size:13px}
+.real p{line-height:1.75}
 .real p{margin:0}
 .tout{font-size:14px;color:#a50e0e}
-.tout button{margin-top:8px}
+.tout button{margin-top:8px;min-height:44px}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -118,40 +148,56 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 </head>
 <body>
 <main>
-<h1>在线骨架屏 · 加载时序、闪烁节奏与内容落位</h1>
-<p class="sub">虚构演示（动效实验）：右侧看板有五个虚构内容块，各块有各自的等待延迟与就绪时刻，由同一逻辑时钟推进——状态（等待/闪烁/已落位/超时）全部由已用时纯函数派生。总时限可调：把总时限调到小于某块的就绪时刻，它就会超时，超时块可单独重试（只重置它自己的起始时刻）；提高总时限后，已超时的块会按新时限立即重新派生、回到加载并自行落位。闪烁相位同源派生、错峰可调。减少动效偏好下停闪并改手动步进。状态只在页面内存，不联网。</p>
+<header>
+<div class="heading">
+<svg viewBox="0 0 56 56" aria-hidden="true">
+  <rect width="56" height="56" rx="14" fill="#192e50"/>
+  <path d="M8 43Q25 33 48 41" stroke="#76afc6" stroke-width="3" fill="none"/>
+  <path d="M15 38V28a13 13 0 0 1 26 0v10Z" fill="#f7f4e3"/>
+  <path d="M32 17q9 6 9 12v9h-6V27Z" fill="#bdd2de"/>
+  <path d="M23 24 12 12M14 30h28" stroke="#95c3de" stroke-width="4"/>
+  <path d="M42 7v10m-5-5h10" stroke="#fce6a8" stroke-width="2"/>
+</svg>
+<div><h1>云岭观测站</h1><p class="muted">模拟五组数据从占位到加载完成。</p></div>
+</div>
+<div class="row">
+<button class="act" type="button" id="restart-load"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>重新加载</button>
+<button class="act" type="button" id="advance-time">推进 250ms</button>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</div>
+</header>
 <div class="grid">
+<section aria-label="骨架屏看板">
+<h2 id="stage-title" class="sr">观测数据</h2>
+<div class="stage" id="stage" role="group" aria-label="骨架屏看板：五个内容块按各自时序落位"></div>
+</section>
 <section class="card" aria-label="控制与读数">
-<h2>总时限</h2>
+<div>
+<b id="ready">已加载 0 / 5</b>
+<div class="track" aria-hidden="true"><i id="progress"></i></div>
+<div class="feedback" id="feedback">正在初始化看板…</div>
+</div>
+<div><h2 style="margin-top:14px">总时限</h2>
 <div class="row">
 <input type="range" id="timeout-slider" min="1500" max="4000" step="250" value="2500" aria-label="总时限（毫秒）">
 <span class="rval" id="timeout-val">2500ms</span>
 </div>
-<p class="muted">一块从开始加载起，超过总时限仍未就绪即判超时。默认 2500ms 下「值班公告」（就绪 2700ms）会超时；把总时限调到 2750ms 以上，该块会按新时限立即回到加载并自行落位。</p>
+<p class="muted">值班公告需要 2700ms。把时限调到 2750ms 或更长，公告就能加载完成。</p></div><div>
 <h2 style="margin-top:14px">闪烁错峰</h2>
 <div class="row">
 <input type="range" id="stagger-slider" min="0" max="400" step="50" value="150" aria-label="闪烁错峰（毫秒）">
 <span class="rval" id="stagger-val">150ms</span>
 </div>
-<p class="muted">相邻块的闪烁相位差。0 为全块同相位；调大后高光逐块错开。相位只影响呈现，不影响状态。</p>
-<div class="row">
-<button class="act" type="button" id="restart-load">重新加载</button>
-<button class="act" type="button" id="advance-time">推进 250ms</button>
-<button class="act" type="button" id="reset-all">全部复位</button>
+<p class="muted">设为 0 时，高光同步扫过所有占位块。减少动效时，按「推进 250ms」手动加载。</p>
 </div>
-<p class="muted">「重新加载」让五块从当前时刻一起重走时序；「推进 250ms」手动驱动同一逻辑时钟；「全部复位」时钟归零并清统计，总时限与错峰参数保留。</p>
-<h2 style="margin-top:18px">状态读数</h2>
+</section>
+</div>
+<details class="readout">
+<summary>各区块耗时和重试记录</summary>
 <div class="stats" id="stats"></div>
 <table class="items" id="item-table" aria-label="各内容块加载读数"></table>
-<div class="feedback" id="feedback">正在初始化看板…</div>
-</section>
-<section class="card" aria-label="骨架屏看板">
-<h2 id="stage-title">看板 · 云岭观测站（加载时序实验台）</h2>
-<div class="stage" id="stage" role="group" aria-label="骨架屏看板：五个内容块按各自时序落位"></div>
-<p class="muted">试法：先观察默认时序——五块错峰进入闪烁、先后落位，「值班公告」在总时限处超时；点它的「重试此块」，它会再次超时（就绪 2700ms 仍大于总时限 2500ms）；把总时限调到 3000ms，它按新口径回到加载、自行落位，全部完成只播报一次。再把错峰拉到 0 与 400 对比高光节奏。</p>
-</section>
-</div>
-<footer>骨架态口径参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/loading">Carbon Design System · Loading 模式</a>（骨架态是组件的简化版本、只在初始加载出现数秒、内容落位即消失；用动效表明页面没有卡死、数据仍在拉取；只用于容器类与数据类组件，通知、菜单、弹窗等不做骨架态；内容按渐进加载分批落位），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；就绪时刻、总时限、错峰、超时重试与状态派生口径为本实验自定。看板与数值均为自写虚构。</footer>
+</details>
+<footer>参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/loading">Carbon Design System · Loading</a>，上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0）。独立实现，未复制源码或依赖。数据为虚构示例。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -240,9 +286,9 @@ const stageEl=document.getElementById('stage');
 const blockEls={};
 const CONTENT={
 metrics:'<div class="minis"><div><b>−2.4℃</b><span>当前气温</span></div><div><b>6.1 m/s</b><span>风速</span></div><div><b>68%</b><span>相对湿度</span></div></div>',
-chart:'<svg viewBox="0 0 260 64" width="100%" height="64" role="img" aria-label="气温趋势示意线"><polyline points="0,48 36,42 72,45 108,30 144,26 180,32 216,18 252,12" fill="none" stroke="#0f62fe" stroke-width="2"/></svg>',
-list:'<ul><li>望远镜阵列 · 正常</li><li>气象站 · 正常</li><li>数据链路 · 正常</li><li>备用电源 · 待机</li></ul>',
-brief:'<p>昨夜晴空， seeing 约 1.2 角秒；凌晨完成 14 组巡天观测，数据完整率 100%。今晨有薄雾，预计 09:00 前消散。</p>',
+chart:'<svg viewBox="0 0 260 78" width="100%" height="78" role="img" aria-label="气温整体回升，最新气温为零下 2.4 摄氏度"><path d="M0 12H260M0 37H260M0 62H260" stroke="#dde5ed" stroke-dasharray="4 3"/><path d="M0 48 36 42 72 45 108 30 144 26 180 32 216 18 252 12V62H0Z" fill="#e3f0ff"/><polyline points="0,48 36,42 72,45 108,30 144,26 180,32 216,18 252,12" fill="none" stroke="#2369bf" stroke-linejoin="round" stroke-width="2.5"/><circle cx="252" cy="12" r="4" fill="#2369bf"/><g font-size="12" fill="#536378"><text y="76">凌晨 1 时</text><text x="260" y="76" text-anchor="end">上午 8 时</text></g></svg>',
+list:'<ul><li>望远镜阵列<span>正常</span></li><li>气象站<span>正常</span></li><li>数据链路<span>正常</span></li><li>备用电源<span>待机</span></li></ul>',
+brief:'<p>昨夜晴，视宁度约 1.2 角秒。已完成 14 组巡天观测，数据完整率 100%。</p>',
 notice:'<p>值班公告：今晚 22:00 进行例行镜面清洁，观测暂停约 40 分钟，请提前保存当晚排程。</p>'};
 BLOCKS.forEach(function(d){const wrap=document.createElement('div');wrap.className='block'+(d.wide?' wide':'');
 const head=document.createElement('div');head.className='bname';
@@ -250,12 +296,12 @@ const nm=document.createElement('span');nm.textContent=d.name;
 const tag=document.createElement('span');tag.className='tag';tag.textContent='等待中';
 head.appendChild(nm);head.appendChild(tag);
 const skel=document.createElement('div');skel.className='skelwrap';skel.setAttribute('aria-hidden','true');
-const barShapes=d.kind==='cards'?['tall']:['mid','short','mid'];
+const barShapes=d.kind==='cards'?['tall','tall','tall']:d.kind==='chart'?['tall']:d.kind==='list'?['mid','mid','mid','mid']:['mid','mid','short'];
 barShapes.forEach(function(shape){const bar=document.createElement('div');bar.className='skel '+shape;
 const shine=document.createElement('span');shine.className='shine';bar.appendChild(shine);skel.appendChild(bar);});
 const real=document.createElement('div');real.className='real';real.hidden=true;real.innerHTML=CONTENT[d.id]||'';
 const tout=document.createElement('div');tout.className='tout';tout.hidden=true;
-const toutMsg=document.createElement('span');toutMsg.textContent='加载超时：内容未在总时限内就绪。';
+const toutMsg=document.createElement('span');toutMsg.textContent='至少需要 '+d.readyAt+'ms，请延长时限。';
 const retry=document.createElement('button');retry.type='button';retry.className='act';retry.textContent='重试此块';
 tout.appendChild(toutMsg);tout.appendChild(document.createElement('br'));tout.appendChild(retry);
 wrap.appendChild(head);wrap.appendChild(skel);wrap.appendChild(real);wrap.appendChild(tout);
@@ -334,6 +380,8 @@ const {counters,cells}=setupReadout(
 );
 function renderAll(){
   const s=summary();
+  text(document.getElementById('ready'),'已加载 '+s.ready+' / '+BLOCKS.length);
+  document.getElementById('progress').style.width=(s.ready/BLOCKS.length*100)+'%';
   blockReadout().forEach((o,index)=>{
     const els=blockEls[o.id];
     const showSkel=o.state==='waiting'||o.state==='loading';
@@ -389,7 +437,7 @@ document.getElementById('reset-all').addEventListener('click',function(){pending
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：已停闪（骨架静态呈现）且自动时钟停转，请用「推进 250ms」手动步进同一状态机观察等待、闪烁、落位与超时。','',false);}
 else{kick();
-setFeedback('看板就绪：五块正按各自时序加载，「值班公告」将在总时限 2500ms 处超时（就绪 2700ms）；其余四块先后落位。','',false);}
+setFeedback('观测数据分批加载中，值班公告可能超时。','',false);}
 renderAll();
 </script>
 </main>

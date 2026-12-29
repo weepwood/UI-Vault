@@ -1,17 +1,30 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>评分星级 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f1e5,#221f1a);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--star:light-dark(#d99a16,#f2c96d);--star-off:light-dark(#d8ddd6,#4a554e)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f1e5,#221f1a);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--star:light-dark(#b95b13,#f9b353);--star-off:light-dark(#ddd6c8,#4d4a46)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+body{margin:0;background:var(--bg);color:var(--ink);display:grid;place-items:center;min-height:100svh}
+main{width:min(650px,100% - 32px);margin:auto;padding:24px 0;min-width:0}
 h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding:clamp(16px,4vw,28px) min(3vw,24px);margin-top:12px;text-align:center}
+.panel{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,1.4fr);border-radius:16px;background:var(--surface);box-shadow:0 8px 24px #3a26110c}
+.coffee{display:flex;align-items:center;justify-content:center;background:#ecc599;border-radius:16px 0 0 16px}
+.coffee svg{width:100%;max-height:290px}
+.score{padding:26px 10px 17px;text-align:center}
+.score h2{font:650 21px/1.45 Georgia,"Songti SC",serif;margin:0 0 3px}
+.score p{margin:0}
+.score .muted{line-height:1.6}
+@media(max-width:540px){
+  main{max-width:380px}
+  .panel{grid-template-columns:1fr}
+  .coffee{border-radius:16px 16px 0 0}
+  .coffee svg{height:135px}
+  .score{padding:16px 4px}
+}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
-  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  min-height:44px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
@@ -26,18 +39,20 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.stars{position:relative;display:inline-flex;gap:clamp(2px,1.25vw,6px);padding:10px 4px;border-radius:14px;cursor:pointer}
+.stars{margin:13px 0 5px;position:relative;display:inline-flex;gap:clamp(2px,1.25vw,6px);padding:10px 4px;border-radius:14px;cursor:pointer}
 .stars:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .star{position:relative;width:44px;height:44px;flex:none}
 .star svg{width:44px;height:44px;display:block}
-.star .base{fill:var(--star-off)}
+.star .base{fill:var(--star-off);stroke:light-dark(#907e68,#afa794);stroke-width:1.1;stroke-linejoin:round}
 .star .fillwrap{position:absolute;inset:0;overflow:hidden;width:0}
 .star .fillwrap svg{fill:var(--star)}
 .star.pop{animation:pop .38s cubic-bezier(.3,1.6,.4,1)}
 @keyframes pop{40%{transform:scale(1.22) rotate(-5deg)}}
-.verdict{font-size:19px;font-weight:700;margin:10px 0 2px;min-height:1.5em}
+.verdict{font-size:19px;font-weight:700;min-height:1.5em;font-variant-numeric:tabular-nums}
 .verdict small{color:var(--muted);font-weight:500;font-size:14px}
 .row{margin-top:14px}
+#hint{margin:15px 0 0}
+#status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media (any-pointer: coarse){
   button{--press-scale:1;min-width:44px;min-height:44px}
@@ -46,14 +61,37 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>评分星级</h1>
-  <p class="muted">每次可调半星，满分 5 星。</p>
+  <p class="muted">轻点左半颗星给半分，右半颗给整分。评分仅在本页显示。</p>
 </header>
 <section class="panel">
-  <div class="stars" id="stars" tabindex="0" role="slider" aria-label="评分，0 到 5 分，步进 0.5" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="未评分"></div>
-  <p class="verdict" id="verdict">还没评分 <small>点星星的左半给半星，右半给整星</small></p>
-  <p class="muted" role="status" id="status">键盘：聚焦星尺后用 ← → 调整（0.5 步进），Home / End 跳到两端。</p>
+  <div class="coffee">
+    <svg viewBox="0 0 260 255" aria-hidden="true">
+      <ellipse cx="138" cy="202" rx="101" ry="14" fill="#da9d68"/>
+      <ellipse cx="125" cy="183" rx="102" ry="26" fill="#935434"/>
+      <ellipse cx="125" cy="178" rx="102" ry="24" fill="#fff4d9"/>
+      <ellipse cx="126" cy="179" rx="73" ry="15" fill="#dcba8f"/>
+      <path d="M174 113 C235 73 244 154 168 159" stroke="#fdf0cf" stroke-width="14" fill="none"/>
+      <path d="M48 95Q50 161 89 178Q119 188 150 178Q185 155 192 95" fill="#215144"/>
+      <path d="M54 104Q56 155 95 175L90 120Z" fill="#34745c"/>
+      <ellipse cx="120" cy="96" rx="72" ry="28" fill="#fff3d5"/>
+      <ellipse cx="120" cy="97" rx="64" ry="22" fill="#603421"/>
+      <ellipse cx="120" cy="99" rx="56" ry="17" fill="#bc6838"/>
+      <path d="M120 113Q56 91 111 95Q90 85 119 89Q129 81 131 91Q162 85 140 98Q171 92 120 113" fill="#fce4bb"/>
+      <path d="M122 115 124 94" fill="none" stroke="#bd6b39" stroke-width="3"/>
+      <g stroke="#fff0cf" stroke-width="5" fill="none" stroke-linecap="round"><path d="M107 54C94 42 121 36 110 24M132 63C118 51 147 45 136 33"/></g>
+      <g fill="#713820" stroke="#eac698" stroke-width="2"><ellipse cx="52" cy="210" rx="15" ry="10" transform="rotate(24 52 210)"/><path d="M38 204Q43 211 52 210T67 216"/><ellipse cx="76" cy="225" rx="14" ry="9" transform="rotate(-22 76 225)"/><path d="M63 231Q68 224 76 225T89 219"/></g>
+    </svg>
+  </div>
+  <div class="score">
+  <h2>山野拿铁</h2>
+  <p class="muted">中度烘焙 · 榛果与焦糖风味</p>
+  <div class="stars" id="stars" tabindex="0" role="slider" aria-label="山野拿铁评分，0 到 5 分，步进 0.5" aria-describedby="hint" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="未评分"></div>
+  <p class="verdict" id="verdict">还没评分</p>
+  <p role="status" id="status"></p>
   <div class="row"><button type="button" id="clear">清除评分</button></div>
+  </div>
 </section>
+<p class="muted" id="hint">方向键调整半星，Home 清空，End 给满分。</p>
 </main>
 <script>
 const starsEl=document.getElementById('stars'),verdict=document.getElementById('verdict'),status=document.getElementById('status');
@@ -77,10 +115,11 @@ function paint(v,animateFrom,commit=true){
       s.style.animationDelay=(i*45)+'ms';s.classList.add('pop');
     }
   });
-  if(!commit)return; // 悬停预览只改填充与评语，不写无障碍数值（落值才更新 aria）
+  verdict.innerHTML=v?`${v} 分 <small>${word(v)}${commit?'':' · 预览'}</small>`:'还没评分';
+  if(!commit)return; // 悬停只改填充和评语，提交后再更新无障碍数值。
+  document.getElementById('clear').disabled=v===0;
   starsEl.setAttribute('aria-valuenow',String(v));
   starsEl.setAttribute('aria-valuetext',v?`${v} 分，${word(v)}`:'未评分');
-  verdict.innerHTML=v?`${v} 分 <small>${word(v)}</small>`:'还没评分 <small>点星星的左半给半星，右半给整星</small>';
 }
 function fromEvent(e){
   const x=e.clientX-starsEl.getBoundingClientRect().left;
@@ -91,7 +130,9 @@ function fromEvent(e){
   return 5;
 }
 starsEl.addEventListener('pointermove',e=>{preview=fromEvent(e);paint(preview,undefined,false);});
-starsEl.addEventListener('pointerleave',()=>{preview=null;paint(value);});
+function endPreview(){preview=null;paint(value);}
+starsEl.addEventListener('pointerleave',endPreview);
+starsEl.addEventListener('pointercancel',endPreview);
 starsEl.addEventListener('click',e=>{
   const old=value;value=fromEvent(e);
   paint(value,Math.floor(Math.min(old,value)));

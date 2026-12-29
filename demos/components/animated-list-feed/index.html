@@ -1,20 +1,21 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>列表逐项入场 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#fcfaf6,#1c1b1a);--surface:light-dark(#fff,#2b2824);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+main{width:min(632px,100% - 40px);margin:auto;padding:clamp(24px,7vh,64px) 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:680;line-height:1.3;letter-spacing:-.025em}
+.muted{margin:5px 0 0;color:var(--muted);font-size:14px}
+.panel{margin-top:24px}
+.timeline-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.timeline-head h2{font-size:16px;margin:0}.timeline-head p{font-size:13px;margin:0;font-variant-numeric:tabular-nums}
 button{
-  font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  font:inherit;color:light-dark(#fff,#12291d);cursor:pointer;background:var(--accent);border:1px solid transparent;border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
@@ -27,13 +28,18 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.feed{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
-.item{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:12px 14px;opacity:0;transform:translateY(14px) scale(.98);transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.feed{isolation:isolate;list-style:none;margin:0;padding:0}
+.item{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:16px;align-items:center;padding:20px 0;opacity:0;transform:translateY(14px) scale(.98);transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.item:not(:last-child)::before{content:"";position:absolute;top:49px;left:19px;bottom:-12px;width:2px;background:var(--rule);z-index:-1}
+.item .av{align-self:start;grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--person-ink);background:var(--person-paper);font-size:16px;font-weight:630;box-shadow:0 0 0 5px var(--bg)}
+.item b{font-size:15px}
+.item p{margin:5px 0 0;color:var(--muted);font-size:14px;grid-column:2/-1;overflow-wrap:anywhere}
+.item time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.item.latest time{color:var(--accent);font-weight:630}
+.item.latest time::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px}
+@media(prefers-reduced-motion:no-preference){.item.arriving{transform:translateY(-14px) scale(.98)}}
 .item.in{opacity:1;transform:none}
-.item .av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--accent);color:light-dark(#fff,#12291d);display:grid;place-items:center;font-weight:700;font-size:14px}
-.item b{font-size:14px}
-.item p{margin:1px 0 0;color:var(--muted);font-size:13px}
-.item time{margin-left:auto;flex:none;color:var(--muted);font-size:12px}
+@media(max-width:480px){.item{column-gap:12px;padding-block:16px}.muted{font-size:13px}main{width:calc(100% - 32px)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (prefers-reduced-motion: reduce){.item{opacity:1;transform:none;transition:none}}
 @media (any-pointer: coarse){
@@ -42,11 +48,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </style></head>
 <body><main>
 <header>
-  <h1>列表逐项入场</h1>
-  <p class="muted">点「收到一条新动态」，最新一条会从列表顶部滑入。</p>
+  <div><h1>列表逐项入场</h1><p class="muted">新动态从顶部加入，保留最近六条。</p></div>
+  <div class="trigger"><button type="button" id="push">收到一条新动态</button></div>
 </header>
 <section class="panel">
-  <button type="button" id="push">收到一条新动态</button>
+  <div class="timeline-head"><h2>团队动态</h2><p class="muted" id="count">当前 3 条</p></div>
   <ul class="feed" id="feed"></ul>
   <p class="sr" id="live" role="status"></p>
 </section>
@@ -61,25 +67,38 @@ const seed=[
 const fresh=[
   ['苏','苏蔓','评论了你的工作台：三栏布局在平板上很稳。'],
   ['贺','贺临川','上传了 4 张新的材质参考图。'],
-  ['唐','唐梨','把项目里程碑推进到「验收」阶段。']
+  ['唐','唐梨','把项目里程碑推进到「验收」阶段。'],
+  ['顾','顾之遥','补充了深色主题的键盘焦点示例。'],
+  ['沈','沈亦舟','整理了收藏夹里的三个图标方案。'],
+  ['林','林小满','更新了弹性手风琴的交互说明。']
 ];
+const colors={
+  林:['#154e41','#d3eee1'],顾:['#344686','#e1e8fc'],沈:['#783b22','#f7e3d6'],
+  苏:['#583b7a','#ede2fc'],贺:['#14506a','#d8eefa'],唐:['#89364a','#f9dfea']
+};
 let fi=0;
 function item([ini,name,text,time]){
   const li=document.createElement('li');li.className='item';
   const av=document.createElement('span');av.className='av';av.textContent=ini;av.setAttribute('aria-hidden','true');
-  const body=document.createElement('div');const b=document.createElement('b');b.textContent=name;
-  const p=document.createElement('p');p.textContent=text;body.append(b,p);
+  av.style.setProperty('--person-ink',colors[ini][0]);
+  av.style.setProperty('--person-paper',colors[ini][1]);
+  const b=document.createElement('b');b.textContent=name;
+  const p=document.createElement('p');p.textContent=text;
   const t=document.createElement('time');t.textContent=time;
-  li.append(av,body,t);
+  li.append(av,b,t,p);
   requestAnimationFrame(()=>requestAnimationFrame(()=>li.classList.add('in')));
   return li;
 }
 seed.forEach((s,i)=>{const li=item(s);li.style.transitionDelay=(i*90)+'ms';feed.append(li);});
 document.getElementById('push').addEventListener('click',()=>{
   const f=fresh[fi%fresh.length];fi++;
-  feed.prepend(item([...f,'刚刚']));
+  feed.firstElementChild?.classList.remove('latest');
+  const latest=item([...f,'刚刚']);
+  latest.classList.add('latest','arriving');
+  feed.prepend(latest);
   live.textContent='新动态：'+f[1]+'，'+f[2];
   while(feed.children.length>6)feed.lastElementChild.remove();
+  document.getElementById('count').textContent='当前 '+feed.children.length+' 条 · 已新增 '+fi+' 条';
 });
 </script>
 </body></html>

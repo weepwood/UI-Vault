@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一个手机框（宽 300px、高 460px），
+   布局阈值：>=690px 双栏（左手机、右控制），<690px 单栏；舞台是一个手机框（宽 300px、高 460px），
    底部抽屉从框底升起，拖把手（或抽屉头部）上下拖动，松手后弹簧吸附到最近档位。
    位移口径：抽屉位置 openPx（0=全关、maxOpen=全开）是唯一位置状态；三档吸附点 snap = [0, 45%, 100%]×maxOpen。
    拖拽时位置直接跟随指针（1:1，带橡皮筋：超出 [−24, maxOpen+24] 的部分按 0.35 压缩），松手时按
@@ -23,17 +23,19 @@
    与 video-dialog-lab 的区别：对方是原生 dialog 模态（开关二值、无中间态）；本实验是可停任意位置、
    按速度吸附的连续面板，移动端 bottom sheet 的本体。与 spring 抽屉同类实现差异在速度决策，本实验把公式写明。
    数据边界：抽屉内容为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#183040;--muted:#496473;--accent:#125bae;--line:#becfda;--card:#fff;--bg:#eaf2f4;--soft:#dfebf1;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+main{max-width:780px;margin:0 auto;padding:clamp(16px,5vh,40px) 16px 24px}
+h1{font-size:clamp(22px,3vw,28px);margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:center}
+@media(min-width:690px){.grid{grid-template-columns:300px minmax(0,1fr);gap:clamp(26px,4vw,46px)}}
+.card{min-width:0}
+@media(max-width:689px){main{max-width:424px}.stage{justify-content:center}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{min-height:44px;flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
 @media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a}}
 button:focus-visible,input:focus-visible,.handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -41,26 +43,35 @@ input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);height:44p
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;text-align:left;margin:18px 0;padding:16px 0;border-block:1px solid var(--line)}
+.stats div{display:flex;flex-direction:column-reverse}
+.rval{min-width:38px}
+label{font-size:14px}
+.handle:focus-visible{outline-offset:-4px}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{padding:12px 16px;margin-top:12px;font-size:14px;min-height:5em;border-left:3px solid #2b779a;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.stage{background:radial-gradient(circle at 50% 30%,#fdfdfa,#e9ebe4);border:1px solid var(--line);border-radius:12px;min-height:520px;display:flex;align-items:center;justify-content:center;padding:26px 16px}
-.phone{position:relative;width:300px;height:460px;border:2px solid #2a2e35;border-radius:26px;background:#f2f4ef;overflow:hidden;box-shadow:0 18px 40px rgba(20,26,20,.18)}
-.phone .feed{padding:16px}
-.phone .feed h3{margin:2px 0 8px;font-size:16px;color:#26302a}
-.phone .feed p{margin:0 0 8px;color:#5c6a60;font-size:13px}
+.stage{display:flex}
+.phone{position:relative;width:300px;height:460px;border:3px solid #1d3440;border-radius:26px;background:#183747;overflow:hidden;box-shadow:0 15px 28px #1d344022}
+.phone .feed{position:relative;color:#fff;padding:24px 20px;isolation:isolate;height:100%}
+.weather{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.feed h3{margin:0;font-size:17px;letter-spacing:.02em}
+.feed p{margin:0;font-size:13px}
+.feed strong{font-size:51px;line-height:1.4;font-weight:450;letter-spacing:-.05em}
+.feed .summary{position:absolute;inset:auto 18px 70px;font-size:14px;line-height:1.8}
 .phone .scrim{position:absolute;inset:0;background:#10150f;opacity:0;pointer-events:none}
 .sheet{position:absolute;left:0;right:0;bottom:0;height:330px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(15,20,15,.20);will-change:transform}
-.handle{padding:10px 0 6px;cursor:grab;touch-action:none;text-align:center}
+.handle{height:45px;padding:7px 0 0;cursor:grab;touch-action:none;text-align:center;user-select:none;font-size:13px;color:#2d5365;font-weight:650}
 .handle:active{cursor:grabbing}
-.handle .bar{width:44px;height:5px;border-radius:99px;background:#c6ccc2;margin:0 auto}
-.sheet .sheet-body{padding:4px 18px 20px}
-.sheet .sheet-body h4{margin:4px 0 6px;font-size:15px}
-.sheet .sheet-body p{margin:0 0 6px;color:#5c6a60;font-size:13px}
-.sheet .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.sheet .chips span{border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;color:#43503f}
+.handle .bar{width:44px;height:4px;border-radius:99px;background:#93aab4;margin:0 auto 5px}
+.handle:hover .bar,.handle:focus-visible .bar{background:var(--accent)}
+.sheet .sheet-body{padding:10px 18px 20px}
+.sheet .sheet-body h4{margin:0 0 5px;font-size:15px}
+.sheet .sheet-body p{margin:0;color:#456376;font-size:13px;line-height:1.7}
+.sheet .readings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:22px 0 0;padding-top:14px;border-top:1px solid #dce7eb}
+.readings dt{font-size:12px;color:#476272}
+.readings dd{margin:0;font-weight:650;font-size:15px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -110,57 +121,72 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 </head>
 <body>
 <main>
-  <h1>弹性抽屉 · 拖拽位移、速度吸附与弹簧落位口径</h1>
-  <p class="sub">UI-Vault 独立实现的底部抽屉（bottom sheet）技法实验：拖拽 1:1 跟随带橡皮筋，松手决策同时看位置和速度——慢拖就近吸附、快甩直达极端档；同一个松手位置，慢与快结果不同，这正是抽屉区别于滑块的地方。</p>
+  <h1>山间气象站</h1>
+  <p class="sub">向上拖动底部的天气明细。慢慢松手会停在最近的档位，快速甩动则直接全开或关闭。</p>
   <div class="grid">
+    <section class="stage" aria-label="舞台">
+        <div class="phone" id="phoneFrame">
+          <div class="feed">
+            <svg class="weather" viewBox="0 0 300 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs><linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#215475"/><stop offset=".49" stop-color="#99c5d6"/><stop offset=".72" stop-color="#ffdeb2"/></linearGradient></defs>
+              <rect width="300" height="460" fill="url(#dawn)"/>
+              <circle cx="221" cy="119" r="38" fill="#ffe4ae"/>
+              <g fill="#fff7e1"><path d="M174 145h109a17 17 0 0 0-23-16q-10-21-28-10-19-11-29 12-20-4-29 14"/><path d="M155 157h65q-11-9-28-6-23-2-37 6"/></g>
+              <path d="M0 210 45 187 78 209 164 150 210 202 235 183 300 221V360H0" fill="#688fa1"/>
+              <path d="M104 191 164 150 211 204 163 174 152 193 149 178 133 192 137 180" fill="#d7e8ed"/>
+              <path d="M0 237 47 207 83 228 118 211 204 246 276 195 300 203V370H0" fill="#47758a"/>
+              <path d="M0 242 57 257 118 276 196 240 268 261 300 233V440H0" fill="#295665"/>
+              <path d="M0 274 65 281 140 304 233 284 300 253V460H0" fill="#183747"/>
+              <g fill="#183747"><path id="pine" d="m39 231-9 26h5l-10 18h10v10h8v-10h10l-10-18h5z"/><use href="#pine" x="15" y="10"/><use href="#pine" x="-20" y="5"/><use href="#pine" x="225" y="-4"/><use href="#pine" x="245" y="-18"/></g>
+            </svg>
+            <h3>青松岭 · 今日</h3>
+            <strong>14°</strong>
+            <p>多云　9° – 17°</p>
+            <p class="summary">09:40 山雾散去，能见度转好。<br>午后山口有风，信号塔运行正常。</p>
+          </div>
+          <div class="scrim" id="sheetScrim"></div>
+          <div class="sheet" id="sheetEl">
+            <div class="handle" id="sheetHandle" tabindex="0" role="button" aria-expanded="false" aria-label="抽屉把手，上下拖动或用方向键切换档位">
+              <div class="bar"></div>天气明细
+            </div>
+            <div class="sheet-body">
+              <h4>午后偏北风增强</h4>
+              <p>山口风力预计升至 6 级，傍晚减弱。入夜后气温降至 9°C。</p>
+              <dl class="readings">
+                <div><dt>风力</dt><dd>6 级</dd></div>
+                <div><dt>能见度</dt><dd>8 km</dd></div>
+                <div><dt>云量</dt><dd>3 / 8</dd></div>
+                <div><dt>气压</dt><dd>1016 hPa</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+    </section>
     <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
+      <h2>底部抽屉</h2>
+      <div class="row">
+        <button class="act" type="button" id="snap0">关闭</button>
+        <button class="act" type="button" id="snap1">半开</button>
+        <button class="act" type="button" id="snap2">全开</button>
+      </div>
       <div class="row">
         <label for="fling">快甩阈值</label>
         <input id="fling" type="range" min="0.3" max="0.8" step="0.05" value="0.5">
         <span class="rval" id="flingVal">0.50</span>
       </div>
-      <div class="row">
-        <button class="act" type="button" id="snap0">关</button>
-        <button class="act" type="button" id="snap1">半开</button>
-        <button class="act" type="button" id="snap2">全开</button>
-      </div>
       <div class="stats" role="group" aria-label="读数">
-        <div><b id="statOpen">0px</b><span>当前开度 openPx</span></div>
-        <div><b id="statSnap">关闭</b><span>当前档位</span></div>
-        <div><b id="statVy">0.00</b><span>最近松手速度 (px/ms)</span></div>
+        <div><b id="statOpen">0px</b><span>展开高度</span></div>
+        <div><b id="statSnap">关闭</b><span>最近档位</span></div>
+        <div><b id="statVy">0.00</b><span>松手速度 (px/ms)</span></div>
         <div><b id="statMoves">0</b><span>吸附次数</span></div>
       </div>
-      <div class="feedback" id="feedback">做两个实验：把抽屉慢慢拖到四分之一高松手——它吸附回半开以下（就近）；再从同位置快速向上甩——它直接全开。位置相同、速度不同、结果不同，松手速度读数会告诉你刚才甩了多快。</div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage">
-        <div class="phone" id="phoneFrame">
-          <div class="feed">
-            <h3>山间气象站 · 今日简报（虚构）</h3>
-            <p>上午雾散时间 09:40，能见度转好；午后风速 6 级，信号塔值班正常。</p>
-            <p>点底部抽屉把手或拖动它，查看三档明细；点遮罩可关。</p>
-          </div>
-          <div class="scrim" id="sheetScrim"></div>
-          <div class="sheet" id="sheetEl">
-            <div class="handle" id="sheetHandle" tabindex="0" role="button" aria-expanded="false" aria-label="抽屉把手，上下拖动或用方向键切换档位">
-              <div class="bar"></div>
-            </div>
-            <div class="sheet-body">
-              <h4>简报明细（虚构）</h4>
-              <p>半开档看摘要，全开档看全部分项。抽屉停在哪一档，取决于你松手的位置和速度。</p>
-              <div class="chips"><span>风速 6 级</span><span>能见度 8km</span><span>云量 3/8</span><span>气压 1016</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="muted" style="margin-top:10px">键盘：把手可点击或按 Enter 开关，↑/↓ 切档、Esc 关闭；遮罩点击关闭。</p>
+      <div class="feedback" id="feedback">试试将把手拖到相同高度，分别慢放和快甩，比较两次松手后的档位。</div>
+      <p class="muted">聚焦把手后，用 ↑ ↓ 切换档位，按 Enter 开关或 Esc 关闭。也可点按遮罩关闭。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
-    来源与授权：底部抽屉（bottom sheet）为移动端通用交互模式（Material Design 等设计系统均有规范），无单一上游组件；本实验由 UI-Vault 独立实现（拖拽跟随、橡皮筋、速度吸附与惯性续行均为自定口径），登记在 ui-vault 项目下，代码原创、无第三方素材。内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    底部抽屉为通用交互模式，由 UI-Vault 独立实现，未引用第三方素材。气象信息为虚构示例。
   </footer>
 </main>
 <script>
@@ -187,11 +213,13 @@ function render(){
   let nearest=0,best=Infinity;
   SNAPS.forEach((s,i)=>{const d=Math.abs(state.openPx-s);if(d<best){best=d;nearest=i;}});
   el('statSnap').textContent=SNAP_NAMES[nearest];
+  SNAPS.forEach((_,i)=>el('snap'+i).setAttribute('aria-pressed',String(i===nearest)));
   el('statVy').textContent=state.lastVy.toFixed(2);
   el('statMoves').textContent=String(state.snapCount);
   handle.setAttribute('aria-expanded',String(state.openPx>SNAPS[0]+8));
 }
-function goTo(idx,announceIt){
+function goTo(idx,announceIt,reason=''){
+  el('feedback').textContent=reason+'抽屉吸附到「'+SNAP_NAMES[idx]+'」，目标高度 '+SNAPS[idx]+'px。';
   state.targetPx=SNAPS[idx];
   state.snapCount++;
   if(state.reduced){state.openPx=state.targetPx;state.targetPx=null;}
@@ -201,11 +229,11 @@ function goTo(idx,announceIt){
 function decideSnap(){
   const vy=state.drag.vy;
   state.lastVy=vy;
-  if(vy>state.flingV){goTo(2,true);return;}
-  if(vy<-state.flingV){goTo(0,true);return;}
+  if(vy>state.flingV){goTo(2,true,'向上快甩，速度超过阈值。');return;}
+  if(vy<-state.flingV){goTo(0,true,'向下快甩，速度超过阈值。');return;}
   let nearest=0,best=Infinity;
   SNAPS.forEach((s,i)=>{const d=Math.abs(state.openPx-s);if(d<best){best=d;nearest=i;}});
-  goTo(nearest,true);
+  goTo(nearest,true,'速度未超过阈值，就近停靠。');
 }
 function stepFrame(now){
   if(!state.drag.on&&state.targetPx!==null){

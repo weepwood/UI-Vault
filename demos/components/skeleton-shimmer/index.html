@@ -3,16 +3,20 @@
 <style>
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--bone:light-dark(#e3e6e0,#333d37)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
+body{margin:0;background:var(--bg);color:var(--ink);min-height:100svh;display:grid;align-items:center}
+main{width:min(590px,100% - 32px);margin:auto;min-width:0;padding:24px 0}
+header{margin-bottom:20px}
 h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.team{border:1px solid var(--rule);border-radius:15px;background:var(--surface);padding:0 clamp(14px,4vw,22px)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0}
+.toolbar h2{font-size:16px;margin:0}
+#status{margin:2px 0 0}
+#toggle{min-width:96px;white-space:nowrap;flex:none}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
-  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  min-height:44px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
@@ -28,18 +32,18 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.cards{display:grid;gap:12px;margin-top:18px}
-.card{display:flex;gap:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px;align-items:flex-start}
+.card,.real{display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;align-items:center;border-top:1px solid var(--rule);padding:20px 0}
+.avatar{display:block;width:46px;height:46px;border-radius:50%}
 .bone{position:relative;overflow:hidden;background:var(--bone);border-radius:8px;flex:none}
 .bone::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,light-dark(rgb(255 255 255/.65),rgb(255 255 255/.13)) 50%,transparent 70%);transform:translateX(-100%);animation:shimmer 1.4s infinite}
 @keyframes shimmer{to{transform:translateX(100%)}}
-.bone.avatar{width:46px;height:46px;border-radius:50%}
-.bone.line{height:13px;width:100%}
-.lines{display:grid;gap:9px;flex:1;padding-top:3px}
-.real{display:flex;gap:14px;border:1px solid var(--rule);border-radius:12px;padding:16px;align-items:flex-start;animation:fadein .45s ease both}
-.real .avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
-.real h3{margin:0 0 2px;font-size:15px}
-.real p{margin:0;color:var(--muted);font-size:13.5px}
+.bone.line{height:13px;max-width:100%}
+.lines{display:grid;gap:11px;align-content:center;min-height:46px}
+.real{animation:fadein .45s ease both}
+.real h3{margin:0 0 2px;display:flex;align-items:baseline;gap:12px;font-size:15px;line-height:22px}
+.real h3 span{color:var(--muted);font-size:12px;font-weight:450}
+.real p{margin:0;color:var(--muted);font-size:14px;line-height:22px}
+@media(max-width:330px){.card,.real{gap:10px}.real p{font-size:13px}.toolbar{flex-wrap:wrap}}
 @keyframes fadein{from{opacity:0;transform:translateY(5px)}}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion: reduce){.bone::after{animation:none}.real{animation:none}*,*::before,*::after{transition-duration:.01ms!important}}
@@ -50,23 +54,45 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>骨架屏</h1>
-  <p class="muted">点「重新加载」，查看占位块如何过渡到成员信息。</p>
+  <p class="muted">重新加载团队动态，观察头像和文字如何替换占位。</p>
 </header>
 <section class="panel">
-  <button type="button" class="primary" id="toggle">重新加载</button>
-  <span class="muted" role="status" id="status" style="margin-left:10px">正在加载成员列表…</span>
+  <div class="team">
+  <div class="toolbar">
+    <div><h2>设计组动态</h2><p class="muted" role="status" id="status">正在加载成员列表…</p></div>
+    <button type="button" class="primary" id="toggle">重新加载</button>
+  </div>
   <div class="cards" id="cards" role="region" aria-busy="true" aria-label="成员列表"></div>
+  </div>
 </section>
 </main>
 <script>
 const cards=document.getElementById('cards'),status=document.getElementById('status'),toggle=document.getElementById('toggle');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const PEOPLE=[['林晓','LX','#3f7d5c','产品设计 · 刚刚更新了组件库路线图'],['陈默','CM','#4a6fa5','前端开发 · 提交了工作台键盘导航修复'],['苏晴','SQ','#a55a7d','视觉设计 · 上传了新版图标草图']];
+const PEOPLE=[
+  ['林晓','产品设计','更新了组件库路线图','#cce6d7','#276952'],
+  ['陈默','前端开发','修复了工作台键盘导航','#cfe3f8','#35577f'],
+  ['苏晴','视觉设计','上传了新版图标草图','#f4d7d0','#974054']
+];
+function portrait(i,bg,shirt){
+  const hair=[
+    'M11 22Q6 3 25 5Q44 6 36 24L31 14Q24 20 11 22Z',
+    'M12 20Q4 13 14 10Q12 6 21 6T31 8Q43 10 35 23L32 15L18 16 15 13Z',
+    'M9 29Q5 3 23 5Q40 5 39 30L33 31L31 16L27 20L26 15Q24 18 15 20L15 30Z'
+  ];
+  return `<svg class="avatar" aria-hidden="true" viewBox="0 0 48 48">
+    <rect width="48" height="48" fill="${bg}"/>
+    <path d="M3 49Q6 32 24 32T45 49" fill="${shirt}"/>
+    <rect x="14" y="10" width="20" height="23" rx="10" fill="#f2bd91"/>
+    <path d="${hair[i]}" fill="#393136"/>
+    <path d="M20 22v1m8-1v1m-6 4q2 2 4 0" fill="none" stroke="#533c33" stroke-width="1.4" stroke-linecap="round"/>
+  </svg>`;
+}
 function skeletonHTML(){
-  return PEOPLE.map(()=>`<div class="card" aria-hidden="true"><div class="bone avatar"></div><div class="lines"><div class="bone line" style="width:38%"></div><div class="bone line"></div><div class="bone line" style="width:64%"></div></div></div>`).join('');
+  return PEOPLE.map(()=>`<div class="card" aria-hidden="true"><div class="bone avatar"></div><div class="lines"><div class="bone line" style="width:92px"></div><div class="bone line" style="width:158px"></div></div></div>`).join('');
 }
 function realHTML(){
-  return PEOPLE.map(([n,ini,c,d],i)=>`<article class="real" style="animation-delay:${i*70}ms"><div class="avatar" style="background:${c}" aria-hidden="true">${ini}</div><div><h3>${n}</h3><p>${d}</p></div></article>`).join('');
+  return PEOPLE.map(([name,role,activity,bg,shirt],i)=>`<article class="real" style="animation-delay:${i*70}ms">${portrait(i,bg,shirt)}<div><h3>${name}<span>${role}</span></h3><p>${activity}</p></div></article>`).join('');
 }
 let timer=null;
 function load(){
@@ -79,7 +105,7 @@ function load(){
     cards.innerHTML=realHTML();
     cards.setAttribute('aria-busy','false');
     toggle.textContent='重新加载';toggle.disabled=false;
-    status.textContent='加载完成，共 3 位成员。';
+    status.textContent=`已加载 ${PEOPLE.length} 位成员的动态`;
   },reduce.matches?350:1600);
 }
 toggle.addEventListener('click',load);

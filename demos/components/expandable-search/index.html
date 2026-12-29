@@ -1,26 +1,31 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>展开搜索框 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f2f4f8,#171b23);--surface:light-dark(#ffffff,#222937);--ink:light-dark(#1e293d,#f0f4ff);--muted:light-dark(#576783,#b5c2db);--rule:light-dark(#dbe2ed,#414f65);--accent:light-dark(#314fa3,#adc2ff);--soft:light-dark(#e6edff,#303f64)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+main{width:min(620px,100% - 32px);margin:auto;padding:clamp(18px,5vw,40px) 0}
+h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:680;line-height:1.35}
+.muted{color:var(--muted);font-size:13px;margin:5px 0 0}
+.panel{margin-top:20px}
+.toolbar{display:flex;align-items:center;gap:14px;justify-content:space-between;padding-bottom:14px}
+.counter{display:flex;align-items:baseline;gap:.6em;flex-shrink:0;font-size:14px;font-weight:650}
+.counter span{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:500px){
+  .toolbar:has(.open) .counter b{display:none}
+  .toolbar{justify-content:flex-end}
+  .counter{margin-right:auto}
+}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
+  --hover-fill:light-dark(#edf3ff,#33405f);--press-fill:light-dark(#d6e2ff,#405170);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
-button.primary{background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
 .search button:focus-visible{outline-offset:-3px}
-.search .toggle{--hover-fill:light-dark(#d6e6da,#3b5145);--press-fill:light-dark(#c5dccd,#46614f)}
+.search .toggle{--hover-fill:light-dark(#d7e3ff,#43557e);--press-fill:light-dark(#c3d5fa,#506691)}
 @media (hover: hover){
   button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
 }
@@ -31,11 +36,10 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
 .search{display:flex;align-items:center;gap:6px;width:48px;height:48px;border:1px solid var(--rule);border-radius:99px;background:var(--surface);padding:3px;transition:width .38s cubic-bezier(.3,1.2,.4,1);overflow:hidden}
 .search.open{width:min(330px,100%)}
 .search .toggle{flex:none;width:40px;height:40px;min-height:40px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;padding:0}
-.search .toggle svg{width:19px;height:19px;stroke:var(--ink);fill:none;stroke-width:2}
+.search .toggle svg{width:19px;height:19px;stroke:var(--accent);fill:none;stroke-width:2}
 .search input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;opacity:0;transition:opacity .25s .08s;outline:none;min-height:44px;visibility:hidden}
 .search.open input{opacity:1;visibility:visible}
 .search input::placeholder{color:var(--muted);opacity:1}
@@ -49,10 +53,17 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   .search{padding:1px}
   .search .toggle,.search .clear{width:44px;height:44px}
 }
-.results{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-.results li{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;font-size:14px;background:var(--surface)}
-.results li.hide{display:none}
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.search input::-webkit-search-cancel-button{appearance:none}
+.results{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:14px;border:1px solid var(--rule);box-shadow:0 8px 28px #162e6607}
+.results li:not([hidden]):not(.hide){display:flex;align-items:center;gap:clamp(12px,3vw,20px);padding:12px clamp(12px,3vw,20px);font-size:14px}
+.results li:not(.hide)~li{border-top:1px solid var(--rule)}
+.results li.hide,.results li[hidden]{display:none}
+.results svg{width:68px;height:42px;border-radius:8px;flex:none}
+.results b{font-weight:640}
+.results small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.results mark{background:light-dark(#ffe8a1,#76561e);color:var(--ink);border-radius:2px}
+.results li.empty:not([hidden]){padding:28px;justify-content:center;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
 @media (any-pointer: coarse){
   /* 利用输入框内的留白，不改变收起时的 48px 外径。 */
   .search .toggle,.search .clear{--press-scale:1;min-width:44px;min-height:44px;margin-inline:-2px}
@@ -61,40 +72,71 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>展开搜索框</h1>
-  <p class="muted">点放大镜，输入「按钮」筛选演示。按 Esc 清空并收起。</p>
+  <p class="muted">点放大镜搜索名称或交互方式，按 Esc 清空并收起。</p>
 </header>
 <section class="panel">
+  <div class="toolbar">
+  <div class="counter"><b>交互组件</b><span id="count">6 项</span></div>
   <form class="search" id="searchForm" role="search">
-    <button type="button" class="toggle" id="searchToggle" aria-expanded="false" aria-label="展开搜索框">
+    <button type="button" class="toggle" id="searchToggle" aria-controls="searchInput" aria-expanded="false" aria-label="展开搜索框">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
     </button>
-    <input type="search" id="searchInput" placeholder="搜索演示条目…" aria-label="搜索演示条目">
+    <input type="search" id="searchInput" placeholder="试试「按钮」或「悬停」" aria-controls="resultList" aria-label="搜索演示条目">
     <button type="button" class="clear" id="searchClear" aria-label="清空搜索">×</button>
   </form>
+  </div>
   <ul class="results" id="resultList"></ul>
   <p class="sr-only" id="live" role="status"></p>
 </section>
-
-.search input::-webkit-search-cancel-button{appearance:none}
 </main>
 <script>
 const form=document.getElementById('searchForm'),toggle=document.getElementById('searchToggle'),input=document.getElementById('searchInput'),clearBtn=document.getElementById('searchClear'),listEl=document.getElementById('resultList'),live=document.getElementById('live');
-const ITEMS=['磁吸按钮','图标坞放大','通知堆叠','滚轮选择器','弹性手风琴','主题切换开关'];
-const results=ITEMS.map(t=>{const li=document.createElement('li');li.textContent=t;listEl.appendChild(li);return li;});
+// 每个缩略图只绘制对应组件的主要交互形态。
+const ITEMS=[
+  ['磁吸按钮','悬停时跟随指针','#e2e9fc','#395db2','<rect x="9" y="12" width="45" height="20" rx="10"/><path fill="white" d="M20 22h16v2H20zM41 19l17 5-7 3-3 7z" stroke="currentColor"/>'],
+  ['图标坞放大','悬停时放大相邻图标','#efe4fb','#7e41b0','<rect x="6" y="22" width="10" height="10" rx="3"/><rect x="19" y="15" width="14" height="14" rx="4"/><rect x="36" y="9" width="18" height="18" rx="5"/><path d="M57 22h7v10h-7z"/>'],
+  ['通知堆叠','多条消息逐层展开','#e2f4ef','#167565','<rect x="20" y="22" width="28" height="13" rx="4" opacity=".35"/><rect x="14" y="15" width="40" height="16" rx="4" opacity=".6"/><rect x="9" y="8" width="50" height="18" rx="4"/><path stroke="white" stroke-width="2" d="M17 17h4m4 0h22"/>'],
+  ['滚轮选择器','滚动时吸附到选项','#ffecd9','#ae551f','<path opacity=".55" d="M22 6h24v3H22zM22 33h24v3H22z"/><rect x="12" y="14" width="44" height="14" rx="4"/><path stroke="white" stroke-width="2" d="M22 21h24"/>'],
+  ['弹性手风琴','点击展开或收起内容','#e4f1fc','#2870a1','<path d="M12 7h44v5H12zM12 30h44v5H12z"/><rect x="12" y="15" width="44" height="12" rx="2" opacity=".4"/><path d="M18 20h22v2H18z"/>'],
+  ['主题切换开关','点击切换明暗模式','#f9e4e9','#ae4665','<rect x="13" y="10" width="42" height="22" rx="11"/><circle cx="44" cy="21" r="8" fill="white"/>']
+];
+const results=ITEMS.map(([name,detail,background,color,art])=>{
+  const li=document.createElement('li'),copy=document.createElement('div');
+  li.innerHTML='<svg aria-hidden="true" viewBox="0 0 68 42" style="background:'+background+';color:'+color+'" fill="currentColor">'+art+'</svg>';
+  copy.append(document.createElement('b'),document.createElement('small'));li.append(copy);
+  listEl.append(li);
+  return li;
+});
+function highlight(node,text,query){
+  const at=query?text.indexOf(query):-1;
+  if(at<0){node.textContent=text;return;}
+  const match=document.createElement('mark');
+  match.textContent=query;
+  node.replaceChildren(text.slice(0,at),match,text.slice(at+query.length));
+}
 const empty=document.createElement('li');
-empty.hidden=true;
+empty.hidden=true;empty.className='empty';
 empty.textContent='没有匹配的演示条目，请更换关键词或清空搜索。';
 listEl.appendChild(empty);
 let open=false;
 function setOpen(v){
   open=v;form.classList.toggle('open',v);
   toggle.setAttribute('aria-expanded',String(v));
+  toggle.querySelector('svg').innerHTML=v?'<path d="m11 5-7 7 7 7m-7-7h16"/>':'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>';
   toggle.setAttribute('aria-label',v?'清空并收起搜索框':'展开搜索框');
   if(v)input.focus({preventScroll:true});
 }
 function filter(){
   const q=input.value.trim();let shown=0;
-  results.forEach(li=>{const hit=!q||li.textContent.includes(q);li.classList.toggle('hide',!hit);if(hit)shown++;});
+  results.forEach((li,index)=>{
+    const [name,detail]=ITEMS[index],hit=!q||name.includes(q)||detail.includes(q);
+    li.classList.toggle('hide',!hit);
+    if(!hit)return;
+    shown++;
+    highlight(li.querySelector('b'),name,q);
+    highlight(li.querySelector('small'),detail,q);
+  });
+  document.getElementById('count').textContent=(q?shown+' / ':'')+ITEMS.length+' 项';
   empty.hidden=shown>0;
   clearBtn.classList.toggle('show',input.value.length>0);
   live.textContent=q?`找到 ${shown} 条与「${q}」相关的演示条目`:'已显示全部演示条目';
@@ -112,5 +154,6 @@ form.addEventListener('submit',e=>{e.preventDefault();filter();});
 form.addEventListener('focusout',e=>{
   if(open&&!input.value&&!form.contains(e.relatedTarget))setOpen(false);
 });
+filter();
 
 </script></body></html>

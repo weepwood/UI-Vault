@@ -15,9 +15,9 @@
 :root{
   color-scheme:light;
   font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-  --bg:#eef1f4; --surface:#ffffff; --panel:#f7f9fa; --ink:#1e2b34; --muted:#5d6f7a;
+  --bg:#eff3f5; --surface:#ffffff; --panel:#fff; --ink:#1d3042; --muted:#4a6273;
   --line:#d8e0e6; --accent:#1f6fb2; --accent-soft:#e3eff8;
-  --puck-a:#1f6fb2; --puck-b:#c2543a; --puck-c:#2e7d5b;
+  --puck-a:#1268a6; --puck-b:#aa4429; --puck-c:#1b7056;
   --puck-w:118px; --puck-h:76px; --radius:14px;
   --arena-h:clamp(320px,58vh,520px);
 }
@@ -30,14 +30,13 @@ button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 h1{font-size:20px;margin:0}
 .sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:62ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);
-  border-radius:999px;padding:6px 12px}
+.source{font-size:12px;margin:0;color:var(--muted)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:start}
-.arena{position:relative;height:var(--arena-h);background:var(--surface);border:1px solid var(--line);
-  border-radius:18px;overflow:hidden;touch-action:none;
-  background-image:radial-gradient(circle,#d3dde4 1.2px,transparent 1.3px);background-size:26px 26px}
-.arena .bounds-note{position:absolute;left:12px;top:10px;font-size:12px;color:var(--muted);
-  background:color-mix(in srgb,var(--surface) 82%,transparent);padding:2px 8px;border-radius:999px;pointer-events:none}
+.field{min-width:0}
+.arena{position:relative;height:var(--arena-h);background:#fcfefe;border:2px solid #a8bcc6;
+  border-radius:26px;overflow:hidden;touch-action:none;isolation:isolate}
+.court{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.arena::before{content:"";position:absolute;inset:10px;border:1px solid #c4d3da;border-radius:17px}
 .puck{position:absolute;left:0;top:0;width:var(--puck-w);height:var(--puck-h);border-radius:var(--radius);
   color:#fff;padding:10px 12px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
   box-shadow:0 6px 18px rgb(20 40 55 / .18);will-change:transform}
@@ -46,9 +45,11 @@ h1{font-size:20px;margin:0}
 .puck[data-kind="b"]{background:var(--puck-b)}
 .puck[data-kind="c"]{background:var(--puck-c)}
 .puck strong{display:block;font-size:14px}
+.puck svg{width:20px;height:20px;position:absolute;top:10px;right:9px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;pointer-events:none}
 .puck small{display:block;margin-top:3px;font-size:12px;opacity:.88;line-height:1.45}
 .puck.is-dragging{box-shadow:0 14px 30px rgb(20 40 55 / .28)}
-.puck.is-selected{outline:2px solid var(--ink);outline-offset:2px}
+.puck.is-selected{z-index:1;outline:2px solid var(--ink);outline-offset:2px}
+.puck:focus-visible{outline:3px solid #172f43;outline-offset:-4px;box-shadow:inset 0 0 0 6px #fff}
 .puck.is-selected small{opacity:1}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:14px}
 .panel h2{font-size:13px;margin:0}
@@ -64,10 +65,18 @@ input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid va
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{opacity:.6;cursor:not-allowed}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.actions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+.actions button{min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
   border-radius:10px;padding:9px 6px;font-size:13px}
 .actions button:hover{background:var(--accent-soft)}
-.readout{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted);
+.actions button:active{box-shadow:inset 0 0 0 2px var(--accent)}
+#throw-all:enabled{color:#fff;background:#175d98;border-color:#175d98;font-weight:650}
+#throw-all:enabled:hover{background:#134d82}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:14px 0 0}
+.actions{flex:1 1 230px;max-width:300px}
+#ro-vel{display:inline-block;min-width:72px}
+.velocity{display:block;margin-top:5px;background:#cfdae1;border-radius:4px;height:4px;overflow:hidden}
+.velocity i{display:block;height:100%;background:#17669a;width:0}
+.readout{flex:1 1 186px;max-width:260px;font-size:13px;color:var(--muted);
   line-height:1.75;font-variant-numeric:tabular-nums}
 .readout strong{color:var(--ink)}
 .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:12px 2px 0}
@@ -78,7 +87,7 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-si
 :is(.source,footer) a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){
-  .layout{grid-template-columns:1fr}
+  .layout{grid-template-columns:minmax(0,1fr)}
   .panel{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:start}
   .panel h2{grid-column:1/-1}
 }
@@ -95,28 +104,48 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-si
 <div class="wrap">
   <header>
     <div>
-      <h1>惯性抛掷 · 弹性边界与动量</h1>
-      <p class="sub">抓住任意一张卡片甩出去：松手后它带着释放速度继续滑行，撞墙反弹、被摩擦慢慢停下；拖出边界时会被弹性拉住，松手后弹簧回位。</p>
+      <h1>惯性抛掷</h1>
+      <p class="sub">拖住卡片甩出去，观察它撞墙反弹。试试拖出边界后松手。</p>
     </div>
     <p class="source">设计参考：<a href="https://motion.dev/docs/react-drag" target="_blank" rel="noreferrer">Motion 拖拽指南</a>（MIT）</p>
   </header>
 
   <div class="layout">
+    <div class="field">
     <section class="arena" id="arena" aria-label="抛掷竞技场">
-      <span class="bounds-note">边界内自由滑行 · 越界弹性拉伸</span>
+      <svg aria-hidden="true" class="court" viewBox="0 0 640 400" preserveAspectRatio="none" fill="none">
+        <path d="M320 0V400" stroke="#d6a79e" stroke-width="2"/>
+        <path d="M169 0v400M471 0v400" stroke="#b9d0de" stroke-width="4"/>
+        <g stroke="#bfd5df" stroke-width="1.7">
+          <circle cx="320" cy="200" r="62"/><circle cx="85" cy="95" r="38"/><circle cx="555" cy="95" r="38"/><circle cx="85" cy="305" r="38"/><circle cx="555" cy="305" r="38"/>
+        </g>
+        <path d="M0 161a39 39 0 0 1 0 78M640 161a39 39 0 0 0 0 78" fill="#e5f1f6" stroke="#bfced6"/>
+        <circle cx="320" cy="200" r="5" fill="#b3c7d1"/>
+      </svg>
       <div class="puck" data-kind="a" tabindex="0" role="button"
            aria-label="卡片甲，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
-        <strong>卡片甲</strong><small>拖我，甩出去</small>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4m-9 0h9v9M3 12l6-6m3 15 6-6"/></svg><strong>卡片甲</strong><small>拖我，甩出去</small>
       </div>
       <div class="puck" data-kind="b" tabindex="0" role="button"
            aria-label="卡片乙，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
-        <strong>卡片乙</strong><small>撞墙会反弹</small>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 9 14 9-14m-7 2 7-2 1 7M4 22h16"/></svg><strong>卡片乙</strong><small>撞墙会反弹</small>
       </div>
       <div class="puck" data-kind="c" tabindex="0" role="button"
            aria-label="卡片丙，可拖拽抛掷。聚焦后用方向键给它速度，Shift 加方向键速度更大，Home 回位。">
-        <strong>卡片丙</strong><small>越界被拉住</small>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 4-12 2 6h5"/></svg><strong>卡片丙</strong><small>越界被拉住</small>
       </div>
     </section>
+    <div class="tools">
+      <div class="readout" aria-hidden="true">
+        <strong id="ro-name">卡片甲</strong> · <strong id="ro-state">静止</strong> · <strong id="ro-vel">0 px/s</strong>
+        <span class="velocity"><i id="speed"></i></span>
+      </div>
+      <div class="actions">
+        <button type="button" id="throw-all">随机抛掷</button>
+        <button type="button" id="reset">全部回位</button>
+      </div>
+    </div>
+    </div>
 
     <aside class="panel" aria-label="物理参数">
       <h2>物理参数</h2>
@@ -134,15 +163,6 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-si
       </div>
       <label class="check"><input id="momentum" type="checkbox" checked> 松手保留动量</label>
       <label class="check"><input id="reduce" type="checkbox"> 减少动效（无惯性与反弹）</label>
-      <div class="actions">
-        <button type="button" id="throw-all">随机抛掷</button>
-        <button type="button" id="reset">全部回位</button>
-      </div>
-      <div class="readout" aria-hidden="true">
-        选中：<strong id="ro-name">卡片甲</strong><br>
-        状态：<strong id="ro-state">静止</strong><br>
-        速度：<strong id="ro-vel">0 px/s</strong>
-      </div>
     </aside>
   </div>
 
@@ -174,6 +194,7 @@ const ui = {
   reduce: document.getElementById("reduce"),
   name: document.getElementById("ro-name"),
   state: document.getElementById("ro-state"),
+  speed: document.getElementById("speed"),
   vel: document.getElementById("ro-vel")
 };
 const reduced = () => ui.reduce.checked || media.matches;
@@ -193,8 +214,10 @@ function bounds() {
 function layoutHomes(keepPositions) {
   const { maxX, maxY } = bounds();
   pucks.forEach((p, i) => {
-    p.home = { x: Math.min(maxX, 24 + i * (maxX / 3)), y: Math.min(maxY, 56 + (i % 2) * 96) };
-    if (!keepPositions) { p.x = p.home.x; p.y = p.home.y; p.vx = 0; p.vy = 0; }
+    // iframe 从初始尺寸伸展时，仍在原位的卡片随场地重新排布。
+    const atHome = p.x === p.home.x && p.y === p.home.y && !p.vx && !p.vy;
+    p.home = { x: maxX * [0.11, 0.5, 0.89][i], y: maxY * [0.20, 0.77, 0.31][i] };
+    if (!keepPositions || atHome) { p.x = p.home.x; p.y = p.home.y; p.vx = 0; p.vy = 0; }
     p.x = Math.min(Math.max(p.x, 0), maxX);
     p.y = Math.min(Math.max(p.y, 0), maxY);
     render(p);
@@ -207,6 +230,7 @@ function select(p) {
   selected = p;
   pucks.forEach(q => q.el.classList.toggle("is-selected", q === p));
   ui.name.textContent = p.name;
+  updateReadout();
 }
 function announce(text) { live.textContent = text; }
 
@@ -247,7 +271,9 @@ function advanceAxis(x,v,dt,max){
 function updateReadout(){
  const p=selected,{maxX,maxY}=bounds();
  ui.state.textContent=p.dragging?"拖拽中":p.x<0||p.x>maxX||p.y<0||p.y>maxY?"弹性回位":Math.hypot(p.vx,p.vy)>=PARAMS.restSpeed?"惯性滑行":"静止";
- ui.vel.textContent=Math.round(Math.hypot(p.vx,p.vy))+" px/s";
+ const speed=Math.round(Math.hypot(p.vx,p.vy));
+ ui.vel.textContent=speed+" px/s";
+ ui.speed.style.width=Math.min(100,speed / 24)+"%";
 }
 function step(now){
  rafId=0;

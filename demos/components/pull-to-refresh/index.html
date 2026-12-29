@@ -1,15 +1,18 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>下拉刷新 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f6ef,#1e221f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f1f4f9,#171d27);--surface:light-dark(#fff,#212b38);--ink:light-dark(#17273e,#e7f2ff);--muted:light-dark(#4f637c,#b2c3d5);--rule:light-dark(#dae2ef,#455368);--accent:light-dark(#214f9e,#a8cdff);--on:light-dark(#fff,#13243b);--soft:light-dark(#e1edff,#283e5d);--warn:light-dark(#8a5a13,#f2c96d);--error:light-dark(#903b26,#ffb19c)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
-.muted{color:var(--muted);font-size:13px}
-.panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
+main{width:min(592px,100% - 32px);margin:auto;padding:clamp(22px,6vh,54px) 0}
+header{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,27px);line-height:1.3;letter-spacing:-.025em}
+.muted{margin:6px 0 0;color:var(--muted);font-size:14px}
+.panel{margin-top:20px}
+#refreshBtn{display:inline-flex;gap:7px;align-items:center;justify-content:center}
+#refreshBtn svg{width:17px;height:17px}
+#live{margin:12px 0 0;color:var(--muted);font-size:13px}
+@media(max-width:460px){header{display:grid;grid-template-columns:minmax(0,1fr) auto}}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
   min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
@@ -17,7 +20,7 @@ button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
-button.primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:var(--on);border-color:transparent}
+button.primary{--hover-fill:light-dark(#153f87,#c0dbff);--press-fill:light-dark(#112f69,#d3e6ff);background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
 @media (hover: hover){
   button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
@@ -28,22 +31,32 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
-.stage{border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage{border-radius:14px;background:var(--soft);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 8px 28px #1024420a}
+.stage.drag{cursor:grabbing}
+.stage:has(.ptr.loading){cursor:progress}
+.handle{display:flex;align-items:center;justify-content:center;height:22px;background:var(--surface)}
+.handle::before{content:"";width:42px;height:4px;background:var(--rule);border-radius:4px}
 .ptr{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:13px;transition:height .3s ease}
 .stage.drag .ptr{transition:none}
 .ptr .arrow{display:inline-block;transition:transform .2s;font-size:16px}
+.ptr.ready{font-weight:650;color:var(--accent)}
 .ptr.ready .arrow{transform:rotate(180deg)}
+.ptr.done .arrow{display:none}
+.ptr.done{color:var(--accent);font-weight:650}
+.ptr.done::before{content:"";width:12px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-bottom:4px}
 .spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--accent);animation:spin .7s linear infinite;display:none}
 .ptr.loading .spinner{display:block}
 .ptr.loading .arrow{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
-.feed{list-style:none;margin:0;padding:10px 14px;background:var(--surface)}
-.feed li{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--rule);font-size:14px}
+.feed{list-style:none;margin:0;padding:0 20px 6px;background:var(--surface)}
+.feed li{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--rule);font-size:15px;line-height:1.5}
 .feed li:last-child{border-bottom:0}
-.feed time{color:var(--muted);font-size:12px;white-space:nowrap}
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.feed time{margin-left:auto;flex:none;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.feed svg{width:34px;height:34px;padding:7px;flex:none;border-radius:10px;background:var(--bg);color:var(--muted)}
+.feed .fresh{color:var(--accent);font-weight:650}
+.feed .fresh svg{background:var(--soft);color:var(--accent)}
+@media(max-width:440px){.feed{padding-inline:14px}.feed li{gap:10px;font-size:14px}.feed time{font-size:12px}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (any-pointer: coarse){
   button{--press-scale:1;min-width:44px;min-height:44px}
 }
@@ -51,16 +64,18 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>下拉刷新</h1>
-  <p class="muted">下拉列表，等提示变化后松手刷新。</p>
+  <div class="trigger"><button type="button" class="primary" id="refreshBtn">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8a7 7 0 1 0-1 6M17 3v5h-5"/></svg>模拟刷新
+  </button></div>
 </header>
+<p class="muted">向下拖动项目动态，看到「松开刷新」后松手。</p>
 <section class="panel">
   <div class="stage" id="stage" role="group" aria-label="下拉刷新演示区">
-    <div class="ptr" id="ptr"><span class="arrow" aria-hidden="true">↓</span><span class="spinner" aria-hidden="true"></span><span id="ptrText">下拉刷新</span></div>
-    <ul class="feed" id="feed"></ul>
+    <div class="ptr" id="ptr"><svg class="arrow" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v14m-6-6 6 6 6-6"/></svg><span class="spinner" aria-hidden="true"></span><span id="ptrText">下拉刷新</span></div>
+    <div class="handle" aria-hidden="true"></div>
+    <ul class="feed" id="feed" aria-label="项目动态"></ul>
   </div>
-  <p class="muted" style="margin-top:12px">在上方列表区按住向下拖动：拉动距离带阻尼，超过阈值后松手触发刷新；键盘用户可用下方按钮得到同样结果。</p>
-  <div class="controls" style="margin-top:10px"><button type="button" class="primary" id="refreshBtn">模拟刷新</button></div>
-  <p class="sr-only" id="live" role="status"></p>
+  <p id="live" role="status">示例项目 · 最新评审稿 v3</p>
 </section>
 
 </main>
@@ -69,9 +84,30 @@ const stage=document.getElementById('stage'),ptr=document.getElementById('ptr'),
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ITEMS=['设计评审稿 v3 已上传','构建 #248 通过全部检查','新成员 林晓 加入了项目','素材库同步完成','周报模板已更新'];
 let revision=3,minutes=[2,18,46,90,150],drag=null,busy=false;
+const icons={
+  file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6m-6 4h4',
+  check:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6',
+  member:'M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 20a7 6 0 0 1 14 0m3-11v6m-3-3h6',
+  sync:'M20 9A8 8 0 1 0 19 17M20 4v5h-5',
+  report:'M4 3h16v18H4ZM8 8h8m-8 4h8m-8 4h5'
+};
+const kinds=['file','check','member','sync','report'];
 function render(){
-  feed.innerHTML='';
-  ITEMS.forEach((t,i)=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=t;const tm=document.createElement('time');tm.textContent=minutes[i]===0?'刚刚':minutes[i]<60?`${minutes[i]} 分钟前`:`${Math.floor(minutes[i]/60)} 小时前`;li.append(s,tm);feed.appendChild(li);});
+  feed.replaceChildren();
+  ITEMS.forEach((t,i)=>{
+    const li=document.createElement('li');
+    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(icon.namespaceURI,'path');
+    path.setAttribute('d',icons[kinds[i]]);path.setAttribute('fill','none');
+    path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');
+    path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap','round');icon.append(path);
+    const s=document.createElement('span');s.textContent=t;
+    const tm=document.createElement('time');
+    tm.textContent=minutes[i]===0?'刚刚':minutes[i]<60?`${minutes[i]} 分钟前`:`${Math.floor(minutes[i]/60)} 小时前`;
+    if(minutes[i]===0)li.classList.add('fresh');
+    li.append(icon,s,tm);feed.appendChild(li);
+  });
 }
 function refresh(){
   if(busy)return;
@@ -80,10 +116,12 @@ function refresh(){
   ptr.classList.add('loading');ptr.classList.remove('ready');ptr.style.height='52px';ptrText.textContent='正在刷新…';live.textContent='正在刷新';
   setTimeout(()=>{
     ITEMS.unshift('设计评审稿 v'+(++revision)+' 已上传');ITEMS.pop();
+    kinds.unshift('file');kinds.pop();
     minutes=[0,...minutes.slice(0,-1).map(m=>m+7)];
     render();
-    ptrText.textContent='已更新';live.textContent='刷新完成，列表已更新';
-    setTimeout(()=>{ptr.style.height='0px';ptr.classList.remove('loading');ptrText.textContent='下拉刷新';busy=false;feed.setAttribute('aria-busy','false');refreshBtn.disabled=false;},reduced?60:420);
+    ptr.classList.remove('loading');ptr.classList.add('done');
+    ptrText.textContent='已更新';live.textContent='已刷新 · 新增 1 条动态，最新评审稿 v'+revision;
+    setTimeout(()=>{ptr.style.height='0px';ptr.classList.remove('done');ptrText.textContent='下拉刷新';busy=false;feed.setAttribute('aria-busy','false');refreshBtn.disabled=false;},reduced?60:420);
   },reduced?120:900);
 }
 stage.addEventListener('pointerdown',e=>{
