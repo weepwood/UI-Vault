@@ -287,7 +287,9 @@ CHECK_TARGETS = r"""counts => {
 }"""
 
 
-def scan(browser, entries, modes, target_counts=None):
+def scan(browser, entries, modes, target_counts=None, *, interactions=False):
+    if interactions:
+        from demo_interactions import measure
     result = {name: {} for name in entries}
     for width, theme in modes:
         mode = f'{width}-{theme}'
@@ -295,6 +297,8 @@ def scan(browser, entries, modes, target_counts=None):
                                       has_touch=True, reduced_motion='reduce', service_workers='block')
         context.route('**/*', lambda route: route.abort())
         page = context.new_page()
+        if interactions and mode == '390-light':
+            page.add_init_script(path=ROOT / 'node_modules/axe-core/axe.min.js')
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         if not page.evaluate("matchMedia('(pointer: coarse)').matches"):
@@ -304,7 +308,10 @@ def scan(browser, entries, modes, target_counts=None):
                 print(mode, i, flush=True)
             page.goto('about:blank')
             page.set_content(html, wait_until='domcontentloaded')
-            result[name][mode] = page.evaluate(PROBE, dict(name=name, dark=theme == 'dark'))
+            if interactions:
+                result[name][mode] = measure(page, name, theme, width)
+            else:
+                result[name][mode] = page.evaluate(PROBE, dict(name=name, dark=theme == 'dark'))
             if target_counts is not None:
                 counts = {selector: count[width] if isinstance(count, dict) else count
                           for selector, count in target_counts[name].items()}
@@ -319,13 +326,13 @@ def scan(browser, entries, modes, target_counts=None):
     return result
 
 
-def summarize(results):
-    for family in FAMILIES:
+def summarize(results, families=FAMILIES, *, all_entries=False):
+    for family in families:
         total = gaps = 0
         reasons = Counter()
         for states in results.values():
             rows = [r for group in states.values() for r in group if r['family'] == family]
-            total += bool(rows)
+            total += all_entries or bool(rows)
             missing = {reason for row in rows for reason in row['miss']}
             gaps += bool(missing)
             reasons.update(missing)
@@ -338,6 +345,8 @@ def main():
     parser.add_argument('--demos', type=Path, default=ROOT / 'demos')
     parser.add_argument('--json', type=Path)
     selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--interactions', action='store_true',
+                           help='Check focus, ARIA, text, overflow, empty/loading states and Tab traps')
     for group in GROUPS:
         selection.add_argument(f'--{group}-group', dest='group', action='store_const', const=group,
                                help=f'Check target counts and hit areas for the {group} group')
@@ -359,12 +368,18 @@ def main():
     with sync_playwright() as pw:
         browser = pw.firefox.launch(executable_path=args.executable)
         widths = GROUP_WIDTHS if target_counts is not None else (390, 1280)
+        if args.interactions:
+            widths = (390, 320, 1280)
         modes = [(width, theme) for width in widths for theme in ('light', 'dark')]
-        results = scan(browser, entries, modes, target_counts)
+        results = scan(browser, entries, modes, target_counts, interactions=args.interactions)
         browser.close()
     if args.json:
         args.json.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding='utf8')
-    summarize(results)
+    if args.interactions:
+        from demo_interactions import FAMILIES as interaction_families
+        summarize(results, interaction_families, all_entries=True)
+    else:
+        summarize(results)
 
 
 if __name__ == '__main__':

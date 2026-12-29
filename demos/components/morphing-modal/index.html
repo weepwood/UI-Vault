@@ -67,15 +67,17 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
   <div class="stage">
     <div class="morph" id="morph">
       <button type="button" class="trigger" id="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="form">＋ 新建项目</button>
-      <form class="form" id="form" role="dialog" aria-modal="false" aria-labelledby="form-title" inert aria-hidden="true">
+      <div class="form" id="form" role="dialog" aria-modal="false" aria-labelledby="form-title" inert aria-hidden="true">
         <h2 id="form-title">新建项目</h2>
         <p class="muted">弹窗由按钮本身展开，关闭后焦点回到按钮。</p>
-        <label>项目名称<input id="name" type="text" placeholder="例如：组件库第二批" autocomplete="off"></label>
-        <div class="actions">
-          <button type="submit" class="primary">创建项目</button>
-          <button type="button" class="ghost" id="cancel">取消</button>
-        </div>
-      </form>
+        <form>
+          <label>项目名称<input id="name" type="text" placeholder="例如：组件库第二批" autocomplete="off"></label>
+          <div class="actions">
+            <button type="submit" class="primary">创建项目</button>
+            <button type="button" class="ghost" id="cancel">取消</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
   <p class="muted" style="overflow-wrap:anywhere" id="status" role="status">点击「新建项目」观察形变；Esc 可关闭。</p>
@@ -110,7 +112,7 @@ function createProject(e){
   setOpen(false);status.textContent=`项目「${name}」已创建（演示）。`;
   nameInput.value='';
 }
-form.addEventListener('submit',createProject);
+form.querySelector('form').addEventListener('submit',createProject);
 form.querySelector('[type="submit"]').addEventListener('click',createProject);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openState&&!e.isComposing&&form.contains(document.activeElement)){e.preventDefault();setOpen(false);status.textContent='已用 Esc 关闭弹窗。';}});
 </script></body></html>
