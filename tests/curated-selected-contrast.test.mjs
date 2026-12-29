@@ -217,7 +217,8 @@ const required = {
   'background-beams': ['#toggle[aria-pressed="true"]'],
   'bottom-sheet': ['.detents button[aria-pressed="true"]'],
   'skeleton-shimmer': ['#toggle[aria-pressed="true"]'],
-  ...Object.fromEntries(['border-beam-card', 'orbiting-circles', 'shine-text'].map(id =>
+  'border-beam-card': ['button[aria-pressed="true"]', 'button[data-dur][aria-pressed="true"]'],
+  ...Object.fromEntries(['orbiting-circles', 'shine-text'].map(id =>
     [id, ['button[aria-pressed="true"]']])),
   // 第 35 批。步骤名称直接落在页面底色上，圆点和风力卡片各有自己的表面。
   'adaptive-stepper': ['.step.current span.dot', '.step.current span.sname'],
@@ -250,18 +251,19 @@ const required = {
     'div.day-head.today[aria-current="date"] span.dow', 'div.day-head.today[aria-current="date"] span.date',
     ['.bar.selected span.bar-percent', 4], ['.bar.conflict.selected span.bar-percent', 4]],
   'virtual-scroll-lab': ['.row[aria-selected="true"] span.time', ['.row[aria-selected="true"] span.level', 4], '.row[aria-selected="true"] span.log-id'],
-  'hierarchy-resource-tree': ['.treeitem[aria-selected="true"] span.badge'],
+  'hierarchy-resource-tree': ['.treeitem[aria-selected="true"] span.name', '.treeitem[aria-selected="true"] span.badge'],
   // 第 32 批。动态素材、时间线、流量节点和城市切换须命中真实文字。
+  'directional-material-swatch': ['button[aria-pressed="true"]', '#edge[aria-pressed="true"]'],
+  'marquee-loop': ['button[aria-pressed="true"]', 'button[data-speed][aria-pressed="true"]'],
   ...Object.fromEntries([
-    'adjustable-property-inspector', 'directional-material-swatch',
-    'dither-background', 'editorial-composition-study', 'heatwave-background', 'linked-activity-timeline',
-    'luminous-flow-field', 'marquee-loop', 'meteors-background', 'refractive-glass-panel', 'spring-detent-slider', 'zone-planner'
+    'adjustable-property-inspector', 'dither-background', 'editorial-composition-study', 'heatwave-background',
+    'linked-activity-timeline', 'luminous-flow-field', 'meteors-background', 'refractive-glass-panel', 'spring-detent-slider', 'zone-planner'
   ].map(name => [name, ['button[aria-pressed="true"]']])),
   'canvas-alignment-workbench': ['button[aria-pressed="true"]', '.object[data-selected="true"] b', '.object[data-selected="true"] span'],
   'contextual-floating-toolbar': ['span', 'strong', 'span.mark', 'span.meta-sub'].map(label => '.tile[aria-pressed="true"] ' + label),
-  'draggable-event-timeline': ['.year.active', '.card[aria-current="true"] time', '.card[aria-current="true"] h3', '.card[aria-current="true"] p.meta'],
+  'draggable-event-timeline': ['.year.active', '.card[aria-current="true"] time', '.card[aria-current="true"] span.event-title', '.card[aria-current="true"] span.meta'],
   'editor-selection-motion': ['button[aria-pressed="true"]', '.object[aria-pressed="true"] span.state'],
-  'flow-allocation': ['button[aria-pressed="true"]', '.node[aria-pressed="true"] strong'],
+  'flow-allocation': ['button[aria-pressed="true"]', '.period button[aria-pressed="true"]', '.node[aria-pressed="true"] strong'],
   'magnetic-view-switcher': ['.magnet[aria-pressed="true"] span.face'],
   // 第 31 批。核对动态按钮、选中日期、透明滑块上的文字和缩略图标题。
   'animated-alert-banner': ['.btn[aria-pressed="true"]'],
