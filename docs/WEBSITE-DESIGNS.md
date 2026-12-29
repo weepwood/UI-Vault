@@ -11,6 +11,12 @@
 
 `catalog/assets/website-style-*.json` 是独立元数据源；`content/assets.json` 由 catalog 同步生成，禁止直接手动维护。原有 `demos/experiments/website-designs/index.html` 仅作历史导入记录，不作为主目录入口。
 
+## 本地预览的交互
+
+本库对 website_designs 与 Landfolio 的 HTML 预览做了局部调整。原有章节导航和有效操作保留。无目标的导航以静态文字展示，示例按钮通过 [本地脚本](../assets/style-atlas/template-actions.js) 展示当前渲染的文字色、背景、字重、字号、内边距与圆角。按 Esc 或点击关闭可回到按钮。示例按钮不会创建账号、发送表单或发起付款。
+
+这部分改动只涉及预览层。原版 Markdown 指南、上游链接、署名和许可证均保留。更新上游 HTML 后需要重新核对锚点与示例控件。
+
 ## 来源与完整性
 
 - 上游项目：https://github.com/chrislemke/website_designs
