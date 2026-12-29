@@ -6,7 +6,7 @@ from pathlib import Path
 from visual_search import detail_only_query
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
-from contextlib import closing
+from contextlib import closing,contextmanager
 from threading import Thread
 from playwright.sync_api import sync_playwright,expect
 
@@ -21,6 +21,28 @@ BLOCKING={"button-name","label","select-name","aria-valid-attr","aria-valid-attr
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
+
+@contextmanager
+def collect_failure(blockers,name):
+    """保留当前环境的故障，继续运行其他独立环境，收尾时统一阻断。"""
+    try:
+        yield
+    except Exception as exc:
+        failure=f"{name}: {type(exc).__name__}: {exc}"
+        blockers.append(failure)
+        print(failure,flush=True)
+
+@contextmanager
+def local_page(browser,origin,width,scheme="light"):
+    with browser.new_context(viewport={"width":width,"height":900},color_scheme=scheme,
+                             reduced_motion="reduce",locale="zh-CN",service_workers="block") as context:
+        context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(origin) else route.abort())
+        page=context.new_page()
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        yield page
+        if errors:
+            raise AssertionError("页面脚本异常："+"；".join(errors))
 
 def scan(page,name):
     if not page.evaluate("() => typeof window.axe !== 'undefined'"):
@@ -96,12 +118,10 @@ def main():
     smoke=[]
     try:
         with sync_playwright() as p:
-            with closing(p.chromium.launch()) as browser:
+            with collect_failure(blockers,"Chromium"), closing(p.chromium.launch()) as browser:
                 for scheme in ("light","dark"):
                     for width in (1440,390):
-                        context=browser.new_context(viewport={"width":width,"height":900},color_scheme=scheme,reduced_motion="reduce",locale="zh-CN")
-                        try:
-                            page=context.new_page()
+                        with collect_failure(blockers,f"{scheme}-{width}"), local_page(browser,origin,width,scheme) as page:
                             vocabulary_workflow(page,origin)
                             ready(page,origin)
                             blockers+=scan(page,f"{scheme}-{width}-workbench")
@@ -127,19 +147,15 @@ def main():
                             expect(page.locator("#favorites-import")).to_be_enabled()
                             blockers+=scan(page,f"{scheme}-{width}-favorites")
                             # 仅在说明中命中的查询，覆盖浅色与深色下的失败提示和重试按钮。
-                            context.route("**/content/assets.json*",lambda route:route.fulfill(status=503,body="unavailable"),times=1)
+                            page.context.route(origin+"content/assets.json*",lambda route:route.fulfill(status=503,body="unavailable"),times=1)
                             page.goto(origin+"?q="+detail_only_query(DIST),wait_until="domcontentloaded")
                             expect(page.locator("#preview-stage")).to_contain_text("仅检索索引")
                             expect(page.get_by_role("button",name="重新加载全文")).to_be_enabled()
                             blockers+=scan(page,f"{scheme}-{width}-directory-retry")
-                        finally:
-                            context.close()
             for name in (("firefox","webkit") if args.include_firefox else ("webkit",)):
                 try:
                     with closing(getattr(p,name).launch()) as browser:
-                        context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce",locale="zh-CN")
-                        try:
-                            page=context.new_page()
+                        with local_page(browser,origin,1440) as page:
                             ready(page,origin)
                             page.evaluate("() => {window.__smokeFrame=document.querySelector('#preview-stage iframe')}")
                             panel=open_parameters(page)
@@ -152,11 +168,10 @@ def main():
                             page.locator("#project-dialog").wait_for(state="hidden")
                             assert page.evaluate("() => window.__smokeFrame===document.querySelector('#preview-stage iframe')")
                             design_workflow(page,origin)
-                            smoke.append({"browser":name,"passed":True,"designWorkflow":True})
-                        finally:
-                            context.close()
                 except Exception as exc:
                     smoke.append({"browser":name,"passed":False,"error":str(exc)})
+                else:
+                    smoke.append({"browser":name,"passed":True,"designWorkflow":True})
             (OUTPUT/"release-browser-smoke.json").write_text(json.dumps(smoke,ensure_ascii=False,indent=2),encoding="utf-8")
             print("跨浏览器冒烟："+json.dumps(smoke,ensure_ascii=False),flush=True)
             failures=blockers+[item["browser"]+": "+item["error"] for item in smoke if not item["passed"]]

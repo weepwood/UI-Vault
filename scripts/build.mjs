@@ -5,6 +5,7 @@ import { ROOT, inspectCatalog, safeRelativePath } from './lib/catalog.mjs';
 import {runPythonOrThrow} from './lib/python.mjs';
 import {SOURCE_EXTENSIONS} from '../assets/core/source-files.js';
 import {bundleCssImports,minifyCss} from './lib/css-revision.mjs';
+import {moduleReferences} from './lib/module-graph.mjs';
 import {workbenchGraph,workbenchEntry} from './lib/workbench-chunks.mjs';
 import {withStagedOutput} from './lib/build-output.mjs';
 import {EXCLUDED_CORE_MODULES} from './lib/public-assets.mjs';
@@ -118,7 +119,9 @@ async function buildStaticSite(out){
   const importPaths=[...entryStylesSource.matchAll(/@import\s+url\(\s*["'](\.\/[^"'?#\s]+\.css)["']\s*\)/g)].map(m=>m[1]);
   const importContents=new Map();
   for(const importPath of importPaths){
-    importContents.set(importPath,await readFile(resolve(out,'assets',importPath.slice(2)),'utf8'));
+    const relative='assets/'+importPath.slice(2);
+    if(!versionedAssets.includes(relative))throw new Error('主站 CSS 引用未登记的发布文件：'+importPath);
+    importContents.set(importPath,await readFile(resolve(out,relative),'utf8'));
   }
   const bundledStyles=minifyCss(bundleCssImports(entryStylesSource,importContents));
   if(bundledStyles.includes('@import'))throw new Error('主站 CSS 合并后仍残留 @import，拒绝发布');
@@ -145,20 +148,23 @@ async function buildStaticSite(out){
   await writeFile(resolve(out,`assets/styles.${assetRevision}.css`),bundledStyles,'utf8');
 
   // 保持依赖图中的所有 JS 模块使用本次构建的相同指纹；源仓库代码保持原样。
-  function withRevision(importSource){
-    return importSource
-      .replace(/(\bfrom\s*['"])(\.[^'"]+\.(?:js|mjs))(['"])/g,
-        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote)
-      .replace(/(\bimport\s*\(\s*['"])(\.[^'"]+\.js)\?retry=(['"]\+attempt\))/g,
-        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+'&retry='+quote)
-      .replace(/(\bimport\s*\(\s*['"])(\.[^'"]+\.(?:js|mjs))(['"]\s*\))/g,
-        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote)
-      .replace(/(\bimport\s*['"])(\.[^'"]+\.(?:js|mjs))(['"])/g,
-        (_match,prefix,path,quote)=>prefix+path+'?v='+assetRevision+quote);
+  function withRevision(file,source){
+    // 展示用代码字符串和注释可能也含 import(...)，只改语法树确认的实际模块引用。
+    if(!source.includes('./')||!/\b(?:import|export)\b/.test(source))return source;
+    const refs=moduleReferences(file,source,{dynamic:true,allSpecifiers:true,positions:'specifier'});
+    let updated=source;
+    for(const {kind,specifier,start,end} of refs.reverse()){
+      if(!['import','export','dynamic'].includes(kind)||!specifier)continue;
+      const match=specifier.match(/^(\.\.?\/[^?#]+\.m?js)(\?retry=)?$/);
+      if(!match)continue;
+      const versioned=match[1]+'?v='+assetRevision+(match[2]?'&retry=':'');
+      updated=updated.slice(0,start)+JSON.stringify(versioned)+updated.slice(end);
+    }
+    return updated;
   }
   for(const relative of versionedAssets.filter(path=>/\.(?:js|mjs)$/.test(path))){
     const source=await readFile(resolve(out,relative),'utf8');
-    const updated=withRevision(source);
+    const updated=withRevision(relative,source);
     if(relative==='assets/app.js'){
       await writeFile(resolve(out,`assets/app.${assetRevision}.js`),updated,'utf8');
     }else if(updated!==source){

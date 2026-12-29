@@ -353,6 +353,8 @@ def main():
                 if path.parent.name in entries:
                     raise ValueError(f'Duplicate Demo directory: {path.parent.name}')
                 entries[path.parent.name] = source
+    if not entries:
+        parser.error(f'No eligible demos in {args.demos}')
     if args.batch:
         entries = {name: entries[name] for name in batches[args.batch]}
     print('entries', len(entries), flush=True)

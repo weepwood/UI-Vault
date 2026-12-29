@@ -3,20 +3,24 @@ import {execFileSync} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-const visualRisk=/^(?:src\/typed\/.+|src\/components\/(?:SpringDisclosure\.jsx|spring-motion\.js)|src\/(?:react-workbench\.jsx|useWorkbench\.js|components\/material-history\.js|components\/(?:Icon|KnowledgeRecord|DesignPlan|DesignPlanPreview|DesignRegistryDelivery|DesignMaterialDelivery|RegistryBrowser|PreviewFrame|ProjectDialog|SourceCode|CompactSearchPanel|ViewportSwitcher|ProjectList|VirtualProjectList|DemoParameterPanel|ParameterDockResize|MaterialActions|RegistryAssetPreview|ContinuousDisclosure|GradientStopEditor|MaterialColorInput|ShadowLayerEditor|BezierEditor|WorkbenchSelect|SearchField|PreviewToolbar|CategoryNavigation|SettingsPanel)\.jsx)|src\/source-highlight(?:-worker)?\.js|assets\/core\/(?:preview(?:-policy)?|workbench-router|workbench-state|demo-parameters|parameter-dock-size|parameter-transport|virtual-window|design-plan(?:-style)?|design-registry-delivery|design-material|registry-browser|knowledge-(?:composition|record|search|template))\.js|assets\/(?:styles\.css|ui\/[^/]+\.css)|demos\/layouts\/warm-workbench\/index\.html|demos\/components\/workbench-system\/(?:index\.html|demo\.jsx|demo\.css)|demos\/components\/endfield-nav-tab\/index\.html|demos\/components\/liquid-orb\/index\.html|demos\/experiments\/design-recipe-lab\/index\.html|demos\/experiments\/notion-design-demo\/(?:[^/]+\.(?:html|css|js))|index\.html|settings\.html|scripts\/(?:visual-regression|release-browser-audit)\.py|scripts\/requirements-visual\.txt|tests\/visual-baselines\.json)$/;
+const visualRisk=/^(?:src\/typed\/.+|src\/components\/(?:SpringDisclosure\.jsx|spring-motion\.js)|src\/(?:react-workbench\.jsx|useWorkbench\.js|components\/material-history\.js|components\/(?:Icon|KnowledgeRecord|DesignPlan|DesignPlanPreview|DesignRegistryDelivery|DesignMaterialDelivery|RegistryBrowser|PreviewFrame|ProjectDialog|SourceCode|CompactSearchPanel|ViewportSwitcher|ProjectList|VirtualProjectList|DemoParameterPanel|ParameterDockResize|MaterialActions|RegistryAssetPreview|ContinuousDisclosure|GradientStopEditor|MaterialColorInput|ShadowLayerEditor|BezierEditor|WorkbenchSelect|SearchField|PreviewToolbar|CategoryNavigation|SettingsPanel)\.jsx)|src\/source-highlight(?:-worker)?\.js|assets\/core\/(?:preview(?:-policy)?|workbench-router|workbench-state|demo-parameters|parameter-dock-size|parameter-transport|virtual-window|design-plan(?:-style)?|design-registry-delivery|design-material|registry-browser|knowledge-(?:composition|record|search|template))\.js|assets\/(?:styles\.css|ui\/[^/]+\.css)|demos\/layouts\/warm-workbench\/index\.html|demos\/components\/endfield-nav-tab\/index\.html|demos\/components\/liquid-orb\/index\.html|demos\/experiments\/design-recipe-lab\/index\.html|demos\/experiments\/notion-design-demo\/(?:[^/]+\.(?:html|css|js))|index\.html|settings\.html|scripts\/(?:visual-regression|release-browser-audit)\.py|scripts\/requirements-visual\.txt|tests\/visual-baselines\.json)$/;
 const buildRisk=/^(?:tsconfig(?:\.compat)?\.json|src\/typed\/|subprojects\/ui-foundation-kit\/|src\/components\/(?:material-(?:contract|history)\.(?:js|d\.ts)|(?:ContinuousDisclosure|GradientStopEditor|ShadowLayerEditor|MaterialColorInput)\.d\.ts)|package(?:-lock)?\.json|scripts\/|catalog\/[^/]+\.schema\.json|assets\/app\.js|\.github\/workflows\/)/;
 // All maintained application sources are visual-risk by default. Explicit
 // independent demos and ordinary metadata/docs retain their established lane.
 const applicationSource=/^(?:src\/|assets\/core\/).+\.(?:js|jsx|ts|tsx|mjs|mts)$/;
 const independentOrDocs=/^(?:docs\/|catalog\/(?:assets|projects)\/|demos\/|media\/|content\/|tests\/)|^(?:README|DESIGN|AGENTS|CHANGELOG|CONTRIBUTING|SECURITY|THIRD_PARTY_NOTICES)\.md$|^LICENSE$/;
-const workflowRisk=/^(?:\.github\/workflows\/|scripts\/ci-plan\.mjs|scripts\/release-browser-audit\.py|tests\/ci-plan\.test\.mjs)/;
+// 这几个 Demo 由 build-react.mjs 打包，不能按独立静态页面跳过构建。
+const atlasSource=/^demos\/experiments\/atlas-client-(?:ant|material)\/(?:src\/|index\.html$)/;
+const showcaseSource=/^demos\/components\/(?:interaction-examples|workbench-system)\/.+\.(?:html|css|jsx?|tsx?)$/;
+// 两个浏览器入口都依赖 visual_search 及其清单解码器。
+const workflowRisk=/^(?:\.github\/workflows\/|scripts\/ci-plan\.mjs|scripts\/(?:release-browser-audit|visual_search|manifest_decode)\.py|tests\/ci-plan\.test\.mjs)/;
 
 export function planCI({event,ref='',mode='',regenerate=false,release=false,paths=[]}){
   const pr=event==='pull_request';
   const full=(release&&event==='push'&&ref==='refs/heads/main')||regenerate||ref.startsWith('refs/tags/v')||(event==='workflow_dispatch'&&mode!=='quick')||
     (pr&&paths.some(path=>workflowRisk.test(path)));
-  const visual=full||(pr&&paths.some(path=>visualRisk.test(path)||applicationSource.test(path)&&!path.endsWith('.d.ts')));
-  return {fast:pr||full||event==='workflow_dispatch',build:!pr||full||visual||paths.some(path=>buildRisk.test(path)||!independentOrDocs.test(path)),visual,full};
+  const visual=full||(pr&&paths.some(path=>visualRisk.test(path)||showcaseSource.test(path)||applicationSource.test(path)&&!path.endsWith('.d.ts')));
+  return {fast:pr||full||event==='workflow_dispatch',build:!pr||full||visual||paths.some(path=>buildRisk.test(path)||atlasSource.test(path)||!independentOrDocs.test(path)),visual,full};
 }
 
 function main(){

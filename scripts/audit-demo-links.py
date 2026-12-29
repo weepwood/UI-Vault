@@ -362,6 +362,8 @@ def main():
             if name in entries:
                 raise ValueError(f'Duplicate Demo directory: {name}')
             entries[name] = source
+    if not entries:
+        parser.error(f'No eligible demos in {args.demos}')
     if args.group:
         entries = {name: entries[name] for name in GROUPS[args.group]}
     print('entries', len(entries), flush=True)

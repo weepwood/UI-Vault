@@ -178,6 +178,8 @@ def main():
             if name in entries:
                 raise ValueError(name)
             entries[name] = source
+    if not entries:
+        parser.error(f'No eligible demos in {args.demos}')
     report = {name: {} for name in entries}
     with sync_playwright() as pw:
         browser = pw.firefox.launch(executable_path=args.executable)

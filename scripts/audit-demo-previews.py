@@ -155,7 +155,7 @@ async def inspect(browser, origin, asset_id, path, args, axe):
     width = args.widths[0]
     async with await browser.new_context(
         viewport={"width": width, "height": 844}, reduced_motion="reduce",
-        color_scheme=args.scheme, locale="zh-CN"
+        color_scheme=args.scheme, locale="zh-CN", service_workers="block"
     ) as context:
         async def route_local(route):
             if route.request.url == origin + "_demo-host":

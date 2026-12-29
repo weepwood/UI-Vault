@@ -361,6 +361,8 @@ def main():
             if name in entries:
                 raise ValueError(f'Duplicate Demo directory: {name}')
             entries[name] = html
+    if not entries:
+        parser.error(f'No eligible demos in {args.demos}')
     target_counts = GROUPS.get(args.group)
     if target_counts is not None:
         entries = {name: entries[name] for name in target_counts}

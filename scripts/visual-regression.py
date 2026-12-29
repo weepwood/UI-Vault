@@ -191,28 +191,29 @@ def capture(page, mode, theme):
     raise ValueError(f"未知截图场景：{mode}")
 
 
-def capture_all(browser, origin, directory):
+def capture_all(browser, origin, directory, failures):
     results = {}
     directory.mkdir(parents=True, exist_ok=True)
     for name, width, height, theme, mode in CASES:
-        context = browser.new_context(
-            viewport={"width": width, "height": height},
-            device_scale_factor=1,
-            color_scheme="light",
-            reduced_motion="reduce",
-            locale="zh-CN",
-        )
-        page = context.new_page()
         try:
-            page.goto(origin, wait_until="domcontentloaded", timeout=45000)
-            image_bytes = capture(page, mode, theme)
-            file = directory / f"{name}.png"
-            file.write_bytes(image_bytes)
-            with Image.open(io.BytesIO(image_bytes)) as img:
-                results[name] = sample(img)
-            print(f"CAPTURE {name}: {results[name]['size']}", flush=True)
-        finally:
-            context.close()
+            with browser.new_context(
+                viewport={"width": width, "height": height},
+                device_scale_factor=1,
+                color_scheme="light",
+                reduced_motion="reduce",
+                locale="zh-CN",
+            ) as context:
+                page = context.new_page()
+                page.goto(origin, wait_until="domcontentloaded", timeout=45000)
+                image_bytes = capture(page, mode, theme)
+                file = directory / f"{name}.png"
+                file.write_bytes(image_bytes)
+                with Image.open(io.BytesIO(image_bytes)) as img:
+                    results[name] = sample(img)
+                print(f"CAPTURE {name}: {results[name]['size']}", flush=True)
+        except Exception as exc:
+            failures.append(f"{directory.name}/{name}: {type(exc).__name__}: {exc}")
+            traceback.print_exc()
     return results
 
 
@@ -5514,8 +5515,9 @@ def report_github_failures(failures):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bootstrap", action="store_true", help="显式从已发布的主站生成初始基线")
-    parser.add_argument("--capture-current", action="store_true",
+    baseline_mode = parser.add_mutually_exclusive_group()
+    baseline_mode.add_argument("--bootstrap", action="store_true", help="显式从已发布的主站生成初始基线")
+    baseline_mode.add_argument("--capture-current", action="store_true",
                         help="已审核的 UI 变更：只采集当前构建并输出新基线 JSON，人工复核后提交")
     parser.add_argument("--reference-url", default="https://weepwood.github.io/UI-Vault/")
     args = parser.parse_args()
@@ -5529,36 +5531,37 @@ def main():
             try:
                 failures = []
                 results = []
-                if args.capture_current:
-                    # 已审核的 UI 变更：只采集当前构建并输出新基线，不做与线上站点的对比；
-                    # 仍需人工查看 visual-output/current/ 后提交 tests/visual-baselines.json。
-                    current = capture_all(browser, local, OUTPUT / "current")
-                    print("VISUAL_BASELINE_JSON=" + json.dumps(write_baseline(current), ensure_ascii=False, separators=(",", ":")), flush=True)
-                    print(f"已采集当前构建基线：{len(CASES)} 个场景，请人工审核 visual-output/current/ 与 visual-output/visual-baselines.json 后提交。", flush=True)
-                else:
-                    expected = None
-                    if args.bootstrap:
-                        expected = capture_all(browser, args.reference_url, OUTPUT / "reference")
-                    else:
+                expected = None
+                if args.bootstrap:
+                    expected = capture_all(browser, args.reference_url, OUTPUT / "reference", failures)
+                elif not args.capture_current:
+                    try:
                         if not BASELINE.is_file():
                             raise RuntimeError("缺少视觉基线，请运行显式 bootstrap 并审核/提交样本")
                         data = json.loads(BASELINE.read_text(encoding="utf-8"))
-                        if data["grid"] != list(GRID) or data["version"] != 1:
+                        if data["grid"] != list(GRID) or data["version"] != 1 or not isinstance(data["cases"], dict):
                             raise AssertionError("视觉基线格式不兼容")
                         expected = data["cases"]
-                    current = capture_all(browser, local, OUTPUT / "current")
+                    except Exception as exc:
+                        failures.append(f"读取视觉基线失败：{exc}")
+                current = capture_all(browser, local, OUTPUT / "current", failures)
+                # 任一截图缺失时禁止写出不完整的候选基线，其他场景仍独立验收。
+                captured_all = not failures
+                if expected is not None:
                     for name, *_ in CASES:
+                        if name not in current or (args.bootstrap and name not in expected):
+                            continue
                         try:
                             print(compare(name, current[name], expected[name]))
-                        except AssertionError as exc:
-                            failures.append(str(exc))
-                    if args.bootstrap:
-                        # 初始化仅用于人工审核并输出固定的测试基线，不自动改写仓库。
-                        print("VISUAL_BASELINE_JSON=" + json.dumps(write_baseline(current), ensure_ascii=False, separators=(",", ":")), flush=True)
-                    if failures:
-                        print("Chromium 截图回归失败：\n"+"\n".join(failures),flush=True)
-                    else:
-                        print(f"视觉回归通过：{len(CASES)} 个真实 Chromium 截图场景。",flush=True)
+                        except Exception as exc:
+                            failures.append(f"{name}: {type(exc).__name__}: {exc}")
+                if captured_all and (args.bootstrap or args.capture_current):
+                    print("VISUAL_BASELINE_JSON=" + json.dumps(write_baseline(current), ensure_ascii=False, separators=(",", ":")), flush=True)
+                    print(f"已采集当前构建基线：{len(CASES)} 个场景，请人工审核 visual-output/current/ 与 visual-output/visual-baselines.json 后提交。", flush=True)
+                if failures:
+                    print("Chromium 截图回归失败：\n"+"\n".join(failures),flush=True)
+                elif not args.capture_current:
+                    print(f"视觉回归通过：{len(CASES)} 个真实 Chromium 截图场景。",flush=True)
                 # 每项场景使用独立上下文；收集全部故障，避免一个失败遮蔽其他发布风险。
                 checks = (
                     verify_react_interactions,

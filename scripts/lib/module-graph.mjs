@@ -40,10 +40,15 @@ function typeOnly(statement){
 export function moduleReferences(file,text,{dynamic=false,allSpecifiers=false,positions=false}={}){
   const source=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
   const refs=[];
-  function add(node,kind,specifier){
+  function add(node,kind,specifier,literal=node){
     const line=source.getLineAndCharacterOfPosition(node.getStart(source)).line+1;
     const ref={kind,specifier,line};
-    if(positions){ref.start=node.getStart(source);ref.end=node.end;}
+    if(positions){
+      // 分块重试需要替换整个 import()，版本化只改其中的路径字面量。
+      const range=positions==='specifier'?literal:node;
+      ref.start=range.getStart(source);
+      ref.end=range.end;
+    }
     refs.push(ref);
   }
   function visit(node){
@@ -58,11 +63,11 @@ export function moduleReferences(file,text,{dynamic=false,allSpecifiers=false,po
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword){
       const [spec]=node.arguments;
       if(spec&&ts.isStringLiteralLike(spec)){
-        if(allSpecifiers||spec.text.startsWith('.'))add(node,'dynamic',spec.text);
+        if(allSpecifiers||spec.text.startsWith('.'))add(node,'dynamic',spec.text,spec);
       }else if(allSpecifiers&&spec&&ts.isBinaryExpression(spec)&&spec.operatorToken.kind===ts.SyntaxKind.PlusToken&&
         ts.isStringLiteralLike(spec.left)&&/[?&]retry=$/.test(spec.left.text)&&ts.isIdentifier(spec.right)&&spec.right.text==='attempt'){
         // 工作台构建期生成的重试只在已知分块的查询串末尾追加次数。
-        add(node,'dynamic',spec.left.text);
+        add(node,'dynamic',spec.left.text,spec.left);
       }else add(node,'dynamic',null);
       return;
     }

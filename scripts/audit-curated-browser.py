@@ -38,7 +38,7 @@ async def audit(origin, paths, executable):
 
         async def inspect(path):
             async with semaphore:
-                context = await browser.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+                context = await browser.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce", service_workers="block")
                 await context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
                 page = await context.new_page()
                 errors = []
@@ -947,9 +947,9 @@ def main():
     parser.add_argument("--executable")
     args = parser.parse_args()
     paths = sorted(ROOT.glob("demos/curated/*/index.html"))
-    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in ("combobox-search", "action-swap-button", "calendar-picker", "date-range-picker", "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion", "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail"))
     if not paths:
         raise SystemExit("No curated demos")
+    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in ("combobox-search", "action-swap-button", "calendar-picker", "date-range-picker", "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion", "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail"))
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()

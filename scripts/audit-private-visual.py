@@ -10,15 +10,19 @@ OUT=Path(os.environ["UI_VAULT_AUDIT_OUTPUT"]).resolve()
 assert DATA in OUT.parents
 OUT.mkdir(parents=True,exist_ok=True)
 rows=json.loads((DATA/"runtime-v2/verified.json").read_text())
+if not rows:
+    raise RuntimeError("no verified previews")
 unique={}
 for r in rows:
-    evidence=DATA/r["validation"]["image"]
+    evidence=(DATA/r["validation"]["image"]).resolve()
+    if DATA/"runtime-v2" not in evidence.parents:
+        raise RuntimeError("historical image outside preview directory")
     assert hashlib.sha256(evidence.read_bytes()).hexdigest()==r["validation"]["sha256"]
     with Image.open(evidence) as im:im.verify()
     unique.setdefault(r["sha256"],[]).append(r)
 with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
 base=f"http://127.0.0.1:{port}"
-proc=subprocess.Popen(["node","scripts/serve-local.mjs"],cwd=ROOT,env={**os.environ,"PORT":str(port)},stdout=subprocess.DEVNULL)
+proc=subprocess.Popen(["node","scripts/serve-local.mjs"],cwd=ROOT,env={**os.environ,"PORT":str(port),"UI_VAULT_TEST_CANDIDATES":"0"},stdout=subprocess.DEVNULL)
 results=[];archive_results=[]
 try:
     for _ in range(100):
@@ -33,12 +37,14 @@ try:
         browser=pw.chromium.launch(timeout=15000)
         for i,group in enumerate(unique.values(),1):
             r=group[0];aid="private-"+r["project"]+"-"+r["asset"]
-            context=browser.new_context(viewport={"width":1100,"height":760},color_scheme="light",locale="zh-CN",reduced_motion="reduce",device_scale_factor=1)
+            context=browser.new_context(viewport={"width":1100,"height":760},color_scheme="light",locale="zh-CN",reduced_motion="reduce",device_scale_factor=1,service_workers="block")
             context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())
             page=context.new_page();page.set_default_timeout(8000);errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
             path=base+"/demos/private-registry/"+aid+"/live/"+r["snapshot"]+".html"
-            page.goto(path,wait_until="domcontentloaded")
+            response=page.goto(path,wait_until="domcontentloaded")
+            if not response or not response.ok or hashlib.sha256(response.body()).hexdigest()!=r["sha256"]:
+                raise RuntimeError(f"{aid}: live preview does not match verified bundle")
             page.wait_for_function("document.body.innerText.trim().length>0")
             page.screenshot(path=str(OUT/f"live-{i:02d}-light.png"),animations="disabled")
             select=page.get_by_label("主题",exact=True)
@@ -56,10 +62,13 @@ try:
             results.append({"index":i,"asset":aid,"commit":r["commit"],"bindings":[x["asset"] for x in group],"themeControl":theme,"dimensions":dims,"errors":errors})
             print(i,aid,r["commit"][:8],theme,dims,errors,flush=True)
             context.close()
-        context=browser.new_context(viewport={"width":390,"height":844},color_scheme="dark",reduced_motion="reduce")
+        context=browser.new_context(viewport={"width":390,"height":844},color_scheme="dark",reduced_motion="reduce",service_workers="block")
+        context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())
         page=context.new_page();page.set_default_timeout(8000)
         for a in [x for x in assets if x.get("privateSnapshot")]:
-            page.goto(base+"/"+a["preview"],wait_until="domcontentloaded")
+            response=page.goto(base+"/"+a["preview"],wait_until="domcontentloaded")
+            if not response or not response.ok:
+                raise RuntimeError(f"{a['id']}: archive unavailable")
             page.get_by_role("heading",name=a["title"],exact=True).wait_for(state="visible")
             # Open all archive details, including long source/dependency paths.
             page.locator("details").evaluate_all("els=>els.forEach(e=>e.open=true)")

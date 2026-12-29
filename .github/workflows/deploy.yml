@@ -145,17 +145,26 @@ jobs:
           retention-days: 10
       - name: 采集预览站点 HTTP 与 iframe 限制证据
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true
-        continue-on-error: true
-        run: node scripts/preview-health.mjs --live
+        run: |
+          # 探测会覆盖 check-dist 已校验的快照。探测失败或实际发布体积超限时恢复离线文件。
+          snapshot=dist/content/preview-health.json
+          backup="$RUNNER_TEMP/preview-health.offline.json"
+          cp "$snapshot" "$backup"
+          if ! node scripts/preview-health.mjs --live ||
+             ! node --input-type=module -e "import {readFirstScreenJsonBudget} from './scripts/lib/performance-budget.mjs'; readFirstScreenJsonBudget('dist')"; then
+            cp "$backup" "$snapshot"
+            echo "::warning::实时快照不可用或超出预算，保留已校验的离线预览快照"
+          fi
       - name: 上传已验证的站点产物
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true
         uses: actions/upload-artifact@v4
         with:
           name: ui-vault-static
           path: dist
+          if-no-files-found: error
   deploy:
     name: GitHub Pages 发布
-    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true && needs.validate.result == 'success'
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && inputs.regenerate-baselines != true && needs.validate.result == 'success' }}
     needs: [validate]
     permissions:
       contents: read
