@@ -71,9 +71,9 @@ input[type="text"]:disabled{border:1px dashed var(--muted);background:var(--soft
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{border-radius:12px;background:var(--stage-bg);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 16px;overflow:hidden}
-.glitch{position:relative;display:inline-block;font-weight:800;letter-spacing:.02em;line-height:1.1;color:#f5f7fa;font-size:clamp(44px,9vw,96px);text-align:center}
+.glitch{max-width:100%;overflow-wrap:anywhere;position:relative;display:inline-block;font-weight:800;letter-spacing:.02em;line-height:1.1;color:#f5f7fa;font-size:clamp(44px,9vw,96px);text-align:center}
 .glitch-base{position:relative;z-index:1}
-.glitch-copy{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;white-space:nowrap}
+.glitch-copy{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;white-space:normal}
 .glitch-copy.a{color:var(--ch-a)}
 .glitch-copy.b{color:var(--ch-b)}
 .glitch.on .glitch-copy{opacity:.85}
@@ -86,6 +86,13 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .glitch-copy{transition:none}
+}
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{min-height:205px;padding:18px 12px}
 }
 </style>
 </head>
@@ -165,13 +172,13 @@ const glitchEl=el('glitchText'),copyA=el('copyA'),copyB=el('copyB'),baseEl=el('g
 function rand(){return Math.random();}
 function setIntensity(v){const n=Number(v);if(!Number.isFinite(n))return;state.intensity=Math.min(12,Math.max(1,Math.round(n)));el('intensityVal').textContent=state.intensity+'px';}
 function setSliceCount(v){const n=Number(v);if(!Number.isFinite(n))return;state.sliceCount=Math.min(12,Math.max(2,Math.round(n)));el('slicesVal').textContent=String(state.sliceCount);}
-function setIntervalMs(v){const n=Number(v);if(!Number.isFinite(n))return;state.intervalMs=Math.min(6000,Math.max(1200,Math.round(n)));el('intervalVal').textContent=String(state.intervalMs);if(state.mode==='burst')state.nextAt=state.timeMs+state.intervalMs;}
+function setIntervalMs(v){const n=Number(v);if(!Number.isFinite(n))return;state.intervalMs=Math.min(6000,Math.max(1200,Math.round(n)));el('intervalVal').textContent=String(state.intervalMs);if(state.mode==='burst'){state.nextAt=state.timeMs+state.intervalMs;setFeedback('周期模式：每 '+state.intervalMs+'ms 自动触发一轮。');}}
 function setMode(mode){if(!['burst','hover','manual'].includes(mode))return;state.mode=mode;state.bursting=false;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));state.nextAt=state.timeMs+state.intervalMs;render();setFeedback(mode==='burst'?'周期模式：每 '+state.intervalMs+'ms 自动触发一轮。':mode==='hover'?'悬停模式：指针悬停或聚焦舞台时持续故障，离开即停。':'手动模式：只认「立即触发」按钮或舞台区空格键。');}
 function triggerGlitch(){state.burstCount+=1;state.bursting=true;state.burstEnd=state.timeMs+(state.reduced?0:BURST_MS);randomizeCopies();if(state.reduced){state.bursting=false;}announce('已触发第 '+state.burstCount+' 轮故障');render();}
 function randomizeCopies(){state.tickCount+=1;const i=state.intensity;state.shiftNow=Math.round(i*(0.4+rand()*0.6));state.sliceNow=Math.floor(rand()*state.sliceCount);}
 function clipFor(idx){const n=state.sliceCount;const top=Math.round(idx*100/n);const bottom=Math.round(100-(idx+1)*100/n);return 'inset('+top+'% 0 '+bottom+'% 0)';}
 function render(){
-  const on=state.bursting||state.mode==='hover'&&state.hovering;
+  const on=!state.reduced&&(state.bursting||state.mode==='hover'&&(state.hovering||state.focused))&&state.sliceNow>=0;
   glitchEl.classList.toggle('on',!!on);
   if(on){
     copyA.style.transform='translate('+(-state.shiftNow)+'px,0)';
@@ -195,7 +202,7 @@ function stepFrame(dt){
     if(state.timeMs>=state.burstEnd){state.bursting=false;}
     else if(state.tickCount===0||state.timeMs%90<dt){randomizeCopies();}
   }
-  if(state.mode==='hover'&&state.hovering&&state.timeMs%110<dt)randomizeCopies();
+  if(state.mode==='hover'&&(state.hovering||state.focused)&&(state.sliceNow<0||state.timeMs%110<step))randomizeCopies();
   render();
 }
 let lastTs=0;
@@ -213,8 +220,8 @@ el('resetBtn').addEventListener('click',()=>{state.tickCount=0;state.burstCount=
 const stage=el('stage');
 stage.addEventListener('pointerenter',()=>{state.hovering=true;});
 stage.addEventListener('pointerleave',()=>{state.hovering=false;});
-stage.addEventListener('focus',()=>{state.hovering=true;});
-stage.addEventListener('blur',()=>{state.hovering=false;});
+stage.addEventListener('focus',()=>{state.focused=true;});
+stage.addEventListener('blur',()=>{state.focused=false;});
 stage.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();triggerGlitch();}});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);

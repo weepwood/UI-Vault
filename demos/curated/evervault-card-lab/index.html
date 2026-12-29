@@ -86,6 +86,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .vault-card{transition:none}
 }
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{padding:18px 10px}
+}
 </style>
 </head>
 <body>
@@ -156,12 +163,12 @@ const card=el('vaultCard'),canvas=el('vaultCanvas'),ctx=canvas.getContext('2d'),
 function randomGlyph(){return GLYPHS[Math.floor(Math.random()*GLYPHS.length)];}
 function buildField(){
   const rect=card.getBoundingClientRect();
-  canvas.width=Math.max(200,Math.round(rect.width));canvas.height=Math.max(150,Math.round(rect.height));
+  canvas.width=Math.max(1,Math.round(rect.width));canvas.height=Math.max(150,Math.round(rect.height));
   state.cols=Math.max(6,Math.floor(canvas.width/state.cellPx));
   state.rows=Math.max(5,Math.floor(canvas.height/state.cellPx));
   state.cells=[];
   for(let i=0;i<state.cols*state.rows;i++)state.cells.push({ch:randomGlyph(),plain:false});
-  draw();
+  draw();render();
 }
 function cellCenter(i){
   const cx=i%state.cols,cy=Math.floor(i/state.cols);
@@ -179,7 +186,7 @@ function draw(){
     if(cell.plain)plain++;
     const a=cell.plain?0.25+0.75*near:0.10+0.45*near;
     ctx.fillStyle=cell.plain?'hsla(160,85%,72%,'+a.toFixed(3)+')':'hsla(212,60%,76%,'+a.toFixed(3)+')';
-    ctx.fillText(cell.ch,c.x,c.y);
+    ctx.fillText(cell.plain?cell.revealed:cell.ch,c.x,c.y);
   });
   state.plainCount=plain;
   glow.style.background=state.pointer.in
@@ -207,7 +214,7 @@ function tick(){
     if(d<state.glowR*0.45)cell.plain=Math.random()<0.30;
     else if(d<state.glowR)cell.plain=Math.random()<0.08;
     else cell.plain=false;
-    if(cell.plain)cell.ch=SECRET[Math.floor(Math.random()*SECRET.length)];
+    if(cell.plain)cell.revealed=SECRET[Math.floor(Math.random()*SECRET.length)];
   });
   draw();render();
 }
@@ -237,7 +244,7 @@ el('cell').addEventListener('input',e=>setCellPx(e.target.value));
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续换字':'暂停换字';announce(state.pauseManual?'换字已暂停':'换字继续');});
 el('shuffleBtn').addEventListener('click',()=>{state.cells.forEach(c=>{c.ch=randomGlyph();c.plain=false;});state.swapCount+=state.cells.length;draw();render();announce('已整场换字');});
 const stage=el('vaultStage');
-stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('focus',()=>{state.focusHold=stage.matches(':focus-visible');});
 stage.addEventListener('blur',()=>{state.focusHold=false;});
 window.addEventListener('resize',buildField);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');

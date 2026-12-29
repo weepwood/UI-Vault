@@ -1372,11 +1372,22 @@ ${JSON.stringify(c, null, 2)}
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; undoState = null; }, 7000);
   }
   toastUndo.addEventListener("click", () => { if (!undoState) return; const s = sanitize(undoState).preset; importPreset(s); showToast("已撤销导入"); });
+  let impTimer = 0, importRevision = 0;
+  function invalidateImport(){
+    clearTimeout(impTimer);
+    pending = null; impApply.disabled = true; impSum.replaceChildren();
+    return ++importRevision;
+  }
   async function loadFile(file){
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { openImport(); setMsg("文件过大（超过 8 MB）。", "err"); return; }
-    try { impText.value = await file.text(); } catch { impText.value = ""; }
-    openImport(); renderImport();
+    const revision = invalidateImport();
+    openImport(); impText.value = "";
+    if (file.size > 8 * 1024 * 1024) { setMsg("文件过大（超过 8 MB）。", "err"); return; }
+    setMsg("正在读取文件…");
+    let text;
+    try { text = await file.text(); } catch { text = ""; }
+    if (revision !== importRevision || !impSheet.open) return;
+    impText.value = text; renderImport();
     if (!pending && !impMsg.classList.contains("err")) setMsg("无法读取 " + file.name, "err");
   }
   function openImport(){ if (!impSheet.open) { if ($("#export-sheet").open) $("#export-sheet").close(); impSheet.showModal(); } }
@@ -1385,11 +1396,22 @@ ${JSON.stringify(c, null, 2)}
   impSheet.addEventListener("click", e => { if (e.target === impSheet) impSheet.close(); });
   $("#import-pick").addEventListener("click", () => $("#import-file").click());
   $("#import-file").addEventListener("change", e => { loadFile(e.target.files[0]); e.target.value = ""; });
-  let impTimer = 0;
-  impText.addEventListener("input", () => { clearTimeout(impTimer); impTimer = setTimeout(renderImport, 180); });
+  impSheet.addEventListener("close", () => { if (!impSheet.open) invalidateImport(); });
+  impText.addEventListener("input", () => {
+    invalidateImport(); setMsg("正在检查预设…");
+    impTimer = setTimeout(renderImport, 180);
+  });
   $("#import-paste").addEventListener("click", async () => {
-    try { impText.value = await navigator.clipboard.readText(); renderImport(); }
-    catch { impText.focus(); setMsg("无法读取剪贴板，请在文本框中按 ⌘V / Ctrl+V 粘贴。", "warn"); }
+    const revision = invalidateImport();
+    setMsg("正在读取剪贴板…");
+    try {
+      const text = await navigator.clipboard.readText();
+      if (revision !== importRevision || !impSheet.open) return;
+      impText.value = text; renderImport();
+    } catch {
+      if (revision !== importRevision || !impSheet.open) return;
+      renderImport(); impText.focus(); setMsg("无法读取剪贴板，请在文本框中按 ⌘V / Ctrl+V 粘贴。", "warn");
+    }
   });
   impApply.addEventListener("click", () => {
     if (!pending) return;

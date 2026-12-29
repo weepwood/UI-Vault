@@ -68,7 +68,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 <body><main>
 <header>
   <h1>动效警告横幅</h1>
-  <p class="muted">选择通知类型。页面最多显示三条横幅，关闭一条后，排队的通知会补上。</p>
+  <p class="muted">点选通知类型生成示例。最多显示三条，关闭后依次补位。</p>
 </header>
 <section class="panel">
   <div class="stack" id="stack" role="group" aria-label="通知横幅区"></div>
@@ -90,8 +90,8 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 <script>
 "use strict";
 const TYPES={
-info:{icon:'i',label:'信息',ttl:8000,title:'新版本说明已发布',body:'工作台新增了按来源筛选，点右上角「项目说明」可以查看这次更新的完整清单。'},
-success:{icon:'✓',label:'成功',ttl:8000,title:'保存成功',body:'当前视图的筛选与排序已经保存，下次打开会自动恢复到这个状态。'},
+info:{icon:'i',label:'信息',ttl:8000,title:'新版本说明已发布',body:'工作台新增来源筛选，可以按项目查找团队素材。'},
+success:{icon:'✓',label:'成功',ttl:8000,title:'保存成功',body:'示例视图的筛选和排序已更新，本页不会保存设置。'},
 warning:{icon:'!',label:'警告',ttl:12000,title:'存储空间即将用满',body:'附件空间已使用 92%，建议清理过期导出文件，或联系管理员扩容。'},
 error:{icon:'×',label:'错误',ttl:0,title:'同步失败',body:'与源仓库的同步在第 3 步中断，已保留本地修改；请检查网络后手动重试，错误横幅不会自动消失。'}
 };
@@ -115,6 +115,7 @@ function armTimer(el,type){
   el._freeze=()=>{
     if(el._timer){clearTimeout(el._timer);el._timer=null;el._remain-=performance.now()-el._stamp;}
   };
+  el._paused=isPaused();
   step();
 }
 function setPausedAll(v){
@@ -124,10 +125,13 @@ function setPausedAll(v){
     else if(!v&&el._paused){el._paused=false;el._start();}
   });
 }
-stack.addEventListener('pointerenter',()=>setPausedAll(true));
-stack.addEventListener('pointerleave',()=>setPausedAll(false));
-stack.addEventListener('focusin',()=>setPausedAll(true));
-stack.addEventListener('focusout',e=>{if(!stack.contains(e.relatedTarget))setPausedAll(false);});
+let hovered=false;
+function isPaused(){return hovered||document.hidden||stack.contains(document.activeElement);}
+function syncPause(){setPausedAll(isPaused());}
+stack.addEventListener('pointerenter',e=>{hovered=e.pointerType!=='touch';syncPause();});
+stack.addEventListener('pointerleave',()=>{hovered=false;syncPause();});
+stack.addEventListener('focusin',syncPause);
+stack.addEventListener('focusout',()=>queueMicrotask(syncPause));
 function show(type){
   const T=TYPES[type];seq+=1;
   const el=document.createElement('div');
@@ -150,8 +154,13 @@ function dismiss(el,manual){
   if(!el.isConnected||el.classList.contains('leaving'))return;
   if(el._timer)clearTimeout(el._timer);
   const done=()=>{
+    if(!el.isConnected)return;
+    const restore=manual&&el.contains(document.activeElement);
+    const near=el.nextElementSibling||el.previousElementSibling;
     el.remove();
     if(queue.length&&visible()<MAXV)show(queue.shift());
+    if(restore)(near?.querySelector('.x')||stack.querySelector('.x')||document.querySelector('[data-fire="'+el.dataset.type+'"]')).focus();
+    syncPause();
   };
   if(reduced){done();return;}
   el.classList.add('leaving');
@@ -170,10 +179,10 @@ rotateBtn.addEventListener('click',()=>{
   const on=rotateBtn.getAttribute('aria-pressed')!=='true';
   rotateBtn.setAttribute('aria-pressed',String(on));
   rotateBtn.textContent='自动轮换：'+(on?'开':'关');
-  if(on){rotateTimer=setInterval(()=>{fire(ORDER[rotateIdx%ORDER.length]);rotateIdx+=1;},4000);announce('自动轮换已开启，每 4 秒依次推送一条通知');}
+  if(on){rotateTimer=setInterval(()=>{if(isPaused()||visible()>=MAXV)return;fire(ORDER[rotateIdx%ORDER.length]);rotateIdx+=1;},4000);announce('自动轮换已开启，每 4 秒依次推送一条通知');}
   else{clearInterval(rotateTimer);rotateTimer=null;announce('自动轮换已关闭');}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPausedAll(true);else if(!stack.matches(':hover'))setPausedAll(false);});
+document.addEventListener('visibilitychange',syncPause);
 show('info');
 </script>
 </body></html>

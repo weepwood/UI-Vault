@@ -43,7 +43,7 @@ table.items td.ang{text-align:right;font-weight:600}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .muted{color:var(--muted);font-size:13px}
 .stage{position:relative;display:flex;flex-wrap:wrap;gap:30px;align-items:center;align-content:flex-start;padding:36px;border:1px dashed var(--line);border-radius:12px;background:repeating-linear-gradient(#fff 0 35px,#fafafa 35px 36px);min-height:340px}
-.tilt{position:relative;border:1px solid var(--line);background:#fff;border-radius:14px;cursor:pointer;font-size:14px;color:var(--ink);padding:14px;text-align:left;flex:none;transform-style:preserve-3d;will-change:transform}
+.tilt{position:relative;max-width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;cursor:pointer;font-size:14px;color:var(--ink);padding:14px;text-align:left;flex:none;transform-style:preserve-3d;will-change:transform}
 .tilt .lz{display:block;pointer-events:none;border-radius:8px;padding:3px 8px;margin:4px 0;background:rgba(15,98,254,.06)}
 .tilt .lz.head{font-weight:700;font-size:15px;background:rgba(15,98,254,.12)}
 .tilt.member{background:linear-gradient(135deg,#fdf6e0,#fff)}
@@ -222,11 +222,11 @@ if(att!==lastTilted){lastTilted=att;if(att>0)announce('当前 '+att+' 张卡片�
 hooks.render=renderAll;
 CARDS.forEach(function(c){const b=itemEls[c.id];
 b.addEventListener('pointermove',function(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return;
-const rect=b.getBoundingClientRect();const p=normalizePoint(e.clientX-rect.left,e.clientY-rect.top,c.w,c.h);pointerMoveOn(c.id,p.nx,p.ny);kick();});
+const rect=b.getBoundingClientRect();const p=normalizePoint(e.clientX-rect.left,e.clientY-rect.top,rect.width,rect.height);pointerMoveOn(c.id,p.nx,p.ny);kick();});
 b.addEventListener('pointerleave',function(){pointerLeaveCard(c.id);kick();});
 b.addEventListener('focus',function(){setFocus(c.id,true);kick();});
 b.addEventListener('blur',function(){setFocus(c.id,false);kick();});
-b.addEventListener('click',function(){setFeedback('已点按「'+c.name+'」：虚构卡片，无实际动作；点按语义与倾斜姿态互不影响。','ok',true);renderAll();});});
+b.addEventListener('click',function(){const it=itemOf(c.id);setFeedback('「'+c.name+'」点按时的角度为 X '+it.rx.toFixed(1)+'°、Y '+it.ry.toFixed(1)+'°。调整倾角后可再次点按取样。','ok',true);renderAll();});});
 document.getElementById('angle-slider').addEventListener('input',function(){setMaxAngle(Number(this.value));kick();});
 document.getElementById('depth-slider').addEventListener('input',function(){setDepth(Number(this.value));});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});

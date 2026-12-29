@@ -240,8 +240,18 @@ track.appendChild(el);cardEls[it.id]=el;});
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-let syncing=false;
+let syncing=false,lastTs=null,frameId=null;
+function syncClock(){
+  const run=!document.hidden&&!state.reduced&&Object.keys(state.pending).length>0;
+  if(run&&frameId===null)frameId=requestAnimationFrame(frame);
+  if(!run){
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=null;
+  }
+}
+document.addEventListener('visibilitychange',syncClock);
 function renderAll(){const s=summary();
+syncClock();
 document.querySelectorAll('[data-thr]').forEach(function(b){b.setAttribute('aria-pressed',parseFloat(b.getAttribute('data-thr'))===s.threshold?'true':'false');});
 document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===s.mode?'true':'false');});
 document.querySelectorAll('[data-margin]').forEach(function(b){b.setAttribute('aria-pressed',parseInt(b.getAttribute('data-margin'),10)===s.margin?'true':'false');});
@@ -274,20 +284,22 @@ document.getElementById('scroll-up').addEventListener('click',function(){stepScr
 document.getElementById('scroll-down').addEventListener('click',function(){stepScroll(180);});
 document.getElementById('scroll-top').addEventListener('click',function(){setScroll(0);});
 document.getElementById('scroll-end').addEventListener('click',function(){setScroll(maxScroll());});
-document.getElementById('advance').addEventListener('click',function(){advanceTime(240);});
+document.getElementById('advance').addEventListener('click',function(){advanceTime(240);renderAll();});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 function applyMq(){setReduced(mq.matches);}
 if(mq.addEventListener)mq.addEventListener('change',applyMq);
 evaluateTriggers();
 applyMq();
-setFeedback('滚动显现就绪：首屏两条已达标，第一条已落位、第二条错峰待落位（推进时钟或继续滚动可看它落位）。','',false);
+setFeedback(state.reduced?'减少动效已开启，所有简报直接显示。':'滚动显现就绪：首屏两条已达标，第一条已落位、第二条错峰待落位（推进时钟或继续滚动可看它落位）。','',false);
 renderAll();
-let lastTs=0;
-function frame(ts){if(!lastTs)lastTs=ts;const dt=ts-lastTs;lastTs=ts;
-if(!state.reduced){stepFrame(dt);renderAll();}
-window.requestAnimationFrame(frame);}
-window.requestAnimationFrame(frame);
+function frame(ts){
+  frameId=null;
+  const dt=lastTs===null?0:ts-lastTs;
+  lastTs=ts;
+  stepFrame(dt);
+  if(lastTs!==null)renderAll();
+}
 </script>
 </main>
 </body>

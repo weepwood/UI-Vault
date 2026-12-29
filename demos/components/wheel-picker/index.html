@@ -59,7 +59,9 @@ function render(){
   out.textContent=`提前 ${values[selected]} 分钟提醒`;
 }
 function go(i){
+  clearTimeout(timer);
   selected=Math.max(0,Math.min(values.length-1,i));render();
+  status.textContent='已选择提前 '+values[selected]+' 分钟提醒。';
   wheel.scrollTo({top:selected*H,behavior:reduce.matches?'auto':'smooth'});
 }
 wheel.addEventListener('scroll',()=>{
@@ -71,8 +73,10 @@ wheel.addEventListener('scroll',()=>{
   },90);
 },{passive:true});
 wheel.addEventListener('keydown',e=>{
-  if(e.key==='ArrowDown'){e.preventDefault();go(selected+1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
-  if(e.key==='ArrowUp'){e.preventDefault();go(selected-1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+  const target={ArrowDown:selected+1,ArrowUp:selected-1,Home:0,End:values.length-1}[e.key];
+  if(typeof target!=='number')return;
+  e.preventDefault();go(target);
 });
 requestAnimationFrame(()=>{wheel.scrollTop=selected*H;render();});
 </script></body></html>

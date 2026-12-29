@@ -169,8 +169,8 @@ setFeedback(names+'已完整显现（累计完成 '+completedCount()+' / '+SENTE
 return fresh.length;}
 function setScroll(value){if(typeof value!=='number'||!isFinite(value)){state.rejects.badValue+=1;setFeedback('滚动被拦截：位置不是有效数字（bad-value）。','warn',true);hooks.render();return false;}
 let v=value;
-if(v<0){state.rejects.atTop+=1;v=0;}
-if(v>state.maxScroll){state.rejects.atBottom+=1;v=state.maxScroll;}
+if(v<0){state.rejects.atTop+=1;v=0;setFeedback('已到开头，向下滚动可继续阅读。','',true);}
+if(v>state.maxScroll){state.rejects.atBottom+=1;v=state.maxScroll;setFeedback('已到末尾，全文已显现。','ok',true);}
 if(v===state.scrollTop){hooks.render();return true;}
 state.scrollTop=v;state.scrolls+=1;scanSentences(true);hooks.render();return true;}
 function stepScroll(delta){return setScroll(state.scrollTop+delta);}
@@ -228,6 +228,7 @@ const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.cl
 hooks.render=renderAll;
 scroller.addEventListener('scroll',function(){if(syncing)return;setScroll(scroller.scrollTop);});
 scroller.addEventListener('keydown',function(ev){
+if(ev.ctrlKey||ev.metaKey||ev.altKey||ev.isComposing)return;
 if(ev.key==='ArrowDown'){ev.preventDefault();stepScroll(40);}
 else if(ev.key==='ArrowUp'){ev.preventDefault();stepScroll(-40);}
 else if(ev.key==='PageDown'){ev.preventDefault();stepScroll(240);}

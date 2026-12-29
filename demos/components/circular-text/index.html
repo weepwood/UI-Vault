@@ -83,7 +83,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
     </svg>
   </div>
   <div class="readout">
-    <output id="readout">转速 14°/s · 顺时针</output>
+    <output id="readout" aria-live="off">转速 14°/s · 顺时针</output>
     <span class="muted">把指针停在圆盘上试试减速</span>
   </div>
   <p class="sr-only">环形文字内容：把喜欢的设计收进仓库，原创实现，复制源码，AI 提示词复刻。</p>
@@ -170,34 +170,34 @@ function targetVel(){
   return base*dirSign*(hovering?settings.hover/100:1);
 }
 function frame(now){
-  const dt=Math.min(64,now-last);last=now;
+  const dt=Math.max(0,Math.min(64,now-last));last=now;
   /* 角速度向目标缓动（约 0.35s 时间常数），悬停减速与改向都不会突跳 */
   vel+=(targetVel()-vel)*(1-Math.exp(-dt/settings.inertia));
   if(Math.abs(vel)<0.001&&targetVel()===0)vel=0;
   angle=(angle+vel*dt/1000)%360;
   ring.setAttribute('transform',`rotate(${angle.toFixed(2)} 160 160)`);
-  readout.textContent=reduce.matches?'减少动效模式：圆环静止':`实际转速 ${Math.abs(vel).toFixed(1)}°/s · ${dirSign>0?'顺时针':'逆时针'}${hovering&&running?' · 悬停减速中':''}`;
-  rafId=requestAnimationFrame(frame);
+  readout.textContent=reduce.matches?'减少动效模式：圆环静止':`实际转速 ${Math.abs(vel).toFixed(1)}°/s · ${(vel||dirSign)>0?'顺时针':'逆时针'}${hovering&&running?' · 悬停减速中':''}`;
+  rafId=vel||targetVel()?requestAnimationFrame(frame):null;
 }
 function start(){if(rafId==null){last=performance.now();rafId=requestAnimationFrame(frame);}}
-disc.addEventListener('pointerenter',()=>hovering=true);
-disc.addEventListener('pointerleave',()=>hovering=false);
+disc.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'){hovering=true;start();}});
+disc.addEventListener('pointerleave',()=>{hovering=false;start();});
 toggleBtn.addEventListener('click',()=>{
-  running=!running;
+  running=!running;start();
   toggleBtn.textContent=running?'暂停':'继续';
   toggleBtn.setAttribute('aria-pressed',String(!running));
 });
 dirBtn.addEventListener('click',()=>{
-  dirSign*=-1;
+  dirSign*=-1;start();
   dirBtn.textContent=dirSign>0?'逆时针':'顺时针';
   dirBtn.setAttribute('aria-pressed',String(dirSign<0));
 });
-speedIn.addEventListener('input',()=>{settings.speed=base=+speedIn.value;speedOut.textContent=`${base}°/s`;});
-reduce.addEventListener?.('change',()=>{if(reduce.matches){vel=0;}});
+speedIn.addEventListener('input',()=>{settings.speed=base=+speedIn.value;start();speedOut.textContent=`${base}°/s`;});
+reduce.addEventListener?.('change',()=>{if(reduce.matches){vel=0;}start();});
 start();
 connectMotion(next=>{
   speedIn.value=String(next.speed);
-  base=next.speed;
+  base=next.speed;start();
   speedOut.textContent=base+'°/s';
 });
 </script>

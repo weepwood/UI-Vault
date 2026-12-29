@@ -367,19 +367,22 @@ function renderQueue() {
   const focusKey = document.activeElement && document.activeElement.dataset
     ? document.activeElement.dataset.focusKey : '';
   for(const [id,node] of rowNodes)if(!items.some(it=>it.id===id)){node.remove();rowNodes.delete(id);}
-  document.getElementById('pause-all').disabled=queuePaused;document.getElementById('resume-all').disabled=!queuePaused&&!items.some(it=>it.status==='paused');
+  document.getElementById('clear-done').disabled=!items.some(it=>it.status==='done');
+  document.getElementById('pause-all').disabled=queuePaused||!items.some(it=>it.status==='uploading'||it.status==='queued');document.getElementById('resume-all').disabled=!queuePaused&&!items.some(it=>it.status==='paused');
   document.getElementById('queue-empty').style.display = items.length ? 'none' : '';
 
   for (const item of items) {
     const pct = item.size?Math.round((item.uploaded / item.size) * 100):(item.status==='done'?100:0);
     const old=rowNodes.get(item.id);
-    if(old&&old.dataset.status===item.status&&old.dataset.reason===item.reason){
+    const waitingForAll=item.status==='paused'&&queuePaused;
+    if(old&&old.dataset.status===item.status&&old.dataset.reason===item.reason&&old.hasAttribute('data-waiting-for-all')===waitingForAll){
       old.querySelector('.meta').textContent=formatSize(item.size)+(item.status==='rejected'?'':' · 已传 '+formatSize(Math.min(item.uploaded,item.size))+'（'+pct+'%）');
       const bar=old.querySelector('.bar');if(bar){bar.setAttribute('aria-valuenow',String(pct));bar.firstElementChild.style.width=pct+'%';}
       continue;
     }
     const li = document.createElement('li');li.dataset.status=item.status;li.dataset.reason=item.reason;li.dataset.id=String(item.id);
     li.className = 'item is-' + item.status;
+    li.toggleAttribute('data-waiting-for-all',waitingForAll);
 
     const main = document.createElement('div');
     const name = document.createElement('div');
@@ -408,7 +411,8 @@ function renderQueue() {
       ops.append(btn);
     };
     if (item.status === 'uploading') addOp('暂停', 'pause', pauseItem);
-    if (item.status === 'paused') addOp('继续', 'resume', resumeItem);
+    if (item.status === 'paused'&&!queuePaused) addOp('继续', 'resume', resumeItem);
+    if (waitingForAll) status.textContent='已暂停，点全部继续';
     if (['queued', 'uploading', 'paused'].includes(item.status)) addOp('取消', 'cancel', cancelItem);
     if (item.status === 'error') addOp('重试', 'retry', retryItem);
     addOp('移除', 'remove', removeItem);
@@ -494,7 +498,7 @@ document.addEventListener('paste', (event) => {
 });
 
 dropzone.addEventListener('click', (event) => {
-  if (event.target.closest('button')) return;
+  if (event.target.closest('button,input')) return;
   fileInput.click();
 });
 document.getElementById('pick-btn').addEventListener('click', () => fileInput.click());

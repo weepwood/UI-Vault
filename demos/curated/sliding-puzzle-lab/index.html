@@ -97,12 +97,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
-<button class="act" type="button" id="next-seed">换个种子</button>
+<button class="act" type="button" id="next-seed">下一个种子</button>
 </div>
 <div class="row">
-<button class="act primary" type="button" id="restart">重打乱</button>
+<button class="act primary" type="button" id="restart">随机打乱</button>
 <button class="act" type="button" id="reset-puzzle">回到初始布局</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
 </div>
@@ -175,8 +175,8 @@ function newGame(seed,level){const cfg=LEVELS[level]||LEVELS.normal;state.level=
 function setLevel(level){if(!LEVELS[level])return false;newGame(state.seed,level);return true;}
 function restartGame(){newGame(state.seed,state.level);}
 function resetPuzzle(){state.board=state.initial.slice();state.hintStack=state.initialPath.slice();state.moves=0;state.elapsed=0;state.history=[];state.hintTile=0;state.status='ready';setFeedback('已回到本局初始打乱布局，步数与计时清零。','',true);hooks.render();}
-function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad',true);hooks.render();return false;}newGame(n,state.level);return true;}
-function nextSeed(){newGame(state.seed>=999999?1:state.seed+1,state.level);}
+function applySeed(seed){const n=Number(seed);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1–999999999 的整数。','bad',true);hooks.render();return false;}newGame(n,state.level);return true;}
+function nextSeed(){newGame(state.seed>=999999999?1:state.seed+1,state.level);}
 // === LOGIC END ===
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -185,6 +185,9 @@ let tileEls=[];
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
 function renderStats(){const total=state.size*state.size-1;const correct=correctCount(state.board);document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+correct+'/'+total+'</b><span>已归位</span></div>';document.getElementById('progress-bar').style.width=Math.round(correct/total*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',won:'已完成'})[state.status]+'；可解性已由打乱方式保证（逆序数校验 isSolvable）。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
+document.getElementById('undo').disabled=paused||!state.history.length;
+document.getElementById('step-timer').disabled=state.status!=='playing';
+document.getElementById('hint').disabled=paused||state.status==='won';
 document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===state.level?'true':'false');});}
 function renderBoard(){boardEl.style.gridTemplateColumns='repeat('+state.size+',1fr)';boardEl.setAttribute('aria-label','滑块拼图棋盘，'+state.size+' 列 '+state.size+' 行，已归位 '+correctCount(state.board)+' 个，共 '+state.moves+' 步');
 if(tileEls.length!==state.board.length){boardEl.innerHTML='';tileEls=[];
@@ -200,12 +203,20 @@ for(let i=0;i<state.board.length;i++){
 for(let i=0;i<state.board.length;i++){const v=state.board[i];const btn=tileEls[i];btn.setAttribute('data-idx',i);btn.textContent=v===0?'':String(v);btn.className='tile'+(v===0?' blank':v===i+1?' ok':'')+(state.hintTile&&v===state.hintTile?' hint':'');btn.tabIndex=i===state.focusIdx?0:-1;btn.setAttribute('aria-label',v===0?'空格，位于第 '+(colOf(i,state.size)+1)+' 列第 '+(rowOf(i,state.size)+1)+' 行':'滑块 '+v+(v===i+1?'，已归位':'')+(movableTiles(state.board,state.size).includes(i)?'，可滑动':''));}}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
-function onBoardKeydown(e){const size=state.size;let idx=state.focusIdx;
-if(e.key==='ArrowUp')idx=Math.max(0,idx-size);else if(e.key==='ArrowDown')idx=Math.min(state.board.length-1,idx+size);else if(e.key==='ArrowLeft')idx=Math.max(0,idx-1);else if(e.key==='ArrowRight')idx=Math.min(state.board.length-1,idx+1);else return;
+function onBoardKeydown(e){if(e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;const size=state.size;let idx=state.focusIdx;
+if(e.key==='ArrowUp')idx=idx>=size?idx-size:idx;
+else if(e.key==='ArrowDown')idx=idx+size<state.board.length?idx+size:idx;
+else if(e.key==='ArrowLeft')idx=idx%size?idx-1:idx;
+else if(e.key==='ArrowRight')idx=idx%size<size-1?idx+1:idx;
+else return;
 e.preventDefault();state.focusIdx=idx;renderBoard();if(tileEls[idx])tileEls[idx].focus();}
 boardEl.addEventListener('keydown',onBoardKeydown);
 document.querySelectorAll('[data-level]').forEach(function(b){b.addEventListener('click',function(){setLevel(b.getAttribute('data-level'));});});
-document.getElementById('restart').addEventListener('click',function(){restartGame();});
+document.getElementById('restart').addEventListener('click',function(){
+  const fresh=1+Math.floor(Math.random()*999999999);
+  if(fresh===state.seed)nextSeed();else applySeed(fresh);
+  document.getElementById('seed-input').value=state.seed;
+});
 document.getElementById('reset-puzzle').addEventListener('click',function(){resetPuzzle();});
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
 document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;});

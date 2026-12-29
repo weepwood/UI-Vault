@@ -13,7 +13,7 @@
 - `processChar` 逐字比对并记录对错，首字启动计时；`backspace` 回退一位并截断结果，可修正错字（击键计数保留，准确率按总击键计）。
 - `wordsPerMinute`/`charsPerMinute`/`accuracyRate`/`progressRate` 同源派生：WPM = 正确字符 ÷ 5 ÷ 分钟，准确率 = 正确击键 ÷ 总击键。
 - `tickTimer` 每秒推进，限时模式到时 `finishSession('time')`；全文打完 `finishSession('done')`。`prefers-reduced-motion` 时不自动计时，用「推进 10 秒」静态计数。
-- `practiceCheckin` 须完成一轮才可打卡，累计次数与约分钟数。
+- `practiceCheckin` 每轮结束后可打卡一次。已打卡的按钮会暂时禁用，下一轮开始时恢复。筛选仍命中当前文本时保留输入进度，没有匹配文本时「下一篇」会提示先调整筛选。
 - 输入双通道：练习区聚焦后键盘逐字输入；下方输入框支持中文输入法（组合输入期间不处理，确认后逐字送入）。
 
 ## 层级、光标与状态

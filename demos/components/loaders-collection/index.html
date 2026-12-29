@@ -13,9 +13,11 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;border-radius:9px;padding:7px 14px;cursor:pointer}
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
 .status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:10px 0 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:8px}
+.manual-copy{font-size:13px;min-width:0}
+.manual-copy pre{max-height:12rem;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;user-select:all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:14px;margin-top:8px}
 .card{background:var(--surface);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px}
-.card .idx{font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.1em;color:var(--muted)}
+.card .idx{font:600 12px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.1em;color:var(--muted)}
 .stage{height:74px;display:flex;align-items:center;justify-content:center}
 .card h2{font-size:15px;margin:0}
 .card p{margin:0;font-size:12.5px;color:var(--muted);flex:1}
@@ -68,6 +70,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
   .ld-dots i,.ld-eq i{opacity:.75}
 }
 
+.manual-copy summary{min-height:44px;line-height:44px;cursor:pointer}
 button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
@@ -125,25 +128,50 @@ LOADERS.forEach((L,i)=>{
   const p=document.createElement('p');p.textContent=L.scene;
   const btn=document.createElement('button');btn.type='button';btn.className='copy';btn.textContent='复制此款';
   btn.setAttribute('aria-label','复制「'+L.name+'」的 HTML 与 CSS 片段');
+  const fallback=document.createElement('details'),summary=document.createElement('summary'),code=document.createElement('pre');
+  fallback.className='manual-copy';fallback.hidden=true;
+  summary.textContent='手动复制代码';code.tabIndex=0;
+  fallback.append(summary,code);
   btn.addEventListener('click',async()=>{
+    if(btn.getAttribute('aria-busy')==='true')return;
+    btn.setAttribute('aria-busy','true');
+    const origin=document.activeElement;
     const text=L.html+'\n<style>\n'+L.css+'\n</style>';
     let ok=false;
     try{await navigator.clipboard.writeText(text);ok=true;}
     catch(e){
-      const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-      document.body.appendChild(ta);ta.select();
-      try{ok=document.execCommand('copy');}catch(_){ok=false;}
-      ta.remove();
+      if(document.activeElement===origin){
+        const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+        document.body.appendChild(ta);ta.select();
+        try{ok=document.execCommand('copy');}catch(_){ok=false;}
+        ta.remove();
+      }
     }
-    status.textContent=ok?('已复制「'+L.name+'」片段，粘贴到页面即可用'):('复制失败，请打开 DESIGN.md 手动取「'+L.name+'」片段');
+    btn.removeAttribute('aria-busy');fallback.hidden=ok;fallback.open=!ok;
+    code.textContent=ok?'':text;
+    if(document.activeElement===origin||document.activeElement===document.body){
+      if(!ok){
+        const selection=window.getSelection();
+        code.focus();selection?.selectAllChildren(code);
+      }else btn.focus({preventScroll:true});
+    }
+    status.textContent=ok?('已复制「'+L.name+'」片段，粘贴到页面即可用'):('请手动复制「'+L.name+'」下方展开的代码。');
   });
-  card.append(idx,stage,h,p,btn);grid.appendChild(card);
+  card.append(idx,stage,h,p,btn,fallback);grid.appendChild(card);
 });
 const pauseBtn=document.getElementById('pauseBtn');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function syncPause(){
+  const paused=document.body.classList.contains('paused');
+  pauseBtn.disabled=reduced.matches;
+  pauseBtn.setAttribute('aria-pressed',String(paused||reduced.matches));
+  pauseBtn.textContent=reduced.matches?'已按系统偏好静止':paused?'继续全部':'暂停全部';
+}
+reduced.addEventListener('change',syncPause);
+syncPause();
 pauseBtn.addEventListener('click',()=>{
   const on=document.body.classList.toggle('paused');
-  pauseBtn.setAttribute('aria-pressed',String(on));
-  pauseBtn.textContent=on?'继续全部':'暂停全部';
+  syncPause();
   status.textContent=on?'已暂停全部加载动效':'已继续全部加载动效';
 });
 </script>

@@ -257,7 +257,7 @@ unknownId:r.unknownId,alreadyActive:r.alreadyActive,notActive:r.notActive,lastIt
 reduced:state.reduced};}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
 const viewportEl=document.getElementById('viewport');
 const trackEl=document.getElementById('track');
 const copyA=document.getElementById('copy-a');
@@ -277,10 +277,24 @@ function syncCopies(){const sig=state.activeIds.join(',');
 if(sig===renderedSig)return;renderedSig=sig;
 buildCopy(copyA);buildCopy(copyB);
 const map={};copyA.querySelectorAll('.mq-item').forEach(function(el){map[el.getAttribute('data-id')]=el.offsetWidth;});
+if(!state.reduced){
+  const span=copyA.getBoundingClientRect().width;
+  const repeats=span>0?Math.ceil(viewportEl.clientWidth/span):1;
+  const unit=copyB.innerHTML;
+  if(repeats>1)copyB.innerHTML=unit.repeat(repeats);
+}
 if(!inSync){inSync=true;setItemWidths(map);inSync=false;}}
+if(window.ResizeObserver)new ResizeObserver(()=>{
+  renderedSig='';renderAll();
+}).observe(viewportEl);
 let rafId=0,lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);rafId=window.requestAnimationFrame(loop);}
-function kick(){if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
+function loop(ts){
+  rafId=0;
+  if(!isRunning()){lastTs=0;return;}
+  const dt=lastTs?ts-lastTs:16.7;lastTs=ts;stepFrame(dt);
+  rafId=window.requestAnimationFrame(loop);
+}
+function kick(){if(!rafId&&isRunning()){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
@@ -289,7 +303,8 @@ syncCopies();
 viewportEl.classList.toggle('static',state.reduced);
 trackEl.style.transform=state.reduced?'none':'translateX('+(-offsetAt())+'px)';
 const fullText=state.activeIds.map(function(id){return itemById(id).text;}).join('；');
-if(srEl.textContent!==fullText)srEl.textContent='公告全文（静态呈现）：'+fullText;
+const transcript='公告全文（静态呈现）：'+fullText;
+if(srEl.textContent!==transcript)srEl.textContent=transcript;
 const W=totalWidth();const pct=W>0?Math.round(offsetAt()/W*100):0;
 const fill=document.getElementById('cycle-fill');
 fill.style.width=pct+'%';fill.setAttribute('aria-valuenow',String(pct));
@@ -311,7 +326,7 @@ document.getElementById('stats').innerHTML='<div><b>'+s.offset+'px</b><span>当�
 const spans=itemSpans();const spanById={};spans.forEach(function(o){spanById[o.id]=o;});
 document.getElementById('item-table').innerHTML='<tr><th>公告</th><th>状态</th><th style="text-align:right">区段（单份内）</th><th style="text-align:right">占用宽</th></tr>'+ITEMS.map(function(it){
 const o=spanById[it.id];
-if(o)return '<tr><td>'+escapeHtml(it.text)+'</td><td><span class="tag live">滚动中</span></td><td class="num">'+o.start+'–'+o.end+'px</td><td class="num">'+o.width+'px</td></tr>';
+if(o)return '<tr><td>'+escapeHtml(it.text)+'</td><td><span class="tag live">'+(state.reduced?'静态显示':s.running?'滚动中':'已暂停')+'</span></td><td class="num">'+o.start+'–'+o.end+'px</td><td class="num">'+o.width+'px</td></tr>';
 return '<tr><td>'+escapeHtml(it.text)+'</td><td><span class="tag">未启用</span></td><td class="num">—</td><td class="num">—</td></tr>';}).join('')
 +'<tr><td colspan="4" class="muted">暂停计数：悬停 '+s.pauseHover+' · 聚焦 '+s.pauseFocus+' · 手动 '+s.pauseManual+'；全部解除恢复 '+s.resumes+' 次；增 '+s.adds+' / 删 '+s.removes+'。</td></tr>';
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
@@ -329,11 +344,15 @@ const stageCard=document.getElementById('stage-card');
 stageCard.addEventListener('focusin',function(){setPause('focus',true);});
 stageCard.addEventListener('focusout',function(ev){if(!stageCard.contains(ev.relatedTarget)){setPause('focus',false);kick();}});
 viewportEl.addEventListener('keydown',function(ev){if(ev.key===' '||ev.key==='Enter'){ev.preventDefault();toggleManualPause();kick();}});
-if(reducedMotion){setReduced(true);
-setFeedback('检测到减少动效偏好：已切换为静态口径——公告条不滚动，全部公告换行静态呈现，读数与增删/暂停口径完整保留。','',false);}
-else{kick();
-setFeedback('公告条就绪：向左滚动中，悬停或聚焦舞台会暂停，手动暂停按钮可随时停住（自动滚动内容须提供暂停机制）。','',false);}
-renderAll();
+function applyMotion(){
+  viewportEl.classList.toggle('static',motionQuery.matches);
+  renderedSig='';
+  setReduced(motionQuery.matches);
+  setFeedback(state.reduced?'已减少动态效果，公告全部静态呈现。':isRunning()?'正在滚动。悬停、聚焦或手动暂停都可停住公告。':'滚动仍处于暂停状态。','',false);
+  renderAll();kick();
+}
+motionQuery.addEventListener('change',applyMotion);
+applyMotion();
 </script>
 </main>
 </body>

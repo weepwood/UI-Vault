@@ -26,7 +26,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.stars{display:inline-flex;gap:6px;padding:10px;border-radius:14px;cursor:pointer}
+.stars{position:relative;display:inline-flex;gap:clamp(2px,1.25vw,6px);padding:10px 4px;border-radius:14px;cursor:pointer}
 .stars:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .star{position:relative;width:44px;height:44px;flex:none}
 .star svg{width:44px;height:44px;display:block}
@@ -66,7 +66,7 @@ for(let i=0;i<5;i++){
   s.innerHTML=`<svg class="base" viewBox="0 0 44 44"><path d="${PATH}"/></svg><span class="fillwrap"><svg viewBox="0 0 44 44"><path d="${PATH}"/></svg></span>`;
   starsEl.append(s);starEls.push(s);
 }
-const WORDS=[[0,'还没评分'],[1,'很差'],[2,'不太行'],[3,'一般'],[3.5,'还不错'],[4,'很好'],[4.5,'非常好'],[5,'完美']];
+const WORDS=[[0,'还没评分'],[0.5,'很差'],[2,'不太行'],[3,'一般'],[3.5,'还不错'],[4,'很好'],[4.5,'非常好'],[5,'完美']];
 function word(v){let w='还没评分';for(const [t,t2] of WORDS)if(v>=t)w=t2;return w;}
 function paint(v,animateFrom,commit=true){
   starEls.forEach((s,i)=>{
@@ -83,19 +83,19 @@ function paint(v,animateFrom,commit=true){
   verdict.innerHTML=v?`${v} 分 <small>${word(v)}</small>`:'还没评分 <small>点星星的左半给半星，右半给整星</small>';
 }
 function fromEvent(e){
-  const r=starsEl.getBoundingClientRect();
-  const x=(e.clientX-r.left-10); // 减去容器左内边距
-  const per=44+6;
-  const idx=Math.floor(x/per),frac=(x-idx*per)/44;
-  if(idx<0)return 0;if(idx>4)return 5;
-  return Math.max(0.5,idx+(frac<=0.5?0.5:1));
+  const x=e.clientX-starsEl.getBoundingClientRect().left;
+  for(const [i,star] of starEls.entries()){
+    if(x<=star.offsetLeft+star.offsetWidth/2)return i+.5;
+    if(x<=star.offsetLeft+star.offsetWidth)return i+1;
+  }
+  return 5;
 }
 starsEl.addEventListener('pointermove',e=>{preview=fromEvent(e);paint(preview,undefined,false);});
 starsEl.addEventListener('pointerleave',()=>{preview=null;paint(value);});
 starsEl.addEventListener('click',e=>{
   const old=value;value=fromEvent(e);
   paint(value,Math.floor(Math.min(old,value)));
-  status.textContent=`已评分 ${value} 分：${word(value)}。`;
+  status.textContent=value===0?'评分已清除。':`已评分 ${value} 分：${word(value)}。`;
 });
 starsEl.addEventListener('keydown',e=>{
   const old=value;
@@ -105,7 +105,7 @@ starsEl.addEventListener('keydown',e=>{
   else if(e.key==='End')value=5;
   else return;
   e.preventDefault();paint(value,Math.floor(Math.min(old,value)));
-  status.textContent=`已评分 ${value} 分：${word(value)}。`;
+  status.textContent=value===0?'评分已清除。':`已评分 ${value} 分：${word(value)}。`;
 });
 document.getElementById('clear').addEventListener('click',()=>{value=0;paint(0);status.textContent='评分已清除。';starsEl.focus();});
 paint(0);

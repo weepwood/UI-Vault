@@ -113,6 +113,22 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 @media (any-pointer: coarse){
   button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
 }
+.tour-card{max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto}
+.tour-card .trow,.tour-card .grp{flex-wrap:wrap}
+.mock-main .mk-btn{min-height:44px;margin-bottom:6px}
+.mock-main .mk-btn:disabled{cursor:default}
+#mockResult{margin:8px 0 0;line-height:1.6}
+@media(max-width:640px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .card{padding:10px}
+ .mock-app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;height:auto;min-height:415px}
+ .mock-top{min-height:48px;padding:8px;font-size:13px;flex-wrap:wrap}
+ .mock-side{display:flex;flex-wrap:wrap;padding:4px}
+ .mock-side div{padding:5px}
+ .tour-card{padding:10px}
+ .tour-card button{padding:5px 8px}
+ .tour-card .trow .grp{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -132,7 +148,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
         <div><b id="statSkip">0</b><span>跳过次数</span></div>
         <div><b id="statEsc">0</b><span>Esc 中断次数</span></div>
       </div>
-      <div class="feedback" id="feedback">走到第 3 步时注意讲解卡的位置：目标在舞台下半部，卡会翻到目标上方——空间不够就翻面，这是卡位派生的规矩，不是写死的。开「允许点透」后，洞里的按钮能点了。</div>
+      <div class="feedback" id="feedback">在第 3、4 步开启「允许点透」，试点高亮的操作。讲解卡会根据留白调整位置，点击只影响当前演示。</div>
     </section>
     <section class="card" aria-label="舞台">
       <h2>舞台 · 虚构工作台</h2>
@@ -142,13 +158,13 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
           <div class="mock-side" id="mockNav"><div class="on">今日简报</div><div>观测记录</div><div>设备状态</div><div>排班表</div></div>
           <div class="mock-main">
             <h3>今日简报</h3>
-            <p>上午雾散 09:40，午后风速 6 级。以下按钮均为虚构占位，巡演会依次讲到它们。</p>
+            <p>上午雾散 09:40，午后风速 6 级。可试用发布与导出预览，均为本地模拟。</p>
             <button class="mk-btn" type="button" id="mockPublish">发布简报</button>
             <button class="mk-btn" type="button" id="mockExport">导出记录</button>
           </div>
         </div>
         <div class="tour-hole" id="tourHole" hidden></div>
-        <div class="tour-card" id="tourCard" hidden tabindex="-1">
+        <div class="tour-card" role="group" aria-labelledby="tourTitle" aria-describedby="tourBody" id="tourCard" hidden tabindex="-1">
           <h4 id="tourTitle"></h4>
           <p id="tourBody"></p>
           <div class="trow">
@@ -161,6 +177,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
           </div>
         </div>
       </div>
+      <p id="mockResult" role="status">简报为草稿，尚未模拟发布。</p>
       <p class="muted" style="margin-top:10px">键盘：巡演中 Esc 中断；步进后焦点自动移到讲解卡。</p>
     </section>
   </div>
@@ -175,7 +192,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
    洞矩形在步进与 resize 时由目标实测派生；讲解卡位由洞矩形派生（下空不足翻上）。 */
 const STEPS=[
   {sel:'#mockBell',title:'先看提醒',body:'顶栏右侧是提醒入口，数字是未读数。巡演第一站先讲全局信息，再讲局部操作。'},
-  {sel:'#mockNav',title:'左侧导航',body:'四个分区在这里切换。当前项有白底标记，巡演的洞正框着整个导航区。'},
+  {sel:'#mockNav',title:'左侧导航',body:'这里展示四个分区。白底标记的是当前分区「今日简报」。'},
   {sel:'#mockPublish',title:'发布简报',body:'主操作按钮在这。默认巡演中暗幕会拦住点击——先看后做；开「允许点透」后洞内可点。'},
   {sel:'#mockExport',title:'导出记录',body:'次要操作在旁边。最后一步了，点「完成」结束巡演，或随时 Esc 中断（两者分开计数）。'}
 ];
@@ -192,16 +209,21 @@ function measureHole(){
   hole.style.left=rect.x+'px';hole.style.top=rect.y+'px';
   hole.style.width=rect.w+'px';hole.style.height=rect.h+'px';
   hole.style.pointerEvents=state.passthrough?'none':'auto';
-  /* 卡位：下方空间 < 170 则翻上方；水平对齐洞左、钳制舞台内 */
   const stageH=stage.clientHeight,stageW=stage.clientWidth;
-  const below=stageH-(rect.y+rect.h);
-  const cardY=below<170?rect.y-160:rect.y+rect.h+10;
-  const cardX=Math.max(8,Math.min(rect.x,stageW-292));
-  card.style.left=cardX+'px';card.style.top=Math.max(8,cardY)+'px';
+  const below=stageH-rect.y-rect.h,above=rect.y;
+  const right=rect.x+rect.w+10;
+  const side=below<card.offsetHeight+18&&above<card.offsetHeight+18&&right+card.offsetWidth+8<=stageW;
+  const cardX=side?right:Math.max(8,Math.min(rect.x,stageW-card.offsetWidth-8));
+  const cardY=side?rect.y:below>=card.offsetHeight+18||below>=above?rect.y+rect.h+10:rect.y-card.offsetHeight-10;
+  card.style.left=cardX+'px';card.style.top=Math.max(8,Math.min(cardY,stageH-card.offsetHeight-8))+'px';
 }
 function render(){
   const active=state.tourStep>=0&&state.tourStep<STEPS.length;
   hole.hidden=!active;card.hidden=!active;
+  for(const btn of stage.querySelectorAll('.mk-btn')){
+    btn.disabled=active&&(!state.passthrough||!btn.matches(STEPS[state.tourStep].sel));
+  }
+  if(!active&&state.tourStep===STEPS.length)el('startBtn').focus();
   if(active){
     const step=STEPS[state.tourStep];
     el('tourTitle').textContent=step.title;
@@ -225,11 +247,21 @@ function goTo(step,focusCard){
   else if(step>=0)announce('巡演第 '+(step+1)+' 步：'+STEPS[step].title);
 }
 function announce(text){el('live').textContent=text;}
+let published=false;
+el('mockPublish').addEventListener('click',()=>{
+  published=!published;
+  el('mockPublish').textContent=published?'撤回简报':'发布简报';
+  el('mockResult').textContent=published?'已模拟发布，点「撤回简报」可恢复草稿。':'已撤回，简报恢复为草稿。';
+  measureHole();
+});
+el('mockExport').addEventListener('click',()=>{
+  el('mockResult').textContent='导出预览（未保存文件） · 今日简报 / 雾散 09:40 / 风速 6 级 / '+(published?'已发布':'草稿');
+});
 el('startBtn').addEventListener('click',()=>{state.furthest=0;goTo(0,true);});
 el('tourNext').addEventListener('click',()=>goTo(state.tourStep+1,true));
 el('tourPrev').addEventListener('click',()=>goTo(state.tourStep-1,true));
 el('tourSkip').addEventListener('click',()=>{state.skipCount++;state.tourStep=STEPS.length;render();announce('已跳过巡演');});
-el('passthroughBtn').addEventListener('click',()=>{state.passthrough=!state.passthrough;el('passthroughBtn').setAttribute('aria-pressed',String(state.passthrough));el('passthroughBtn').textContent=state.passthrough?'允许点透开':'允许点透关';if(state.tourStep>=0&&state.tourStep<STEPS.length)measureHole();});
+el('passthroughBtn').addEventListener('click',()=>{state.passthrough=!state.passthrough;el('passthroughBtn').setAttribute('aria-pressed',String(state.passthrough));el('passthroughBtn').textContent=state.passthrough?'允许点透开':'允许点透关';if(state.tourStep>=0&&state.tourStep<STEPS.length)render();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&state.tourStep>=0&&state.tourStep<STEPS.length){
     state.escCount++;state.tourStep=STEPS.length;render();announce('巡演被 Esc 中断');

@@ -365,6 +365,9 @@ function afterChange(action){
   announce(msg);
 }
 function doSetColumns(n,fromAuto,label){
+  if(!fromAuto&&state.auto&&n===state.columns){
+    state.auto=false;renderStats();setFeedback(label+'，窗口变化时保留当前列数。');announce(label);return;
+  }
   if(setColumns(n,fromAuto)){
     const r=summary().lastRegroup;
     afterChange(label+'（行数 '+r.from+'→'+r.to+'，'+r.changedRows+' 行行高变化，总高差 '+(r.heightDelta>=0?'+':'')+r.heightDelta+'px）');
@@ -374,7 +377,7 @@ function doToggleEqual(){
   if(setEqual(!state.equal))afterChange(state.equal?'已开启等高':'已关闭等高');
 }
 function doApplySeed(){
-  const v=Number(seedInput.value);
+  const v=seedInput.valueAsNumber;
   if(applySeed(v))afterChange('已应用种子 '+summary().seed);
   else setFeedback('种子不变：请输入有效数字（与当前种子不同）。');
 }
@@ -424,6 +427,7 @@ autoBtn.addEventListener('click',()=>{
 colBtns.appendChild(autoBtn);
 equalToggle.addEventListener('click',doToggleEqual);
 $('seed-apply').addEventListener('click',doApplySeed);
+seedInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)doApplySeed();});
 $('seed-next').addEventListener('click',doNextSeed);
 $('add-batch').addEventListener('click',doAddBatch);
 $('reset').addEventListener('click',()=>{resetLayout();seedInput.value=String(state.seed);afterChange('已重置');});
@@ -437,6 +441,7 @@ if(typeof ResizeObserver!=='undefined'){
     if(!state.auto||syncingWidth)return;
     if(timer)clearTimeout(timer);
     timer=setTimeout(()=>{
+      if(!state.auto)return;
       const n=columnsForWidth(board.clientWidth);
       if(n!==null&&n!==state.columns)doSetColumns(n,true,'容器断点变化');
     },150);

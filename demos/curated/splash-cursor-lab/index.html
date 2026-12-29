@@ -563,17 +563,20 @@ function stagePoint(event) {
 }
 
 stage.addEventListener('pointerenter', (event) => {
+  if(state.paused)return;
   strokeId++;
   const p = stagePoint(event);
   pointerPos = { x: p.x, y: p.y, virtual: false };
   queueSample(state, p.x, p.y, nextSampleTime(), strokeId);
 });
 stage.addEventListener('pointermove', (event) => {
+  if(state.paused)return;
   const p = stagePoint(event);
   pointerPos = { x: p.x, y: p.y, virtual: false };
   queueSample(state, p.x, p.y, nextSampleTime(), strokeId);
 });
 stage.addEventListener('pointerleave', () => {
+  if(state.paused)return;
   strokeId++;
   pointerPos = virtualPos ? { x: virtualPos.x, y: virtualPos.y, virtual: true } : null;
 });
@@ -592,6 +595,7 @@ stage.addEventListener('keydown', (event) => {
   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   if (moves[event.key]) {
     event.preventDefault();
+    if(state.paused){announce('已暂停，可单步推进或按空格继续。');return;}
     if (!virtualPos) virtualPos = { x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2 };
     queueSample(state, virtualPos.x, virtualPos.y, nextSampleTime(.04), 5000);
     virtualPos.x = clamp(virtualPos.x + moves[event.key][0], 0, STAGE_WIDTH);
@@ -602,7 +606,7 @@ stage.addEventListener('keydown', (event) => {
     announce('虚拟指针移动并注入，位置 ' + Math.round(virtualPos.x) + '，' + Math.round(virtualPos.y));
   } else if (event.key === ' ') {
     event.preventDefault();
-    togglePause();
+    if(!event.repeat)togglePause();
   }
 });
 
@@ -671,6 +675,12 @@ function togglePause() {
   state.paused = !state.paused;
   pauseTotal++;
   document.getElementById('pauseBtn').textContent = state.paused ? '继续' : '暂停';
+  document.getElementById('pauseBtn').setAttribute('aria-pressed',String(state.paused));
+  document.getElementById('sweepBtn').disabled = state.paused;
+  pointerPos = null;
+  strokeId++;
+  render();
+  syncClock();
   announce(state.paused ? '已暂停场推进' : '继续场推进');
 }
 document.getElementById('pauseBtn').addEventListener('click', togglePause);
@@ -694,6 +704,12 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   state = createState(keep);
   lastQueuedT = -Infinity;
   document.getElementById('pauseBtn').textContent = '暂停';
+  document.getElementById('pauseBtn').setAttribute('aria-pressed','false');
+  document.getElementById('sweepBtn').disabled = false;
+  pointerPos = null;
+  virtualPos = null;
+  keyTotal = sweepTotal = 0;
+  syncClock();
   announce('染料池已重置');
   render();
 });
@@ -717,19 +733,27 @@ bindSegmented('advectGroup', 'advect', (v) => { state.advectScale = v; }, '平�
 
 reducedQuery.addEventListener('change', (event) => {
   state.reducedMotion = event.matches;
+  render();
   announce(event.matches ? '减少动效：场推进冻结，只呈现静态染料场' : '恢复场推进');
 });
 
-let lastFrame = performance.now();
+let lastFrame=null,frameId=null;
 function frame(now) {
-  const elapsed = Math.min(.25, (now - lastFrame) / 1000);
-  lastFrame = now;
-  advance(state, elapsed);
-  render();
-  requestAnimationFrame(frame);
+  frameId=null;
+  const elapsed = lastFrame===null?0:Math.min(.25,(now-lastFrame)/1000);
+  lastFrame=now;
+  if(advance(state,elapsed)>0)render();
+  syncClock();
 }
+function syncClock(){
+  if(state.paused||document.hidden){
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=lastFrame=null;
+  }else if(frameId===null)frameId=requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange',syncClock);
 render();
-requestAnimationFrame(frame);
+syncClock();
 </script>
 </body>
 </html>

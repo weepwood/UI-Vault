@@ -325,8 +325,9 @@ function applyChange(list,label,mutate){
 }
 function markThreadRead(thread,read){thread.messages.forEach(msg=>{msg.unread=!read;});}
 function batchArchive(){
-  const list=threads.filter(t=>selected.has(t.id));
-  const restore=view==='archived';
+  const picked=visibleThreads().filter(t=>selected.has(t.id));
+  const restore=picked.every(t=>t.archived);
+  const list=picked.filter(t=>t.archived===restore);
   selected.clear();
   applyChange(list,(restore?'已恢复 ':'已归档 ')+list.length+' 个线程',
     t=>{t.archived=!restore;});
@@ -360,7 +361,8 @@ function renderBatch(){
   const n=selected.size;
   $('batch').hidden=n===0;
   $('batch-label').textContent='已选 '+n+' 个线程';
-  $('batch-archive').textContent=view==='archived'?'批量恢复到收件箱':'批量归档';
+  const archived=threads.filter(t=>selected.has(t.id)&&t.archived).length;
+  $('batch-archive').textContent=archived===n?'批量恢复到收件箱':archived?'归档其余 '+(n-archived)+' 个线程':'批量归档';
 }
 function renderCounts(){
   $('cnt-unread').textContent=unreadCount();
@@ -424,10 +426,14 @@ function onThreadKeydown(event,id){
 }
 const AVATAR_CLASSES=['avatar','avatar alt','avatar alt2','avatar alt3'];
 function renderThreads(){
-  renderCounts();renderBatch();
-  const list=$('threads');
-  list.textContent='';
+  const list=$('threads'),focused=document.activeElement;
+  const focusId=focused?.dataset.focusId||focused?.getAttribute('aria-controls');
+  const previous=[...list.children].findIndex(item=>item.contains(focused));
   const visible=visibleThreads();
+  const visibleIds=new Set(visible.map(thread=>thread.id));
+  for(const id of selected)if(!visibleIds.has(id))selected.delete(id);
+  renderCounts();renderBatch();
+  list.textContent='';
   $('empty').hidden=visible.length>0;
   visible.forEach((thread,index)=>{
     const unread=threadUnread(thread);
@@ -470,6 +476,8 @@ function renderThreads(){
       applyChange([thread],'已'+(thread.archived?'恢复':'归档')+'「'+thread.subject+'」',
         t=>{t.archived=!t.archived;});
     });
+    readBtn.dataset.focusId='read-'+thread.id;
+    archBtn.dataset.focusId='archive-'+thread.id;
     actions.append(readBtn,archBtn);
     head.append(check,avatar,main,actions);
     item.append(head);
@@ -480,6 +488,11 @@ function renderThreads(){
     item.append(panel);
     list.append(item);
   });
+  if(previous>=0){
+    const replacement=[...list.querySelectorAll('button')].find(btn=>focusId&&(btn.dataset.focusId||btn.getAttribute('aria-controls'))===focusId);
+    const nearby=list.children[Math.min(previous,list.children.length-1)]?.querySelector('.thread-toggle');
+    (replacement||nearby||document.querySelector('[data-view][aria-pressed="true"]'))?.focus({preventScroll:true});
+  }
 }
 
 document.querySelectorAll('[data-view]').forEach(btn=>{

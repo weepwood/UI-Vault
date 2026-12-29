@@ -347,7 +347,7 @@ function iconSvg(icon, theme, stroke, px, standalone) {
 function deriveIconState(s) {
   const theme = THEMES.find((t) => t.id === s.themeId) || THEMES[0];
   const visible = ICONS.filter((icon) => s.category === "all" || icon.cat === s.category);
-  const selected = ICONS.find((icon) => icon.id === s.selectedId) || ICONS[0];
+  const selected = visible.find((icon) => icon.id === s.selectedId) || visible[0] || ICONS[0];
   const counts = {};
   for (const c of CATEGORIES) counts[c.id] = c.id === "all" ? ICONS.length : ICONS.filter((i) => i.cat === c.id).length;
   return {
@@ -377,6 +377,9 @@ function setStatus(text, kind) {
 
 function render() {
   const d = deriveIconState(state);
+  state.selectedId=d.selected.id;
+  const group=[els.wall,els.categoryChips,els.themeSwatches,els.sizeChips].find(el=>el.contains(document.activeElement));
+  if(els.markupBox.value!==d.markup)setStatus("");
   els.wallCount.innerHTML = `当前显示 <strong>${d.visible.length}</strong> / ${ICONS.length} 个`;
   els.wall.innerHTML = "";
   for (const icon of d.visible) {
@@ -432,17 +435,20 @@ function render() {
   const catName = (CATEGORIES.find((c) => c.id === d.selected.cat) || {}).name || "";
   els.detailDesc.textContent = `${catName} · ${d.primCount} 个几何图元。${d.selected.desc}`;
   els.markupBox.value = d.markup;
+  group?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 
 async function copyMarkup() {
   const text = els.markupBox.value;
   try {
     await navigator.clipboard.writeText(text);
+    if(text!==els.markupBox.value)return;
     setStatus("已复制 SVG 标记，可直接粘贴使用。", "ok");
     return;
   } catch (err) {
     /* 剪贴板 API 不可用时降级为选中文本框手动复制，如实提示。 */
   }
+  if(text!==els.markupBox.value)return;
   els.markupBox.focus();
   els.markupBox.select();
   let ok = false;

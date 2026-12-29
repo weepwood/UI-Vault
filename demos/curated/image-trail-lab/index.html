@@ -543,13 +543,13 @@ if (typeof document !== 'undefined') {
       y: clamp((ev.clientY - rect.top) / rect.height * STAGE_H, 0, STAGE_H)
     };
   }
-  stage.addEventListener('pointermove', (ev) => {
+  stageArea.addEventListener('pointermove', (ev) => {
     ensureLoop();
     const p = stagePos(ev);
     const t = Math.max(simMsOf(ev.timeStamp), state.simTime * 1000);
     queueSample(state, p.x, p.y, t, 'pointer');
   });
-  stage.addEventListener('pointerleave', () => { breakStroke(state); render(); });
+  stageArea.addEventListener('pointerleave', () => { breakStroke(state); render(); });
 
   function showVirtual() {
     if (!virtual) { virtualPointer.style.display = 'none'; return; }
@@ -615,12 +615,13 @@ if (typeof document !== 'undefined') {
   document.getElementById('sweepBtn').addEventListener('click', () => {
     breakStroke(state);
     queueSweep(state, 720, 'simulated');
-    announce('已注入一笔 600px 的模拟划过，按当前阈值沿途弹出。');
+    announce(state.reducedMotion ? '已减少动效，仅记录模拟划过的路径。' : '已注入一笔 600px 的模拟划过，按当前阈值沿途弹出。');
     ensureLoop();
   });
   document.getElementById('clearBtn').addEventListener('click', () => {
     const keep = { threshold: state.threshold, life: state.life, capacity: state.capacity, reducedMotion: reduceMotion.matches };
     state = createState(keep);
+    counters.keys = counters.params = 0;
     counters.clears++;
     announce('已清空拖尾与计数。');
     render();

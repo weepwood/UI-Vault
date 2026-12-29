@@ -82,6 +82,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .chip{transition:none}
 }
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{min-height:clamp(240px,72vw,390px)}
+}
 </style>
 </head>
 <body>
@@ -176,6 +183,8 @@ function rotatePoint(p){
 function project(){
   const rect=stage.getBoundingClientRect();
   const cx0=rect.width/2, cy0=rect.height/2;
+  const projectedRadius=state.radius/Math.sqrt(1-Math.pow(0.9*state.radius/FOV,2));
+  const fit=Math.min(1,Math.min(cx0,cy0)/(projectedRadius+state.chipSize/2*FOV/(FOV-0.9*state.radius)));
   let front=null,frontZ=Infinity;
   const order=state.points.map((p,i)=>{
     const r=rotatePoint(p);
@@ -185,9 +194,9 @@ function project(){
   order.sort((a,b)=>b.r.z-a.r.z);
   order.forEach((o,rank)=>{
     const c=chips[o.i];
-    const x=cx0+o.r.x*state.radius*o.scale;
-    const y=cy0+o.r.y*state.radius*o.scale;
-    const size=state.chipSize*o.scale;
+    const x=cx0+o.r.x*state.radius*o.scale*fit;
+    const y=cy0+o.r.y*state.radius*o.scale*fit;
+    const size=state.chipSize*o.scale*fit;
     c.style.left=x+'px';c.style.top=y+'px';
     c.style.width=size+'px';c.style.height=size+'px';
     c.style.fontSize=Math.max(9,size*0.34)+'px';
@@ -218,10 +227,10 @@ function setSpeed(v){state.speed=clampNum(v,0,2.5);el('speedVal').textContent=st
 function setChipSize(v){state.chipSize=clampNum(Math.round(v),24,52);el('chipSizeVal').textContent=state.chipSize+'px';}
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;}
-let dragLast=null,dragVel=0,lastMoveT=0;
-stage.addEventListener('pointerdown',e=>{state.dragging=true;dragLast={x:e.clientX,y:e.clientY};dragVel=0;lastMoveT=performance.now();stage.setPointerCapture(e.pointerId);});
+let dragLast=null,dragVel=0,lastMoveT=0,dragId=null;
+stage.addEventListener('pointerdown',e=>{if(e.button!==0||state.dragging)return;dragId=e.pointerId;state.velocity=0;state.dragging=true;dragLast={x:e.clientX,y:e.clientY};dragVel=0;lastMoveT=performance.now();stage.setPointerCapture(e.pointerId);});
 stage.addEventListener('pointermove',e=>{
-  if(!state.dragging||!dragLast)return;
+  if(!state.dragging||!dragLast||dragId!==e.pointerId)return;
   const dx=e.clientX-dragLast.x, dy=e.clientY-dragLast.y;
   state.rotY+=dx*0.008;
   state.rotX=clampNum(state.rotX+dy*0.005,-0.9,0.9);
@@ -231,9 +240,10 @@ stage.addEventListener('pointermove',e=>{
   lastMoveT=now;dragLast={x:e.clientX,y:e.clientY};
   project();
 });
-function endDrag(){if(!state.dragging)return;state.dragging=false;state.velocity=state.inertia?dragVel:0;announce('已松手，角速度 '+state.velocity.toFixed(2));}
+function endDrag(e){if(!state.dragging||e.pointerId!==dragId)return;state.dragging=false;dragId=null;state.velocity=e.type==='pointerup'&&!state.reduced&&state.inertia&&performance.now()-lastMoveT<100?dragVel:0;announce('已松手，角速度 '+state.velocity.toFixed(2));}
 stage.addEventListener('pointerup',endDrag);
 stage.addEventListener('pointercancel',endDrag);
+stage.addEventListener('lostpointercapture',endDrag);
 stage.addEventListener('keydown',e=>{
   const stepA=0.18;
   if(e.key==='ArrowLeft'){state.rotY-=stepA;project();}

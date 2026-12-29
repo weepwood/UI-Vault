@@ -74,7 +74,7 @@ input[type="text"]:disabled{border:1px dashed var(--muted);background:var(--soft
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{background:linear-gradient(170deg,#fdfdfa,#eef0e9);border:1px solid var(--line);border-radius:12px;min-height:300px;display:flex;align-items:center;justify-content:center;padding:30px 18px;overflow:hidden}
-.pressure-line{font-size:clamp(38px,6.2vw,64px);line-height:1.25;text-align:center;color:#20242a;white-space:nowrap}
+.pressure-line{font-size:clamp(38px,6.2vw,64px);line-height:1.25;text-align:center;color:#20242a;max-width:100%;min-width:0;overflow-wrap:anywhere}
 .pressure-char{display:inline-block;will-change:transform}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
@@ -201,9 +201,9 @@ function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(
 function setRadius(v){state.radius=clampNum(Math.round(v),60,260);el('radiusVal').textContent=state.radius+'px';}
 function setMaxW(v){state.maxW=clampNum(Math.round(v),700,900);el('maxWVal').textContent=String(state.maxW);}
 function setGain(v){state.widthGain=clampNum(v,0,0.35);el('gainVal').textContent=state.widthGain.toFixed(2);}
-function announce(text){el('live').textContent=text;}
+function announce(text){el('feedback').textContent=text;el('live').textContent=text;}
 function applyText(){
-  const raw=el('lineText').value;
+  const raw=el('lineText').value.trim();
   const n=Array.from(raw).length;
   if(n<2||n>16){state.rejectCount++;render();announce('文案需 2–16 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
   state.text=raw;buildLine();announce('文案已应用');
@@ -211,10 +211,12 @@ function applyText(){
 function setReduced(on){state.reduced=!!on;}
 stage.addEventListener('pointermove',e=>{state.pointer={x:e.clientX,y:e.clientY,in:true};});
 stage.addEventListener('pointerleave',()=>{state.pointer.in=false;});
+stage.addEventListener('pointercancel',()=>{state.pointer.in=false;});
 el('radius').addEventListener('input',e=>setRadius(e.target.value));
 el('maxW').addEventListener('input',e=>setMaxW(e.target.value));
 el('gain').addEventListener('input',e=>setGain(e.target.value));
 el('applyTextBtn').addEventListener('click',applyText);
+el('lineText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();applyText();}});
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻字重':'冻结字重';announce(state.pauseManual?'字重已冻结':'字重继续');});
 stage.addEventListener('focus',()=>{state.focusHold=true;});
 stage.addEventListener('blur',()=>{state.focusHold=false;});

@@ -153,6 +153,7 @@ aria-label="虚构白板画布：用指针或触摸绘制，P 笔、E 橡皮、L
 <button type="button" id="recognizeLastBtn">识别上一笔</button>
 <button type="button" id="demoBtn">载入示例笔触</button>
 </div>
+<p class="readout" aria-live="polite" id="live">绘制并松手后，可识别形状或复制最新 SVG。</p>
 <div class="readout" role="group" aria-label="读数">
 <span>笔触 <b id="strokeCount">0</b> 条 · 采样点 <b id="pointCount">0</b> 个</span>
 <span>当前工具 <b id="toolName">笔</b> · 压感来源 <b id="pressureSource">—</b></span>
@@ -172,7 +173,6 @@ aria-label="虚构白板画布：用指针或触摸绘制，P 笔、E 橡皮、L
 未复制或移植其源码，未引入任何依赖。画布内容为虚构演示数据，不保存、不外发。
 识别阈值与压感曲线是演示启发式，真实产品需按设备采样率与笔迹模型校准，见同目录 DESIGN.md。</footer>
 </div>
-<p class="sr-only" aria-live="polite" id="live"></p>
 <script>
 'use strict';
 /* PARAMS：逻辑尺寸、默认笔宽/平滑、识别阈值集中在此，便于精调。 */
@@ -404,8 +404,10 @@ function boardPos(e){
     y:clamp((e.clientY-r.top)/r.height*PARAMS.boardH,0,PARAMS.boardH),
     pressure:e.pressure||0,pointerType:e.pointerType,t:performance.now()};
 }
+let drawingPointer=null;
 canvas.addEventListener('pointerdown',e=>{
-  canvas.setPointerCapture(e.pointerId);
+  if(!e.isPrimary||e.button!==0||drawingPointer!==null)return;
+  canvas.setPointerCapture(e.pointerId);drawingPointer=e.pointerId;
   const p=boardPos(e);
   if(state.tool==='eraser'){state.drawing={kind:'eraser'};eraseAt(p);return;}
   if(state.tool==='pen'){
@@ -421,7 +423,7 @@ canvas.addEventListener('pointerdown',e=>{
   renderBoard();
 });
 canvas.addEventListener('pointermove',e=>{
-  if(!state.drawing)return;
+  if(e.pointerId!==drawingPointer||!state.drawing)return;
   const p=boardPos(e),d=state.drawing;
   if(d.kind==='eraser'){eraseAt(p);return;}
   if(d.kind==='free'){
@@ -436,7 +438,9 @@ canvas.addEventListener('pointermove',e=>{
   }
   renderBoard();
 });
-function endPointer(){
+function endPointer(e){
+  if(e.pointerId!==drawingPointer)return;
+  drawingPointer=null;
   if(!state.drawing)return;
   const d=state.drawing;state.drawing=null;
   if(d.kind==='eraser'){renderBoard();return;}
@@ -449,7 +453,13 @@ function endPointer(){
   finishStroke(d);
 }
 canvas.addEventListener('pointerup',endPointer);
-canvas.addEventListener('pointercancel',()=>{state.drawing=null;renderBoard();});
+function cancelDrawing(e){
+  if(drawingPointer===null||(e.pointerId!==undefined&&e.pointerId!==drawingPointer))return;
+  drawingPointer=null;state.drawing=null;renderBoard();announce('已结束操作，未完成的笔触已取消');
+}
+canvas.addEventListener('pointercancel',cancelDrawing);
+canvas.addEventListener('lostpointercapture',cancelDrawing);
+window.addEventListener('blur',cancelDrawing);
 
 function setTool(tool){
   state.tool=tool;
@@ -551,7 +561,7 @@ $('exportBtn').addEventListener('click',()=>{
   $('svgOut').value=exportSvg();
   announce('已生成 SVG，共 '+state.strokes.length+' 条笔触');});
 $('copySvgBtn').addEventListener('click',async()=>{
-  if(!$('svgOut').value)$('svgOut').value=exportSvg();
+  $('svgOut').value=exportSvg();
   try{await navigator.clipboard.writeText($('svgOut').value);announce('SVG 已复制到剪贴板');}
   catch(err){$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
 });
@@ -561,7 +571,7 @@ document.addEventListener('keydown',e=>{
   if(tag==='input'||tag==='textarea'||tag==='select')return;
   const mod=e.ctrlKey||e.metaKey;
   if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redoStroke():undoStroke();return;}
-  if(mod)return;
+  if(mod||e.isComposing||e.altKey)return;
   const key=e.key.toLowerCase();
   if(key==='p')setTool('pen');
   else if(key==='e')setTool('eraser');

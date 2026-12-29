@@ -370,13 +370,14 @@ function render(keepFocus){
   $("selectVisible").checked=visibleIds.length>0&&selVisible.length===visibleIds.length;
   $("selectVisible").indeterminate=selVisible.length>0&&selVisible.length<visibleIds.length;
   $("batchBar").hidden=selected.size===0;
+  $("batchReadBtn").disabled=!list.some(item=>selected.has(item.id)&&!item.read);
   $("batchText").textContent="已选 "+selected.size+" 条";
   $("hiddenHint").hidden=hiddenNew===0;
-  if(hiddenNew>0)$("hiddenHint").textContent="有 "+hiddenNew+" 条新通知被当前筛选隐藏，切换到「全部」即可查看。";
+  if(hiddenNew>0)$("hiddenHint").textContent="有 "+hiddenNew+" 条新通知被当前筛选隐藏，请清除类型筛选并切换到「全部」。";
   root.textContent="";
   if(!list.length){
     const empty=document.createElement("div");empty.className="empty";
-    empty.textContent=filterStatus==="unread"?"太好了，未读已经清空。切换到「全部」可以回看已读通知。"
+    empty.textContent=filterStatus==="unread"&&unreadCount()===0?"太好了，未读已经清空。切换到「全部」可以回看已读通知。"
       :"当前筛选下没有通知。放宽类型或状态筛选试试。";
     root.append(empty);if(inside)$("listTitle").focus();return;
   }
@@ -502,6 +503,10 @@ $("autoArrival").addEventListener("change",e=>{
   announce(Number(e.target.value)?"自动到达已开启。":"自动到达已关闭。");
 });
 $("resetBtn").addEventListener("click",()=>{
+  filterStatus="all";filterType="all";groupBy="day";
+  $("typeFilter").value=filterType;$("groupBy").value=groupBy;
+  for(const tab of document.querySelectorAll("#statusTabs .tab"))
+    tab.setAttribute("aria-selected",String(tab.dataset.status===filterStatus));
   setAutoArrival(0);$("autoArrival").value="0";clearTimeout(undoTimer);
   items=structuredClone(SEED);orderById=new Map(SEED.map((item,i)=>[item.id,i]));arrivalOrder=0;incomingIndex=0;selected.clear();collapsed.clear();undoStack=[];
   hiddenNew=0;focusId=null;$("undoBar").hidden=true;

@@ -374,11 +374,17 @@ document.getElementById("reset").addEventListener("click", () => {
   announce("全部卡片已回位");
   wake();
 });
-ui.reduce.addEventListener("change", () => {
-  if (reduced()) pucks.forEach(p => { p.vx = 0; p.vy = 0; });
+function syncMotionPreference() {
+  const paused = reduced();
+  const button = document.getElementById("throw-all");
+  button.disabled = paused;
+  button.textContent = paused ? "已减少动效，暂停抛掷" : "随机抛掷";
+  if (paused) pucks.forEach(p => { p.vx = 0; p.vy = 0; });
   wake();
-});
-media.addEventListener("change", wake);
+}
+ui.reduce.addEventListener("change", syncMotionPreference);
+media.addEventListener("change", syncMotionPreference);
+syncMotionPreference();
 window.addEventListener("blur",()=>pucks.forEach(p=>p.cancelDrag()));
 new ResizeObserver(()=>{pucks.forEach(p=>p.cancelDrag());layoutHomes(true);wake();}).observe(arena);
 

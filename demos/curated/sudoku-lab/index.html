@@ -196,7 +196,7 @@ function formatTime(seconds){const m=Math.floor(seconds/60),s=seconds%60;return 
 function cellLabel(i){return '第 '+(rowOf(i)+1)+' 行第 '+(colOf(i)+1)+' 列';}
 function announce(msg){document.getElementById('live').textContent=msg;}
 function setFeedback(msg,kind){state.feedback=msg;state.feedbackKind=kind||'';announce(msg);}
-function snapshot(){return {board:state.board.slice(),notes:new Map([...state.notes].map(([k,v])=>[k,new Set(v)])),hinted:new Set(state.hinted),mistakes:state.mistakes,hints:state.hints,finished:state.finished};}
+function snapshot(){return {selected:state.selected,board:state.board.slice(),notes:new Map([...state.notes].map(([k,v])=>[k,new Set(v)])),hinted:new Set(state.hinted),mistakes:state.mistakes,hints:state.hints,finished:state.finished};}
 function pushHistory(){state.history.push(snapshot());if(state.history.length>200)state.history.shift();}
 function loadPuzzle(id){const p=PUZZLES.find(x=>x.id===id)||PUZZLES[0];state.puzzleId=p.id;state.board=[...p.puzzle].map(Number);state.given=state.board.map(v=>v!==0);state.hinted=new Set();state.notes=new Map();state.selected=state.board.findIndex(v=>v===0);if(state.selected<0)state.selected=0;state.mistakes=0;state.hints=0;state.seconds=0;state.history=[];state.finished=false;stopTimer();setFeedback('已载入「'+p.name+'」（'+LEVEL_LABEL[p.level]+'，给定 '+givenCount(p)+' 格）。选一格开始填数。','');renderAll();}
 function selectPuzzle(id){loadPuzzle(id);}
@@ -211,6 +211,7 @@ function afterChange(){const p=currentPuzzle();if(isComplete(state.board,p.solut
 function placeNumber(value){const i=state.selected;if(state.finished){setFeedback('本局已完成，重开或换一局继续。','');renderAll();return;}
  if(state.given[i]||state.hinted.has(i)){setFeedback(cellLabel(i)+'是给定或提示数字，不可修改。','bad');renderAll();return;}
  if(state.notesMode){if(state.board[i]){setFeedback('该格已有数字，先擦除再记候选。','bad');renderAll();return;}pushHistory();const set=state.notes.get(i)||new Set();if(set.has(value))set.delete(value);else set.add(value);if(set.size)state.notes.set(i,set);else state.notes.delete(i);setFeedback(cellLabel(i)+'候选 '+(set.size?[...set].sort().join('、'):'已清空')+'。','');renderAll();return;}
+ if(state.board[i]===value){setFeedback(cellLabel(i)+'已填入 '+value+'，本次不重复计错。','');renderAll();return;}
  pushHistory();state.board[i]=value;state.notes.delete(i);clearPeerNotes(i,value);
  const conflicts=conflictCells(state.board);
  if(value!==Number(currentPuzzle().solution[i])){state.mistakes++;setFeedback(cellLabel(i)+'填入 '+value+' 与答案不符，错误计数 '+state.mistakes+'。'+(conflicts.has(i)?'且与同行、列或宫内数字冲突。':''),'bad');}
@@ -218,9 +219,9 @@ function placeNumber(value){const i=state.selected;if(state.finished){setFeedbac
  else setFeedback(cellLabel(i)+'填入 '+value+'。','');
  afterChange();}
 function eraseCell(){const i=state.selected;if(state.finished)return;if(state.given[i]||state.hinted.has(i)){setFeedback(cellLabel(i)+'是给定或提示数字，不可擦除。','bad');renderAll();return;}if(!state.board[i]&&!state.notes.has(i)){setFeedback(cellLabel(i)+'已经是空的。','');renderAll();return;}pushHistory();state.board[i]=0;state.notes.delete(i);setFeedback(cellLabel(i)+'已擦除。','');renderAll();}
-function toggleNotesMode(){state.notesMode=!state.notesMode;setFeedback('候选笔记模式已'+(state.notesMode?'开启：填数改为小字标注候选。':'关闭：填数直接写入格子。'),'');renderAll();}
+function toggleNotesMode(){if(state.finished)return;state.notesMode=!state.notesMode;setFeedback('候选笔记模式已'+(state.notesMode?'开启：填数改为小字标注候选。':'关闭：填数直接写入格子。'),'');renderAll();}
 function useHint(){if(state.finished){setFeedback('本局已完成，无需提示。','');renderAll();return;}const p=currentPuzzle();let target=-1;if(!state.given[state.selected]&&state.board[state.selected]!==Number(p.solution[state.selected]))target=state.selected;else target=state.board.findIndex((v,i)=>v!==Number(p.solution[i]));if(target<0){setFeedback('没有可提示的格子了。','');renderAll();return;}pushHistory();const value=Number(p.solution[target]);state.board[target]=value;state.notes.delete(target);clearPeerNotes(target,value);state.hinted.add(target);state.selected=target;state.hints++;setFeedback('提示：'+cellLabel(target)+'是 '+value+'，已锁定。提示计数 '+state.hints+'。','');afterChange();}
-function undoMove(){const prev=state.history.pop();if(!prev){setFeedback('没有可撤销的操作。','');renderAll();return;}state.board=prev.board;state.notes=prev.notes;state.hinted=prev.hinted;state.mistakes=prev.mistakes;state.hints=prev.hints;state.finished=prev.finished;setFeedback('已撤销上一步。','');renderAll();}
+function undoMove(){const prev=state.history.pop();if(!prev){setFeedback('没有可撤销的操作。','');renderAll();return;}state.selected=prev.selected;state.board=prev.board;state.notes=prev.notes;state.hinted=prev.hinted;state.mistakes=prev.mistakes;state.hints=prev.hints;state.finished=prev.finished;setFeedback('已撤销上一步。','');renderAll();}
 function restartPuzzle(){loadPuzzle(state.puzzleId);}
 function tickTimer(){if(!state.timerOn||state.finished)return;state.seconds++;renderStats();}
 function advanceTimer(seconds){if(state.finished)return;state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
@@ -253,6 +254,7 @@ function onBoardKeydown(event){
     ArrowUp:rowOf(i)>0?i-9:i,ArrowDown:rowOf(i)<8?i+9:i
   };
   const key=event.key.toLowerCase();
+  if(event.repeat&&/^[0-9hnu]$/.test(key)){event.preventDefault();return;}
   if(Object.hasOwn(moves,event.key))selectCell(moves[event.key]);
   else if(/^[1-9]$/.test(key))placeNumber(Number(key));
   else if(key==='backspace'||key==='delete'||key==='0')eraseCell();

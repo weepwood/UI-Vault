@@ -182,7 +182,7 @@ function render(){
   el('statOffset').textContent=Math.round(off)+'px';
   el('statCycles').textContent=String(state.cycles);
   el('statPhase').textContent=Math.round(off/state.cellSize*100)+'%';
-  el('statRun').textContent=isRunning()?'运行中':'已暂停';
+  el('statRun').textContent=state.reduced?'减少动效':!state.speed?'速度为零':state.focusHold?'聚焦暂停':isRunning()?'运行中':'已暂停';
 }
 function isRunning(){return !state.paused&&!state.focusHold&&!state.reduced&&state.speed>0;}
 function stepFrame(dt){
@@ -196,18 +196,36 @@ function stepFrame(dt){
     render();
   }
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=0,frameId=null;
+function syncClock(){
+  if(isRunning()&&!document.hidden){
+    if(frameId===null)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=0;
+  }
+}
+function loop(ts){
+  frameId=null;
+  const dt=lastTs?ts-lastTs:0;
+  lastTs=ts;stepFrame(dt);syncClock();
+}
+document.addEventListener('visibilitychange',syncClock);
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function reanchor(oldCell,newCell){state.scrollOffset=state.scrollOffset*newCell/oldCell;}
-function setSpeed(v){state.speed=clampNum(v,0,240);el('speedVal').textContent=Math.round(state.speed)+'px/s';render();}
+function setSpeed(v){state.speed=clampNum(v,0,240);el('speedVal').textContent=Math.round(state.speed)+'px/s';render();syncClock();}
 function setTilt(v){state.tilt=clampNum(v,52,74);el('tiltVal').textContent=Math.round(state.tilt)+'°';render();}
 function setCellSize(v){const next=clampNum(Math.round(v),24,72);if(next!==state.cellSize){reanchor(state.cellSize,next);state.cellSize=next;}el('cellVal').textContent=state.cellSize+'px';render();}
 function setHorizon(v){state.horizon=clampNum(v,38,58);el('horizonVal').textContent=Math.round(state.horizon)+'%';render();}
 function setHue(v){state.hue=clampNum(Math.round(v),260,340);el('hueVal').textContent=String(state.hue);render();}
-function setPaused(on){state.paused=!!on;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续':'暂停';render();}
+function setPaused(on){state.paused=!!on;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续':'暂停';render();syncClock();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;render();}
+function setReduced(on){
+  state.reduced=!!on;
+  el('pauseBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'已减少动效':state.paused?'继续':'暂停';
+  render();syncClock();
+}
 el('pauseBtn').addEventListener('click',()=>{setPaused(!state.paused);announce(state.paused?'已暂停滚动':'已继续滚动');});
 el('dirBtn').addEventListener('click',()=>{state.direction=state.direction===1?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.direction===-1));el('dirBtn').textContent=state.direction===1?'反向涌出':'正向流入';render();});
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
@@ -215,13 +233,12 @@ el('tilt').addEventListener('input',e=>setTilt(e.target.value));
 el('cell').addEventListener('input',e=>setCellSize(e.target.value));
 el('horizon').addEventListener('input',e=>setHorizon(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
-stage.addEventListener('focus',()=>{state.focusHold=true;render();});
-stage.addEventListener('blur',()=>{state.focusHold=false;render();});
+stage.addEventListener('focus',()=>{state.focusHold=true;render();syncClock();});
+stage.addEventListener('blur',()=>{state.focusHold=false;render();syncClock();});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 render();
-requestAnimationFrame(loop);
 </script>
 </body>
 </html>

@@ -205,7 +205,9 @@ el('beamW').addEventListener('input',e=>setBeamW(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
 el('trigger').addEventListener('input',e=>setTrigger(e.target.value));
 el('topBtn').addEventListener('click',()=>{
-  scroller.scrollTo({top:0,behavior:state.reduced?'auto':'smooth'});
+  // 先完成滚动再判定点亮，避免回滚途中用旧位置重新点亮全部段落。
+  scroller.scrollTop=0;
+  state.dispProgress=0;
   lit.fill(false);segs.forEach(s=>s.classList.remove('lit'));
   computeProgress();announce('已回到顶部，点亮复位');
 });

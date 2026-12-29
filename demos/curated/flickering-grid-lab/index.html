@@ -85,6 +85,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 
 /* 预览优先 */
 .embedded main{padding:10px}.embedded main>h1,.embedded main>.sub{display:none}.embedded main>.grid{grid-template-columns:minmax(0,1fr)}.embedded main>.grid>section:nth-child(2){order:-1;min-width:0;padding:10px}.embedded .stage{height:clamp(230px,80vh,500px)}
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{height:clamp(220px,45vh,360px)}
+}
 </style>
 </head>
 <body>
@@ -167,7 +174,8 @@ function rebuildGrid(){
   state.rows=Math.max(1,Math.floor(canvas.height/pitch));
   state.cells=new Array(state.cols*state.rows);
   for(let i=0;i<state.cells.length;i++)state.cells[i]={level:0};
-  if(state.reduced)seedPattern();
+  if(state.reduced||state.paused)seedPattern();
+  drawCells();
 }
 function seedPattern(){
   for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
@@ -213,8 +221,10 @@ function stepFrame(dt){
   state.timeMs+=step;
   if(!state.paused&&!state.reduced){
     state.tickAcc+=step;
+    if(state.tickAcc<TICK_MS)return;
     while(state.tickAcc>=TICK_MS){state.tickAcc-=TICK_MS;tickCells();}
   }
+  else return;
   drawCells();
 }
 let lastTs=0;
@@ -223,10 +233,10 @@ function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(
 function setCellSize(v){state.cellSize=clampNum(Math.round(v),6,28);el('cellVal').textContent=state.cellSize+'px';rebuildGrid();}
 function setGap(v){state.gap=clampNum(Math.round(v),2,10);el('gapVal').textContent=state.gap+'px';rebuildGrid();}
 function setChance(v){state.flickerChance=clampNum(v,0.01,0.3);el('chanceVal').textContent=state.flickerChance.toFixed(2);}
-function setOpacity(v){state.maxOpacity=clampNum(v,0.2,1);el('opacityVal').textContent=state.maxOpacity.toFixed(2);}
-function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);}
+function setOpacity(v){state.maxOpacity=clampNum(v,0.2,1);el('opacityVal').textContent=state.maxOpacity.toFixed(2);drawCells();}
+function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);drawCells();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on)seedPattern();else rebuildGrid();}
+function setReduced(on){state.reduced=!!on;if(on){seedPattern();drawCells();}else if(!state.paused)rebuildGrid();}
 el('cell').addEventListener('input',e=>setCellSize(e.target.value));
 el('gap').addEventListener('input',e=>setGap(e.target.value));
 el('chance').addEventListener('input',e=>setChance(e.target.value));

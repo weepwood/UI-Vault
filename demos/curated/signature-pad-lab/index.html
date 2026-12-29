@@ -375,7 +375,7 @@ function clearStrokes() {
   if (!state.strokes.length) return;
   if (!state.clearArmed) {
     state.clearArmed = true;
-    render('清空需确认：再点一次「确认清空全部笔画？」执行，书写或撤销可取消武装。');
+    render('清空需确认：再点一次「确认清空全部笔画？」执行，按 Esc、书写或撤销可取消清空。');
     announce('清空已武装，请确认。');
     return;
   }
@@ -415,6 +415,13 @@ submitBtn.addEventListener('click', submitSignature);
 document.addEventListener('keydown', (event) => {
   if (event.isComposing) return;
   if (event.key === 'Escape' && activeStroke) { event.preventDefault(); cancelStroke(); return; }
+  if (event.key === 'Escape' && state.clearArmed) {
+    event.preventDefault();
+    state.clearArmed = false;
+    render('已取消清空，笔画保留。');
+    announce('已取消清空。');
+    return;
+  }
   const mod = event.ctrlKey || event.metaKey;
   if (mod && event.key.toLowerCase() === 'z') {
     event.preventDefault();

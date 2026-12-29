@@ -124,6 +124,11 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
   button.act,button.chip{transform:none!important;transition:none!important}
 }
 @media (hover: hover){.moves li:hover{box-shadow:inset 0 0 0 2px var(--accent)}}
+@media(max-width:440px){
+ main{padding:14px 8px 24px}.layout{grid-template-columns:minmax(0,1fr)}
+ .panel{min-width:0;padding:10px 8px;margin-bottom:12px}
+ .board,.board-wrap,.board-flex,.board-box,.cell{min-width:0}
+}
 </style>
 </head>
 <body>
@@ -384,8 +389,8 @@ function selectPuzzle(id){
   renderAll();
 }
 function restartGame(){selectPuzzle(state.puzzleId)}
-function setFilter(level){state.filter=level;renderPuzzles()}
-function setLevel(id){state.levelId=id;renderLevels();announce("对手强度已切换为"+(LEVELS.find(l=>l.id===id)||{}).label+"（脚本模拟）。")}
+function setFilter(level){state.filter=level;renderAll()}
+function setLevel(id){state.levelId=id;renderAll();announce("对手强度已切换为"+(LEVELS.find(l=>l.id===id)||{}).label+"（脚本模拟）。")}
 function displayBoard(){return state.viewIndex===null?state.board:state.history[state.viewIndex].board}
 function finishGame(result,logText){
   state.over=true;state.result=result;state.selected=null;state.targets=[];
@@ -479,6 +484,7 @@ function jumpToMove(index){
 }
 function exitReview(){state.viewIndex=null;announce("已回到对局局面。");renderAll()}
 function onBoardKeydown(event){
+  if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
   const keys={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   if(keys[event.key]){
     event.preventDefault();
@@ -537,7 +543,9 @@ function renderBoard(){
     html+="</div>";
   }
   const el=document.getElementById("board");
+  const restore=el.contains(document.activeElement);
   el.innerHTML=html;
+  if(restore)el.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
   el.querySelectorAll(".cell").forEach(cell=>{
     cell.addEventListener("click",()=>{state.focus={x:Number(cell.dataset.x),y:Number(cell.dataset.y)};selectCell(state.focus.x,state.focus.y)});
     cell.addEventListener("focus",()=>{state.focus={x:Number(cell.dataset.x),y:Number(cell.dataset.y)}});
@@ -568,8 +576,8 @@ function renderStatus(){
   const result=document.getElementById("result");
   if(state.over)result.innerHTML='<div class="card'+(state.result==="win"?"":" lose")+'"><b>'+(state.result==="win"?"残局破解":"挑战失败")+"</b>：共走 "+(state.history.length-1)+" 手。可步进复盘棋谱，或从左侧换一关。</div>";
   else result.innerHTML="";
-  document.getElementById("undo").disabled=state.history.length<=1;
-  document.getElementById("resign").disabled=state.over;
+  document.getElementById("undo").disabled=state.history.length<=1||state.viewIndex!==null;
+  document.getElementById("resign").disabled=state.over||state.viewIndex!==null;
 }
 function renderMoves(){
   const current=state.viewIndex===null?state.history.length-1:state.viewIndex;
@@ -584,7 +592,12 @@ function renderMoves(){
   document.getElementById("review-next").disabled=state.viewIndex===null;
   document.getElementById("review-exit").disabled=state.viewIndex===null;
 }
-function renderAll(){renderPuzzles();renderLevels();renderBoard();renderStatus();renderMoves()}
+function renderAll(){
+  const active=document.activeElement;
+  const key=['filter','level','puzzle','move'].find(k=>active?.dataset?.[k]!==undefined);
+  renderPuzzles();renderLevels();renderBoard();renderStatus();renderMoves();
+  if(key)document.querySelector('[data-'+key+'="'+CSS.escape(active.dataset[key])+'"]')?.focus({preventScroll:true});
+}
 function resetDemo(){selectPuzzle("p1")}
 function init(){
   document.getElementById("board").addEventListener("keydown",onBoardKeydown);

@@ -202,30 +202,40 @@ function stepFrame(dt){
     state.filmAcc+=Math.min(dt,100);
     while(state.filmAcc>=125){state.filmAcc-=125;state.seed++;genField();}
   }
-  requestAnimationFrame(stepFrameTs);
+  if(state.film&&!state.reduced&&!state.focusHold)frame=requestAnimationFrame(stepFrameTs);
 }
-let lastTs=0;
+let lastTs=0,frame=null;
+function syncFilm(){
+  if(frame!==null)cancelAnimationFrame(frame);
+  frame=null;lastTs=0;
+  if(state.film&&!state.reduced&&!state.focusHold)frame=requestAnimationFrame(stepFrameTs);
+}
 function stepFrameTs(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setGrain(v){state.grainPx=clampNum(Math.round(v),1,4);el('grainVal').textContent=state.grainPx+'px';genField();}
 function setOpacity(v){state.opacity=clampNum(v,0,0.6);el('opacityVal').textContent=state.opacity.toFixed(2);noise.style.opacity=String(state.opacity);}
 function setBlend(v){state.blend=v;noise.style.mixBlendMode=v;}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;}
+function setReduced(on){
+  state.reduced=!!on;
+  el('filmBtn').disabled=state.reduced;
+  el('filmBtn').textContent=on?'胶片静止（减弱动效）':state.film?'胶片动效开':'胶片动效关';
+  el('filmBtn').setAttribute('aria-pressed',String(state.film&&!on));
+  syncFilm();
+}
 el('grain').addEventListener('input',e=>setGrain(e.target.value));
 el('opacity').addEventListener('input',e=>setOpacity(e.target.value));
 el('blend').addEventListener('change',e=>setBlend(e.target.value));
 el('colorBtn').addEventListener('click',()=>{state.colorNoise=!state.colorNoise;el('colorBtn').setAttribute('aria-pressed',String(state.colorNoise));el('colorBtn').textContent=state.colorNoise?'彩噪开':'彩噪关';genField();});
-el('filmBtn').addEventListener('click',()=>{state.film=!state.film;el('filmBtn').setAttribute('aria-pressed',String(state.film));el('filmBtn').textContent=state.film?'胶片动效开':'胶片动效关';announce(state.film?'胶片动效已开（减少动效偏好下强制静止）':'胶片动效已关');});
+el('filmBtn').addEventListener('click',()=>{state.film=!state.film;syncFilm();el('filmBtn').setAttribute('aria-pressed',String(state.film));el('filmBtn').textContent=state.film?'胶片动效开':'胶片动效关';announce(state.film?'胶片动效已开（减少动效偏好下强制静止）':'胶片动效已关');});
 el('reseedBtn').addEventListener('click',()=>{state.seed++;genField();announce('已换场，种子 '+state.seed);});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
+stage.addEventListener('focus',()=>{state.focusHold=true;syncFilm();});
+stage.addEventListener('blur',()=>{state.focusHold=false;syncFilm();});
 window.addEventListener('resize',genField);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 genField();
-requestAnimationFrame(stepFrameTs);
 ;(()=>{
 /* UI Vault 单文件参数协议 */
 const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;

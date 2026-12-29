@@ -143,7 +143,7 @@ table.slots th{white-space:nowrap}
 <body>
 <main>
   <h1>汽车保养 · 保养项目试算、门店时段与工单进度</h1>
-  <p class="lede">虚构汽车保养演示：选车型、拖里程，按保养周期推导每项到期状态，勾选项目实时试算配件与工时（整数分）；选门店工位时段下单后，工单按接车、检测、施工、质检、交车模拟推进，检测增项可确认或拒绝并重算。工位占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <p class="lede">虚构汽车保养演示：调整里程，核对到期项目。门店按相同清单列出含工时总价，便于比较。工位与他人预约均由本地脚本模拟，不真下单、不联网、不保存。</p>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="car-h">
@@ -160,7 +160,7 @@ table.slots th{white-space:nowrap}
       <section class="panel" aria-labelledby="item-h">
         <h2 id="item-h">2 · 保养项目</h2>
         <div class="items" id="itemList"></div>
-        <p class="hint">已逾期与即将到期项目默认勾选；取消勾选只影响本次试算，不改变到期判定。配件价为虚构演示价。</p>
+        <p class="hint"><span id="serviceScope" aria-live="polite"></span></p>
       </section>
 
       <section class="panel" aria-labelledby="shop-h">
@@ -198,8 +198,7 @@ table.slots th{white-space:nowrap}
           <button type="button" class="act" id="clock24">推进 1 天</button>
           <button type="button" class="act" id="resetBtn">重置演示</button>
         </div>
-        <p class="hint">规则：接车前可免费取消或改期；接车后不可取消。检测发现增项时须确认后才施工并计入总价，拒绝不影响已选项目。</p>
-        <h3>动态</h3>
+        <h3>工单动态</h3>
         <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
     </div>
@@ -259,14 +258,17 @@ function itemStatus(item,mileage){
   const status=remainingKm<0?'overdue':remainingKm<=PARAMS.soonKm?'soon':'ok';
   return {status,remainingKm};
 }
+function applicableItems(){
+  return state.vehicleId==='ev'?ITEMS.filter(item=>!['oil','air-filter','spark','gearbox-oil'].includes(item.id)):ITEMS;
+}
 function dueItems(mileage){
-  return ITEMS.filter(item=>itemStatus(item,mileage).status!=='ok');
+  return applicableItems().filter(item=>itemStatus(item,mileage).status!=='ok');
 }
 function syncCheckedToDue(){
   state.checked={};
   for(const item of dueItems(state.mileage))state.checked[item.id]=true;
 }
-function selectedItems(){return ITEMS.filter(item=>state.checked[item.id]);}
+function selectedItems(){return applicableItems().filter(item=>state.checked[item.id]);}
 function laborMinutes(items){return items.reduce((s,item)=>s+item.laborMin,0);}
 function computeQuote(items,shop,extra,vehicle=vehicleOf()){
   const ratio=vehicle.partsRatio;
@@ -323,7 +325,8 @@ function clockLabel(){
   return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function setVehicle(id){
-  state.vehicleId=id;state.picked=null;
+  if(id===state.vehicleId)return;
+  state.vehicleId=id;state.picked=null;syncCheckedToDue();
   renderAll();announce('已切换为'+vehicleOf().name+'，配件价按系数 '+vehicleOf().partsRatio+' 试算，应付 '+formatMoney(computeQuote(selectedItems(),shopOf(),false).totalCents));
 }
 function setMileage(mileage){
@@ -369,7 +372,7 @@ function placeOrder(){
   const items=selectedItems(),shop=shopOf(),quote=computeQuote(items,shop,false);
   state.order={vehicleId:state.vehicleId,mileage:state.mileage,itemIds:items.map(i=>i.id),
     shopId:shop.id,day:state.picked.day,hour:state.picked.hour,
-    totalCents:quote.totalCents,minutes:quote.minutes,stage:0,status:'booked',extra:'pending'};
+    totalCents:quote.totalCents,minutes:quote.minutes,stage:0,status:'booked',extra:state.vehicleId==='ev'?'none':'pending'};
   state.picked=null;
   log('预约成功（模拟），'+shop.name+' '+dateLabel(state.order.day)+' '+state.order.hour+':00，'+items.length+' 个项目，应付 '+formatMoney(quote.totalCents));
   announce('预约成功，请按时到店；工单可在右侧模拟推进');
@@ -393,7 +396,7 @@ function advanceWorkOrder(){
   }else{
     order.status='working';
     log('工单推进到「'+STAGES[order.stage]+'」（模拟）');
-    announce('工单已推进到'+STAGES[order.stage]+(order.stage===2?'，检测发现增项建议待确认':''));
+    announce('工单已推进到'+STAGES[order.stage]+(order.stage===2&&order.extra==='pending'?'，检测发现增项建议待确认':''));
   }
   renderAll();
 }
@@ -450,11 +453,11 @@ function renderCar(){
   $('mileageRange').value=state.mileage;
   const due=dueItems(state.mileage);
   const overdue=due.filter(i=>itemStatus(i,state.mileage).status==='overdue').length;
-  $('dueHint').textContent='按上次保养记录推导：已逾期 '+overdue+' 项、即将到期（'+PARAMS.soonKm.toLocaleString('zh-CN')+' km 内）'+(due.length-overdue)+' 项，已默认勾选。拖动里程可重新推导。';
+  $('dueHint').textContent=(state.vehicleId==='ev'?'纯电车型已排除发动机及燃油车变速箱项目。':'')+'已逾期 '+overdue+' 项、即将到期（'+PARAMS.soonKm.toLocaleString('zh-CN')+' km 内）'+(due.length-overdue)+' 项。切换车型或里程会恢复到期项目。';
 }
 function renderItems(){
   const ratio=vehicleOf().partsRatio;
-  $('itemList').innerHTML=ITEMS.map(item=>{
+  $('itemList').innerHTML=applicableItems().map(item=>{
     const {status,remainingKm}=itemStatus(item,state.mileage);
     const on=!!state.checked[item.id];
     const used=Math.min(1,Math.max(0,(state.mileage-item.lastDoneKm)/item.intervalKm));
@@ -471,7 +474,7 @@ function renderItems(){
 }
 function renderShops(){
   $('shopGrid').innerHTML=SHOPS.map(s=>
-    '<button type="button" class="shop" data-shop="'+s.id+'" aria-pressed="'+(state.shopId===s.id)+'"><b>'+s.name+'</b><span>评分 '+s.rating+' · 距您 '+s.distanceKm+'km · '+s.bays+' 个工位</span><span class="price">工时 '+formatMoney(s.laborRateCents)+'/小时</span></button>').join('');
+    '<button type="button" class="shop" data-shop="'+s.id+'" aria-pressed="'+(state.shopId===s.id)+'"><b>'+s.name+'</b><span>评分 '+s.rating+' · 距您 '+s.distanceKm+'km · '+s.bays+' 个工位</span><span class="price">工时 '+formatMoney(s.laborRateCents)+'/小时</span><span>'+(selectedItems().length?'本次合计 '+formatMoney(computeQuote(selectedItems(),s,false).totalCents):'尚未选择项目')+'</span></button>').join('');
 }
 function renderSlots(){
   if(state.picked&&slotState(state.picked.day,state.picked.hour)!=='free')state.picked=null;
@@ -491,6 +494,8 @@ function renderSlots(){
 }
 function renderQuote(){
   const items=selectedItems(),quote=computeQuote(items,shopOf(),false);
+  const omitted=dueItems(state.mileage).filter(item=>!state.checked[item.id]);
+  $('serviceScope').textContent='已选 '+items.length+' 项，合计 '+quote.minutes+' 分钟，含工时 '+formatMoney(quote.totalCents)+'。'+(omitted.length?'本次未包含的到期项目有'+omitted.map(item=>item.name).join('、')+'。':'');
   $('quoteList').innerHTML=(quote.lines.length?quote.lines.map(l=>'<li><span>'+l.label+'<br><span class="sub">'+l.sub+'</span></span><span>'+formatMoney(l.cents)+'</span></li>').join(''):'<li><span>尚未勾选项目</span><span>¥0.00</span></li>')+
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>';
   const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';

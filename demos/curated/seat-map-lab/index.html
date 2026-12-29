@@ -144,6 +144,7 @@ button.primary{--hover-fill:#f7c96c;--press-fill:#dda342}
 </section>
 <aside class="card controls" aria-labelledby="sideTitle">
 <h2 id="sideTitle">选座汇总</h2>
+<p id="live" aria-live="polite" style="min-height:1.5em"></p>
 <div class="group">
 <label for="partySize">连座人数（推荐）</label>
 <select id="partySize">
@@ -201,7 +202,6 @@ button.primary{--hover-fill:#f7c96c;--press-fill:#dda342}
 </div>
 </aside>
 </div>
-<p class="sr-only" id="live" aria-live="polite"></p>
 <footer>键盘网格漫游方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/grid/">W3C APG Grid Pattern</a>（复合控件只有一个 Tab 停靠点、方向键逐格移动、Home/End 跳行首尾）；分区定价、连座推荐、锁定倒计时与模拟抢座为独立重实现，未复制 APG 示例源码。APG 以 W3C Software and Document License 发布。</footer>
 </div>
 <script>
@@ -306,7 +306,7 @@ function releaseLock(reason){
   state.selected.clear();state.lockUntil=0;
   announce(reason);
   render();
-  if(restore)$("applyRecommend").focus();
+  if(restore)focusRecommendation();
 }
 function expireLock(){releaseLock("锁定已过期，座位已释放，可重新选座。");}
 function paySelection(){
@@ -317,7 +317,7 @@ function paySelection(){
   const ids=[...state.selected].join("、"),total=totalPrice();
   state.selected.clear();state.lockUntil=0;state.paid=true;
   announce("模拟支付完成："+ids+"，共 ¥"+total+"。座位已转为已售。");
-  render();$("applyRecommend").focus();
+  render();focusRecommendation();
 }
 function tickLock(){
   if(!state.lockUntil)return;
@@ -381,6 +381,9 @@ function onSeatKeydown(event){
     event.preventDefault();toggleSeat(id);
   }
 }
+function focusRecommendation(){
+  ($("applyRecommend").disabled?$("partySize"):$("applyRecommend")).focus();
+}
 function renderSeats(){
   const rec=recommended(),recIds=new Set(rec?rec.map(s=>s.id):[]);
   const map=$("seatMap");map.textContent="";
@@ -428,10 +431,12 @@ function renderSeats(){
   });
   const recText=$("recommendText");
   recText.textContent=state.lockUntil?"锁定期间不显示推荐。"
+    :state.partySize>state.maxSelect?"连座人数超过上限，请减少人数或提高最多可选座位数。"
     :rec?"为 "+state.partySize+" 人推荐连座："+rec.map(s=>s.id).join("、")
       +"（"+rec[0].zone.name+"，共 ¥"+rec.reduce((a,s)=>a+s.zone.price,0)+"）"
     :"当前没有 "+state.partySize+" 个连座可选，可减少人数或手动选座。";
-  $("applyRecommend").disabled=!rec;
+  $("partySize").disabled=Boolean(state.lockUntil);
+  $("applyRecommend").disabled=!rec||state.partySize>state.maxSelect;
 }
 function renderSummary(){
   const ids=[...state.selected].sort((a,b)=>{
@@ -447,6 +452,7 @@ function renderSummary(){
     chip.append(id+" · ¥"+s.zone.price);
     if(!state.lockUntil){
       const x=document.createElement("button");x.type="button";x.textContent="×";
+      x.dataset.cancelSeat=id;
       x.setAttribute("aria-label","取消座位 "+id);
       x.addEventListener("click",()=>toggleSeat(id));
       chip.appendChild(x);
@@ -464,7 +470,13 @@ function renderSummary(){
 function render(){
   const activeId=document.activeElement&&document.activeElement.dataset
     ?document.activeElement.dataset.id:null;
+  const cancel=document.activeElement?.dataset.cancelSeat;
   renderSeats();renderSummary();
+  if(cancel){
+    const chips=$("chips");
+    const target=chips.querySelector('[data-cancel-seat="'+cancel+'"]')||chips.querySelector("button");
+    if(target)target.focus({preventScroll:true});else focusRecommendation();
+  }
   if(activeId){
     const el=document.querySelector('[data-id="'+activeId+'"]');
     if(el&&!el.disabled)el.focus();

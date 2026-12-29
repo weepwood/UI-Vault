@@ -32,6 +32,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .opt{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
 .opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
 .opt[aria-selected="true"] .tick{visibility:visible}
+.opt[aria-disabled=true]{cursor:not-allowed;color:var(--muted)}
 .opt.active{background:light-dark(#e9f1ea,#31453a)}
 .opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
 .empty{padding:14px 10px;color:var(--muted);font-size:13.5px;text-align:center}
@@ -44,10 +45,10 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 
 .opt,.chip button{transition:background-color 120ms,box-shadow 120ms,opacity 220ms}
 @media (hover: hover){
-  .opt:not(:disabled):hover{background-color:light-dark(#e8f0e8,#33443b);box-shadow:inset 0 0 0 1px var(--accent)}
+  .opt:not(:disabled):not([aria-disabled=true]):hover{background-color:light-dark(#e8f0e8,#33443b);box-shadow:inset 0 0 0 1px var(--accent)}
   .chip button:not(:disabled):hover{color:var(--ink);background:light-dark(#d3ded4,#46564d)}
 }
-.opt:not(:disabled):active{background-color:light-dark(#d6e6da,#3b5145);box-shadow:inset 0 0 0 2px var(--accent)}
+.opt:not(:disabled):not([aria-disabled=true]):active{background-color:light-dark(#d6e6da,#3b5145);box-shadow:inset 0 0 0 2px var(--accent)}
 .chip button:not(:disabled):active{color:var(--ink);background:light-dark(#c2d8c8,#51675a);box-shadow:inset 0 0 0 2px var(--accent)}
 button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
@@ -129,13 +130,14 @@ const o=document.createElement('button');o.type='button';o.tabIndex=-1;o.classNa
 o.setAttribute('role','option');o.id='opt-'+i;
 o.setAttribute('aria-selected',selected.includes(name)?'true':'false');
 const q=input.value.trim();
+if(selected.length>=MAX&&!selected.includes(name))o.setAttribute('aria-disabled','true');
 if(q){const idx=name.toLowerCase().indexOf(q.toLowerCase());
 const a=document.createElement('span');a.textContent=name.slice(0,idx);
 const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
 const c=document.createElement('span');c.textContent=name.slice(idx+q.length);
 o.append(a,mk,c);}
 else o.textContent=name;
-const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';o.appendChild(tick);
+const tick=document.createElement('span');tick.className='tick';tick.setAttribute('aria-hidden','true');tick.textContent='✓';o.appendChild(tick);
 o.addEventListener('pointerdown',e=>e.preventDefault());
 o.addEventListener('click',()=>toggle(name));
 o.addEventListener('mousemove',()=>{if(activeIdx!==i){activeIdx=i;paintActive();}});
@@ -160,7 +162,7 @@ else{activeIdx=-1;syncActive();}
 function toggle(name){
 pendingRemoval.delete(name);
 if(selected.includes(name)){selected=selected.filter(s=>s!==name);announce(`已取消 ${name}，还可选 ${MAX-selected.length} 个`);}
-else if(selected.length>=MAX){announce(`最多选 ${MAX} 个，先移除一个再选`);renderList();return;}
+else if(selected.length>=MAX){announce(`最多选 ${MAX} 个，先移除一个再选`);return;}
 else{selected.push(name);announce(`已选 ${name}，还可选 ${MAX-selected.length} 个`);}
 input.value='';activeIdx=-1;renderField();renderList();
 }

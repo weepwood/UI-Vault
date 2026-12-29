@@ -96,7 +96,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
@@ -152,8 +152,8 @@ function tickTimer(){if(state.status==='playing'&&state.timerStarted&&!state.tim
 function advanceTimer(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));if(state.status==='playing'&&state.timerStarted&&!state.timerPaused)state.elapsed+=n;hooks.render();return state.elapsed;}
 function toggleTimer(){if(!state.timerStarted)return state.timerPaused;state.timerPaused=!state.timerPaused;setFeedback(state.timerPaused?'计时已暂停。':'计时继续。','');hooks.render();return state.timerPaused;}
 function restartGame(){newGame(state.seed,state.level);}
-function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad');hooks.render();return false;}newGame(n,state.level);return true;}
-function nextSeed(){newGame(state.seed>=999999?1:state.seed+1,state.level);}
+function applySeed(seed){const n=Number(seed);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1–999999999 的整数。','bad');hooks.render();return false;}newGame(n,state.level);return true;}
+function nextSeed(){newGame(state.seed>=999999999?1:state.seed+1,state.level);}
 // === LOGIC END ===
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -171,7 +171,9 @@ boardEl.addEventListener('focusin',e=>{
 });
 function announce(msg){document.getElementById('live').textContent='';window.setTimeout(function(){document.getElementById('live').textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.matches+'/'+totalPairs()+'</b><span>已配对</span></div><div><b>'+state.streak+'</b><span>当前连对</span></div><div><b>'+state.bestStreak+'</b><span>最佳连对</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+Math.round(accuracyRate()*100)+'%</b><span>配对率</span></div>';document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:state.timerPaused?'已暂停':'进行中',won:'已完成'})[state.status]+(reducedMotion?'；减少动效：错对需手动合上，计时手动推进。':'')+'。';document.getElementById('close-pair').disabled=!state.pendingMismatch;const tt=document.getElementById('timer-toggle');tt.setAttribute('aria-pressed',state.timerPaused?'true':'false');tt.textContent=state.timerPaused?'继续计时':'暂停计时';const lv=state.level;document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===lv?'true':'false');});}
+function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.matches+'/'+totalPairs()+'</b><span>已配对</span></div><div><b>'+state.streak+'</b><span>当前连对</span></div><div><b>'+state.bestStreak+'</b><span>最佳连对</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div><div><b>'+Math.round(accuracyRate()*100)+'%</b><span>配对率</span></div>';document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';document.getElementById('level-info').textContent='难度：'+LEVELS[state.level].label+'；种子：'+state.seed+'；状态：'+({ready:'未开始',playing:state.timerPaused?'已暂停':'进行中',won:'已完成'})[state.status]+(reducedMotion?'；减少动效：错对需手动合上，计时手动推进。':'')+'。';document.getElementById('close-pair').disabled=!state.pendingMismatch;const tt=document.getElementById('timer-toggle');
+tt.disabled=!state.timerStarted||state.status!=='playing';
+document.getElementById('timer-step').disabled=tt.disabled||state.timerPaused;tt.setAttribute('aria-pressed',state.timerPaused?'true':'false');tt.textContent=state.timerPaused?'继续计时':'暂停计时';const lv=state.level;document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-level')===lv?'true':'false');});}
 function renderBoard(){
 const hadFocus=boardEl.contains(document.activeElement);
 const cols=LEVELS[state.level].cols;boardEl.style.gridTemplateColumns='repeat('+cols+',1fr)';boardEl.setAttribute('aria-label','记忆翻牌牌阵，'+LEVELS[state.level].label);if(tileEls.length!==state.deck.length){boardEl.innerHTML='';tabIndex=0;
@@ -194,7 +196,7 @@ if(tileEls[tabIndex]?.disabled){
   if(hadFocus)(tileEls[available]||document.getElementById('restart')).focus();
 }
 }
-function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
+function renderAll(){if(!state.pendingMismatch&&mismatchTimer){clearTimeout(mismatchTimer);mismatchTimer=null;}renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=renderAll;
 function onFlip(i){const r=flipCard(i);if(r==='mismatch'&&!reducedMotion){if(mismatchTimer)clearTimeout(mismatchTimer);mismatchTimer=setTimeout(function(){resolveMismatch();},900);}}
 boardEl.addEventListener('keydown',function(e){

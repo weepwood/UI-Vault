@@ -241,7 +241,8 @@ length:phraseLength(state.phraseIndex),typeMs:state.typeMs,deleteMs:state.delete
 holdMs:state.holdMs,gapMs:state.gapMs,cursorMs:state.cursorMs};}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion=motionPreference.matches;
 const typedEl=document.getElementById('typed');
 const cursorEl=document.getElementById('cursor');
 const srEl=document.getElementById('sr-text');
@@ -288,6 +289,13 @@ document.getElementById('next-phrase').addEventListener('click',function(){stepP
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
 if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});
+motionPreference.addEventListener('change',function(event){
+  if(rafId)window.cancelAnimationFrame(rafId);
+  rafId=0;
+  setFeedback(event.matches?'已切换到整句显示，可手动切换句子。':'已恢复逐字播放。','',true);
+  setReduced(event.matches);
+  kick();
+});
 if(reducedMotion){setReduced(true);
 setFeedback('检测到减少动效偏好：已切换为整句呈现口径——不逐字、不闪烁，当前句全文直接呈现，用「上一句 / 下一句」或句号按钮手动切换。','',false);}
 else{kick();

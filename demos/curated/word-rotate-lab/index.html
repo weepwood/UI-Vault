@@ -67,16 +67,16 @@ input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outli
 textarea:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats b{display:block;overflow-wrap:anywhere;font-size:21px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{border:1px solid var(--line);border-radius:12px;background:#fff;padding:44px 28px;min-height:220px;display:flex;align-items:center}
-.headline{font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35;margin:0}
-.word-slot{position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;color:var(--accent);height:1.35em;transition:width 200ms ease}
-.word-item{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform,opacity}
+.headline{min-width:0;max-width:100%;font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35;margin:0}
+.word-slot{position:relative;max-width:100%;display:inline-block;overflow:hidden;vertical-align:bottom;color:var(--accent);height:1.35em;transition:width 200ms ease}
+.word-item{max-width:100%;overflow:hidden;text-overflow:ellipsis;position:absolute;left:0;top:0;white-space:nowrap;will-change:transform,opacity}
 .word-item.current{position:relative}
-.measure{position:absolute;visibility:hidden;white-space:nowrap;font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35}
+.measure{position:fixed;top:0;left:0;visibility:hidden;white-space:nowrap;font-size:clamp(26px,4.6vw,44px);font-weight:800;line-height:1.35}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -150,7 +150,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
    换词只经 nextWord(step) 单入口：自动、手动、键盘都走它；呈现由 render() 按动画进度派生。 */
 const DT_CLAMP=100;
 const ANIM_MS=260;
-const state={words:['设计师','工程师','产品经理','插画师','独立开发者'],currentIndex:0,switchCount:0,rejectCount:0,mode:'slide',rotateInterval:2400,autoOn:true,animating:false,animFrom:0,animTo:0,animStart:0,sinceLast:0,timeMs:0,reduced:false,hoverHold:false};
+const state={words:['设计师','工程师','产品经理','插画师','独立开发者'],currentIndex:0,switchCount:0,rejectCount:0,mode:'slide',rotateInterval:2400,autoOn:true,animating:false,animFrom:0,animTo:0,animStart:0,sinceLast:0,timeMs:0,reduced:false,hoverHold:false,focusHold:false};
 const el=id=>document.getElementById(id);
 const slot=el('wordRotate'),nowEl=el('wordNow'),nextEl=el('wordNext');
 const measure=document.createElement('span');measure.className='measure';document.body.appendChild(measure);
@@ -184,7 +184,7 @@ function render(){
   el('statReject').textContent=String(state.rejectCount);
   el('srSentence').textContent='我是一名 '+currentWord()+'，我把想法做成能用的产品。';
 }
-function nextWord(step){
+function nextWord(step,manual=true){
   if(state.animating)return;
   const n=state.words.length;
   state.animFrom=state.currentIndex;
@@ -193,17 +193,17 @@ function nextWord(step){
   state.animStart=state.timeMs;
   state.switchCount+=1;
   state.sinceLast=0;
-  announce('换词：'+state.words[state.animTo]);
+  if(manual)announce('换词：'+state.words[state.animTo]);
   render();
 }
 function stepFrame(dt){
   const step=Math.min(dt,DT_CLAMP);
   state.timeMs+=step;
   if(state.animating){render();return;}
-  if(state.autoOn&&!state.hoverHold){
+  if(state.autoOn&&!state.hoverHold&&!state.focusHold){
     state.sinceLast+=step;
     const floor=state.reduced?Math.max(state.rotateInterval,3000):state.rotateInterval;
-    if(state.sinceLast>=floor)nextWord(1);
+    if(state.sinceLast>=floor)nextWord(1,false);
   }
 }
 let lastTs=0;
@@ -216,11 +216,12 @@ function setWordList(text){
   const unique=[...new Set(list)];
   if(unique.length<2){state.rejectCount+=1;setFeedback('词表被拦截：去空去重后不足 2 个词，原词表保留。');render();return false;}
   state.words=unique;state.currentIndex=0;state.animating=false;state.sinceLast=0;
-  nowEl.textContent=currentWord();
+  nowEl.textContent=currentWord();nowEl.style.transform='';nowEl.style.opacity='';nextEl.textContent='';
+  slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';
   setFeedback('词表已应用，共 '+unique.length+' 个词，索引回到第一个。');
   render();return true;
 }
-function setFeedback(text){el('feedback').textContent=text;}
+function setFeedback(text){el('feedback').textContent=text;announce(text);}
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;render();}
 document.querySelectorAll('[data-wmode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.wmode)));
@@ -232,8 +233,9 @@ el('applyWords').addEventListener('click',()=>setWordList(el('wordList').value))
 const stage=el('rotateStage');
 stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
 stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
-stage.addEventListener('focus',()=>{state.hoverHold=true;});
-stage.addEventListener('blur',()=>{state.hoverHold=false;});
+stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('blur',()=>{state.focusHold=false;});
+window.addEventListener('resize',()=>{if(!state.animating)slot.style.width=slotWidthFor(currentWord(),currentWord())+'px';});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));

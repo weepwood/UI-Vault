@@ -62,12 +62,13 @@ data.forEach(([title,body,badge],i)=>{
   btn.querySelector('span').textContent=title;
   if(badge)btn.querySelector('.badge').textContent=badge;
   const region=document.createElement('div');region.className='body';region.id=`body-${i}`;
+  region.inert=i!==0;
   region.setAttribute('role','region');region.setAttribute('aria-labelledby',`head-${i}`);
   const inner=document.createElement('div');const p=document.createElement('p');p.textContent=body;inner.append(p);region.append(inner);
   btn.addEventListener('click',()=>{
     const willOpen=!item.classList.contains('open');
-    acc.querySelectorAll('.item').forEach(it=>{it.classList.remove('open');it.querySelector('.head').setAttribute('aria-expanded','false');});
-    if(willOpen){item.classList.add('open');btn.setAttribute('aria-expanded','true');}
+    acc.querySelectorAll('.item').forEach(it=>{it.classList.remove('open');it.querySelector('.body').inert=true;it.querySelector('.head').setAttribute('aria-expanded','false');});
+    if(willOpen){region.inert=false;item.classList.add('open');btn.setAttribute('aria-expanded','true');}
     status.textContent=willOpen?`已展开「${title}」`:'已全部收起。';
   });
   h.append(btn);item.append(h,region);acc.append(item);

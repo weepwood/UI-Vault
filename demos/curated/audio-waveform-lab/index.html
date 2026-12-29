@@ -297,6 +297,7 @@ function renderRuler(width){
 }
 function syncReadout(){
  const sel=state.selection;
+ $('playSelectionBtn').disabled=$('clearBtn').disabled=!sel;
  $('roPlayhead').textContent=formatTime(state.playhead);
  $('roSelection').textContent=sel?formatTime(sel.start)+'–'+formatTime(sel.end):'未选';
  $('roDuration').textContent=sel?(sel.end-sel.start).toFixed(1)+' 秒':'—';
@@ -436,7 +437,7 @@ function dragModeAt(x,width){
  return'new';
 }
 function startDrag(event){
- if(event.button!==undefined&&event.button!==0)return;
+ if(drag||!event.isPrimary||event.button!==0)return;
  wrap.focus();
  const p=pointerTime(event),mode=dragModeAt(p.x,p.width);
  drag={mode,anchor:snapTime(p.time),moved:false,
@@ -448,6 +449,7 @@ function moveDrag(event){
  if(!drag||event.pointerId!==drag.pointerId)return;
  const p=pointerTime(event),t=snapTime(p.time);
  if(Math.abs(t-drag.anchor)>.01)drag.moved=true;
+ if(!drag.moved)return;
  if(drag.mode==='new')setSelection({start:drag.anchor,end:t},false);
  else if(drag.mode==='start')setSelection({start:t,end:drag.original.end},false);
  else if(drag.mode==='end')setSelection({start:drag.original.start,end:t},false);
@@ -460,6 +462,13 @@ function moveDrag(event){
 }
 function endDrag(event){
  if(!drag||event.pointerId!==drag.pointerId)return;
+ if(event.type!=='pointerup'){
+  const original=drag.original;
+  drag=null;
+  setSelection(original,false);
+  announce('拖选已取消，保留原选区。');
+  return;
+ }
  const wasClick=!drag.moved&&drag.mode==='new';
  const p=pointerTime(event);
  drag=null;
@@ -476,10 +485,15 @@ canvas.addEventListener('pointerdown',startDrag);
 canvas.addEventListener('pointermove',moveDrag);
 canvas.addEventListener('pointerup',endDrag);
 canvas.addEventListener('pointercancel',endDrag);
+canvas.addEventListener('lostpointercapture',endDrag);
 canvas.addEventListener('dblclick',event=>{
  event.preventDefault();setSelection({start:0,end:PARAMS.duration},true);
 });
 wrap.addEventListener('wheel',event=>{
+ if(!event.ctrlKey&&!event.metaKey){
+  const max=PARAMS.duration-viewDuration();
+  if((event.deltaY<=0&&state.viewStart<=0)||(event.deltaY>=0&&state.viewStart>=max))return;
+ }
  event.preventDefault();
  const p=pointerTime(event);
  if(event.ctrlKey||event.metaKey)zoomAt(p.time,event.deltaY<0?1.25:.8);

@@ -83,7 +83,9 @@ members.forEach(([name,ini,color],i)=>{
       more.setAttribute('aria-expanded',String(all));
       more.textContent=all?'收起':'+'+(members.length-VISIBLE);
       more.setAttribute('aria-label',all?'收起额外成员':'展开其余 '+(members.length-VISIBLE)+' 位成员');
-      status.textContent=all?'已展开全部 9 位成员。':`已收起，显示 ${VISIBLE} 位成员与溢出计数。`;
+      const chosen=group.querySelector('[aria-pressed="true"]');
+      const selection=chosen?' 当前选择'+chosen.getAttribute('aria-label')+'。':'';
+      status.textContent=(all?'已展开全部 '+members.length+' 位成员。':'已收起，显示 '+VISIBLE+' 位成员与溢出计数。')+selection;
     });
     group.append(more);
     group.addEventListener('keydown',event=>{

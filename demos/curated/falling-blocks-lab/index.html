@@ -82,6 +82,12 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.board-wrap{width:min(100%,300px);min-width:0}
+.board{width:min(100%,max(170px,32svh));align-self:center}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:0}
+.tools button.act{padding-inline:2px}
+.side{flex:1 1 115px;min-width:0}
+@media(max-width:530px){.play{justify-content:center}.side{flex-flow:row wrap;justify-content:center;flex-basis:100%}.side>div{max-width:47%}.stats b{font-size:17px;overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
@@ -93,7 +99,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2>对局</h2>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
@@ -175,8 +181,8 @@ function newGame(seed){state.seed=seed;state.board=emptyBoard();state.queue=[];s
 function startGame(){if(state.status==='ready'||state.status==='over'){newGame(state.seed);return;}if(state.status==='paused')togglePause();}
 function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停。','');}else if(state.status==='paused'){state.status='playing';setFeedback('继续。','');}hooks.render();return state.status;}
 function restartGame(){newGame(state.seed);}
-function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad');hooks.render();return false;}newGame(n);return true;}
-function nextSeed(){newGame(state.seed>=999999?1:state.seed+1);}
+function applySeed(seed){const n=Number(seed);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1–999999999 的整数。','bad');hooks.render();return false;}newGame(n);return true;}
+function nextSeed(){newGame(state.seed>=999999999?1:state.seed+1);}
 function nextType(){if(state.queue.length<1)return state.queue[0]||'';return state.queue[0];}
 function levelProgress(){return (state.lines%10)/10;}
 // === LOGIC END ===
@@ -202,7 +208,12 @@ for(let r=0;r<ROWS;r++){
 
 let gravityId=null,lastLevel=1;
 function stopGravity(){if(gravityId!==null){clearInterval(gravityId);gravityId=null;}}
-function startGravity(){stopGravity();if(reducedMotion)return;gravityId=setInterval(function(){if(state.status==='playing'){stepDown();if(state.level!==lastLevel){lastLevel=state.level;startGravity();}}},dropInterval(state.level));}
+function startGravity(){
+  if(reducedMotion||gravityId!==null&&lastLevel===state.level)return;
+  stopGravity();
+  lastLevel=state.level;
+  gravityId=setInterval(stepDown,dropInterval(state.level));
+}
 function announce(msg){document.getElementById('live').textContent=msg;}
 hooks.announce=announce;
 function renderMini(el,type,off){
@@ -216,13 +227,20 @@ if(cellEls[i].getAttribute('aria-label')!==label){
   else el.removeAttribute('aria-label');
 }
 el.className='cell';el.style.background='';el.style.color='';if(v){el.className='cell filled';el.style.background=PIECE_COLORS[v];}else if(curSet.has(i)){el.className='cell filled';el.style.background=PIECE_COLORS[curSet.get(i)];}else if(ghostSet.has(i)){el.className='cell ghost';el.style.color=PIECE_COLORS[state.current.type];}}}
-function renderAll(){renderBoard();renderStats();renderMini(document.getElementById('next-box'),nextType(),false);renderMini(document.getElementById('hold-box'),state.hold||'',state.holdUsed);document.getElementById('hold-info').textContent=state.hold?(state.holdUsed?'本块已用过暂存，落定后可再换。':'按 C 或点暂存可交换。'):'暂存为空，按 C 存入当前块。';const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');const pauseBtn=document.getElementById('pause');pauseBtn.setAttribute('aria-pressed',state.status==='paused'?'true':'false');pauseBtn.textContent=state.status==='paused'?'继续':'暂停';if(state.status==='playing')startGravity();else stopGravity();}
+function renderAll(){renderBoard();renderStats();renderMini(document.getElementById('next-box'),nextType(),false);renderMini(document.getElementById('hold-box'),state.hold||'',state.holdUsed);document.getElementById('hold-info').textContent=state.hold?(state.holdUsed?'本块已用过暂存，落定后可再换。':'按 C 或点暂存可交换。'):'暂存为空，按 C 存入当前块。';const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');const pauseBtn=document.getElementById('pause');pauseBtn.setAttribute('aria-pressed',state.status==='paused'?'true':'false');pauseBtn.textContent=state.status==='paused'?'继续':'暂停';const playing=state.status==='playing';
+pauseBtn.disabled=!playing&&state.status!=='paused';
+const startBtn=document.getElementById('start');
+startBtn.disabled=playing||state.status==='paused';
+startBtn.textContent=state.status==='over'?'再来一局':'开始';
+document.getElementById('step').disabled=!playing&&state.status!=='ready';
+for(const btn of document.querySelectorAll('.tools button'))btn.disabled=!playing||btn.id==='btn-hold'&&state.holdUsed;
+if(playing)startGravity();else stopGravity();}
 hooks.render=renderAll;
 document.getElementById('start').addEventListener('click',function(){startGame();boardEl.focus();});
 document.getElementById('pause').addEventListener('click',function(){togglePause();});
 document.getElementById('step').addEventListener('click',function(){if(state.status==='ready')startGame();else stepDown();});
 document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
-document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);boardEl.focus();});
+document.getElementById('apply-seed').addEventListener('click',function(){if(applySeed(document.getElementById('seed-input').value))boardEl.focus();});
 document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;boardEl.focus();});
 document.getElementById('btn-left').addEventListener('click',function(){movePiece(-1);});
 document.getElementById('btn-right').addEventListener('click',function(){movePiece(1);});
@@ -230,7 +248,7 @@ document.getElementById('btn-rotate').addEventListener('click',function(){rotate
 document.getElementById('btn-down').addEventListener('click',function(){softDrop();});
 document.getElementById('btn-drop').addEventListener('click',function(){hardDrop();});
 document.getElementById('btn-hold').addEventListener('click',function(){holdPiece();});
-document.addEventListener('keydown',function(e){const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA')return;if(tag==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(state.status==='ready'&&(e.key===' '||e.key==='Enter')){startGame();return;}if(state.status!=='playing'&&state.status!=='paused')return;let used=true;switch(e.key){case 'ArrowLeft':movePiece(-1);break;case 'ArrowRight':movePiece(1);break;case 'ArrowUp':rotatePiece(1);break;case 'ArrowDown':softDrop();break;case ' ':hardDrop();break;case 'c':case 'C':holdPiece();break;case 'p':case 'P':togglePause();break;default:used=false;}if(used)e.preventDefault();});
+document.addEventListener('keydown',function(e){if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA')return;if(tag==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(state.status==='ready'&&(e.key===' '||e.key==='Enter')){e.preventDefault();startGame();boardEl.focus();return;}if(state.status!=='playing'&&state.status!=='paused')return;let used=true;switch(e.key){case 'ArrowLeft':movePiece(-1);break;case 'ArrowRight':movePiece(1);break;case 'ArrowUp':rotatePiece(1);break;case 'ArrowDown':softDrop();break;case ' ':hardDrop();break;case 'c':case 'C':holdPiece();break;case 'p':case 'P':togglePause();break;default:used=false;}if(used)e.preventDefault();});
 renderAll();
 </script>
 </body>

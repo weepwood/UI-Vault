@@ -444,11 +444,18 @@ function clearSnapClasses(){
   nodeLayer.querySelectorAll('.snap-target,.snap-invalid').forEach(el=>el.classList.remove('snap-target','snap-invalid'));
 }
 let drag=null;const activePointers=new Map();let pinch=null;
-function beginHistoryOnce(state){if(!state.historyPushed){pushHistory();state.historyPushed=true;}}
+function beginHistoryOnce(state){
+  if(state.historyPushed)return;
+  state.previousUndo=undoStack.slice();
+  state.previousRedo=redoStack;
+  pushHistory();state.historyPushed=true;
+}
 canvas.addEventListener('pointerdown',event=>{
   if(event.button!==undefined&&event.button!==0)return;
   // 输入端口和边使用原生 click。交给画布捕获会让快速两点连线丢失第二次点击。
   if(event.target.closest('.port.in,.edge-hit')&&!activePointers.size)return;
+  if(activePointers.size>=2)return;
+  canvas.setPointerCapture(event.pointerId);
   activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(activePointers.size===2){
     const points=[...activePointers.values()];
@@ -456,7 +463,6 @@ canvas.addEventListener('pointerdown',event=>{
     drag=null;pendingSource=null;clearSnapClasses();render();canvas.classList.remove('connecting');canvas.classList.add('panning');return;
   }
   const port=event.target.closest('.port'),nodeEl=event.target.closest('.node'),point=screenToWorld(event.clientX,event.clientY);
-  canvas.setPointerCapture(event.pointerId);
   if(port&&port.dataset.port==='out'){
     drag={type:'connect',pointerId:event.pointerId,sourceId:port.dataset.nodeId,start:point,moved:false,candidate:null};
     pendingSource=port.dataset.nodeId;selected={type:'node',id:port.dataset.nodeId};canvas.classList.add('connecting');render();event.preventDefault();return;
@@ -515,19 +521,24 @@ function finishPointer(event,cancelled=false){
   if(!drag||drag.pointerId!==event.pointerId)return;
   const finished=drag;drag=null;canvas.classList.remove('panning','connecting');clearSnapClasses();
   if(finished.type==='node'){
-    if(cancelled&&finished.moved){const node=nodeById(finished.id);node.x=finished.origin.x;node.y=finished.origin.y;graph.placed=finished.placed;if(finished.historyPushed)undoStack.pop();}
+    if(cancelled&&finished.moved){const node=nodeById(finished.id);node.x=finished.origin.x;node.y=finished.origin.y;graph.placed=finished.placed;if(finished.historyPushed){undoStack=finished.previousUndo;redoStack=finished.previousRedo;}}
     render();
     if(finished.moved&&!cancelled)announce('已移动节点「'+nodeById(finished.id).label+'」。','ok');
   }else if(finished.type==='connect'){
     if(!cancelled&&!finished.moved){render();announce('已选择「'+nodeById(finished.sourceId).label+'」为连线起点，再点目标输入端口，或拖线到目标。');return;}
     if(cancelled||!finished.candidate){pendingSource=null;render();announce(cancelled?'已取消连线。':'未吸附到目标端口，连线已取消。');return;}
     connectNodes(finished.sourceId,finished.candidate);
+  }else if(finished.type==='pan'&&cancelled){
+    viewport=finished.origin;render();
   }else if(finished.type==='pan'&&!finished.moved){
     selected=null;pendingSource=null;render();announce('已取消选中。');
   }
 }
 canvas.addEventListener('pointerup',event=>finishPointer(event,false));
 canvas.addEventListener('pointercancel',event=>finishPointer(event,true));
+canvas.addEventListener('lostpointercapture',event=>{
+  if(event.target===canvas&&activePointers.has(event.pointerId))finishPointer(event,true);
+});
 canvas.addEventListener('click',event=>{
   const port=event.target.closest('.port');if(!port)return;
   const node=nodeById(port.dataset.nodeId);selected={type:'node',id:node.id};
@@ -579,6 +590,7 @@ function moveSelectedNode(dx,dy){
   announce('「'+node.label+'」已移动到 ('+Math.round(node.x)+', '+Math.round(node.y)+')。');return true;
 }
 document.addEventListener('keydown',event=>{
+  if(drag&&event.key!=='Escape')return;
   const editing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
   if(!editing&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}
   if(event.key==='Escape'){

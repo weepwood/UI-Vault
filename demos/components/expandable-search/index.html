@@ -44,7 +44,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .search:has(input:disabled){border:1px dashed var(--muted)}
 .search input:disabled{color:var(--muted);cursor:not-allowed}
 .search .clear{flex:none;width:32px;height:32px;min-height:32px;border-radius:50%;border:0;background:transparent;padding:0;display:none}
-.search .clear.show{display:block}
+.search.open .clear.show{display:block}
+@media(any-pointer:coarse){
+  .search{padding:1px}
+  .search .toggle,.search .clear{width:44px;height:44px}
+}
 .results{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .results li{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;font-size:14px;background:var(--surface)}
 .results li.hide{display:none}
@@ -71,6 +75,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   <p class="sr-only" id="live" role="status"></p>
 </section>
 
+.search input::-webkit-search-cancel-button{appearance:none}
 </main>
 <script>
 const form=document.getElementById('searchForm'),toggle=document.getElementById('searchToggle'),input=document.getElementById('searchInput'),clearBtn=document.getElementById('searchClear'),listEl=document.getElementById('resultList'),live=document.getElementById('live');
@@ -84,20 +89,23 @@ let open=false;
 function setOpen(v){
   open=v;form.classList.toggle('open',v);
   toggle.setAttribute('aria-expanded',String(v));
-  toggle.setAttribute('aria-label',v?'提交搜索':'展开搜索框');
-  if(v)setTimeout(()=>input.focus(),60);
+  toggle.setAttribute('aria-label',v?'清空并收起搜索框':'展开搜索框');
+  if(v)input.focus({preventScroll:true});
 }
 function filter(){
   const q=input.value.trim();let shown=0;
   results.forEach(li=>{const hit=!q||li.textContent.includes(q);li.classList.toggle('hide',!hit);if(hit)shown++;});
   empty.hidden=shown>0;
-  clearBtn.classList.toggle('show',q.length>0);
+  clearBtn.classList.toggle('show',input.value.length>0);
   live.textContent=q?`找到 ${shown} 条与「${q}」相关的演示条目`:'已显示全部演示条目';
 }
-toggle.addEventListener('click',()=>{if(!open)setOpen(true);else{filter();}});
+function dismiss(){
+  input.value='';filter();setOpen(false);toggle.focus();
+}
+toggle.addEventListener('click',()=>open?dismiss():setOpen(true));
 input.addEventListener('input',filter);
-input.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){input.value='';filter();setOpen(false);toggle.focus();}
+form.addEventListener('keydown',e=>{
+  if(open&&e.key==='Escape'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();dismiss();}
 });
 clearBtn.addEventListener('click',()=>{input.value='';filter();input.focus();});
 form.addEventListener('submit',e=>{e.preventDefault();filter();});

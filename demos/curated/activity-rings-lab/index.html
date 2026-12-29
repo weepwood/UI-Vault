@@ -50,7 +50,7 @@ button.primary{background:#fff;color:#111;border-color:#fff;font-weight:700}
 .goalline span{white-space:nowrap}
 .col{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;background:none;border:0;border-radius:10px;padding:0 2px;color:var(--muted)}
 .col .fill{width:min(38px,80%);border-radius:8px 8px 3px 3px;min-height:4px;transition:height .35s}.col[aria-pressed="true"]{background:rgba(255,255,255,.07);color:#fff}
-.col .num{font-size:12px;font-variant-numeric:tabular-nums}.col .lab{font-size:12.5px;padding-bottom:8px}
+.col .num{font-size:12px;font-variant-numeric:tabular-nums}.col .lab{height:27px;flex:none;font-size:12.5px;padding-bottom:8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.stat{background:#151a22;border:1px solid var(--line);border-radius:12px;padding:12px}
 .stat b{display:block;font-size:21px}.stat span{color:var(--muted);font-size:12.5px}
 details{margin-top:14px;color:var(--muted)}summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer;color:var(--ink)}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
@@ -201,12 +201,23 @@ function ringCircle(radius,className,color,fraction){
   const circumference=2*Math.PI*radius;
   return `<circle class="${className}" cx="140" cy="140" r="${radius}" stroke="${color}" stroke-dasharray="${circumference}" stroke-dashoffset="${circumference*(1-fraction)}"/>`;
 }
+function rememberControl() {
+  const active=document.activeElement;
+  const attribute=['data-day','data-trend-day','data-metric'].find(name=>active?.hasAttribute(name));
+  return () => {
+    if (!attribute) return;
+    const value=attribute==='data-metric'?state.trendMetric:state.selected;
+    document.querySelector('['+attribute+'="'+value+'"]')?.focus({preventScroll:true});
+  };
+}
 function renderDays(){
+  const restore=rememberControl();
   $('days').innerHTML=state.days.map((day,index)=>`
     <button class="day ${isDayComplete(day,state.goals)?'all':''}" type="button" data-day="${index}" aria-pressed="${index===state.selected}" aria-label="${day.label} ${day.date}${index===TODAY_INDEX?'，今天':''}${isDayComplete(day,state.goals)?'，三环全部达标':''}">
       <b>${day.label.slice(1)}</b>${day.date.replace('12月','')}<span class="dot" aria-hidden="true"></span>
     </button>`).join('');
   $('days').querySelectorAll('[data-day]').forEach(button=>button.addEventListener('click',()=>selectDay(Number(button.dataset.day),true)));
+  restore();
 }
 function renderRings(){
   const day=selectedDay();const radii=[112,82,52];let svg='';
@@ -243,18 +254,20 @@ function renderGoals(){
   });
 }
 function renderTrend(){
+  const restore=rememberControl();
   const metric=metricById(state.trendMetric);const goal=state.goals[metric.id];
   $('metric-tabs').innerHTML=METRICS.map(item=>`<button type="button" data-metric="${item.id}" aria-pressed="${item.id===state.trendMetric}">${item.name}</button>`).join('');
   $('metric-tabs').querySelectorAll('[data-metric]').forEach(button=>button.addEventListener('click',()=>{state.trendMetric=button.dataset.metric;renderTrend();announce(`周趋势切换为${metricById(state.trendMetric).name}。`)}));
   const maxRatio=Math.max(1.2,...state.days.map(day=>ratioOf(day[metric.id],goal)));
-  const goalBottom=34+(1/maxRatio)*72;
-  $('trend').innerHTML=`<div class="goalline" style="bottom:${goalBottom}%"><span>目标 ${goal}${metric.unit}</span></div>`+state.days.map((day,index)=>{
+  const goalBottom=`calc(34px + (100% - var(--goal-space)) * ${.72/maxRatio})`;
+  $('trend').innerHTML=`<div class="goalline" style="bottom:${goalBottom}"><span>目标 ${goal}${metric.unit}</span></div>`+state.days.map((day,index)=>{
     const percent=percentOf(day[metric.id],goal);const height=Math.max(3,ratioOf(day[metric.id],goal)/maxRatio*72);
     return `<button class="col" type="button" data-trend-day="${index}" aria-pressed="${index===state.selected}" aria-label="${day.label}${metric.name} ${day[metric.id]}${metric.unit}，完成 ${percent}%">
       <span class="num">${day[metric.id]}</span><span class="fill" style="height:${height}%;background:${metric.color};opacity:${percent>=100?1:.55}"></span><span class="lab">${day.label.slice(1)}</span>
     </button>`;
   }).join('');
   $('trend').querySelectorAll('[data-trend-day]').forEach(button=>button.addEventListener('click',()=>selectDay(Number(button.dataset.trendDay),true)));
+  restore();
   const summary=weeklySummary(state.days,state.goals);
   $('stats').innerHTML=`
     <div class="stat"><b>${summary.completeDays} / 7 天</b><span>三环全部达标</span></div>
@@ -266,7 +279,9 @@ function renderTrend(){
 }
 function renderAll(includeGoals=true){renderDays();renderRings();renderTrend();if(includeGoals)renderGoals()}
 function selectDay(index,shouldAnnounce){
-  state.selected=Math.max(0,Math.min(state.days.length-1,index));renderAll(false);
+  state.selected=Math.max(0,Math.min(state.days.length-1,index));
+  if(state.selected!==TODAY_INDEX)stopAuto();
+  renderAll(false);
   if(shouldAnnounce){const day=selectedDay();announce(`${day.label}：${METRICS.map(m=>`${m.name}完成 ${percentOf(day[m.id],state.goals[m.id])}%`).join('，')}。`)}
 }
 function doAdvance(){
@@ -281,7 +296,7 @@ $('auto-btn').addEventListener('click',()=>{
 });
 $('reset-btn').addEventListener('click',()=>{stopAuto();state.days=cloneDays();state.selected=TODAY_INDEX;renderAll(false);announce('演示数据已重置。')});
 document.addEventListener('keydown',event=>{
-  if(event.target.matches('input,textarea,select'))return;
+  if(event.altKey||event.ctrlKey||event.metaKey||!event.target.matches('[data-day],[data-trend-day]'))return;
   if(event.key==='ArrowLeft'){event.preventDefault();selectDay(state.selected-1,true)}
   if(event.key==='ArrowRight'){event.preventDefault();selectDay(state.selected+1,true)}
   if(event.key==='Home'){event.preventDefault();selectDay(0,true)}

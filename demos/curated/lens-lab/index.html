@@ -101,6 +101,13 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 @media (any-pointer: coarse){
   button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
 }
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{height:clamp(215px,60vw,380px)}
+}
 </style>
 </head>
 <body>
@@ -187,8 +194,7 @@ const state={fx:0.5,fy:0.5,lensZoom:2.2,lensSize:200,shape:'circle',visible:fals
 const el=id=>document.getElementById(id);
 const stage=el('lensStage'),lensView=el('lensView'),lensSvg=el('lensSvg'),ring=el('lensRing');
 function placeLens(){
-  const rect=stage.getBoundingClientRect();
-  const W=rect.width,H=rect.height;
+  const W=stage.clientWidth,H=stage.clientHeight;
   const px=state.fx*W, py=state.fy*H;
   const z=state.lensZoom, r=state.lensSize/2;
   lensSvg.setAttribute('width',String(W*z));
@@ -215,13 +221,13 @@ function setZoom(v){const n=Number(v);if(!Number.isFinite(n))return;state.lensZo
 function setSize(v){const n=Number(v);if(!Number.isFinite(n))return;state.lensSize=Math.min(320,Math.max(120,Math.round(n)));el('sizeVal').textContent=state.lensSize+'px';placeLens();}
 function setShape(shape){if(!['circle','square'].includes(shape))return;state.shape=shape;document.querySelectorAll('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shape===shape)));placeLens();}
 function setPoint(fx,fy){state.fx=Math.min(1,Math.max(0,fx));state.fy=Math.min(1,Math.max(0,fy));placeLens();}
-function centerPoint(){setPoint(0.5,0.5);announce('取景点已回到中心');}
+function centerPoint(){state.visible=true;setPoint(0.5,0.5);announce('取景点已回到中心');}
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;}
-function pointFromEvent(e){const rect=stage.getBoundingClientRect();setPoint((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);}
+function pointFromEvent(e){const rect=stage.getBoundingClientRect();setPoint((e.clientX-rect.left-stage.clientLeft)/stage.clientWidth,(e.clientY-rect.top-stage.clientTop)/stage.clientHeight);}
 stage.addEventListener('pointerenter',e=>{state.visible=true;pointFromEvent(e);});
 stage.addEventListener('pointermove',e=>{state.visible=true;pointFromEvent(e);});
-stage.addEventListener('pointerleave',()=>{state.visible=false;placeLens();});
+stage.addEventListener('pointerleave',()=>{state.visible=document.activeElement===stage;placeLens();});
 stage.addEventListener('focus',()=>{state.visible=true;placeLens();});
 stage.addEventListener('blur',()=>{state.visible=false;placeLens();});
 stage.addEventListener('keydown',e=>{

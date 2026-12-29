@@ -11,7 +11,7 @@
 
 - 唯一状态 `state`：总预算（万元）`totalBudgetWan`、品类分配占比 `alloc`、品类筛选 `filterCat`、已订供应商 `bookings`（品类 → 供应商）、模拟他人占用 `othersTaken`、任务勾选 `tasksDone`、距婚期天数 `daysLeft`、动态 `log`。
 - 预算：六个品类（场地/餐饮/摄影摄像/妆造/婚纱礼服/花艺布置）滑杆分配占比，`allocTotalPct` 汇总并提示超分/未分完；`categoryBudgetCents` 按总预算 × 占比整数分派生品类预算，`bookedCents` 与之对比，`budgetStatus` 分正常/接近上限（≥85%）/超支三态，进度条与文字双表达。调低总预算或占比后已订金额可能超支，此时只预警不自动取消预订。
-- 供应商与档期：十二家虚构供应商（每品类两家），`filterSuppliers` 按品类筛选；婚期当天档期 `supplierState` 三源合并判定（`SEED_TAKEN` 种子预置、`othersTaken` 模拟他人、我的预订），每品类最多订一家，`bookingBlocker` 依次拦截档期已约、品类已订、报价超品类分配预算（超支拦截并给出差额）；订金按供应商比例整数分试算（`depositCents`），汇总已订/订金/尾款/总预算剩余。
+- 供应商与档期：十二家虚构供应商（每品类两家），`filterSuppliers` 按品类筛选；婚期当天档期 `supplierState` 三源合并判定（`SEED_TAKEN` 种子预置、`othersTaken` 模拟他人、我的预订），每品类最多订一家，`bookingBlocker` 依次拦截档期已约、品类已订、报价超品类分配预算、累计预订超总预算。未订品类随可用档期提示可订家数或最低差额；订金按供应商比例整数分试算（`depositCents`），汇总已订/订金/尾款/总预算剩余。
 - 筹备清单：十二项任务按距婚期阶段分组（提前筹备/中期确认/临近婚期/最后一周），`taskStatus` 由 `daysLeft` 与应完成天数派生完成/逾期/待办，模拟时钟推进 7/30 天后逾期高亮播报；aria-live 播报关键事件，滑杆与复选框均为原生键盘控件，prefers-reduced-motion 关闭过渡。
 
 ## 与近邻实验的区别

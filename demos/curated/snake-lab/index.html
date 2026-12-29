@@ -78,6 +78,7 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.board{width:min(100%,max(220px,60svh));margin-inline:auto}
 </style>
 </head>
 <body>
@@ -89,7 +90,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2>对局</h2>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子开始</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
@@ -146,10 +147,10 @@ if(state.score>state.best)state.best=state.score;hooks.render();return 'eat';}
 state.snake.pop();state.stepsSinceEat++;hooks.render();return 'move';}
 function togglePause(){if(state.status==='playing'){state.status='paused';setFeedback('已暂停，按空格或点「继续」恢复。','',true);hooks.render();return true;}if(state.status==='paused'){state.status='playing';setFeedback('继续移动。','',true);hooks.render();return false;}return state.status==='paused';}
 function tickTimer(){if(state.status==='playing'){state.elapsed++;hooks.render();}return state.elapsed;}
-function newGame(seed){state.seed=seed;rng=mulberry32(seed);state.snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];state.dir={x:1,y:0};state.dirQueue=[];state.score=0;state.eaten=0;state.combo=0;state.stepsSinceEat=0;state.steps=0;state.elapsed=0;state.overReason='';state.status='playing';spawnFood();setFeedback('新对局开始：种子 '+seed+'，蛇长 3，向右移动。吃到食物 +10 分，连吃有奖励。','');hooks.render();}
+function newGame(seed,waitForInput=false){state.seed=seed;rng=mulberry32(seed);state.snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];state.dir={x:1,y:0};state.dirQueue=[];state.score=0;state.eaten=0;state.combo=0;state.stepsSinceEat=0;state.steps=0;state.elapsed=0;state.overReason='';state.status=waitForInput?'ready':'playing';spawnFood();setFeedback(waitForInput?'点击棋盘、选择方向或按空格开始。':'新对局开始：种子 '+seed+'，蛇长 3，向右移动。吃到食物 +10 分，连吃有奖励。','');hooks.render();}
 function restartGame(){newGame(state.seed);}
-function applySeed(seed){const n=Math.floor(Number(seed));if(!Number.isFinite(n)||n<1||n>999999){setFeedback('种子需为 1–999999 的整数。','bad',true);hooks.render();return false;}newGame(n);return true;}
-function nextSeed(){newGame(state.seed>=999999?1:state.seed+1);}
+function applySeed(seed){const n=Number(seed);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1–999999999 的整数。','bad',true);hooks.render();return false;}newGame(n);return true;}
+function nextSeed(){newGame(state.seed>=999999999?1:state.seed+1);}
 // === LOGIC END ===
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -157,7 +158,11 @@ const boardEl=document.getElementById('board');
 let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);}
+function renderStats(){const level=levelForScore(state.eaten);document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本局最高</span></div><div><b>'+state.snake.length+'</b><span>长度</span></div><div><b>'+state.eaten+'</b><span>已吃食物</span></div><div><b>'+level+'</b><span>等级</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('level-bar').style.width=Math.round((state.eaten%5)/5*100)+'%';document.getElementById('level-info').textContent='种子：'+state.seed+'；状态：'+({ready:'未开始',playing:'进行中',paused:'已暂停',over:state.overReason==='wall'?'撞墙结束':'撞到自己结束',won:'通关'})[state.status]+'；步进 '+stepInterval(level)+' 毫秒/步；连吃 ×'+(state.combo+1)+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);
+const inactive=state.status!=='playing'&&state.status!=='ready';
+document.getElementById('step-once').disabled=inactive;
+document.querySelectorAll('[data-dir]').forEach(b=>{b.disabled=inactive;});
+document.getElementById('restart').textContent=state.status==='ready'?'开始游戏':'重开本局';}
 function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
 for(let r=0;r<ROWS;r++){
   const row=document.createElement('div');
@@ -183,21 +188,28 @@ for(let i=0;i<COLS*ROWS;i++){
   else cell.setAttribute('aria-label',cls==='cell head'?'蛇头':cls==='cell body'?'蛇身':'食物');
 }
 boardEl.setAttribute('aria-label','贪吃蛇棋盘，蛇头位于第 '+(head?head.x+1:0)+' 列第 '+(head?head.y+1:0)+' 行，长度 '+state.snake.length+'，得分 '+state.score);}
-function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'){loopTimer=setTimeout(function(){stepGame();},stepInterval(levelForScore(state.eaten)));}}
+function scheduleLoop(){
+  if(reducedMotion||state.status!=='playing'||state.steps===0){clearTimeout(loopTimer);loopTimer=null;}
+  if(!reducedMotion&&state.status==='playing'&&loopTimer===null){
+    loopTimer=setTimeout(function(){loopTimer=null;stepGame();},stepInterval(levelForScore(state.eaten)));
+  }
+}
+function begin(){if(state.status==='ready')newGame(state.seed);}
+function steer(d){begin();setDirection(d.x,d.y);if(reducedMotion&&state.status==='playing')stepGame();}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}
 hooks.render=renderAll;
 const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
-function onBoardKeydown(e){const k=e.key;let d=null;if(k==='ArrowUp'||k==='w'||k==='W')d=DIRS.up;else if(k==='ArrowDown'||k==='s'||k==='S')d=DIRS.down;else if(k==='ArrowLeft'||k==='a'||k==='A')d=DIRS.left;else if(k==='ArrowRight'||k==='d'||k==='D')d=DIRS.right;else if(k===' '||k==='p'||k==='P'){e.preventDefault();togglePause();return;}else return;e.preventDefault();const accepted=setDirection(d.x,d.y);if(reducedMotion&&(accepted||state.status==='playing'))stepGame();}
+function onBoardKeydown(e){if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;const k=e.key;let d=null;if(k==='ArrowUp'||k==='w'||k==='W')d=DIRS.up;else if(k==='ArrowDown'||k==='s'||k==='S')d=DIRS.down;else if(k==='ArrowLeft'||k==='a'||k==='A')d=DIRS.left;else if(k==='ArrowRight'||k==='d'||k==='D')d=DIRS.right;else if(k===' '||k==='p'||k==='P'){e.preventDefault();if(!e.repeat){if(state.status==='ready')begin();else togglePause();}return;}else return;e.preventDefault();steer(d);}
 boardEl.addEventListener('keydown',onBoardKeydown);
-boardEl.addEventListener('click',function(){boardEl.focus();});
-document.querySelectorAll('[data-dir]').forEach(function(b){b.addEventListener('click',function(){const d=DIRS[b.getAttribute('data-dir')];const accepted=setDirection(d.x,d.y);if(reducedMotion&&(accepted||state.status==='playing'))stepGame();boardEl.focus();});});
+boardEl.addEventListener('click',function(){begin();boardEl.focus();});
+document.querySelectorAll('[data-dir]').forEach(function(b){b.addEventListener('click',function(){const d=DIRS[b.getAttribute('data-dir')];steer(d);boardEl.focus();});});
 document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
-document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
-document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;});
+document.getElementById('apply-seed').addEventListener('click',function(){if(applySeed(document.getElementById('seed-input').value))boardEl.focus();});
+document.getElementById('next-seed').addEventListener('click',function(){nextSeed();document.getElementById('seed-input').value=state.seed;boardEl.focus();});
 document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
-document.getElementById('step-once').addEventListener('click',function(){stepGame();});
+document.getElementById('step-once').addEventListener('click',function(){begin();stepGame();});
 window.setInterval(function(){if(!reducedMotion)tickTimer();},1000);
-newGame(state.seed);
+newGame(state.seed,true);
 </script>
 </body>
 </html>

@@ -117,6 +117,12 @@ button.act:disabled,button.chip:disabled{transition:opacity 220ms}
 @media (prefers-reduced-motion: reduce){
   button.act,button.chip{transform:none!important;transition:none!important}
 }
+@media(max-width:440px){
+ main{padding:14px 8px 24px}.layout{grid-template-columns:minmax(0,1fr)}
+ .panel{min-width:0;padding:10px 8px;margin-bottom:12px}
+ .board,.board-wrap,.board-flex,.board-box,.cell{min-width:0}
+ .cell .piece{font-size:clamp(18px,8vw,32px)}
+}
 </style>
 </head>
 <body>
@@ -373,8 +379,8 @@ function selectPuzzle(id){
   announce('关卡'+p.name+'，你执白先行。'+p.goal);
   renderAll();
 }
-function setFilter(f){state.filter=f;renderPuzzles();}
-function setLevel(id){state.levelId=id;renderLevels();announce('对手强度：'+LEVELS.find(l=>l.id===id).name);}
+function setFilter(f){state.filter=f;renderAll();}
+function setLevel(id){state.levelId=id;renderAll();announce('对手强度：'+LEVELS.find(l=>l.id===id).name);}
 function finishCheck(){
   const moves=allLegalMoves(state.board,state.turn,state.ep,state.moved);
   if(moves.length)return false;
@@ -411,7 +417,10 @@ function opponentMove(){
 function playerMove(move){
   commitMove(move);
   renderAll();
-  if(!state.over&&state.turn==='b')setTimeout(opponentMove,350);
+  if(!state.over&&state.turn==='b'){
+    const position=state.history.at(-1);
+    setTimeout(()=>{if(state.history.at(-1)===position)opponentMove();},350);
+  }
 }
 function selectCell(i){
   if(state.viewIndex!==null){announce('复盘中不能走子，先回到对局。');return;}
@@ -422,7 +431,7 @@ function selectCell(i){
   if(state.selected!==null){
     const options=legalMovesFor(state.board,state.selected,state.ep,state.moved).filter(m=>m.to===i);
     if(options.length){
-      if(options[0].promotion){state.pendingPromo={from:state.selected,to:i,options};renderAll();announce('兵到底线，请选择升变棋子。');return;}
+      if(options[0].promotion){state.pendingPromo={from:state.selected,to:i,options};renderAll();$('promo').querySelector('button')?.focus();announce('兵到底线，请选择升变棋子。');return;}
       playerMove(options[0]);return;
     }
     if(i===state.selected){state.selected=null;state.targets=[];renderAll();return;}
@@ -443,12 +452,13 @@ function selectCell(i){
 function choosePromotion(type){
   if(!state.pendingPromo)return;
   const move=state.pendingPromo.options.find(m=>m.promotion===type);
-  if(move)playerMove(move);
+  if(move){playerMove(move);$('board').querySelector('[tabindex="0"]')?.focus();}
 }
-function cancelPromotion(){state.pendingPromo=null;announce('已取消升变选择。');renderAll();}
+function cancelPromotion(){state.pendingPromo=null;announce('已取消升变选择。');renderAll();$('board').querySelector('[tabindex="0"]')?.focus();}
 function undoMove(){
   if(state.history.length<=1||state.turn!=='w'&&!state.over){announce('当前没有可悔的回合。');return;}
-  const steps=state.over&&state.turn==='w'?1:Math.min(2,state.history.length-1);
+  // 最后一手是白方时只撤一手，否则撤回完整回合，始终恢复到玩家行棋。
+  const steps=state.turn==='b'?1:Math.min(2,state.history.length-1);
   for(let n=0;n<steps;n++)state.history.pop();
   const snap=state.history[state.history.length-1];
   state.board=snap.board.slice();state.moved=new Set(snap.moved);state.ep=snap.ep;state.turn=snap.turn;
@@ -493,6 +503,7 @@ function stepReview(delta){
   renderAll();
 }
 function jumpToMove(n){
+  if(state.pendingPromo){$('promo').querySelector('button')?.focus();return;}
   const max=state.history.length-1;
   state.viewIndex=n>=max?null:n;
   announce(n===0?'复盘：开局局面。':'复盘：第 '+n+' 手 '+state.history[n].label);
@@ -500,6 +511,7 @@ function jumpToMove(n){
 }
 function exitReview(){state.viewIndex=null;announce('已回到对局局面。');renderAll();}
 function onBoardKeydown(e){
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   const [r,c]=rc(state.focus);let nr=r,nc=c;
   if(e.key==='ArrowUp')nr=Math.max(0,r-1);
   else if(e.key==='ArrowDown')nr=Math.min(7,r+1);
@@ -587,10 +599,19 @@ function renderStatus(){
   });
   $('review-note').textContent=state.viewIndex===null?'当前为对局局面，共 '+(state.history.length-1)+' 手。':'复盘位置：第 '+state.viewIndex+' / '+(state.history.length-1)+' 手。';
   $('log').innerHTML=state.log.map(m=>'<li>'+escapeHtml(m)+'</li>').join('');
-  $('undo').disabled=state.history.length<=1;
-  $('resign').disabled=state.over;$('draw').disabled=state.over;$('hint-btn').disabled=state.over;
+  const reviewing=state.viewIndex!==null,promoting=!!state.pendingPromo;
+  $('review-prev').disabled=cur===0||promoting;
+  $('review-next').disabled=$('review-exit').disabled=!reviewing;
+  $('undo').disabled=reviewing||promoting||state.history.length<=1||(!state.over&&state.turn!=='w');
+  $('resign').disabled=$('draw').disabled=reviewing||promoting||state.over;
+  $('hint-btn').disabled=reviewing||promoting||state.over||state.turn!=='w';
 }
-function renderAll(){renderPuzzles();renderLevels();renderBoard();renderStatus();}
+function renderAll(){
+  const active=document.activeElement;
+  const key=['filter','level','puzzle','move'].find(k=>active?.dataset?.[k]!==undefined);
+  renderPuzzles();renderLevels();renderBoard();renderStatus();
+  if(key)document.querySelector('[data-'+key+'="'+CSS.escape(active.dataset[key])+'"]')?.focus({preventScroll:true});
+}
 $('board').addEventListener('keydown',onBoardKeydown);
 $('undo').addEventListener('click',undoMove);
 $('restart').addEventListener('click',restartGame);

@@ -438,10 +438,11 @@ stage.addEventListener('focusout', event => {
 });
 
 thumb.addEventListener('pointerdown', event => {
+  if (state.dragging || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   state.dragging = true;
   state.counters.dragTotal += 1;
-  dragStart = { pointerY: event.clientY, scrollTop: viewport.scrollTop };
+  dragStart = { id: event.pointerId, pointerY: event.clientY, scrollTop: viewport.scrollTop };
   thumb.setPointerCapture(event.pointerId);
   if (state.mode !== 'always') setThumbVisible(true, 'drag-start');
   state.hideDeadline = null;
@@ -449,14 +450,14 @@ thumb.addEventListener('pointerdown', event => {
   render();
 });
 thumb.addEventListener('pointermove', event => {
-  if (!state.dragging || !dragStart) return;
+  if (!state.dragging || event.pointerId !== dragStart?.id) return;
   const d = deriveScrollAreaState();
   if (d.thumbTravel <= 0) return;
   const deltaScroll = (event.clientY - dragStart.pointerY) / d.thumbTravel * d.maxScroll;
   scrollToTopValue(dragStart.scrollTop + deltaScroll, false);
 });
 function endDrag(event) {
-  if (!state.dragging) return;
+  if (!state.dragging || (event.type !== 'blur' && event.pointerId !== dragStart?.id)) return;
   state.dragging = false;
   dragStart = null;
   log('拖拽结束，当前进度 ' + (deriveScrollAreaState().progress * 100).toFixed(1) + '%。');
@@ -465,9 +466,11 @@ function endDrag(event) {
 }
 thumb.addEventListener('pointerup', endDrag);
 thumb.addEventListener('pointercancel', endDrag);
+thumb.addEventListener('lostpointercapture', endDrag);
+window.addEventListener('blur', endDrag);
 
 track.addEventListener('pointerdown', event => {
-  if (event.target === thumb) return;
+  if (!event.isPrimary || event.button !== 0 || event.target === thumb || state.dragging) return;
   const rect = track.getBoundingClientRect();
   const d = deriveScrollAreaState();
   const clickY = event.clientY - rect.top;

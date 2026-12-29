@@ -144,7 +144,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 </head>
 <body data-theme="light" data-accent="indigo" data-density="comfortable">
 <div class="app">
- <aside class="rail" aria-label="实验导航"><div class="brand"><span class="mark" aria-hidden="true">g</span> Task Studio</div><div class="rail-nav"><small>工作空间</small><button aria-current="page"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" />
+ <aside class="rail" aria-label="实验导航"><div class="brand"><span class="mark" aria-hidden="true">g</span> Task Studio</div><div class="rail-nav"><small>工作空间</small><button type="button" id="nav-panel" aria-current="page"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" />
   <rect width="7" height="7" x="14" y="3" rx="1" />
   <rect width="7" height="7" x="14" y="14" rx="1" />
   <rect width="7" height="7" x="3" y="14" rx="1" /></svg><span>任务面板</span></button><button type="button" id="nav-create"><svg class="lucide-demo-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
@@ -203,6 +203,12 @@ function toggle(id){
 }
 $('task-list').addEventListener('change',event=>{const id=Number(event.target.dataset.id);if(id)toggle(id)});
 $('task-board').addEventListener('click',event=>{const id=Number(event.target.dataset.toggle);if(id)toggle(id)});
+$('nav-panel').addEventListener('click',()=>{
+  $('task-search').value='';
+  onlyOpen=false;
+  document.querySelector('[data-view="list"]').click();
+  $('task-search').focus();notice('已返回全部任务列表');
+});
 $('task-search').addEventListener('input',render);$('only-open').addEventListener('click',()=>{onlyOpen=!onlyOpen;render()});$('nav-focus').addEventListener('click',()=>{onlyOpen=true;render();$('task-search').focus()});
 document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{view=button.dataset.view;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render()}));
 const dialog=$('create-dialog');function openDialog(){dialog.showModal();$('task-title').focus()}$('new-task').addEventListener('click',openDialog);$('nav-create').addEventListener('click',openDialog);$('cancel-task').addEventListener('click',()=>dialog.close());
@@ -231,7 +237,7 @@ $('theme').addEventListener('change',event=>document.body.dataset.theme=event.ta
 $('density').addEventListener('change',event=>document.body.dataset.density=event.target.value);
 document.querySelectorAll('.swatches button[data-accent]').forEach(button=>button.addEventListener('click',()=>{document.body.dataset.accent=button.dataset.accent;document.querySelectorAll('.swatches button[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))}));
 $('radius').addEventListener('input',event=>{const value=Number(event.target.value);document.documentElement.style.setProperty('--radius',value+'px');$('radius-output').textContent=value+'px'});
-document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();$('task-search').focus()}});
+document.addEventListener('keydown',event=>{if(!dialog.open&&!event.isComposing&&(event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();$('task-search').focus()}});
 render();
 
 /* UI-Vault select-menu start */

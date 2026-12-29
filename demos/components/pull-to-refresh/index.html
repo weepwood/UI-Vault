@@ -68,27 +68,30 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 const stage=document.getElementById('stage'),ptr=document.getElementById('ptr'),ptrText=document.getElementById('ptrText'),feed=document.getElementById('feed'),live=document.getElementById('live');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ITEMS=['设计评审稿 v3 已上传','构建 #248 通过全部检查','新成员 林晓 加入了项目','素材库同步完成','周报模板已更新'];
-let minutes=[2,18,46,90,150],drag=null,busy=false;
+let revision=3,minutes=[2,18,46,90,150],drag=null,busy=false;
 function render(){
   feed.innerHTML='';
-  ITEMS.forEach((t,i)=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=t;const tm=document.createElement('time');tm.textContent=minutes[i]<60?`${minutes[i]} 分钟前`:`${Math.floor(minutes[i]/60)} 小时前`;li.append(s,tm);feed.appendChild(li);});
+  ITEMS.forEach((t,i)=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=t;const tm=document.createElement('time');tm.textContent=minutes[i]===0?'刚刚':minutes[i]<60?`${minutes[i]} 分钟前`:`${Math.floor(minutes[i]/60)} 小时前`;li.append(s,tm);feed.appendChild(li);});
 }
 function refresh(){
-  if(busy)return;busy=true;
+  if(busy)return;
+  drag=null;stage.classList.remove('drag');busy=true;
+  feed.setAttribute('aria-busy','true');refreshBtn.disabled=true;
   ptr.classList.add('loading');ptr.classList.remove('ready');ptr.style.height='52px';ptrText.textContent='正在刷新…';live.textContent='正在刷新';
   setTimeout(()=>{
-    minutes=minutes.map(m=>m+7);minutes[0]=0;
+    ITEMS.unshift('设计评审稿 v'+(++revision)+' 已上传');ITEMS.pop();
+    minutes=[0,...minutes.slice(0,-1).map(m=>m+7)];
     render();
     ptrText.textContent='已更新';live.textContent='刷新完成，列表已更新';
-    setTimeout(()=>{ptr.style.height='0px';ptr.classList.remove('loading');ptrText.textContent='下拉刷新';busy=false;},reduced?60:420);
+    setTimeout(()=>{ptr.style.height='0px';ptr.classList.remove('loading');ptrText.textContent='下拉刷新';busy=false;feed.setAttribute('aria-busy','false');refreshBtn.disabled=false;},reduced?60:420);
   },reduced?120:900);
 }
 stage.addEventListener('pointerdown',e=>{
-  if(busy||e.target.closest('button'))return;
-  drag={y:e.clientY};stage.classList.add('drag');stage.setPointerCapture(e.pointerId);
+  if(busy||drag||e.button!==0||!e.isPrimary||e.target.closest('button'))return;
+  drag={id:e.pointerId,y:e.clientY};stage.classList.add('drag');stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener('pointermove',e=>{
-  if(!drag)return;
+  if(drag?.id!==e.pointerId)return;
   const dy=Math.max(0,e.clientY-drag.y);
   const shown=Math.min(76,dy*0.5);
   ptr.style.height=shown+'px';
@@ -96,14 +99,16 @@ stage.addEventListener('pointermove',e=>{
   ptrText.textContent=shown>=56?'松开刷新':'下拉刷新';
 });
 function endDrag(e){
-  if(!drag)return;
+  if(drag?.id!==e.pointerId)return;
   const dy=Math.max(0,e.clientY-drag.y);drag=null;stage.classList.remove('drag');
-  if(dy*0.5>=56){refresh();}
+  if(e.type==='pointerup'&&dy*0.5>=56){refresh();}
   else{ptr.style.height='0px';ptr.classList.remove('ready');ptrText.textContent='下拉刷新';}
 }
 stage.addEventListener('pointerup',endDrag);
 stage.addEventListener('pointercancel',endDrag);
-document.getElementById('refreshBtn').addEventListener('click',refresh);
+stage.addEventListener('lostpointercapture',endDrag);
+const refreshBtn=document.getElementById('refreshBtn');
+refreshBtn.addEventListener('click',refresh);
 render();
 
 </script></body></html>

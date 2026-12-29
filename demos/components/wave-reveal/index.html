@@ -14,17 +14,17 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .stage{position:relative;height:300px;overflow:hidden;border-radius:12px;border:1px solid var(--rule)}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:22px;transition:opacity .25s ease}
 .screen[hidden]{display:none}
-.screen.a{background:light-dark(#fff7e6,#2b2113);color:light-dark(#431407,#fde68a)}
-.screen.b{background:light-dark(#eef2ff,#14132e);color:light-dark(#1e1b4b,#c7d2fe)}
+.screen.a{background:#fff7e6;color:#431407}
+.screen.b{background:#0f172a;color:#e0e7ff}
 .scheme-tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em;opacity:.75;margin:0}
 .screen h2{font-size:24px;line-height:1.25;margin:0;letter-spacing:-.02em}
 .screen p{margin:0;font-size:14px;max-width:46ch}
 .swatches{display:flex;gap:8px;margin-top:auto}
 .swatch{flex:1;display:grid;gap:4px}
 .swatch::before{content:"";height:44px;background:var(--swatch);border-radius:8px;border:1px solid rgb(0 0 0/.12)}
-.swatch span{display:block;font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap}
+.swatch span{display:block;font-size:12px;line-height:1.5;color:inherit;white-space:nowrap}
 .wave{position:absolute;inset:0;z-index:3;pointer-events:none;background:var(--w,#6366f1);clip-path:circle(0px at var(--wx,50%) var(--wy,50%));transition:clip-path .7s ease,opacity .45s ease}
-.band{position:absolute;left:0;right:0;top:0;height:0;z-index:3;pointer-events:none;background:var(--w,#6366f1);color:var(--w,#6366f1);transition:height .7s ease,opacity .45s ease}
+.band{position:absolute;left:0;right:0;top:0;height:0;visibility:hidden;z-index:3;pointer-events:none;background:var(--w,#6366f1);color:var(--w,#6366f1);transition:height .7s ease,opacity .45s ease}
 .band svg{position:absolute;left:0;bottom:0;width:100%;height:14px;transform:translateY(100%);display:block}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
 .btn{padding:9px 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--on);font:inherit;font-weight:600;cursor:pointer}
@@ -53,7 +53,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
 .seg button:not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor}
-button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+button[aria-disabled="true"],button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
   button{min-width:44px;min-height:44px;--press-scale:1}
 }
@@ -65,7 +65,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <body><main>
 <header>
   <h1>波浪揭示</h1>
-  <p class="muted">选择横向或纵向波浪，在晨光和星夜之间切换。</p>
+  <p class="muted">选择圆形扩散或纵向波浪，在晨光和星夜之间切换。</p>
 </header>
 <section class="panel">
   <div class="stage" id="stage">
@@ -90,12 +90,12 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
       </div>
     </div>
     <div class="wave" id="wave" aria-hidden="true"></div>
-    <div class="band" id="band" aria-hidden="true"><svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 L100 12 L0 12 Z" fill="currentColor"/></svg></div>
+    <div class="band" id="band" aria-hidden="true"><svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 L100 0 L0 0 Z" fill="currentColor"/></svg></div>
   </div>
   <div class="controls">
     <button type="button" class="btn" id="switchBtn">切换到星夜配色</button>
-    <div class="seg" role="group" aria-label="波浪方向">
-      <button type="button" id="dirCircle" aria-pressed="true">横向波浪</button>
+    <div class="seg" role="group" aria-label="揭示方式">
+      <button type="button" id="dirCircle" aria-pressed="true">圆形扩散</button>
       <button type="button" id="dirBand" aria-pressed="false">纵向波浪</button>
     </div>
   </div>
@@ -112,7 +112,7 @@ const info={
   A:{color:'#f59e0b',label:'晨光配色',desc:'暖阳初升的浅色方案。',next:'切换到星夜配色'},
   B:{color:'#6366f1',label:'星夜配色',desc:'深夜星空的深色方案。',next:'切换到晨光配色'}
 };
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let cur='A',mode='circle',busy=false;
 function swapScreens(target){
   screens[cur].hidden=true;screens[cur].setAttribute('aria-hidden','true');
@@ -125,15 +125,26 @@ function resetOverlay(el,reset){
   el.style.transition='none';reset();
   void el.offsetWidth;el.style.transition='';
 }
+function syncControls(){
+  switchBtn.setAttribute('aria-disabled',String(busy));
+  dirCircle.disabled=dirBand.disabled=busy||reduce.matches;
+  document.querySelector('header .muted').textContent=reduce.matches
+    ? '系统已减少动态效果，使用淡入淡出切换配色。'
+    : '选择圆形扩散或纵向波浪，在晨光和星夜之间切换。';
+}
+function finish(){busy=false;syncControls();}
+reduce.addEventListener('change',syncControls);
+syncControls();
 function doSwitch(){
-  if(busy)return;busy=true;
+  if(busy)return;
+  busy=true;syncControls();
   const target=cur==='A'?'B':'A';
-  if(reduce){
+  if(reduce.matches){
     screens[cur].style.opacity='0';
     setTimeout(()=>{
       swapScreens(target);
       screens[cur].style.opacity='1';
-      busy=false;
+      finish();
     },260);
     return;
   }
@@ -153,20 +164,20 @@ function doSwitch(){
           wave.style.opacity='1';
           wave.style.clipPath=`circle(0px at ${x}px ${y}px)`;
         });
-        busy=false;
+        finish();
       },480);
     },720);
   }else{
     band.style.setProperty('--w',info[target].color);
-    band.style.height='0';
+    band.style.visibility='visible';band.style.height='0';
     void band.offsetWidth;
     band.style.height='100%';
     setTimeout(()=>{
       swapScreens(target);
       band.style.opacity='0';
       setTimeout(()=>{
-        resetOverlay(band,()=>{band.style.opacity='1';band.style.height='0';});
-        busy=false;
+        resetOverlay(band,()=>{band.style.visibility='hidden';band.style.opacity='1';band.style.height='0';});
+        finish();
       },480);
     },720);
   }

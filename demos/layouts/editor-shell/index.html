@@ -404,12 +404,15 @@ $('#find-file').addEventListener('click', () => { showExplorer(true); query.focu
 query.addEventListener('input', filterFiles);
 query.addEventListener('keydown', (event) => {
   if(event.isComposing||event.keyCode===229)return;
-  if (event.key === 'Escape' && query.value) { event.stopPropagation(); clearSearch(); return; }
-  if(event.key==='Escape'&&narrow.matches&&mobileOpen&&!query.value){showExplorer(false);$('#toggle-files').focus();return;}
+  if (event.key === 'Escape' && query.value) { event.stopPropagation(); event.preventDefault(); clearSearch(); return; }
   if (event.key === 'Enter') {
     const first = fileButtons.find(button => !button.hidden);
     if (first) { event.preventDefault(); openFile(first.dataset.file, true); }
   }
+});
+$('#explorer').addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!narrow.matches||!mobileOpen||event.isComposing||event.keyCode===229||event.defaultPrevented)return;
+  event.preventDefault();event.stopPropagation();showExplorer(false);$('#toggle-files').focus();
 });
 $('#clear').addEventListener('click', clearSearch);
 syncViewport();

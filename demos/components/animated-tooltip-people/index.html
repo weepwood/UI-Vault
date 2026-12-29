@@ -13,6 +13,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stage{position:relative;padding:64px 6px 10px}
 .people{display:flex;justify-content:center}
 .person{position:relative;flex:none;width:56px;height:56px;border-radius:50%;border:3px solid var(--surface);display:grid;place-items:center;font-weight:700;color:#fff;font-size:16px;margin-left:-12px;padding:0;box-shadow:0 0 0 1px var(--rule)}
+.person[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px;z-index:3}
 .person:first-child{margin-left:0}
 .tip{position:absolute;left:0;top:6px;transform-origin:50% 100%;background:var(--ink);color:var(--on-ink);border-radius:10px;padding:7px 12px;font-size:12.5px;line-height:1.35;white-space:nowrap;opacity:0;pointer-events:none;text-align:center}
 .tip b{display:block;font-size:13px}
@@ -53,6 +54,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let targetX=null,curX=null,vel=0,raf=null,visible=false;
 const btns=MEMBERS.map(([name,ini,color,role])=>{
   const b=document.createElement('button');b.type='button';b.className='person';b.style.background=color;b.textContent=ini;
+  b.setAttribute('aria-pressed','false');
   b.setAttribute('aria-label',name);b.dataset.name=name;b.dataset.role=role;
   people.append(b);return b;
 });
@@ -94,7 +96,15 @@ function hide(){
 btns.forEach(b=>{
   b.addEventListener('pointerenter',()=>show(b,false));
   b.addEventListener('focus',()=>show(b,true));
-  b.addEventListener('click',()=>{show(b,true);status.textContent=`已选择「${b.dataset.name}」（演示）。`;});
+  b.addEventListener('click',()=>{
+    for(const item of btns)item.setAttribute('aria-pressed',String(item===b));
+    show(b,true);
+    status.textContent='已选择 '+b.dataset.name+' · '+b.dataset.role;
+  });
+});
+window.addEventListener('resize',()=>{
+  const anchorButton=btns.find(button=>button.hasAttribute('aria-describedby'));
+  if(visible&&anchorButton)show(anchorButton,true);
 });
 people.addEventListener('pointermove',e=>{
   const b=e.target.closest('.person');if(!b)return;

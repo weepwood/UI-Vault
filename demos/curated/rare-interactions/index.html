@@ -499,15 +499,17 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     $$('.effort-group button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
   }));
   let streamTimer = null;
+  let submittedText = '';
   const resetComposer = () => {
     if (streamTimer !== null) clearInterval(streamTimer);
     streamTimer = null;
     $('#sendLabel').textContent = '发送';
     $('#sendPrompt use').setAttribute('href', '#ic-send');
     $('#promptText').disabled = false;
-    $('#promptText').focus();
+    if (document.activeElement === $('#sendPrompt')) $('#promptText').focus();
   };
   const stopComposer = () => {
+    $('#promptText').value = submittedText;
     resetComposer();
     $('#promptResult').textContent += '（已停止）';
   };
@@ -519,6 +521,8 @@ svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:
     const response = '模拟完成：已收到「' + prompt.slice(0, 38) + (prompt.length > 38 ? '…' : '') + '」，当前使用' + effort + '模式。你可以继续修改这个组件的布局与交互。';
     let length = 0;
     $('#promptResult').textContent = '';
+    submittedText = $('#promptText').value;
+    $('#sendPrompt').focus({ preventScroll: true });
     $('#promptText').disabled = true;
     $('#sendLabel').textContent = '停止';
     $('#sendPrompt use').setAttribute('href', '#ic-x');

@@ -47,6 +47,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .progress.met i{background:var(--good)}
 .gap{font-size:12.5px;color:var(--warn)}
 .gap.met{color:var(--good)}
+.gap button{margin-top:6px;min-height:44px;max-width:100%}
 .notice{border:1px solid #e5cfa8;background:#fdf6e3;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:none}
 .notice.show{display:block}
 aside{position:sticky;top:18px}
@@ -430,7 +431,29 @@ function renderPromos(){
         gap.textContent='还差 '+formatMoney(prog.gap)+' 达门槛（适用金额 '+formatMoney(prog.have)+'）';
         if(state.showHint&&(promo.kind!=='shipping'||state.chargeShipping)){
           const s=topUpSuggestion(state.items,prog.gap,promo);
-          if(s)gap.textContent+='。勾选「'+s.name+'」× '+s.qty+'（增加 '+formatMoney(s.priceCents*s.qty)+'）可达门槛。';
+          if(s){
+            const nextItems=state.items.map(item=>item===s?{...item,checked:true}:item);
+            const nextIds=new Set(state.selected);
+            const replaced=conflictsOf(promo,nextIds);
+            replaced.forEach(p=>nextIds.delete(p.id));
+            nextIds.add(promo.id);
+            const after=evaluateSelection(nextItems,nextIds,state.chargeShipping).payable;
+            const delta=after-currentResult().payable;
+            gap.textContent+='。加购「'+s.name+'」× '+s.qty+' 并用此券'+(replaced.length?'（替换「'+replaced.map(p=>p.name).join('、')+'」）':'')+'，应付 '+formatMoney(after)+'，'+(delta>0?'多付 ':delta<0?'少付 ':'与当前相同')+(delta?formatMoney(Math.abs(delta)):'')+'。';
+            const add=document.createElement('button');
+            add.type='button';add.textContent='勾选「'+s.name+'」'+(replaced.length?'并换券':'并用券');
+            add.setAttribute('aria-label',add.textContent+'，使用'+promo.name+(replaced.length?'替换'+replaced.map(p=>p.name).join('、'):''));
+            add.addEventListener('click',()=>{
+              clearBest();
+              s.checked=true;
+              state.selected=nextIds;
+              state.notice=null;
+              renderAll();
+              $('promo-'+promo.id).focus({preventScroll:true});
+              announce('已勾选'+s.name+'并应用'+promo.name+'，应付 '+formatMoney(currentResult().payable)+'。');
+            });
+            gap.append(document.createElement('br'),add);
+          }
         }
       }
       body.append(gap);

@@ -58,7 +58,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>底部抽屉</h1>
-  <p class="muted">打开分享菜单，拖动把手切换抽屉高度。</p>
+  <p class="muted">打开分享菜单，拖动把手切换抽屉高度，也可以复制示例链接。</p>
 </header>
 <section class="panel">
   <div class="stage" id="stage">
@@ -67,15 +67,13 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
     <div class="backdrop" id="backdrop"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="演示底部抽屉" aria-hidden="true" inert>
       <button type="button" class="grab" id="grab" aria-label="拖动调整抽屉高度，点击切换档位"></button>
-      <div class="sheet-head"><b>分享到</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
+      <div class="sheet-head"><b>分享样例</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
       <div class="sheet-body" id="sheetBody" role="region" aria-label="分享选项示例" tabindex="0">
-        <ul style="margin:0;padding-left:18px">
-          <li>复制链接</li>
-          <li>发送给朋友</li>
-          <li>保存到收藏夹</li>
-          <li>生成海报图片</li>
-          <li>举报或反馈</li>
-        </ul>
+        <div class="controls">
+          <button id="copyLink" type="button">复制示例链接</button>
+          <button id="favorite" type="button" aria-pressed="false">收藏到本页</button>
+        </div>
+        <p class="muted" id="actionStatus" role="status" style="overflow-wrap:anywhere">链接指向 UI Vault 的底部抽屉案例。收藏状态刷新后清除。</p>
         <p class="muted">抽屉内容可滚动；把手与下方档位按钮提供等价的键盘操作路径。</p>
       </div>
     </div>
@@ -91,7 +89,25 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </main>
 <script>
 const stage=document.getElementById('stage'),sheet=document.getElementById('sheet'),backdrop=document.getElementById('backdrop'),grab=document.getElementById('grab'),live=document.getElementById('live'),openBtn=document.getElementById('openBtn');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const actionStatus=document.getElementById('actionStatus'),favorite=document.getElementById('favorite');
+let request=0;
+favorite.addEventListener('click',()=>{
+  ++request;
+  const saved=favorite.getAttribute('aria-pressed')!=='true';
+  favorite.setAttribute('aria-pressed',String(saved));
+  favorite.textContent=saved?'取消收藏':'收藏到本页';
+  actionStatus.textContent=saved?'已收藏到当前页，刷新后清除。':'已取消收藏。';
+});
+document.getElementById('copyLink').addEventListener('click',async()=>{
+  const id=++request;
+  const url='https://weepwood.github.io/UI-Vault/?asset=bottom-sheet';
+  try{
+    await navigator.clipboard.writeText(url);
+    if(id===request)actionStatus.textContent='已复制示例链接。';
+  }catch{
+    if(id===request)actionStatus.textContent='请手动复制示例链接 '+url;
+  }
+});
 const NAMES={peek:'窥视档',half:'半屏档',full:'全屏档',closed:'已关闭'};
 let detent='closed',drag=null,suppressClick=false;
 function offsets(){const h=sheet.offsetHeight;return{full:0,half:h*0.42,peek:h*0.76,closed:h*1.02};}
@@ -102,6 +118,7 @@ function apply(name,announce=true){
   stage.classList.toggle('open',open);
   if(!open&&sheet.contains(document.activeElement))openBtn.focus({preventScroll:true});
   const body=document.getElementById('sheetBody');
+  if(name==='peek'&&body.contains(document.activeElement))grab.focus();
   body.hidden=name==='peek';
   body.style.marginBottom=(name==='half'?off.half:0)+'px';
   sheet.inert=!open;
@@ -112,6 +129,7 @@ function apply(name,announce=true){
 }
 function openSheet(){apply('half');document.getElementById('closeBtn').focus({preventScroll:true});}
 function closeSheet(){
+  ++request;
   drag=null;sheet.classList.remove('dragging');
   openBtn.focus({preventScroll:true});apply('closed');
 }

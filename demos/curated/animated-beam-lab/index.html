@@ -133,7 +133,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       <div class="stage" id="beamStage" tabindex="0" role="group" aria-label="连线光束舞台，聚焦时暂停行进">
         <svg id="beamSvg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="beamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <linearGradient id="beamGrad" gradientUnits="userSpaceOnUse" x1="128" y1="250" x2="672" y2="250">
               <stop offset="0%" stop-color="var(--beam-a)"/>
               <stop offset="100%" stop-color="var(--beam-b)"/>
             </linearGradient>
@@ -190,10 +190,11 @@ function render(){
     ln.pulse.setAttribute('stroke-dasharray',state.pulseLen+' '+(100-state.pulseLen));
     ln.pulse.setAttribute('stroke-dashoffset',String(-ph*100));
   });
-  el('statPhase').textContent=state.phase.toFixed(2);
+  el('statPhase').textContent=(state.reduced?0.15:state.phase).toFixed(2);
   el('statLoops').textContent=String(state.pulseCount);
   el('statDir').textContent=state.direction===1?'正向':'反向';
-  el('statRun').textContent=(state.paused||state.focusHold||state.reduced)?'已暂停':'运行中';
+  el('statRun').textContent=state.reduced?'减少动态':state.focusHold?'聚焦暂停':state.paused?'已暂停':'运行中';
+  syncLoop();
 }
 function isRunning(){return !state.paused&&!state.focusHold&&!state.reduced;}
 function stepFrame(dt){
@@ -208,7 +209,22 @@ function stepFrame(dt){
   }
 }
 let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let frameId=null;
+function loop(ts){
+  frameId=null;
+  const dt=lastTs?ts-lastTs:16;
+  lastTs=ts;
+  stepFrame(dt);
+  syncLoop();
+}
+function syncLoop(){
+  if(isRunning()){
+    if(frameId===null)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=0;
+  }
+}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setSpeed(v){state.speed=clampNum(v,0.2,3);el('speedVal').textContent=state.speed.toFixed(1)+'×';}
 function setCurvature(v){state.curvature=clampNum(v,0,160);el('curvatureVal').textContent=String(Math.round(state.curvature));render();}
@@ -217,7 +233,12 @@ function setStrokeW(v){state.strokeW=clampNum(v,1,5);el('strokeWVal').textConten
 function setPaused(on){state.paused=!!on;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续':'暂停';render();}
 function setDirection(d){state.direction=d===1?1:-1;el('reverseBtn').setAttribute('aria-pressed',String(state.direction===-1));render();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;render();}
+function setReduced(on){
+  state.reduced=!!on;
+  el('pauseBtn').disabled=el('speed').disabled=el('reverseBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=state.reduced?'减少动态':state.paused?'继续':'暂停';
+  render();
+}
 el('pauseBtn').addEventListener('click',()=>{setPaused(!state.paused);announce(state.paused?'已暂停行进':'已继续行进');});
 el('reverseBtn').addEventListener('click',()=>setDirection(state.direction===1?-1:1));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
@@ -230,8 +251,7 @@ stage.addEventListener('blur',()=>{state.focusHold=false;render();});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
-render();
-requestAnimationFrame(loop);
+
 </script>
 </body>
 </html>

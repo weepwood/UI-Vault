@@ -98,7 +98,11 @@ td.diff{background:#eef6f3;font-weight:600}
 .bookings{display:grid;gap:10px;margin-top:14px}
 .booking{border:1px solid var(--ok);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f4faf5}
 .booking .code{font-weight:700;letter-spacing:.04em}
-.booking .meta{flex:1;min-width:220px}
+.booking .meta{flex:1;min-width:min(100%,220px)}
+#compareBody{overflow-x:auto}
+#compareBody .act{white-space:normal;overflow-wrap:anywhere}
+#compareActions:not(:empty){margin-bottom:12px}
+#bookListing{max-width:100%}
 .error{color:var(--bad);font-size:13px;min-height:1.2em;margin:6px 0}
 footer{max-width:1240px;margin:0 auto;padding:0 20px 32px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -152,12 +156,13 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </div>
 
 <section class="block panel" aria-labelledby="compareTitle">
-<h2 id="compareTitle">并排对比（勾选两套）</h2>
+<h2 id="compareTitle" tabindex="-1">并排对比（勾选两套）</h2>
+<div id="compareActions" class="chips"></div>
 <div id="compareBody"><p class="meta">在卡片上点「加入对比」，选满两套后这里并排列出差异项（高亮行），含单价与首期付款。</p></div>
 </section>
 
 <section class="block panel" aria-labelledby="bookTitle">
-<h2 id="bookTitle">预约看房</h2>
+<h2 id="bookTitle" tabindex="-1">预约看房</h2>
 <div class="bookhead">
 <label for="bookListing">房源</label>
 <select id="bookListing"></select>
@@ -296,6 +301,7 @@ return h%5===0;
 function slotState(listingId,day,slot){
 if(state.bookings.some(b=>b.listingId===listingId&&b.day===day&&b.slot===slot))return 'mine';
 if(state.othersTaken.has(slotKey(listingId,day,slot)))return 'others';
+if(state.bookings.some(b=>b.day===day&&b.slot===slot))return 'busy';
 if(seedOccupied(listingId,day,slot))return 'others';
 return 'free';
 }
@@ -347,7 +353,7 @@ el.innerHTML='';
 values.forEach(v=>{
 const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=v;
 b.setAttribute('aria-pressed',String(set.has(v)));
-b.addEventListener('click',()=>{set.has(v)?set.delete(v):set.add(v);renderAll();});
+b.addEventListener('click',()=>{set.has(v)?set.delete(v):set.add(v);renderAll();[...el.children].find(button=>button.textContent===v)?.focus({preventScroll:true});});
 el.appendChild(b);
 });
 }
@@ -356,11 +362,17 @@ const el=$('rentChips');el.innerHTML='';
 RENT_RANGES.forEach(r=>{
 const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=r.label;
 b.setAttribute('aria-pressed',String(state.filters.rent===r.id));
-b.addEventListener('click',()=>{state.filters.rent=r.id;renderAll();});
+b.addEventListener('click',()=>{state.filters.rent=r.id;renderAll();el.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});});
 el.appendChild(b);
 });
 }
+function startViewing(l){
+state.bookListingId=l.id;state.bookSlot=null;$('bookListing').value=l.id;$('bookError').textContent='';
+renderSlots();$('bookTitle').focus({preventScroll:true});$('bookTitle').scrollIntoView({block:'start'});
+announce('已切换到 '+l.name+'，请选择日期与时段。');
+}
 function renderListings(){
+const active=document.activeElement;
 const list=sortListings(filterListings());
 $('resultCount').textContent='共 '+list.length+' 套（名录 '+LISTINGS.length+' 套）';
 $('emptyState').hidden=list.length>0;
@@ -376,17 +388,29 @@ card.innerHTML=floorplanSvg(l)
 +'<div class="row"><span class="rent">'+formatMoney(l.rentCents)+'<small>/月 · 押'+l.depositMonths+'付一</small></span><span class="unit">'+formatMoney(unitPriceCents(l))+'/㎡</span></div>';
 const row=document.createElement('div');row.className='row';
 const fav=document.createElement('button');fav.type='button';fav.className='act';fav.textContent=state.favorites.has(l.id)?'★ 已收藏':'☆ 收藏';
+fav.id='fav-'+l.id;
 fav.setAttribute('aria-pressed',String(state.favorites.has(l.id)));
 fav.addEventListener('click',()=>toggleFavorite(l.id));
 const cmp=document.createElement('button');cmp.type='button';cmp.className='act';cmp.textContent=state.compare.includes(l.id)?'移出对比':'加入对比';
+cmp.id='cmp-'+l.id;
 cmp.setAttribute('aria-pressed',String(state.compare.includes(l.id)));
 cmp.addEventListener('click',()=>toggleCompare(l.id));
 const book=document.createElement('button');book.type='button';book.className='act primary';book.textContent='预约看房';
-book.addEventListener('click',()=>{state.bookListingId=l.id;state.bookSlot=null;$('bookListing').value=l.id;renderSlots();$('bookTitle').scrollIntoView({behavior:'smooth',block:'start'});announce('已切换到 '+l.name+'，请选择日期与时段。');});
+book.addEventListener('click',()=>startViewing(l));
 row.append(fav,cmp,book);card.appendChild(row);grid.appendChild(card);
 });
+if(active?.id&&!active.isConnected)($(active.id)||$('onlyFav')).focus({preventScroll:true});
 }
 function renderCompare(){
+const actions=$('compareActions');
+actions.replaceChildren();
+for(const id of state.compare){
+const l=listingById(id);
+const remove=document.createElement('button');
+remove.type='button';remove.className='chip';remove.textContent='移出 '+l.name;
+remove.addEventListener('click',()=>{toggleCompare(id);$('compareTitle').focus({preventScroll:true});});
+actions.append(remove);
+}
 const body=$('compareBody');
 if(state.compare.length<2){body.innerHTML='<p class="meta">在卡片上点「加入对比」，选满两套后这里并排列出差异项（高亮行），含单价与首期付款。当前已选 '+state.compare.length+' 套。</p>';return;}
 const [a,b]=state.compare.map(listingById);
@@ -394,14 +418,15 @@ let html='<table><thead><tr><th scope="col">项目</th><th scope="col">'+a.name+
 compareRows(a,b).forEach(r=>{
 html+='<tr><th scope="row">'+r.k+'</th><td'+(r.diff?' class="diff"':'')+'>'+r.va+'</td><td'+(r.diff?' class="diff"':'')+'>'+r.vb+'</td></tr>';
 });
-body.innerHTML=html+'</tbody></table>';
+body.innerHTML=html+'<tr><th scope="row">看房</th><td><button class="act" type="button">预约 '+a.name+'</button></td><td><button class="act" type="button">预约 '+b.name+'</button></td></tr></tbody></table>';
+body.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>startViewing(i?b:a)));
 }
 function renderDays(){
 const el=$('dayChips');el.innerHTML='';
 for(let d=0;d<PARAMS.bookingDays;d++){
 const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=dateLabel(d);
 b.setAttribute('aria-pressed',String(state.bookDay===d));
-b.addEventListener('click',()=>{state.bookDay=d;state.bookSlot=null;renderDays();renderSlots();});
+b.addEventListener('click',()=>{state.bookDay=d;state.bookSlot=null;$('bookError').textContent='';renderDays();renderSlots();$('dayChips').children[d].focus({preventScroll:true});});
 el.appendChild(b);
 }
 }
@@ -411,26 +436,26 @@ $('bookHint').textContent=l.name+' · '+l.agent+' 带看 · '+dateLabel(state.bo
 const grid=$('slotGrid');grid.innerHTML='';
 PARAMS.slots.forEach(slot=>{
 const st=slotState(l.id,state.bookDay,slot);
-const b=document.createElement('button');b.type='button';b.className='slot'+(st==='others'?' taken':st==='mine'?' mine':'');
+const b=document.createElement('button');b.type='button';b.className='slot'+(st==='others'||st==='busy'?' taken':st==='mine'?' mine':'');
 b.dataset.slot=slot;
-b.innerHTML=slot+'<small>'+(st==='free'?'可选':st==='mine'?'我的预约':'已被预约')+'</small>';
+b.innerHTML=slot+'<small>'+(st==='free'?'可选':st==='mine'?'我的预约':st==='busy'?'另有看房':'已被预约')+'</small>';
 b.setAttribute('aria-pressed',String(state.bookSlot===slot));
-b.setAttribute('aria-label',dateLabel(state.bookDay)+' '+slot+' '+(st==='free'?'可选':st==='mine'?'我的预约':'已被他人预约'));
+b.setAttribute('aria-label',dateLabel(state.bookDay)+' '+slot+' '+(st==='free'?'可选':st==='mine'?'我的预约':st==='busy'?'另有看房':'已被他人预约'));
 if(st!=='free')b.disabled=true;
-b.addEventListener('click',()=>selectSlot(slot));
+b.addEventListener('click',()=>{selectSlot(slot);grid.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});});
 b.addEventListener('keydown',onSlotKeydown);
 grid.appendChild(b);
 });
 }
 function onSlotKeydown(e){
-const cols=window.innerWidth<=720?2:window.innerWidth<=1080?3:6;
+const cols=getComputedStyle($('slotGrid')).gridTemplateColumns.split(' ').length;
 const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key];
 if(delta===undefined)return;
 e.preventDefault();
-const btns=[...$('slotGrid').querySelectorAll('.slot:not(:disabled)')];
-const i=btns.indexOf(e.currentTarget);
-const next=btns[Math.min(btns.length-1,Math.max(0,i+delta))];
-if(next)next.focus();
+const btns=[...$('slotGrid').querySelectorAll('.slot')];
+for(let i=btns.indexOf(e.currentTarget)+delta;i>=0&&i<btns.length;i+=delta){
+if(!btns[i].disabled){btns[i].focus();break;}
+}
 }
 function renderBookings(){
 const el=$('bookingList');el.innerHTML='';
@@ -465,7 +490,7 @@ $('onlyFav').checked=false;$('onlyElevator').checked=false;renderAll();announce(
 $('confirmBooking').addEventListener('click',confirmBooking);
 $('simulateOthers').addEventListener('click',simulateOthers);
 document.addEventListener('keydown',e=>{
-if(e.key==='Escape'&&state.compare.length){state.compare=[];renderListings();renderCompare();announce('已清空对比。');}
+if(e.key==='Escape'&&!e.defaultPrevented&&!e.target.closest('select,[role="combobox"],[role="listbox"]')&&state.compare.length){state.compare=[];renderListings();renderCompare();announce('已清空对比。');}
 });
 renderAll();renderDays();renderSlots();renderBookings();
 }

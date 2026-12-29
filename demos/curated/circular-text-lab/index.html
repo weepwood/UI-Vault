@@ -71,8 +71,9 @@ input[type="text"]:disabled{border:1px dashed var(--muted);background:var(--soft
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{background:linear-gradient(160deg,#fdfdfb,#eef0ea);border:1px solid var(--line);border-radius:12px;padding:44px 20px;display:flex;align-items:center;justify-content:center}
-.ring-wrap{position:relative}
-.ring-char{position:absolute;left:0;top:0;font-weight:700;color:#23262b;will-change:transform}
+.ring-wrap{position:relative;flex:none}
+.stage{overflow:hidden}
+.ring-char{width:1em;height:1em;text-align:center;line-height:1;position:absolute;left:0;top:0;font-weight:700;color:#23262b;will-change:transform}
 .ring-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
 .ring-core b{display:block;font-size:30px;color:var(--accent)}
 .ring-core span{font-size:12px;color:var(--muted)}
@@ -164,7 +165,7 @@ const wrap=el('ringWrap');
 let charEls=[];
 function chars(){return Array.from(state.text);}
 function stepDeg(){
-  const n=chars().length;
+  const n=charEls.length;
   if(n<2)return 0;
   const gapDeg=state.gapPx/state.radiusPx*180/Math.PI;
   return 360/n+gapDeg;
@@ -179,20 +180,27 @@ function buildChars(){
   });
   const d=(state.radiusPx+state.fontPx)*2+8;
   wrap.style.width=d+'px';wrap.style.height=d+'px';
+  fitRing();
   el('ringTextSr').textContent='圆环文字全文：'+state.text;
 }
+function fitRing(){
+  const space=Math.max(1,wrap.parentElement.clientWidth-16);
+  wrap.style.transform='scale('+Math.min(1,space/wrap.offsetWidth)+')';
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(fitRing).observe(wrap.parentElement);
+else window.addEventListener('resize',fitRing);
 function charPos(i){
-  const n=chars().length;
-  const ang=(state.rotationDeg+i*stepDeg()-90)*Math.PI/180;
+  const deg=state.rotationDeg+i*stepDeg()-90;
+  const ang=deg*Math.PI/180;
   const cx=wrap.clientWidth/2,cy=wrap.clientHeight/2;
-  return {x:cx+Math.cos(ang)*state.radiusPx,y:cy+Math.sin(ang)*state.radiusPx,deg:state.rotationDeg+i*stepDeg()};
+  return {x:cx+Math.cos(ang)*state.radiusPx,y:cy+Math.sin(ang)*state.radiusPx,deg};
 }
 function render(){
   charEls.forEach((s,i)=>{
     const p=charPos(i);
     s.style.transform='translate('+(p.x-state.fontPx/2)+'px,'+(p.y-state.fontPx/2)+'px) rotate('+(p.deg+90)+'deg)';
   });
-  const n=chars().length;
+  const n=charEls.length;
   el('statRot').textContent=Math.round(((state.rotationDeg%360)+360)%360)+'°';
   el('statStep').textContent=n>=2?stepDeg().toFixed(1)+'°':'—';
   if(n>=1&&wrap.clientWidth){const p0=charPos(0);el('statFirst').textContent=Math.round(p0.x)+', '+Math.round(p0.y);}
@@ -202,8 +210,8 @@ function stepFrame(dt){
   const step=Math.min(dt,DT_CLAMP);
   if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!state.hoverHold){
     state.rotationDeg=(state.rotationDeg+state.dirSign*360*step/state.rotateMs)%360;
+    render();
   }
-  render();
 }
 let lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
@@ -212,21 +220,30 @@ function setRotateMs(v){state.rotateMs=clampNum(Math.round(v),3000,20000);el('ro
 function setRadius(v){state.radiusPx=clampNum(Math.round(v),70,150);el('radiusVal').textContent=state.radiusPx+'px';buildChars();render();}
 function setFontPx(v){state.fontPx=clampNum(Math.round(v),14,30);el('fontVal').textContent=state.fontPx+'px';buildChars();render();}
 function setGap(v){state.gapPx=clampNum(Math.round(v),-6,14);el('gapVal').textContent=state.gapPx+'px';render();}
-function announce(text){el('live').textContent=text;}
+function announce(text){el('live').textContent=text;el('feedback').textContent=text;}
 function applyText(){
   const raw=el('ringText').value;
   const list=Array.from(raw);
-  if(list.length<2){state.rejectCount++;render();announce('文案至少需要 2 个字，已拒绝');return;}
+  if(Array.from(raw.trim()).length<2){state.rejectCount++;render();announce('文案至少需要 2 个字，已拒绝');return;}
   state.text=raw;buildChars();render();
   announce('文案已应用，共 '+list.length+' 个字，步进角 '+stepDeg().toFixed(1)+' 度');
 }
-function setReduced(on){state.reduced=!!on;if(on){state.rotationDeg=0;}render();}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on)state.rotationDeg=0;
+  el('pauseBtn').disabled=el('rotate').disabled=el('dirBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'减少动态':state.pauseManual?'继续':'暂停';
+  render();
+}
 el('rotate').addEventListener('input',e=>setRotateMs(e.target.value));
 el('radius').addEventListener('input',e=>setRadius(e.target.value));
 el('fontSize').addEventListener('input',e=>setFontPx(e.target.value));
 el('gap').addEventListener('input',e=>setGap(e.target.value));
 el('applyTextBtn').addEventListener('click',applyText);
-el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'顺时针':'逆时针';});
+el('ringText').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)applyText();
+});
+el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));announce(state.dirSign>0?'顺时针旋转':'逆时针旋转');});
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'旋转已暂停':'旋转继续');});
 const stage=el('ringStage');
 stage.addEventListener('focus',()=>{state.focusHold=true;});

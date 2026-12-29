@@ -32,10 +32,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
 .stepper{position:relative;display:flex;justify-content:space-between;margin:8px 4px 0}
-.stepper::before{content:"";position:absolute;left:16px;right:16px;top:16px;height:3px;background:var(--rule);border-radius:99px}
-.line-fill{position:absolute;left:16px;top:16px;height:3px;background:var(--accent);border-radius:99px;width:calc(100% - 32px);transform:scaleX(0);transform-origin:left center;transition:transform .45s cubic-bezier(.3,1,.4,1)}
+.stepper::before{content:"";position:absolute;left:min(32px,12.5%);right:min(32px,12.5%);top:16px;height:3px;background:var(--rule);border-radius:99px}
+.line-fill{position:absolute;left:min(32px,12.5%);right:min(32px,12.5%);top:16px;height:3px;background:var(--accent);border-radius:99px;transform:scaleX(0);transform-origin:left center;transition:transform .45s cubic-bezier(.3,1,.4,1)}
 .step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;min-height:0;padding:0;width:64px}
 .dot{width:32px;height:32px;border-radius:50%;background:var(--surface);border:2px solid var(--rule);display:grid;place-items:center;font-weight:700;font-size:13px;transition:border-color var(--motion-fast)}
+.step[aria-current=step]{opacity:.92}
 .step.done .dot{background:var(--accent);border-color:var(--accent);color:var(--on)}
 .step.current .dot{border-color:var(--accent);color:var(--accent);animation:pulse 1.6s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
@@ -53,7 +54,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>自适应步骤器</h1>
-  <p class="muted">点「下一步」继续下单，也可以返回已完成的步骤。</p>
+  <p class="muted">按「下一步」预览下单流程。可返回已完成的步骤，全程使用示例数据。</p>
 </header>
 <section class="panel">
   <div class="stepper" id="stepper">
@@ -73,7 +74,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </main>
 <script>
 const stepper=document.getElementById('stepper'),fill=document.getElementById('lineFill'),panel=document.getElementById('stepPanel'),title=document.getElementById('stepTitle'),body=document.getElementById('stepBody'),live=document.getElementById('live'),backBtn=document.getElementById('backBtn'),nextBtn=document.getElementById('nextBtn');
-const STEPS=[['填写信息','填写收件人与联系方式，演示数据不会提交。'],['确认订单','核对商品、数量与金额，确认后进入支付。'],['支付','选择支付方式并完成付款（演示不会真实扣款）。'],['完成','订单已生成，进度条全满，所有步骤变为对勾。']];
+const STEPS=[['收件信息','林小禾 · 北岸路 12 号。示例地址已填入。'],['确认订单','海盐笔记本 × 2，单价 24 元。免运费，合计 48 元。'],['支付','模拟支付 48 元，点击「完成」预览结果。不会实际扣款。'],['完成','示例订单已走完四步。没有提交订单或扣款。']];
 let cur=0;const stepEls=[];
 STEPS.forEach(([name],i)=>{
   const b=document.createElement('button');b.type='button';b.className='step';
@@ -85,13 +86,14 @@ STEPS.forEach(([name],i)=>{
   stepper.appendChild(b);stepEls.push(b);
 });
 function go(n){
+  const previousFocus=document.activeElement;
   cur=Math.max(0,Math.min(STEPS.length-1,n));
   stepEls.forEach((el,i)=>{
     el.classList.toggle('done',i<cur||(cur===STEPS.length-1));
     el.classList.toggle('current',i===cur&&cur!==STEPS.length-1);
     el.querySelector('.dot').textContent=(i<cur||cur===STEPS.length-1)?'✓':String(i+1);
     if(i===cur)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
-    el.disabled=i>cur;
+    el.disabled=i>=cur;
   });
   fill.style.transform=`scaleX(${cur/(STEPS.length-1)})`;
   title.textContent=`第 ${cur+1} 步 · ${STEPS[cur][0]}`;
@@ -100,6 +102,7 @@ function go(n){
   backBtn.disabled=cur===0;
   nextBtn.textContent=cur===STEPS.length-1?'已完成':(cur===STEPS.length-2?'完成':'下一步');
   nextBtn.disabled=cur===STEPS.length-1;
+  if(previousFocus?.disabled)(nextBtn.disabled?backBtn:nextBtn).focus();
   live.textContent=cur===STEPS.length-1?'流程已完成':`当前第 ${cur+1} 步：${STEPS[cur][0]}`;
 }
 backBtn.addEventListener('click',()=>go(cur-1));

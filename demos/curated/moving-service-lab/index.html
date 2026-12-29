@@ -163,7 +163,7 @@ table.slots th{white-space:nowrap}
 <body>
 <main>
   <h1>搬家服务 · 物品估价、车辆调度与搬运进度</h1>
-  <p class="lede">虚构搬家服务演示：增减物品数量推导总体积与总重量、推荐车型（选小了超载拦截）；起终点楼层、电梯与距离附加费实时试算（整数分）；选日期时段下单后模拟派单师傅与搬运进度，改期取消按距开始时长判定。时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <p class="lede">虚构搬家服务演示：增减家具和纸箱，系统按体积和重量推荐最小可用车型。手动选车后可看还能装多少箱。他人预约由本地脚本模拟，不真下单、不联网、不保存。</p>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="items-h">
@@ -241,7 +241,7 @@ table.slots th{white-space:nowrap}
       </section>
 
       <section class="panel" aria-labelledby="clock-h">
-        <h2 id="clock-h">模拟时钟与规则</h2>
+        <h2 id="clock-h">模拟车队改期</h2>
         <p class="hint" id="clockOut"></p>
         <div class="row">
           <button type="button" class="act" id="clock6">推进 6 小时</button>
@@ -555,12 +555,19 @@ function renderItems(){
   showLoad("loadBar",info.volume,info.vehicle.capacityM3,"m³","容积");
   showLoad("weightBar",info.weight,info.vehicle.capacityKg,"kg","载重");
   $("followRecommendation").setAttribute("aria-pressed",String(!state.vehicleId));
-  $('loadHint').textContent='共 '+itemCount()+' 件 · 总体积 '+info.volume.toFixed(1)+'m³ · 总重量 '+info.weight+'kg；'+
-    info.vehicle.name+'容量 '+info.vehicle.capacityM3+'m³ / '+info.vehicle.capacityKg+'kg，装载率 '+Math.round(info.loadRatio*100)+'%'+
-    ((info.overVolume||info.overWeight)?'，已超载':'')+'；预计搬运 '+estimatedHours()+' 小时。';
+  const remainingVolume=info.vehicle.capacityM3-info.volume;
+  const remainingWeight=info.vehicle.capacityKg-info.weight;
+  const box=ITEMS.find(item=>item.id==='box');
+  const extraBoxes=Math.min(Math.floor(Math.round(remainingVolume*100)/Math.round(box.volume*100)),Math.floor(remainingWeight/box.weight),box.max-(state.qty.box||0));
+  const shortage=[];
+  if(info.overVolume)shortage.push('容积超出 '+(-remainingVolume).toFixed(2)+' m³');
+  if(info.overWeight)shortage.push('载重超出 '+(-remainingWeight)+' kg');
+  const advice=shortage.length?shortage.join('，')+'。'+(recommendedVehicle(info.volume,info.weight)?'可切换到推荐车型。':'请减少物品或分批搬运。'):
+    '按剩余容量和清单上限，还可增加 '+extraBoxes+' 个大纸箱。';
+  $('loadHint').textContent=itemCount()?info.vehicle.name+' · '+itemCount()+' 件 · 预计 '+estimatedHours()+' 小时。'+advice:'先添加物品，查看能装下的最小车型。';
 }
 function renderVehicles(){
-  const rec=recommendedVehicle(totalVolume(),totalWeight());
+  const rec=itemCount()?recommendedVehicle(totalVolume(),totalWeight()):null;
   const selected=vehicleOf();
   $('vehicleGrid').innerHTML=VEHICLES.map(v=>{
     const over=totalVolume()>v.capacityM3||totalWeight()>v.capacityKg;
@@ -614,8 +621,9 @@ function renderQuote(){
     '<li class="total"><span>应付（模拟）</span><span>'+formatMoney(quote.totalCents)+'</span></li>'+
     '<li><span>定金（20%）<br><span class="sub">验收后付尾款 '+formatMoney(quote.totalCents-quote.depositCents)+'</span></span><span>'+formatMoney(quote.depositCents)+'</span></li>';
   const hasOrder=state.order&&state.order.status!=='cancelled'&&state.order.status!=='done';
+  if(!itemCount())$('quoteList').replaceChildren();
   $('quoteNote').textContent=hasOrder?'已有进行中订单；改期时先在上方选新时段，再到订单卡点改期。':
-    state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计 '+estimatedHours()+' 小时。':'尚未选择时段，选定后可下单。';
+    blocker?'':state.picked?'已选 '+dateLabel(state.picked.day)+' '+state.picked.hour+':00，预计 '+estimatedHours()+' 小时。':'尚未选择时段，选定后可下单。';
   $('orderBtn').disabled=hasOrder||!!blocker||!state.picked;
 }
 function renderOrder(){

@@ -390,7 +390,7 @@ for(const entry of ENTRIES){
   for(const [title,desc] of entry.links){
     const a=document.createElement('a');
     a.className='panel-link';
-    a.href='#'+entry.value+'/'+encodeURIComponent(title);
+    a.href='#readDestination';
     a.dataset.destination=entry.label+' / '+title;
     const strong=document.createElement('strong');strong.textContent=title;
     const span=document.createElement('span');span.textContent=desc;
@@ -410,7 +410,7 @@ for(const entry of ENTRIES){
 }
 const plain=document.createElement('a');
 plain.className='nav-plain';
-plain.href='#tickets';
+plain.href='#readDestination';
 plain.textContent='票务';
 plain.dataset.destination='票务（无面板入口）';
 topbar.appendChild(plain);
@@ -596,7 +596,9 @@ viewport.addEventListener('click',e=>{
   state.lastDestination=a.dataset.destination;
   state.counters.linkTotal++;
   announce('已选择'+a.dataset.destination+'（虚构演示，不跳转）');
+  const trigger=triggerEls.get(state.openValue);
   commitClose('link');
+  trigger?.focus({preventScroll:true});
 });
 plain.addEventListener('click',e=>{
   e.preventDefault();

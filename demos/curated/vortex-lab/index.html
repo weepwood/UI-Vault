@@ -68,7 +68,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .muted{color:var(--muted);font-size:13px}
 .stage{position:relative;background:#05070d;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
-.stage .hero-text{position:relative;z-index:2;text-align:center;padding:128px 20px 0;pointer-events:none}
+.stage .hero-text{position:relative;z-index:2;text-align:center;top:50%;transform:translateY(-50%);padding:0 20px;pointer-events:none}
 .stage .hero-text h3{margin:0 0 8px;font-size:clamp(26px,4vw,38px);color:#f2f6ff;transition:opacity 200ms ease}
 .stage .hero-text p{margin:0;color:#8fa3c0}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -167,10 +167,9 @@ function syncCount(){
 }
 function resize(){
   const rect=stage.getBoundingClientRect();
-  W=Math.max(280,Math.round(rect.width));H=360;
+  W=Math.max(1,Math.round(rect.width));H=Math.max(1,Math.round(rect.height));
   canvas.width=W;canvas.height=H;CX=W/2;CY=H/2;RMAX=Math.hypot(W,H)/2;
-  ctx.fillStyle='#05070d';ctx.fillRect(0,0,W,H);
-  if(state.reduced)drawStatic();
+  drawStatic();
 }
 function drawParticles(){
   for(const p of state.particles){
@@ -214,11 +213,11 @@ function loop(ts){
   raf=requestAnimationFrame(loop);
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
-function setCount(v){state.count=clampNum(Math.round(v),60,420);el('countVal').textContent=String(state.count);syncCount();if(state.reduced)drawStatic();render();}
+function setCount(v){state.count=clampNum(Math.round(v),60,420);el('countVal').textContent=String(state.count);syncCount();if(state.reduced||state.pauseManual||state.focusHold)drawStatic();render();}
 function setSpeed(v){state.baseSpeed=clampNum(v,0.2,2.5);el('speedVal').textContent=state.baseSpeed.toFixed(1)+'×';}
 function setDrift(v){state.drift=clampNum(v,0,0.0016);el('driftVal').textContent=state.drift.toFixed(4);}
 function setFade(v){state.fadeAlpha=clampNum(v,0.08,0.4);el('fadeVal').textContent=state.fadeAlpha.toFixed(2);}
-function setHue(v){state.hue=clampNum(Math.round(v),190,320);el('hueVal').textContent=String(state.hue);if(state.reduced)drawStatic();}
+function setHue(v){state.hue=clampNum(Math.round(v),190,320);el('hueVal').textContent=String(state.hue);if(state.reduced||state.pauseManual||state.focusHold)drawStatic();}
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;if(on)drawStatic();}
 el('count').addEventListener('input',e=>setCount(e.target.value));

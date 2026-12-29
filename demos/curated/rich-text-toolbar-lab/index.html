@@ -559,6 +559,29 @@ function runCommand(id){
  if(id==='redo')return redoEdit();
 }
 
+// 只让纯文本进入编辑区和撤销栈，避免外部样式、图片和链接污染示例。
+editor.addEventListener('paste',event=>{
+ event.preventDefault();
+ const text=event.clipboardData?.getData('text/plain');
+ const range=selectionInEditor();
+ if(!range||!text){announce('仅支持粘贴文本。');return;}
+ flushTyping();
+ const fragment=document.createDocumentFragment();
+ for(const [index,line] of text.split(/\r\n?|\n/).entries()){
+   if(index)fragment.append(document.createElement('br'));
+   fragment.append(document.createTextNode(line));
+ }
+ const end=fragment.lastChild;
+ range.deleteContents();range.insertNode(fragment);
+ range.setStartAfter(end);range.collapse(true);
+ lastRange=range.cloneRange();restoreSelection();
+ pushHistory('已粘贴纯文本，可撤销。');syncToolbarState();
+});
+editor.addEventListener('drop',event=>{
+ event.preventDefault();
+ announce('请在编辑区粘贴纯文本。');
+});
+
 editor.addEventListener('beforeinput',event=>{
  if(event.isComposing)return;
  if(event.cancelable&&(event.inputType==='historyUndo'||event.inputType==='historyRedo')){

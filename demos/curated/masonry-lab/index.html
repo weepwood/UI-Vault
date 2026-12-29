@@ -174,8 +174,8 @@ function currentHeights(){return columnHeights(state.columns,state.byId);}
 function statsSummary(){const heights=currentHeights();return{count:state.cards.length,columns:state.columnCount,heights:heights,spread:heightSpread(heights),balance:balanceRate(heights),mismatch:orderMismatch(state.columns,state.cards),moved:state.lastMoved};}
 function registerCards(list){for(const c of list){state.cards.push(c);state.byId[c.id]=c;}}
 function newLayout(seed){state.seed=seed;state.rng=mulberry32(seed);state.cards=[];state.byId={};const first=[];for(let i=0;i<INITIAL_COUNT;i++)first.push(makeCard(state.rng,i));registerCards(first);const res=assignColumns(state.cards,state.columnCount);state.columns=res.columns;state.lastMoved=0;state.batches=1;state.removed=0;state.focusId=state.cards.length?state.cards[0].id:'';setFeedback('已按种子 '+seed+' 生成 '+INITIAL_COUNT+' 张虚构卡片，以最矮列优先分配到 '+state.columnCount+' 列：列高 '+res.heights.join(' / ')+'px，列高差 '+heightSpread(res.heights)+'px。','');hooks.render();}
-function applySeed(seed){seed=Math.floor(Number(seed));if(!isFinite(seed)||seed<0||seed>999999999){setFeedback('种子需为 0 到 999999999 的整数。','bad',true);hooks.render();return false;}newLayout(seed);return true;}
-function nextSeed(){return applySeed(state.seed+1);}
+function applySeed(seed){seed=String(seed).trim()===''?NaN:Number(seed);if(!Number.isInteger(seed)||seed<0||seed>999999999){setFeedback('种子需为 0 到 999999999 的整数。','bad',true);hooks.render();return false;}newLayout(seed);return true;}
+function nextSeed(){return applySeed((state.seed+1)%1000000000);}
 function restartLayout(){newLayout(state.seed);}
 function nextIndex(){let m=-1;for(const c of state.cards)if(c.index>m)m=c.index;return m+1;}
 function addBatch(){const start=nextIndex();const fresh=[];for(let i=0;i<BATCH_SIZE;i++)fresh.push(makeCard(state.rng,start+i));registerCards(fresh);const res=placeAppend(state.columns,fresh,state.byId);state.columns=res.columns;state.batches++;setFeedback('增量追加 '+BATCH_SIZE+' 张（第 '+state.batches+' 批）：已有卡片一张未动，新卡片按当前列高放入最矮列；列高 '+res.heights.join(' / ')+'px，列高差 '+heightSpread(res.heights)+'px。','ok',true);hooks.render();return fresh.length;}
@@ -212,7 +212,7 @@ document.getElementById('layout-info').textContent='种子 '+state.seed+'；已�
 document.getElementById('board-title').textContent='画布 · '+s.columns+' 列 / '+s.count+' 张卡片';
 document.getElementById('seed-input').value=state.seed;
 const sw=document.getElementById('col-switch');sw.innerHTML=[1,2,3,4].map(function(n){return '<button class="act" type="button" data-cols="'+n+'" aria-pressed="'+(n===state.columnCount?'true':'false')+'">'+n+' 列</button>';}).join('');
-sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){setAutoColumns(false);document.getElementById('auto-toggle').setAttribute('aria-pressed','false');setColumns(Number(b.getAttribute('data-cols')),false);});});
+sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){const cols=b.dataset.cols;setAutoColumns(false);document.getElementById('auto-toggle').setAttribute('aria-pressed','false');setColumns(Number(cols),false);sw.querySelector('[data-cols="'+cols+'"]').focus({preventScroll:true});});});
 document.getElementById('auto-toggle').setAttribute('aria-pressed',state.autoColumns?'true':'false');
 document.getElementById('focus-visual').setAttribute('aria-pressed',state.focusMode==='visual'?'true':'false');
 document.getElementById('focus-reading').setAttribute('aria-pressed',state.focusMode==='reading'?'true':'false');}
@@ -236,6 +236,7 @@ else if(k==='ArrowDown'){e.preventDefault();focusCard(focusNeighbor(id,'down'));
 else if(k==='Delete'||k==='Backspace'){e.preventDefault();removeCard(id);if(state.focusId)focusCard(state.focusId);}}
 boardEl.addEventListener('keydown',onBoardKeydown);
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(document.getElementById('seed-input').value);});
+document.getElementById('seed-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();applySeed(e.currentTarget.value);}});
 document.getElementById('next-seed').addEventListener('click',function(){nextSeed();});
 document.getElementById('add-batch').addEventListener('click',function(){addBatch();});
 document.getElementById('rebalance').addEventListener('click',function(){rebalance();});

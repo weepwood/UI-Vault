@@ -85,6 +85,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   *{animation:none!important;transition:none!important}
 }
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{height:clamp(156px,35vh,260px)}
+}
 </style>
 </head>
 <body>
@@ -205,7 +212,7 @@ function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(
 function setText(v){
   let t=String(v).trim();
   if(!t)return false;
-  if(t.length>10){t=t.slice(0,10);state.trimCount+=1;}
+  if(Array.from(t).length>10){t=Array.from(t).slice(0,10).join('');state.trimCount+=1;}
   state.text=t;el('srText').textContent=t;
   renderSource();state.staticDrawn=false;
   return true;
@@ -216,7 +223,17 @@ function setUpdateMs(v){state.updateMs=clampNum(Math.round(v),40,200);el('update
 function setFontSize(v){state.fontSize=clampNum(Math.round(v),44,96);el('fontSizeVal').textContent=state.fontSize+'px';renderSource();}
 function announce(text){el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;state.staticDrawn=false;}
-el('applyText').addEventListener('click',()=>{if(setText(el('text').value))announce('文字已更新为：'+state.text);});
+function applyHeadline(){
+  const field=el('text'),raw=field.value.trim();
+  const valid=setText(raw);
+  field.setAttribute('aria-invalid',String(!valid));
+  if(valid)field.value=state.text;
+  else field.focus();
+  const note=!valid?'请先输入文字。':raw!==state.text?'已取前 10 个字：'+state.text:'文字已更新为：'+state.text;
+  el('feedback').textContent=note;announce(note);
+}
+el('applyText').addEventListener('click',applyHeadline);
+el('text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)applyHeadline();});
 el('base').addEventListener('input',e=>setBaseIntensity(e.target.value));
 el('hoverMax').addEventListener('input',e=>setHoverMax(e.target.value));
 el('update').addEventListener('input',e=>setUpdateMs(e.target.value));

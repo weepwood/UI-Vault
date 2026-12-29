@@ -58,7 +58,7 @@ input.seed:disabled{border:1px dashed var(--muted);background:var(--soft);color:
 .stats span{font-size:12px;color:var(--muted)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
 .bar>i{display:block;height:100%;background:var(--accent)}
-.track{position:relative;height:430px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#fff,#fafaf8);overflow:hidden}
+.track{position:relative;height:clamp(200px,58svh,430px);border:1px solid var(--line);border-radius:12px;background:linear-gradient(#fff,#fafaf8);overflow:hidden}
 .lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
 .lanes>div{border-right:1px solid var(--soft)}
 .lanes>div:last-child{border-right:0}
@@ -158,7 +158,7 @@ function finishGame(){state.status='ended';if(state.score>state.bestScore)state.
 function tickTimer(dtMs){if(state.status!=='playing'||state.paused)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;expireNotes();
 if(judgedCount()>=totalNotes()||state.elapsedMs>=state.durationMs){if(state.elapsedMs>=state.durationMs){for(const n of state.notes){if(!n.judged){n.judged='miss';state.miss++;}}}finishGame();}
 hooks.render();return state.elapsedMs;}
-function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
+function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);if(wasPaused&&state.status==='playing'){state.paused=true;hooks.render();}return state.elapsedMs;}
 const REASONS={'not-started':'还没开始，先点「开始 / 重开」。','paused':'已暂停，先恢复再继续。','ended':'本局已结束，可重开一局。'};
 function tapLane(lane){if(state.status!=='playing'){setFeedback(REASONS[state.status==='ended'?'ended':'not-started'],'bad',true);hooks.render();return false;}
 if(state.paused){setFeedback(REASONS.paused,'bad',true);hooks.render();return false;}
@@ -171,8 +171,8 @@ hooks.sound(lane,kind);hooks.render();return true;}
 function resetRound(){state.notes=buildChart(state.seed,state.difficulty);state.durationMs=state.notes.length?state.notes[state.notes.length-1].hitMs+1000:0;state.status='ready';state.paused=false;state.elapsedMs=0;state.score=0;state.perfect=0;state.good=0;state.miss=0;state.emptyTaps=0;state.combo=0;state.bestCombo=0;state.lastJudge='';}
 function startGame(){resetRound();state.status='playing';setFeedback('开始！音符到达判定线时按 D / F / J / K 或点按敲击区。','',true);hooks.render();return true;}
 function restartGame(){return startGame();}
-function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成谱面。','',true);hooks.render();return true;}
-function nextSeed(){return applySeed(state.seed+1);}
+function applySeed(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成谱面。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed>=999999999?1:state.seed+1);}
 function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度，点「开始 / 重开」。','',true);hooks.render();return true;}
 function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续敲击。','',true);hooks.render();return state.paused;}
 function toggleSound(){state.soundOn=!state.soundOn;hooks.render();return state.soundOn;}
@@ -193,16 +193,21 @@ flashEl.className='judgeflash'+(state.lastJudge?' '+state.lastJudge:'');}
 function renderStats(){statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+accuracyRate()+'%</b><span>准确率</span></div><div><b>'+formatTime(Math.max(0,state.durationMs-state.elapsedMs))+'</b><span>剩余</span></div>';
 barEl.style.width=progressRate()+'%';const d=difficultyData();
 roundInfo.textContent='难度「'+d.name+'」：完美 '+state.perfect+'、良好 '+state.good+'、错过 '+state.miss+'、空敲 '+state.emptyTaps+'，已判定 '+judgedCount()+' / '+totalNotes()+'，最高连击 '+state.bestCombo+'，本页最高分 '+state.bestScore+'。';}
-function renderAll(){renderTrack();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';soundBtn.setAttribute('aria-pressed',state.soundOn?'true':'false');soundBtn.textContent='声音：'+(state.soundOn?'开':'关');seedInput.value=state.seed;
+function renderAll(){renderTrack();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';soundBtn.setAttribute('aria-pressed',state.soundOn?'true':'false');soundBtn.textContent='声音：'+(state.soundOn?'开':'关');pauseBtn.disabled=state.status!=='playing';
+document.getElementById('advance').disabled=state.status!=='playing';
+if(seedInput.dataset.applied!==String(state.seed)){
+  seedInput.value=state.seed;
+  seedInput.dataset.applied=String(state.seed);
+}
 Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});}
 DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
 LANE_KEYS.forEach(function(key,i){const b=document.createElement('button');b.className='hitbtn';b.type='button';b.dataset.lane=i;b.setAttribute('aria-label','敲击第 '+(i+1)+' 轨，键 '+key);b.innerHTML='<b>'+key+'</b>第 '+(i+1)+' 轨';b.addEventListener('click',function(){tapLane(i);});hitRow.appendChild(b);});
-function onTrackKeydown(ev){const tag=(ev.target&&ev.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ev.isComposing)return;
+function onTrackKeydown(ev){const tag=(ev.target&&ev.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ev.isComposing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
 const key=String(ev.key||'').toUpperCase();const lane=LANE_KEYS.indexOf(key);
 if(lane>=0){ev.preventDefault();tapLane(lane);return;}
 if(key==='P'){ev.preventDefault();togglePause();}}
 document.addEventListener('keydown',onTrackKeydown);
-document.getElementById('start').addEventListener('click',startGame);
+document.getElementById('start').addEventListener('click',function(){startGame();hitRow.querySelector('button').focus({preventScroll:true});track.scrollIntoView({block:'center'});});
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
 document.getElementById('next-seed').addEventListener('click',nextSeed);
 document.getElementById('advance').addEventListener('click',function(){advanceTimer(100);});

@@ -72,7 +72,7 @@ input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
 .muted{color:var(--muted);font-size:13px}
 .stage{border:1px solid var(--line);border-radius:12px;background:#0d1117;padding:52px 30px;position:relative}
 .sentence{position:relative;font-size:clamp(26px,4.4vw,42px);font-weight:800;line-height:1.5;color:#e6edf3;margin:0}
-.sentence .w{cursor:pointer;transition:filter 200ms ease,opacity 200ms ease;border-radius:6px}
+.sentence .w{display:inline-block;white-space:nowrap;cursor:pointer;transition:filter 200ms ease,opacity 200ms ease;border-radius:6px}
 .sentence .w.dim{opacity:.55}
 .focus-frame{position:absolute;pointer-events:none;transition:left 220ms ease,top 220ms ease,width 220ms ease,height 220ms ease}
 .focus-frame i{position:absolute;width:14px;height:14px;border:0 solid}
@@ -183,14 +183,14 @@ function render(){
   el('statRect').textContent=Math.round(rect.x)+','+Math.round(rect.y)+' · '+Math.round(rect.w)+'×'+Math.round(rect.h);
   el('statSwitch').textContent=String(state.switchCount);
 }
-function moveFocus(target,absolute){
+function moveFocus(target,absolute,manual=true){
   const n=WORDS.length;
   const next=absolute?((target%n)+n)%n:(((state.focusIndex+target)%n)+n)%n;
-  if(next===state.focusIndex&&state.switchCount>0){render();return;}
+  if(next===state.focusIndex){state.sinceLast=0;render();return;}
   state.focusIndex=next;
   state.switchCount+=1;
   state.sinceLast=0;
-  announce('焦点词：'+currentWord());
+  if(manual)announce('焦点词：'+currentWord());
   render();
 }
 function stepFrame(dt){
@@ -198,7 +198,7 @@ function stepFrame(dt){
   state.timeMs+=step;
   if(state.autoOn&&!state.reduced){
     state.sinceLast+=step;
-    if(state.sinceLast>=state.intervalMs)moveFocus(1,false);
+    if(state.sinceLast>=state.intervalMs)moveFocus(1,false,false);
   }
 }
 let lastTs=0;

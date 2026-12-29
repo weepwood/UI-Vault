@@ -560,6 +560,7 @@ function render(){
 }
 
 function frame(t){
+  if(frozen()){rafId=null;return;}
   rafId = requestAnimationFrame(frame);
   if(lastFrameT === null){ lastFrameT = t; return; }
   const frameSeconds = Math.min(0.25, (t - lastFrameT) / 1000);
@@ -575,7 +576,7 @@ function frame(t){
 }
 
 function startLoop(){
-  if(rafId === null){ lastFrameT = null; rafId = requestAnimationFrame(frame); }
+  if(!frozen() && rafId === null){ lastFrameT = null; rafId = requestAnimationFrame(frame); }
 }
 
 /* 指针：位置换算到画布坐标，速度由相邻事件差分派生 */
@@ -661,7 +662,7 @@ wireSegmented('frictionGroup', (ds) => { state.friction = ds.friction === 'on'; 
 const pauseBtn = document.getElementById('pauseBtn');
 pauseBtn.addEventListener('click', () => {
   paused = !paused;
-  pauseBtn.textContent = paused ? '继续' : '暂停';
+  syncPause();
   announce(paused ? '积分已暂停，呈现静态布局' : '积分继续');
   render();
 });
@@ -676,9 +677,18 @@ document.getElementById('seedBtn').addEventListener('click', () => {
   relayout('已换种子 ' + seed + ' 并重铺');
 });
 
-reducedMotion.addEventListener('change', render);
-render();
-startLoop();
+function syncPause(){
+  pauseBtn.disabled = reducedMotion.matches;
+  pauseBtn.textContent = reducedMotion.matches ? '减少动态' : paused ? '继续' : '暂停';
+  if(frozen() && rafId !== null){
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  startLoop();
+  render();
+}
+reducedMotion.addEventListener('change', syncPause);
+syncPause();
 </script>
 </body>
 </html>

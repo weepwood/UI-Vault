@@ -349,8 +349,11 @@ if(list){
 list.addEventListener('click',e=>{
 const btn=e.target.closest('[data-remove]');
 if(!btn)return;
+const index=Array.from(list.querySelectorAll('[data-remove]')).indexOf(btn);
 removeMember(btn.getAttribute('data-remove'),'pointer');
-afterChange('remove-'+btn.getAttribute('data-remove'));
+afterChange();
+const remaining=stageEl.querySelectorAll('[data-remove]');
+(remaining[Math.min(index,remaining.length-1)]||$('badge-button')||$('max-range')).focus();
 });
 list.addEventListener('keydown',onRosterKeydown);
 }

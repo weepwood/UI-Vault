@@ -73,12 +73,14 @@ const dots=PHRASES.map((_,i)=>{
   dotsEl.append(b);return b;
 });
 function render(){typed.textContent=PHRASES[pi].slice(0,ci);}
-function announce(){status.textContent=reduce.matches?`减少动效模式：直接显示第 ${pi+1} 句全文。`:`正在逐字打出第 ${pi+1} 句（共 ${PHRASES.length} 句）。`;}
+function announce(){
+  if(manualPause&&!reduce.matches){status.textContent='已暂停，当前为第 '+(pi+1)+' 句。';return;}
+  status.textContent=reduce.matches?`减少动效模式：直接显示第 ${pi+1} 句全文。`:`正在逐字打出第 ${pi+1} 句（共 ${PHRASES.length} 句）。`;}
 function setPhrase(i){
   pi=i;ci=0;mode='typing';
   dots.forEach((d,k)=>d.setAttribute('aria-current',k===pi?'true':'false'));
   fullText.textContent=PHRASES[pi];
-  if(reduce.matches)ci=PHRASES[pi].length; // 减少动效时任何切句都直接给全文
+  if(reduce.matches||manualPause){ci=PHRASES[pi].length;mode='holding';}
   render();announce();
 }
 function delay(){
@@ -107,7 +109,12 @@ function step(){
   }
   timer=setTimeout(step,delay());
 }
-function start(){clearTimeout(timer);timer=setTimeout(step,delay());}
+function start(){
+  stop();
+  if(reduce.matches||manualPause)return;
+  autoPaused=document.hidden;
+  if(!autoPaused)timer=setTimeout(step,delay());
+}
 function stop(){clearTimeout(timer);timer=null;}
 function jump(i){setPhrase(i);if(!manualPause&&!reduce.matches)start();}
 pauseBtn.addEventListener('click',()=>{
@@ -123,12 +130,10 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(timer!==null){autoPaused=true;stop();}}
   else if(autoPaused&&!manualPause){autoPaused=false;start();}
 });
-setPhrase(0);
-if(reduce.matches){
-  ci=PHRASES[0].length;render();
-  pauseBtn.disabled=true;
-  status.textContent='已启用减少动效：直接显示全文，不逐字播放。';
-}else{
-  start();
+function syncPreference(){
+  pauseBtn.disabled=reduce.matches;
+  setPhrase(pi);start();
 }
+reduce.addEventListener('change',syncPreference);
+syncPreference();
 </script></body></html>

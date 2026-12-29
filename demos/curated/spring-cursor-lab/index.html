@@ -151,13 +151,13 @@ body:has(#reduce:checked) .actions button{transform:none!important}
       <div class="stage-inner">
         <h2>让光标<em>慢半拍</em>，页面就有了重量。</h2>
         <div class="targets">
-          <button type="button" class="target primary" data-cursor-label="打开">查看作品</button>
-          <button type="button" class="target" data-cursor-label="播放">播放演示</button>
-          <button type="button" class="target" data-cursor-label="拖动">拖动画布</button>
-          <button type="button" class="target" data-cursor-label="更多">更多实验</button>
+          <button type="button" class="target primary" data-cursor-label="打开">「打开」预览</button>
+          <button type="button" class="target" data-cursor-label="播放">「播放」预览</button>
+          <button type="button" class="target" data-cursor-label="拖动">「拖动」预览</button>
+          <button type="button" class="target" data-cursor-label="更多">「更多」预览</button>
         </div>
         <div class="stage-foot">
-          <span>悬停按钮看圆环放大吸附</span>
+          <span>悬停看吸附，点击预览按压反馈</span>
           <span>按住鼠标看收缩</span>
           <a href="https://motion.dev/docs/react-use-spring" data-cursor-label="来源">来源文档</a>
         </div>
@@ -246,7 +246,7 @@ function stagePoint(event) {
   const r = stage.getBoundingClientRect();
   return { x: event.clientX - r.left, y: event.clientY - r.top };
 }
-function announce(text) { live.textContent = text; }
+function announce(text) { live.textContent = text; document.getElementById("stage-note").textContent = text; }
 
 /* 目标点：悬停且开启吸附时，向目标中心靠拢 snapPull 比例 */
 function targetPoint() {
@@ -348,11 +348,22 @@ stage.addEventListener("pointerleave", () => {
   setHover(null);
 });
 stage.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  release();
   const p = stagePoint(event);
   pointer.x = p.x; pointer.y = p.y;
   pointer.inside = true; pointer.seen = true; pointer.down = true;
 });
-window.addEventListener("pointerup", () => { pointer.down = false; });
+let releaseTimer;
+function release() { clearTimeout(releaseTimer); pointer.down = false; }
+function press() {
+  release();
+  pointer.down = true;
+  releaseTimer = setTimeout(release, 220);
+}
+window.addEventListener("pointerup", release);
+window.addEventListener("pointercancel", release);
+window.addEventListener("blur", release);
 
 stage.querySelectorAll("[data-cursor-label]").forEach((el) => {
   el.addEventListener("pointerenter", () => setHover(el));
@@ -366,11 +377,16 @@ stage.querySelectorAll("[data-cursor-label]").forEach((el) => {
     setHover(el);
   });
   el.addEventListener("blur", () => { if (hoverEl === el) setHover(null); });
-  el.addEventListener("click", () => announce("已触发「" + (el.dataset.cursorLabel || el.textContent.trim()) + "」（演示按钮，无实际跳转）"));
+  if (el.matches("button")) el.addEventListener("click", () => {
+    press();
+    const text = "已预览「" + el.dataset.cursorLabel + "」光标的按压反馈";
+    announce(text);
+  });
 });
 
 /* 键盘虚拟指针：舞台聚焦后方向键移动，回车模拟按压 */
 stage.addEventListener("keydown", (event) => {
+  if (event.target !== stage) return;
   const step = event.shiftKey ? 56 : 24;
   const r = stage.getBoundingClientRect();
   if (!pointer.seen) { pointer.x = r.width / 2; pointer.y = r.height / 2; pos.x = pointer.x; pos.y = pointer.y; }
@@ -380,9 +396,8 @@ stage.addEventListener("keydown", (event) => {
   else if (event.key === "ArrowUp") pointer.y -= step;
   else if (event.key === "ArrowDown") pointer.y += step;
   else if (event.key === "Enter" || event.key === " ") {
-    pointer.down = true;
+    press();
     announce("模拟按压，圆环收缩");
-    setTimeout(() => { pointer.down = false; }, 220);
   } else handled = false;
   if (!handled) return;
   event.preventDefault();
@@ -416,8 +431,9 @@ reduceBox.addEventListener("change", (event) => {
   announce(reduceMotion ? "已开启减少动效，圆环直接定位" : "已关闭减少动效，恢复弹簧跟随");
 });
 systemReduce.addEventListener("change", (event) => {
-  reduceMotion = event.target.checked;
+  reduceMotion = event.matches;
   reduceBox.checked = reduceMotion;
+  if (reduceMotion && touring) setTour(false);
 });
 
 const tourBtn = document.getElementById("tour");

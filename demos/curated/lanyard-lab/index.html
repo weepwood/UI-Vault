@@ -566,26 +566,30 @@ if (typeof document !== 'undefined') {
   }
 
   canvas.addEventListener('pointerdown', (ev) => {
+    if(ev.button!==0||state.grab?.source==='pointer')return;
     const p = canvasPos(ev);
     if (!nearCard(p.x, p.y)) return;
     canvas.setPointerCapture(ev.pointerId);
     canvas.classList.add('grabbing');
     grabAt(state, p.x, p.y, 'pointer');
+    state.grab.pointerId=ev.pointerId;
     state.grab.lastT = performance.now();
     counters.grabs++;
     announce('已抓取卡片，拖动后松手甩出。');
     if (frozen()) poseOnly(); else render();
   });
   canvas.addEventListener('pointermove', (ev) => {
-    if (!state.grab || state.grab.source !== 'pointer') return;
+    if (!state.grab || state.grab.source !== 'pointer'||ev.pointerId!==state.grab.pointerId) return;
     const p = canvasPos(ev);
     moveGrab(state, clamp(p.x, 10, STAGE_W - 10), clamp(p.y, 10, STAGE_H - 10), performance.now());
     if (frozen()) poseOnly();
   });
-  function endPointerDrag() {
-    if (!state.grab || state.grab.source !== 'pointer') return;
+  function endPointerDrag(ev) {
+    if (!state.grab || state.grab.source !== 'pointer'||ev.pointerId!==state.grab.pointerId) return;
     canvas.classList.remove('grabbing');
-    const speed = releaseGrab(state, !frozen());
+    const fling=!frozen()&&ev.type==='pointerup'&&performance.now()-state.grab.lastT<120;
+    const sampled=releaseGrab(state,fling);
+    const speed=fling?sampled:0;
     counters.releases++;
     if (!frozen() && speed > 300) counters.flings++;
     announce(frozen() ? '已放下卡片（冻结中，不甩动）。' :
@@ -594,6 +598,7 @@ if (typeof document !== 'undefined') {
   }
   canvas.addEventListener('pointerup', endPointerDrag);
   canvas.addEventListener('pointercancel', endPointerDrag);
+  canvas.addEventListener('lostpointercapture', endPointerDrag);
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
   /* 键盘：聚焦激活虚拟拖拽点，方向键移动，Enter/Esc/失焦释放 */

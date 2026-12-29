@@ -212,13 +212,16 @@ function tick(){
 function drawStatic(){
   /* 减少动效：同一分布生成一帧静态星点，亮度取包络中值口径（life 固定 0.5） */
   ctx.clearRect(0,0,W,H);
+  let sum=0;
   for(const p of state.particles){
     const a=0.55+0.45*Math.sin(p.phase);
+    sum+=a;
     ctx.beginPath();
     ctx.fillStyle='hsla('+state.hue+',90%,78%,'+(a*0.8).toFixed(3)+')';
     ctx.arc(p.x*W,p.y*H,p.r*state.sizePx,0,Math.PI*2);
     ctx.fill();
   }
+  state.avgAlpha=state.particles.length?sum/state.particles.length:0;
 }
 function stepFrame(dt){
   if(state.reduced)return;
@@ -226,8 +229,21 @@ function stepFrame(dt){
   state.tickMs+=Math.min(dt,DT_CLAMP);
   while(state.tickMs>=TICK_MS){state.tickMs-=TICK_MS;tick();}
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=0,frameId=null;
+function syncClock(){
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!state.hoverHold&&!document.hidden){
+    if(frameId===null)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=0;
+  }
+}
+function loop(ts){
+  frameId=null;
+  const dt=lastTs?ts-lastTs:0;
+  lastTs=ts;stepFrame(dt);syncClock();
+}
+document.addEventListener('visibilitychange',syncClock);
 function resize(){
   const rect=stage.getBoundingClientRect();
   W=Math.max(280,Math.round(rect.width));H=Math.max(300,Math.round(rect.height));
@@ -243,17 +259,20 @@ function announce(text){el('live').textContent=text;}
 function setReduced(on){
   state.reduced=!!on;
   if(on)drawStatic();else draw();
+  el('pauseBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'已减少动效':state.pauseManual?'继续':'暂停';
+  render();syncClock();
 }
 el('density').addEventListener('input',e=>setDensity(e.target.value));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
 el('size').addEventListener('input',e=>setSize(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
-el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'星光已暂停':'星光继续闪烁');});
-el('reseedBtn').addEventListener('click',()=>{state.particles=state.particles.map(()=>spawnParticle(true));if(state.reduced)drawStatic();else draw();announce('已重新布星');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
-stage.addEventListener('pointerenter',()=>{state.hoverHold=true;});
-stage.addEventListener('pointerleave',()=>{state.hoverHold=false;});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';syncClock();announce(state.pauseManual?'星光已暂停':'星光继续闪烁');});
+el('reseedBtn').addEventListener('click',()=>{state.particles=state.particles.map(()=>spawnParticle(true));if(state.reduced)drawStatic();else draw();render();announce('已重新布星');});
+stage.addEventListener('focus',()=>{state.focusHold=true;syncClock();});
+stage.addEventListener('blur',()=>{state.focusHold=false;syncClock();});
+stage.addEventListener('pointerenter',()=>{state.hoverHold=true;syncClock();});
+stage.addEventListener('pointerleave',()=>{state.hoverHold=false;syncClock();});
 window.addEventListener('resize',resize);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 syncDensity();
@@ -261,7 +280,6 @@ resize();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 render();
-requestAnimationFrame(loop);
 ;(()=>{
 /* UI Vault 单文件参数协议 */
 const PARAMETER_CHANNEL="ui-vault:demo-parameters",PARAMETER_VERSION=1;

@@ -228,7 +228,8 @@ function itemReadout(){return state.items.map(function(it){return{id:it.id,burst
 function summary(){return{emitted:state.totalEmitted,expired:state.totalExpired,recycled:state.totalRecycled,active:activeCount(),
 bursts:state.items.reduce(function(n,it){return n+it.bursts;},0),seed:state.seed};}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+let reducedMotion=motionQuery.matches;
 const stageEl=document.getElementById('stage');
 const itemEls={};
 ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='pb '+e.kind;b.id='pb-'+e.id;
@@ -264,7 +265,7 @@ document.getElementById('seed-note').textContent='当前基准种子 '+state.see
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':'');}
 hooks.render=renderAll;
 ELEMENTS.forEach(function(e){const b=itemEls[e.id];
-b.addEventListener('pointerdown',function(ev){const rect=b.getBoundingClientRect();spawnBurst(e.id,ev.clientX-rect.left,ev.clientY-rect.top,'pointer');kick();});
+b.addEventListener('pointerdown',function(ev){if(ev.button!==0||!ev.isPrimary)return;const rect=b.getBoundingClientRect();spawnBurst(e.id,ev.clientX-rect.left,ev.clientY-rect.top,'pointer');kick();});
 b.addEventListener('click',function(ev){if(ev.detail===0){spawnBurst(e.id,e.w/2,e.h/2,'keyboard');kick();}});});
 document.getElementById('count-slider').addEventListener('input',function(){setCount(Number(this.value));});
 document.getElementById('gravity-slider').addEventListener('input',function(){setGravity(Number(this.value));});
@@ -272,6 +273,14 @@ document.getElementById('speed-slider').addEventListener('input',function(){setS
 document.getElementById('max-slider').addEventListener('input',function(){setMaxParticles(Number(this.value));});
 document.getElementById('next-seed').addEventListener('click',function(){nextSeed();});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+motionQuery.addEventListener('change',event=>{
+  reducedMotion=event.matches;
+  if(rafId)cancelAnimationFrame(rafId);
+  rafId=0;
+  setReduced(reducedMotion);
+  setFeedback(reducedMotion?'已切换到静态星芒。':'已恢复粒子动效。','',true);
+  renderAll();
+});
 setReduced(reducedMotion);
 if(reducedMotion){setFeedback('检测到减少动效偏好：点按只定格一帧星芒（粒子摆到 450ms 弹道位置），每元素只保留一批、再次点按替换；在任意元素上点按试试。','',false);}
 else{setFeedback('在任意元素上点按试试：粒子先向四周扬起、再被重力拉回坠落；把粒子数拉满并快速连点，可触发全局超限回收最旧粒子。','',false);}

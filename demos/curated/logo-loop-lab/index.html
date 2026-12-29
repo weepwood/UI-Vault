@@ -240,7 +240,7 @@ function render(){
   if(item)v=vertical?(band.clientHeight-item.offsetHeight)/2-item.offsetTop:
     (band.clientWidth-item.offsetWidth)/2-item.offsetLeft;
   track.style.transform=state.reduced?'none':(vertical?'translateY(':'translateX(')+v+'px)';
-  write('statFactor',state.reduced?'—':state.speedFactor.toFixed(2));
+  write('statFactor',state.reduced?'—':state.paused||state.reading?'0.00':state.speedFactor.toFixed(2));
   write('statOffset',state.reduced?'—':Math.round(off)+'px');
   write('statLoops',String(state.loops));
   write('statSet',state.reduced?'—':state.setLength+'px');
@@ -294,7 +294,7 @@ function setReduced(on){
   state.reduced=on;
   el('pauseBtn').disabled=el('speed').disabled=on;
   write('pauseBtn',on?'静态展示':state.paused?'继续滚动':'手动暂停');
-  write('feedback',on?'系统已开启减少动效，所有品牌静态排列。仍可调节方向、间距和尺寸。':'把指针停在带子上或用 Tab 聚焦轮播带，速度系数会平滑降至 0.12。离开后逐渐恢复。');
+  write('feedback',on?'系统已开启减少动效，所有品牌静态排列。仍可调节方向、间距和尺寸。':'悬停时减速到原速的 12%。用 Tab 聚焦品牌会暂停并居中，按空格可标记；焦点移出后继续。');
   layout();
   syncLoop();
 }
@@ -303,7 +303,7 @@ el('pauseBtn').addEventListener('click',()=>{
   el('pauseBtn').setAttribute('aria-pressed',String(state.paused));
   write('pauseBtn',state.paused?'继续滚动':'手动暂停');
   announce(state.paused?'已手动暂停':'已继续滚动');
-  syncLoop();
+  render();syncLoop();
 });
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDirection(b.dataset.dir)));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));

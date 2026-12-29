@@ -58,7 +58,9 @@ input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
 .stage .tile:hover{border-color:#3f5878}
 .stage .tile h3{margin:0 0 6px;font-size:15px}
 .stage .tile p{margin:0;color:#8fa3ba;font-size:13px}
-.stage .tile button{margin-top:10px;border:1px solid #33507a;background:#12283f;color:#bcdcff;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+.stage .tile button[aria-expanded="true"]{background:#234268}
+.stage .tile button+p{margin-top:10px;color:#dbe6f2;line-height:1.6}
+.stage .tile button{min-height:44px;margin-top:10px;border:1px solid #33507a;background:#12283f;color:#bcdcff;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -145,12 +147,12 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
         <div class="glow-halo" id="glowHalo"></div>
         <div class="glow-core" id="glowCore" style="opacity:0"></div>
         <div class="tiles">
-          <div class="tile"><h3>观测手记（虚构）</h3><p>把指针在卡片之间穿行，看光晕如何跨过卡片边界——它属于舞台，不属于任何一张卡。</p><button type="button">打开手记</button></div>
-          <div class="tile"><h3>设备清单（虚构）</h3><p>悬停到按钮上时外晕会收缩提亮：它在提示「这里可点」，但不改变任何元素的行为。</p><button type="button">查看清单</button></div>
-          <div class="tile"><h3>夜班排班（虚构）</h3><p>用 Tab 键走进舞台，光晕会退场，焦点环接班——两种输入各用各的语言。</p><button type="button">查看排班</button></div>
+          <div class="tile"><h3>观测手记（虚构）</h3><p>把指针在卡片之间穿行，看光晕如何跨过卡片边界——它属于舞台，不属于任何一张卡。</p><button type="button" aria-controls="observations" aria-expanded="false">打开手记</button><p id="observations" hidden>22:15 · 北风转弱，云层散开。东侧山脊上方出现了第一颗亮星。</p></div>
+          <div class="tile"><h3>设备清单（虚构）</h3><p>悬停到按钮上时外晕会收缩提亮：它在提示「这里可点」，但不改变任何元素的行为。</p><button type="button" aria-controls="equipment" aria-expanded="false">查看清单</button><p id="equipment" hidden>望远镜 1 台、三脚架 2 副、备用电池 4 组。收工前核对镜盖。</p></div>
+          <div class="tile"><h3>夜班排班（虚构）</h3><p>用 Tab 键走进舞台，光晕会退场，焦点环接班——两种输入各用各的语言。</p><button type="button" aria-controls="shifts" aria-expanded="false">查看排班</button><p id="shifts" hidden>20:00–00:00 林遥值班，00:00–04:00 陈静接班。交接时登记观测条件。</p></div>
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">舞台内按钮为虚构占位，点击无动作；光晕为呈现层，不拦截指针。</p>
+      <p class="muted" style="margin-top:10px">点按钮展开或收起示例内容。使用 Tab 时光晕隐藏，移动指针可重新显示。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -161,9 +163,9 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 <script>
 'use strict';
 /* 状态：core {x,y} 快层 / halo {x,y} 慢层 / pointer 目标 / alpha 当前透明度 /
-   haloEase / glowR / hue / hoverHot（悬停可点元素）/ paused 两路 / kbMode（键盘进入时隐藏）。 */
+   haloEase / glowR / hue / hoverHot（悬停可点元素）/ pauseManual 手动冻结 / kbMode（键盘进入时隐藏）。 */
 const CORE_EASE=0.35;
-const state={core:{x:-100,y:-100},halo:{x:-100,y:-100},pointer:{x:0,y:0,in:false},alpha:0,haloEase:0.12,glowR:170,hue:210,hoverHot:false,pauseManual:false,focusHold:false,reduced:false,kbMode:false};
+const state={core:{x:-100,y:-100},halo:{x:-100,y:-100},pointer:{x:0,y:0,in:false},alpha:0,haloEase:0.12,glowR:170,hue:210,hoverHot:false,pauseManual:false,reduced:false,kbMode:false};
 const el=id=>document.getElementById(id);
 const stage=el('glowStage'),haloEl=el('glowHalo'),coreEl=el('glowCore');
 function render(){
@@ -180,8 +182,12 @@ function render(){
   el('statLag').textContent=Math.round(Math.hypot(state.core.x-state.halo.x,state.core.y-state.halo.y))+'px';
   el('statAlpha').textContent=state.alpha.toFixed(2);
 }
+let frameId=null;
+function wake(){if(frameId===null)frameId=requestAnimationFrame(stepFrame);}
 function stepFrame(){
-  if(!state.pauseManual&&!state.focusHold){
+  frameId=null;
+  if(state.kbMode)state.alpha=0;
+  else if(!state.pauseManual){
     const targetAlpha=(state.pointer.in&&!state.kbMode)?1:0;
     if(state.reduced){
       state.core={x:state.pointer.x,y:state.pointer.y};
@@ -196,35 +202,50 @@ function stepFrame(){
     }
   }
   render();
-  requestAnimationFrame(stepFrame);
+  if(!state.kbMode&&!state.pauseManual&&!state.reduced&&(
+    Math.abs(Number(state.pointer.in)-state.alpha)>.001||
+    Math.hypot(state.pointer.x-state.halo.x,state.pointer.y-state.halo.y)>.1))wake();
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setHaloEase(v){state.haloEase=clampNum(v,0.08,0.2);el('haloEaseVal').textContent=state.haloEase.toFixed(2);}
 function setGlowR(v){state.glowR=clampNum(Math.round(v),90,260);el('glowRVal').textContent=state.glowR+'px';}
 function setHue(v){state.hue=clampNum(Math.round(v),180,320);el('hueVal').textContent=String(state.hue);}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;}
+function setReduced(on){state.reduced=!!on;wake();}
 stage.addEventListener('pointermove',e=>{
   const r=stage.getBoundingClientRect();
   state.pointer={x:e.clientX-r.left,y:e.clientY-r.top,in:true};
-  state.kbMode=false;
+  state.kbMode=false;wake();
 });
-stage.addEventListener('pointerleave',()=>{state.pointer.in=false;});
+stage.addEventListener('pointerleave',()=>{state.pointer.in=false;wake();});
 stage.addEventListener('pointerover',e=>{
-  state.hoverHot=!!(e.target.closest&&e.target.closest('button'));
+  state.hoverHot=!!(e.target.closest&&e.target.closest('button'));wake();
 });
-stage.addEventListener('keydown',()=>{state.kbMode=true;});
+stage.addEventListener('keydown',()=>{state.kbMode=true;wake();});
 el('haloEase').addEventListener('input',e=>setHaloEase(e.target.value));
 el('glowR').addEventListener('input',e=>setGlowR(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
-el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光晕':'冻结光晕';announce(state.pauseManual?'光晕已冻结':'光晕继续');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
+el('pauseBtn').addEventListener('click',()=>{wake();state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光晕':'冻结光晕';announce(state.pauseManual?'光晕已冻结':'光晕继续');});
+stage.addEventListener('focusin',event=>{
+  if(event.target.matches(':focus-visible')){state.kbMode=true;wake();}
+});
+stage.addEventListener('click',event=>{
+  const button=event.target.closest('button[aria-controls]');
+  if(!button)return;
+  const note=el(button.getAttribute('aria-controls'));
+  note.hidden=!note.hidden;
+  button.setAttribute('aria-expanded',String(!note.hidden));
+  if(note.hidden)button.textContent=button.dataset.label;
+  else{
+    button.dataset.label=button.textContent;
+    button.textContent='收起'+button.textContent.slice(2);
+  }
+});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
+stage.closest('main').addEventListener('input',wake);
 render();
-requestAnimationFrame(stepFrame);
 </script>
 </body>
 </html>

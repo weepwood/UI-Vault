@@ -216,7 +216,8 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
         <button class="btn" id="clear-all-btn" type="button" disabled>清除全部条件</button>
         <button class="btn primary" id="copy-link-btn" type="button">复制筛选链接</button>
       </div>
-      <label id="share-fallback" hidden>复制受限，请手动复制筛选链接<input id="share-value" class="kw" readonly></label>
+      <div id="share-status" role="status"></div>
+<label id="share-fallback" hidden>复制受限，请手动复制筛选链接<input id="share-value" class="kw" readonly></label>
       <div class="chiprow" id="chip-row" role="group" aria-label="已选筛选条件"></div>
       <div class="grid" id="result-grid"></div>
       <div class="empty" id="empty-box" hidden></div>
@@ -512,6 +513,7 @@ function renderEmpty(){
 
 function renderAll(){
   document.getElementById('share-fallback').hidden=true;
+  document.getElementById('share-status').textContent='';
   const chips=[...document.querySelectorAll('#chip-row button')];
   const focused=chips.indexOf(document.activeElement);
   const results=applyFilters(state);
@@ -609,13 +611,16 @@ async function copyShareLink(){
   const url=location.href.split('#')[0]+hash;
   const fallback=document.getElementById('share-fallback');
   fallback.hidden=true;
+  const status=document.getElementById('share-status');
+  status.textContent='正在复制…';
   try{
     await navigator.clipboard.writeText(url);
     if(hash!==serializeHash(state))return;
-    announce('筛选链接已复制，打开后会恢复当前 '+activeConditions(state).length+' 个条件');
+    status.textContent='已复制筛选链接，包含 '+activeConditions(state).length+' 个条件。';
   }catch(e){
     if(hash!==serializeHash(state))return;
     const field=document.getElementById('share-value');
+    status.textContent='';
     field.value=url;
     fallback.hidden=false;
     field.focus();

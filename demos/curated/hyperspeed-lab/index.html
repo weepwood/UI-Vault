@@ -544,6 +544,7 @@ stage.addEventListener('pointermove', function (event) {
 });
 stage.addEventListener('pointerleave', function () { clearPointerBend(state); render(); });
 stage.addEventListener('keydown', function (event) {
+  if (['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) clearPointerBend(state);
   const step = event.shiftKey ? .32 : .16;
   if (event.key === 'ArrowLeft') {
     event.preventDefault(); moveVirtualBend(state, -step);
@@ -554,7 +555,9 @@ stage.addEventListener('keydown', function (event) {
   } else if (event.key === 'Home') {
     event.preventDefault(); centerVirtualBend(state); announce('隧道中心回正');
   } else if (event.key === ' ') {
-    event.preventDefault(); togglePause(state);
+    event.preventDefault();
+    if (event.repeat) return;
+    togglePause(state);
     announce(state.paused ? '光轨已暂停' : '光轨继续航行');
   } else return;
   render();

@@ -157,7 +157,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 <section class="panel" aria-labelledby="h-order">
 <h2 id="h-order">维修订单进度</h2>
-<div id="orderBox"><p class="hint">尚未预约。完成自检并选时段后点「确认预约」。</p></div>
+<div id="orderBox"><p class="hint">尚未预约。选好时段后即可预约检测。</p></div>
 </section>
 <section class="panel" aria-labelledby="h-log">
 <h2 id="h-log">动态</h2>
@@ -339,10 +339,13 @@ const ranked=f.causes.map(c=>({...c,score:scores[c.id]})).sort((a,b)=>b.score-a.
 const answered=answeredCount();const total=f.questions.length;
 const complete=answered===total;
 const top=ranked[0];
-const low=complete?top.low:Math.min(...f.causes.map(c=>c.low));
-const high=complete?top.high:Math.max(...f.causes.map(c=>c.high));
+const leaders=ranked.filter(c=>c.score===top.score);
+const candidates=complete?leaders:ranked;
+const low=Math.min(...candidates.map(c=>c.low));
+const high=Math.max(...candidates.map(c=>c.high));
+const causeLabel=answered?leaders.map(c=>c.name).join(' / '):'待自检';
 const confidence=!answered?'未自检':complete?(top.score>ranked[1].score?'较高':'中等'):'初步';
-return {ranked,top,answered,total,complete,low,high,confidence};
+return {ranked,top,answered,total,complete,low,high,confidence,causeLabel,leaders};
 }
 function estimateRange(){
 const d=diagnose();
@@ -362,10 +365,12 @@ return 'free';
 }
 function hoursUntil(slot){return slot.day*24+slot.time-state.clockOffsetHours}
 function selectAppliance(id){
-state.applianceId=id;state.faultId=appliance().faults[0].id;state.answers={};
+if(state.applianceId===id)return;
+state.slot=null;state.applianceId=id;state.faultId=appliance().faults[0].id;state.answers={};
 renderAll();log('品类改为'+appliance().name+'，故障默认「'+fault().name+'」，自检已重置。');
 }
 function selectFault(id){
+if(state.faultId===id)return;
 state.faultId=id;state.answers={};
 renderAll();log('故障现象改为「'+fault().name+'」，请逐题自检。');
 }
@@ -373,7 +378,8 @@ function answerQuestion(qIndex,optIndex){
 state.answers[qIndex]=optIndex;
 const d=diagnose();
 renderQuestions();renderEstimate();
-log('自检进度 '+d.answered+' / '+d.total+(d.complete?'，最可能原因：'+d.top.name+'，预估 '+formatMoney(estimateRange().low)+' – '+formatMoney(estimateRange().high)+'。':'。'));
+if(typeof document!=='undefined')document.querySelector('[data-q="'+qIndex+'"][data-opt="'+optIndex+'"]')?.focus({preventScroll:true});
+log('自检进度 '+d.answered+' / '+d.total+(d.complete?'，得分领先：'+d.causeLabel+'，预估 '+formatMoney(estimateRange().low)+' – '+formatMoney(estimateRange().high)+'。':'。'));
 }
 function toggleWarranty(){
 state.inWarranty=!state.inWarranty;renderAll();
@@ -525,12 +531,16 @@ $('questionBox').innerHTML=f.questions.map((q,i)=>
 q.options.map((o,j)=>'<button type="button" class="chip" data-q="'+i+'" data-opt="'+j+'" aria-pressed="'+(state.answers[i]===j)+'">'+escapeHtml(o.label)+'</button>').join('')+
 '</div></div>').join('');
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>answerQuestion(Number(b.dataset.q),Number(b.dataset.opt))));
-$('causeBox').innerHTML=d.ranked.map((c,i)=>
-'<div class="cause'+(i===0&&d.answered?' top':'')+'"><b>'+(i===0&&d.answered?'最可能：':'可能：')+escapeHtml(c.name)+'</b><span>自检得分 '+c.score+' · 参考区间 '+formatMoney(c.low)+' – '+formatMoney(c.high)+' · 配件「'+escapeHtml(c.part)+'」</span></div>').join('')+
-'<p class="hint">推导置信度：'+d.confidence+'（已答 '+d.answered+' / '+d.total+' 题）。区间为虚构演示口径，实际以检测为准。</p>';
+$('causeBox').innerHTML=d.ranked.map(c=>{
+const evidence=f.questions.map((q,i)=>q.options[state.answers[i]]).filter(o=>o&&o.cause===c.id);
+const leading=d.answered&&c.score===d.top.score;
+return '<div class="cause'+(leading?' top':'')+'"><b>'+(leading?(d.leaders.length>1?'并列：':'领先：'):'')+escapeHtml(c.name)+'</b><span>'+
+evidence.map(o=>escapeHtml(o.label)+' +'+o.points).join('、')+(evidence.length?' · ':'')+'自检得分 '+c.score+' · 参考区间 '+formatMoney(c.low)+' – '+formatMoney(c.high)+' · 配件「'+escapeHtml(c.part)+'」</span></div>'}).join('')+
+'<p class="hint">已答 '+d.answered+' / '+d.total+' 题。'+(!d.complete?'答完再缩小预估区间，也可直接预约检测。':d.leaders.length>1?'预估覆盖并列原因，需上门检测确认。':'预估按得分最高的原因计算。')+'</p>';
 }
 function renderSlots(){
 if(typeof document==='undefined')return;
+const active=$('slotGrid').contains(document.activeElement)?document.activeElement.dataset:null;
 let html='';
 for(let day=0;day<PARAMS.days;day++)for(const time of SLOT_TIMES){
 const st=slotState(day,time);
@@ -540,6 +550,7 @@ html+='<button type="button" class="slot'+(st==='taken'||st==='past'?' taken':''
 }
 $('slotGrid').innerHTML=html;
 document.querySelectorAll('#slotGrid .slot:not(:disabled)').forEach(b=>b.addEventListener('click',()=>selectSlot(Number(b.dataset.day),Number(b.dataset.time))));
+if(active)document.querySelector('[data-day="'+active.day+'"][data-time="'+active.time+'"]')?.focus({preventScroll:true});
 $('clockHint').textContent='模拟时钟已推进 +'+state.clockOffsetHours+' 小时';
 }
 function renderEstimate(){
@@ -548,7 +559,7 @@ const est=estimateRange();const d=est.diagnosis;const blocker=orderBlocker();
 $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>':'<div class="banner ok">可预约（模拟）：'+dateLabel(state.slot.day)+' '+state.slot.time+':00 上门，自检置信度'+d.confidence+'。</div>';
 $('quoteList').innerHTML=
 '<li><span>品类 / 故障</span><b>'+appliance().name+' · '+fault().name+'</b></li>'+
-'<li><span>最可能原因 <span class="sub">自检 '+d.answered+'/'+d.total+' 题</span></span><b>'+(d.answered?escapeHtml(d.top.name):'待自检')+'</b></li>'+
+'<li><span>得分领先 <span class="sub">自检 '+d.answered+'/'+d.total+' 题</span></span><b>'+escapeHtml(d.causeLabel)+'</b></li>'+
 '<li><span>上门检测费 <span class="sub">确认维修后抵扣</span></span><b>'+formatMoney(state.inWarranty?0:PARAMS.inspectionFeeCents)+'</b></li>'+
 '<li><span>保修状态</span><b>'+(state.inWarranty?'保修期内（免费）':'保修期外')+'</b></li>'+
 '<li class="total"><span>预估维修区间</span><b>'+formatMoney(est.low)+' – '+formatMoney(est.high)+'</b></li>';
@@ -557,7 +568,7 @@ $('orderBtn').disabled=Boolean(blocker);
 function renderOrder(){
 if(typeof document==='undefined')return;
 const o=state.order;
-if(!o){$('orderBox').innerHTML='<p class="hint">尚未预约。完成自检并选时段后点「确认预约」。</p>';return}
+if(!o){$('orderBox').innerHTML='<p class="hint">尚未预约。选好时段后即可预约检测。</p>';return}
 const app=APPLIANCES.find(a=>a.id===o.applianceId);
 const f=app.faults.find(x=>x.id===o.faultId);
 let html='<p class="hint">'+app.name+' · '+f.name+' · '+dateLabel(o.slot.day)+' '+o.slot.time+':00 上门'+(o.technicianName?' · '+escapeHtml(o.technicianName):'')+(o.inWarranty?' · 保修期内':'')+'</p>';

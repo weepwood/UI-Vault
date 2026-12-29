@@ -524,7 +524,8 @@ function manualSwap(direction, viaKeyboard) {
 }
 
 stageArea.addEventListener('click', function () { manualSwap(1, false); });
-stageArea.addEventListener('pointerenter', function () {
+stageArea.addEventListener('pointerenter', function (event) {
+  if (event.pointerType === 'touch') return;
   const before = state.pauseTotal;
   setHoverPaused(state, true);
   render();
@@ -535,7 +536,7 @@ stageArea.addEventListener('pointerleave', function () {
   render();
 });
 stageArea.addEventListener('keydown', function (event) {
-  if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ') {
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === ' ' || event.key === 'Enter') {
     event.preventDefault();
     manualSwap(1, true);
   } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {

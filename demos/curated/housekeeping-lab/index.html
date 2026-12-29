@@ -139,7 +139,7 @@ table.slots th{white-space:nowrap}
 <body>
 <main>
   <h1>家政保洁 · 服务试算、时段预约与阿姨派单</h1>
-  <p class="lede">虚构保洁服务演示：选服务类型，按面积与户型推导建议时长，附加项实时试算（整数分）；选日期时段下单后模拟派单阿姨，改期与取消按距开始时长判定费用。房源式时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；不真下单、不联网、不保存。</p>
+  <p class="lede">虚构保洁服务演示：先调面积和户型，对照三种清洁范围、建议时长和基础费。附加项另计。他人预约由本地脚本模拟，不真下单、不联网、不保存。</p>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="svc-h">
@@ -153,7 +153,7 @@ table.slots th{white-space:nowrap}
         </div>
         <div class="chips" id="layoutChips" role="group" aria-label="户型" style="margin-top:10px"></div>
         <div class="row">
-          <label>服务时长</label>
+          <span>服务时长</span>
           <span class="stepper">
             <button type="button" id="durMinus" aria-label="减少半小时">−</button>
             <b id="durOut">4 小时</b>
@@ -196,14 +196,14 @@ table.slots th{white-space:nowrap}
       </section>
 
       <section class="panel" aria-labelledby="clock-h">
-        <h2 id="clock-h">模拟时钟与规则</h2>
+        <h2 id="clock-h">模拟改期与取消</h2>
         <p class="hint" id="clockOut"></p>
         <div class="row">
           <button type="button" class="act" id="clock6">推进 6 小时</button>
           <button type="button" class="act" id="clock24">推进 1 天</button>
           <button type="button" class="act" id="resetBtn">重置演示</button>
         </div>
-        <p class="hint">改期/取消规则：距开始超过 12 小时免费；超过 2 小时至 12 小时收 20%。开始前 2 小时内仅限改期一次，收 20%。到达开始时间后不可改期或取消。</p>
+        <p class="hint">提前超过 12 小时免费，其余收 20%。最后 2 小时仅可改期一次，服务开始后不可改期或取消。</p>
         <h3>动态</h3>
         <ul class="log" id="logList" tabindex="0" aria-label="订单动态记录"></ul>
       </section>
@@ -249,9 +249,10 @@ function announce(msg){$('live').textContent=msg;}
 function log(msg){state.log.unshift(msg);if(state.log.length>30)state.log.pop();renderLog();}
 function formatMoney(cents){return '¥'+(cents/100).toFixed(2);}
 function layoutOf(){return LAYOUTS.find(l=>l.id===state.layoutId);}
+function rawHours(svc,area,rooms){return area/svc.perSqmHours+(rooms-3)*0.5;}
 function suggestedHours(serviceId,area,rooms){
   const svc=SERVICES[serviceId];
-  const raw=area/svc.perSqmHours+(rooms-3)*0.5;
+  const raw=rawHours(svc,area,rooms);
   return Math.min(8,Math.max(svc.minHours,Math.round(raw*2)/2));
 }
 function durationHours(){
@@ -320,6 +321,7 @@ function clockLabel(){
   return dayStamp(day)+' '+String(hour).padStart(2,'0')+':00';
 }
 function setService(id){
+  if(state.serviceId===id)return;
   state.serviceId=id;state.durationHours=null;state.picked=null;
   renderAll();announce('已切换为'+SERVICES[id].name+'，建议时长 '+durationHours()+' 小时，应付 '+formatMoney(computeQuote().totalCents));
 }
@@ -416,8 +418,10 @@ function advanceClock(hours){
 }
 /* 渲染 */
 function renderServices(){
-  $('svcGrid').innerHTML=Object.values(SERVICES).map(svc=>
-    '<button type="button" class="svc" data-svc="'+svc.id+'" aria-pressed="'+(state.serviceId===svc.id)+'"><b>'+svc.name+'</b><span>'+svc.desc+'</span><span class="price">'+formatMoney(svc.rateCents)+(svc.unit==='hour'?'/小时':'/㎡')+'</span></button>').join('');
+  $('svcGrid').innerHTML=Object.values(SERVICES).map(svc=>{
+    const hours=suggestedHours(svc.id,state.area,layoutOf().rooms);
+    const base=Math.round(svc.rateCents*(svc.unit==='hour'?hours:state.area));
+    return '<button type="button" class="svc" data-svc="'+svc.id+'" aria-pressed="'+(state.serviceId===svc.id)+'"><b>'+svc.name+'</b><span>'+svc.desc+'</span><span class="price">'+formatMoney(svc.rateCents)+(svc.unit==='hour'?'/小时':'/㎡')+'</span><span>建议 '+hours+' 小时 · 基础费 '+formatMoney(base)+'</span></button>';}).join('');
   $('layoutChips').innerHTML=LAYOUTS.map(l=>
     '<button type="button" class="chip" data-layout="'+l.id+'" aria-pressed="'+(state.layoutId===l.id)+'">'+l.name+'</button>').join('');
   $('areaOut').textContent=state.area+'㎡';
@@ -426,7 +430,12 @@ function renderServices(){
   $('durOut').textContent=hours+' 小时';
   $('durMinus').disabled=hours<=SERVICES[state.serviceId].minHours;
   $('durPlus').disabled=hours>=8;
-  $('durHint').textContent='按 '+state.area+'㎡ · '+layoutOf().name+' 推导建议 '+suggested+' 小时（最少 '+SERVICES[state.serviceId].minHours+' 小时，可 ±0.5 小时调整，超时按单价续费口径试算）。';
+  const svc=SERVICES[state.serviceId];
+  const estimate=rawHours(svc,state.area,layoutOf().rooms);
+  const shortfall=estimate>8?'整屋估计约 '+estimate.toFixed(1)+' 小时，超过单次 8 小时上限，请优先安排重点区域。':
+    hours<suggested?'比建议少 '+(suggested-hours)+' 小时，请先确定重点区域。':'';
+  const price=svc.unit==='hour'?'每半小时 '+formatMoney(svc.rateCents/2):'按面积计价，增减时长只影响可约时段';
+  $('durHint').textContent=state.area+'㎡ · '+layoutOf().name+'，建议 '+suggested+' 小时，'+price+'。'+shortfall;
 }
 function renderAddons(){
   $('addonGrid').innerHTML=ADDONS.map(a=>{
@@ -519,10 +528,10 @@ function renderAll(){
 }
 /* 事件 */
 $('svcGrid').addEventListener('click',e=>{const b=e.target.closest('[data-svc]');if(b)setService(b.dataset.svc);});
-$('layoutChips').addEventListener('click',e=>{const b=e.target.closest('[data-layout]');if(b){state.layoutId=b.dataset.layout;state.durationHours=null;renderAll();}});
+$('layoutChips').addEventListener('click',e=>{const b=e.target.closest('[data-layout]');if(b&&state.layoutId!==b.dataset.layout){state.layoutId=b.dataset.layout;state.durationHours=null;renderAll();}});
 $('areaRange').addEventListener('input',e=>setArea(Number(e.target.value)));
-$('durMinus').addEventListener('click',()=>{state.durationHours=Math.max(SERVICES[state.serviceId].minHours,durationHours()-0.5);state.picked=null;renderAll();});
-$('durPlus').addEventListener('click',()=>{state.durationHours=Math.min(8,durationHours()+0.5);state.picked=null;renderAll();});
+$('durMinus').addEventListener('click',()=>{state.durationHours=Math.max(SERVICES[state.serviceId].minHours,durationHours()-0.5);renderAll();});
+$('durPlus').addEventListener('click',()=>{state.durationHours=Math.min(8,durationHours()+0.5);renderAll();});
 $('durSuggest').addEventListener('click',()=>{state.durationHours=null;renderAll();announce('已恢复建议时长 '+durationHours()+' 小时');});
 $('addonGrid').addEventListener('click',e=>{
   const ac=e.target.closest('[data-ac]');

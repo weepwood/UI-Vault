@@ -183,6 +183,7 @@ button:enabled:active{transform:translateY(1px) scale(.97);transition-duration:v
 <button class="act" type="button" id="mode-flash" aria-pressed="true">闪卡模式</button>
 <button class="act" type="button" id="mode-spell" aria-pressed="false">拼写模式</button>
 </div>
+<p class="muted" id="last-grade" hidden></p>
 <div class="flash" id="flash" tabindex="-1"></div>
 <div class="row" id="flip-row">
 <button class="act primary" type="button" id="flip">翻面看释义（空格）</button>
@@ -254,8 +255,17 @@ function sortWords(list){const arr=list.slice();if(state.sort==="alpha")arr.sort
 function dueWords(){return sortWords(filterWords().filter(isDue));}
 function masteryProgress(){const pool=filterWords();const mastered=pool.filter(w=>state.progress[w.id].stage>=4).length;const learning=pool.filter(w=>state.progress[w.id].stage>=0&&state.progress[w.id].stage<4).length;const fresh=pool.filter(w=>state.progress[w.id].stage<0).length;return{total:pool.length,mastered,learning,fresh,due:dueWords().length,pct:pool.length?Math.round(mastered/pool.length*100):0};}
 function currentWord(){return state.currentId?wordById(state.currentId):null;}
-function setTopic(id){state.topic=id;renderAll();}
-function setLevel(id){state.level=id;renderAll();}
+function changeFilter(key,value){
+ if(state[key]===value)return;
+ state[key]=value; $("last-grade").hidden=true;
+ if(state.currentId){
+  state.queue=[];state.currentId=null;state.flipped=false;resetSpelling();
+  announce("筛选已更新，本轮结束。已标记的记录保留，可重新开始复习。");
+ }
+ renderAll();
+}
+function setTopic(id){changeFilter("topic",id);}
+function setLevel(id){changeFilter("level",id);}
 function setSort(v){state.sort=v;renderAll();}
 function setMode(mode){
  if(state.mode===mode)return;
@@ -265,13 +275,20 @@ function setMode(mode){
  announce(mode==="spell"?"已切换到拼写模式，看释义拼单词。":"已切换到闪卡模式。");
 }
 function startReview(){
+ $("last-grade").hidden=true;
  state.queue=dueWords().map(w=>w.id);
  nextCard();
- if(state.currentId)$("flash").focus();
+ if(state.currentId)focusCard();
  announce(state.currentId?("开始复习，本轮 "+state.queue.length+" 张到期或新词。"):"当前筛选下没有到期或新词，可推进模拟天数。");
 }
+function focusCard(){
+ const target=state.mode==="spell"?$("spell-input"):$("flash");
+ target.focus({preventScroll:true});
+ $("flash").scrollIntoView({block:"nearest"});
+ if(state.mode==="spell")target.scrollIntoView({block:"nearest"});
+}
 function nextCard(){
- state.currentId=state.queue[0]||null;
+ state.currentId=state.queue[0]||null;state.spellCounted=false;
  state.flipped=false;
  resetSpelling();
  renderAll();
@@ -282,7 +299,11 @@ function gradeWord(grade){const w=currentWord();if(!w)return;if(state.mode==="fl
  if(grade==="know"){p.stage=Math.min(INTERVALS.length-1,p.stage+1);p.due=state.day+INTERVALS[p.stage];msg=w.word+" 标记认识，间隔升至 "+INTERVALS[p.stage]+" 天，第 "+p.due+" 天到期。";}
  else if(grade==="fuzzy"){p.stage=Math.max(0,p.stage);p.due=state.day+1;msg=w.word+" 标记模糊，明天（第 "+p.due+" 天）再复习。";}
  else{p.stage=0;p.due=state.day;state.queue.push(w.id);msg=w.word+" 标记不认识，回到首档，今天稍后再出现一次。";}
- announce(msg);nextCard();}
+ announce(msg);nextCard();
+ $("last-grade").hidden=false;$("last-grade").textContent=msg;
+ if(state.currentId)focusCard();
+ else $("flash").focus();
+}
 function advanceDay(days){state.day+=days;const due=dueWords().length;announce("模拟推进到第 "+state.day+" 天，当前筛选下到期或新词 "+due+" 个。");renderAll();}
 function spellHint(){const w=currentWord();if(!w||state.mode!=="spell")return "";state.hints=Math.min(w.word.length,state.hints+1);renderSpell();return w.word.slice(0,state.hints);}
 function clearFeedback(){
@@ -311,7 +332,10 @@ function checkSpelling(){
  if(!value){showFeedback(false,"请先输入单词，或使用字母提示。");return false;}
  const ok=value===w.word.toLowerCase();
  if(ok){
-  state.progress[w.id].spelled++;
+  if(!state.spellCounted){
+   state.spellCounted=true;
+   state.progress[w.id].spelled++;
+  }
   renderCard();
   showFeedback(true,"“"+w.word+"” 拼写正确。请标记熟悉程度，安排下次复习。");
  }else{
@@ -320,7 +344,7 @@ function checkSpelling(){
  return ok;
 }
 function practiceCheckin(minutes){if(state.graded<5){announce("完成 5 次标记后才能打卡，当前 "+state.graded+" 次。");return false;}state.checkinMinutes+=minutes;announce("已打卡 "+minutes+" 分钟，累计 "+state.checkinMinutes+" 分钟。");renderAll();return true;}
-function resetDemo(){state=freshState();$("sort").value="due";resetSpelling();renderAll();announce("演示已重置。");}
+function resetDemo(){$("last-grade").hidden=true;state=freshState();$("sort").value="due";resetSpelling();renderAll();announce("演示已重置。");}
 function renderChips(el,items,current,fn){
  items.forEach((it,index)=>{
   let b=el.children[index];
@@ -332,6 +356,7 @@ function renderChips(el,items,current,fn){
  });
 }
 function renderSetup(){renderChips($("topics"),TOPICS,state.topic,setTopic);renderChips($("levels"),LEVELS,state.level,setLevel);
+ $("start").textContent=state.currentId?"重新抽取本轮":"开始复习";
  const m=masteryProgress();$("start").disabled=m.due===0;
  $("pool-info").textContent="当前筛选 "+m.total+" 词，其中到期或新词 "+m.due+" 个。";
  $("day-info").textContent="模拟第 "+state.day+" 天。到期队列随天数推进更新。";}
@@ -399,7 +424,7 @@ $("spell-check").addEventListener("click",checkSpelling);
 $("spell-hint").addEventListener("click",spellHint);
 $("spell-input").addEventListener("input",clearFeedback);
 $("spell-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();checkSpelling();}});
-document.addEventListener("keydown",e=>{const tag=(e.target&&e.target.tagName)||"";if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA")return;
+document.addEventListener("keydown",e=>{if(e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey)return;const tag=(e.target&&e.target.tagName)||"";if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA")return;
  if(e.key===" "&&tag!=="BUTTON"&&state.mode==="flash"&&currentWord()){e.preventDefault();flipCard();}
  else if(e.key==="1")gradeWord("unknown");
  else if(e.key==="2")gradeWord("fuzzy");

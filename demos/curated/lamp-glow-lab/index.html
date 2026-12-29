@@ -95,6 +95,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .beam,.halo,.lamp-line{transition:none}
 }
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{min-height:350px}
+}
 </style>
 </head>
 <body>
@@ -125,7 +132,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       </div>
       <div class="row">
         <label for="hue">色温色相</label>
-        <input id="hue" type="range" min="190" max="360" step="2" value="265">
+        <input id="hue" type="range" min="190" max="360" step="1" value="265">
         <span class="rval" id="hueVal">265</span>
       </div>
       <div class="row">
@@ -188,13 +195,14 @@ function setIntroMs(v){const n=Number(v);if(!Number.isFinite(n))return;state.int
 function setPower(on){state.power=!!on;el('powerBtn').setAttribute('aria-pressed',String(state.power));el('powerBtn').textContent=state.power?'关灯':'开灯';render();}
 function replayIntro(){
   if(state.reduced){state.progress=1;setFeedback('减少动效已开启：入场直接落位到终态，不做升起位移。');render();return;}
+  setFeedback('入场重播中，升起 '+state.risePx+'px，时长 '+state.introMs+'ms。');
   state.progress=0;state.introStart=state.timeMs;
   announce('入场重播开始');render();
 }
 function render(){
   const tilt=state.beamAngle/2;
   const eased=easeOutCubic(state.progress);
-  const beamOpacity=(state.glow/100)*eased;
+  const beamOpacity=state.power?(state.glow/100)*eased:0;
   stage.classList.toggle('off',!state.power);
   stage.style.setProperty('--lamp-hue',String(state.hue));
   beamLeft.style.transform='translateX(-50%) rotate('+(-tilt)+'deg)';
@@ -218,6 +226,7 @@ function stepFrame(dt){
   state.timeMs+=step;
   if(state.progress<1){
     state.progress=clamp((state.timeMs-state.introStart)/state.introMs,0,1);
+    if(state.progress===1)setFeedback('入场完成。调整升起距离或时长后可再次重播。');
     render();
   }
 }

@@ -190,8 +190,10 @@ document.getElementById('scale-val').textContent='×'+state.depthScale.toFixed(1
 document.getElementById('mode-scroll').setAttribute('aria-pressed',state.mode==='scroll'?'true':'false');
 document.getElementById('mode-manual').setAttribute('aria-pressed',state.mode==='manual'?'true':'false');
 scrollerEl.classList.toggle('off',state.mode==='manual');
+for(const id of ['step-start','step-back'])document.getElementById(id).disabled=state.progress<=0;
+for(const id of ['step-end','step-fwd'])document.getElementById(id).disabled=state.progress>=1;
 scrollerEl.setAttribute('tabindex',state.mode==='manual'?'-1':'0');
-document.getElementById('mode-note').textContent=state.mode==='scroll'?'滚动驱动：滚动右侧「滚动轨道」或聚焦轨道后按方向键，进度随滚动位置变化。':'手动步进：轨道已停用，用左侧进度滑杆（方向键可微调）或步进按钮推进；舞台位移由同一个人进度值派生。';
+document.getElementById('mode-note').textContent=state.mode==='scroll'?'滚动驱动：滚动右侧「滚动轨道」或聚焦轨道后按方向键，进度随滚动位置变化。':'手动步进：轨道已停用，用左侧进度滑杆（方向键可微调）或步进按钮推进；舞台位移由同一个进度值派生。';
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 function renderAll(){renderStage();renderReadout();}
 hooks.render=renderAll;

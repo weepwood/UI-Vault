@@ -50,7 +50,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>通知徽章</h1>
-  <p class="muted">试试「批量 +30」，再点铃铛把通知标为已读。</p>
+  <p class="muted">试试「批量 +30 通知、+12 消息」，再点铃铛把通知标为已读。</p>
 </header>
 <section class="panel">
   <div class="badge-row">
@@ -65,12 +65,12 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   </div>
   <div class="controls" style="margin-top:18px">
     <button type="button" id="addOne">新通知 +1</button>
-    <button type="button" id="addMany">批量 +30</button>
+    <button type="button" id="addMany">批量 +30 通知、+12 消息</button>
     <button type="button" id="clearBtn">全部已读（清零）</button>
     <button type="button" id="dotBtn" aria-pressed="false">切换点状模式</button>
   </div>
-  <p class="muted">数字变化时徽章弹性跳一下；超过 99 显示「99+」；清零时徽章缩没；点状模式只显示小红点不带数字。点铃铛也可清零通知。</p>
-  <p class="sr-only" id="live" role="status"></p>
+  <p class="muted">数字变化时徽章弹性跳一下；超过 99 显示「99+」；清零时徽章缩没；点状模式只显示小红点不带数字。点铃铛或信封可单独清零。</p>
+  <p class="muted" id="live" role="status">通知未读 3 条，暂无未读消息。</p>
 </section>
 
 </main>
@@ -78,7 +78,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 const bellBadge=document.getElementById('bellBadge'),mailBadge=document.getElementById('mailBadge'),bellBtn=document.getElementById('bellBtn'),mailBtn=document.getElementById('mailBtn'),live=document.getElementById('live'),dotBtn=document.getElementById('dotBtn');
 let bell=3,mail=0,dot=false;
 function render(badge,n){
-  badge.textContent=dot?'':(n>99?'99+':String(n));
+  badge.textContent=dot||n===0?'':(n>99?'99+':String(n));
   badge.classList.toggle('show',n>0);
   badge.classList.toggle('dot',dot&&n>0);
 }
@@ -86,12 +86,24 @@ function update(pop=true){
   render(bellBadge,bell);render(mailBadge,mail);
   bellBtn.setAttribute('aria-label',`通知，未读 ${bell} 条`);
   mailBtn.setAttribute('aria-label',`消息，未读 ${mail} 条`);
-  if(pop){[bellBadge,mailBadge].forEach(b=>{b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');});}
+  for(const [b,n] of [[bellBadge,bell],[mailBadge,mail]]){
+    if(b.dataset.count===String(n))continue;
+    b.dataset.count=String(n);
+    b.classList.remove('pop');
+    if(pop&&n>0){void b.offsetWidth;b.classList.add('pop');}
+  }
 }
 document.getElementById('addOne').addEventListener('click',()=>{bell++;update();live.textContent=`新通知 1 条，未读共 ${bell} 条`;});
 document.getElementById('addMany').addEventListener('click',()=>{bell+=30;mail+=12;update();live.textContent=`批量到达，通知未读 ${bell} 条，消息未读 ${mail} 条`;});
 document.getElementById('clearBtn').addEventListener('click',()=>{bell=0;mail=0;update();live.textContent='已全部标为已读';});
-bellBtn.addEventListener('click',()=>{if(bell>0){bell=0;update();live.textContent='通知已全部标为已读';}});
+bellBtn.addEventListener('click',()=>{
+  live.textContent=bell?'通知已全部标为已读':'暂无未读通知';
+  bell=0;update();
+});
+mailBtn.addEventListener('click',()=>{
+  live.textContent=mail?'消息已全部标为已读':'暂无未读消息';
+  mail=0;update();
+});
 dotBtn.addEventListener('click',()=>{
   dot=!dot;dotBtn.setAttribute('aria-pressed',String(dot));update();
   live.textContent=dot?'已切换为点状徽章':'已切换为数字徽章';

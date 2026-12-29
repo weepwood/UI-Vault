@@ -399,6 +399,7 @@ function renderMapping(){
   tr.children[1].textContent=samples+' …';
   tr.querySelector('select').addEventListener('change',e=>{
    const focused=document.activeElement===e.target;
+   invalidateImport();
    mapping[i]=e.target.value;
    confidence[i]=0;
    errorCursor=-1;
@@ -470,12 +471,11 @@ function goToErrorRow(direction){
  const validated=validateRows();
  const failIdx=validated.map((v,i)=>rowOutcome(v)==='fail'?i:null).filter(v=>v!==null);
  if(!failIdx.length){announce('当前没有失败行。');return;}
- errorCursor=(errorCursor+direction+failIdx.length)%failIdx.length;
+ errorCursor=errorCursor===-1&&direction<0?failIdx.length-1:(errorCursor+direction+failIdx.length)%failIdx.length;
  const rowIndex=failIdx[errorCursor];
- if(errorsOnly||rowIndex>=previewCount){
+ if(!document.querySelector('tr[data-row="'+rowIndex+'"]')){
   /* 目标行不在当前预览时先放宽显示条件，保证能定位到它。 */
-  errorsOnly=false;$('errors-only').checked=false;
-  if(rowIndex>=previewCount){previewCount=ROWS.length;$('preview-count').value=String(ROWS.length);}
+  previewCount=ROWS.length;$('preview-count').value=String(ROWS.length);
   renderAll();
  }
  const tr=document.querySelector('tr[data-row="'+rowIndex+'"]');
@@ -489,10 +489,18 @@ function goToErrorRow(direction){
  announce('第 '+(rowIndex+1)+' 行失败，'+reasons+'。');
 }
 
+function invalidateImport(){
+ clearInterval(importTimer);
+ importing=false;
+ $('progress-bar').style.width='0';
+ $('progress').setAttribute('aria-valuenow','0');
+ $('result').hidden=true;
+}
 function simulateImport(){
  const validated=validateRows();
  const {blocked}=renderSummary(validated);
  if(blocked||importing)return;
+ invalidateImport();
  importing=true;
  $('import-btn').disabled=true;
  $('result').hidden=true;
@@ -539,23 +547,19 @@ function simulateImport(){
 }
 
 function resetDemo(){
- clearInterval(importTimer);
- importing=false;
+ invalidateImport();
  strictMode=true;$('strict-toggle').checked=true;
  errorsOnly=false;$('errors-only').checked=false;
  previewCount=PARAMS.previewRowsDefault;$('preview-count').value=String(previewCount);
  errorCursor=-1;
- $('progress-bar').style.width='0';
- $('progress').setAttribute('aria-valuenow','0');
- $('result').hidden=true;
  autoMapColumns();
  renderAll();
  announce('演示已重置并重新自动映射。');
 }
 
-$('auto-btn').addEventListener('click',()=>{autoMapColumns();errorCursor=-1;renderAll();announce('已按列名相似度重新自动映射。');});
-$('clear-btn').addEventListener('click',()=>{mapping=SOURCE_COLUMNS.map(()=>'');confidence=SOURCE_COLUMNS.map(()=>0);errorCursor=-1;renderAll();announce('映射已清空，必填字段未映射，导入被拦截。');});
-$('strict-toggle').addEventListener('change',e=>{strictMode=e.target.checked;errorCursor=-1;renderAll();announce(strictMode?'已切换为严格校验，软错误行不导入。':'已切换为宽松校验，软错误行按原文导入并警告。');});
+$('auto-btn').addEventListener('click',()=>{invalidateImport();autoMapColumns();errorCursor=-1;renderAll();announce('已按列名相似度重新自动映射。');});
+$('clear-btn').addEventListener('click',()=>{invalidateImport();mapping=SOURCE_COLUMNS.map(()=>'');confidence=SOURCE_COLUMNS.map(()=>0);errorCursor=-1;renderAll();announce('映射已清空，必填字段未映射，导入被拦截。');});
+$('strict-toggle').addEventListener('change',e=>{invalidateImport();strictMode=e.target.checked;errorCursor=-1;renderAll();announce(strictMode?'已切换为严格校验，软错误行不导入。':'已切换为宽松校验，软错误行按原文导入并警告。');});
 $('errors-only').addEventListener('change',e=>{errorsOnly=e.target.checked;renderAll();});
 $('preview-count').addEventListener('change',e=>{previewCount=+e.target.value;renderAll();});
 $('prev-error').addEventListener('click',()=>goToErrorRow(-1));

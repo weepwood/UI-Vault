@@ -113,7 +113,7 @@ function build(items,parent,level,path){
     const rec={el:row,node,item,parent,full,isFolder,children:[],open:false};
     nodes.push(rec);recs.push(rec);
     if(isFolder){
-      const wrap=document.createElement('div');wrap.className='children';
+      const wrap=document.createElement('div');wrap.className='children';wrap.inert=true;
       const inner=document.createElement('div');inner.className='inner';
       wrap.append(inner);node.append(wrap);
       rec.children=build(item.children,rec,level+1,full);
@@ -145,12 +145,14 @@ function renderCrumbs(){
   });
 }
 function select(rec,focus){
-  if(selected)selected.el.tabIndex=-1;
-  selected=rec;rec.el.tabIndex=0;
+  if(selected){selected.el.tabIndex=-1;selected.el.setAttribute('aria-selected','false');}
+  selected=rec;rec.el.tabIndex=0;rec.el.setAttribute('aria-selected','true');
+  if(rec.isFolder)showFolder(rec);else showFile(rec);
   if(focus)rec.el.focus();
   moveHl();renderCrumbs();
 }
 function openFolder(rec,open){
+  rec.node.querySelector(':scope > .children').inert=!open;
   rec.open=open;rec.node.classList.toggle('open',open);
   rec.el.setAttribute('aria-expanded',String(open));
   requestAnimationFrame(moveHl);
@@ -171,7 +173,6 @@ function showFolder(rec){
 function activate(rec){
   select(rec,true);
   if(rec.isFolder){openFolder(rec,!rec.open);showFolder(rec);}
-  else showFile(rec);
 }
 nodes.forEach(rec=>{
   rec.el.addEventListener('click',()=>activate(rec));
@@ -199,7 +200,7 @@ treeEl.addEventListener('keydown',e=>{
     case 'End':e.preventDefault();select(vis[vis.length-1],true);break;
   }
 });
+treeEl.addEventListener('transitionend',event=>{if(event.target.classList.contains('children'))moveHl();});
 window.addEventListener('resize',moveHl);
 select(nodes[0],false);
-renderCrumbs();
 </script></body></html>

@@ -21,7 +21,8 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .bar .item[aria-pressed="true"]{background:var(--pill);color:var(--ink);font-weight:600}
 .bar .sp{flex:1}
 .toggle{align-self:flex-start}
-.stage{flex:1;padding:20px;overflow:hidden}
+.stage{flex:1;min-width:0;padding:20px;overflow:auto}
+@media(max-width:480px){.bar{width:126px}.bar .item{padding-inline:6px;gap:6px}.stage{padding:12px}.stage h2{font-size:16px}}
 .stage h2{margin:2px 0 6px;font-size:19px}
 .stage p{color:var(--muted);font-size:13.5px;margin:0;max-width:38ch}
 .readout{margin-top:14px;font-size:14px;min-height:1.6em;text-align:center}
@@ -64,10 +65,10 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 <script>
 const items=[
   {icon:'▦',name:'工作台',desc:'点左侧开关展开或收起侧栏；展开时宽度带过冲弹性，菜单项逐个滑入。点任意菜单项，这里会读出当前页。'},
-  {icon:'✎',name:'文档',desc:'文档页示例：侧栏收起时只保留图标，悬停或聚焦可读出名称（aria-label）。'},
-  {icon:'▤',name:'表格',desc:'表格页示例：展开状态下图标与文字并排，当前页有共享高亮底色。'},
-  {icon:'◔',name:'报表',desc:'报表页示例：切换页面不改变侧栏的展开状态。'},
-  {icon:'⚙',name:'设置',desc:'设置页示例：窄屏打开时默认收起，避免挤压内容区。'}
+  {icon:'✎',name:'文档',desc:'最近编辑了《冬季选品清单》和《新品上架说明》。'},
+  {icon:'▤',name:'表格',desc:'库存表共有 32 项商品，其中 4 项低于补货线。'},
+  {icon:'◔',name:'报表',desc:'本周售出 86 件商品，周五达到单日峰值 21 件。'},
+  {icon:'⚙',name:'设置',desc:'当前偏好为跟随系统主题，窄屏打开时自动收起侧栏。'}
 ];
 const bar=document.getElementById('bar'),toggle=document.getElementById('toggle'),
       readout=document.getElementById('readout'),
@@ -75,7 +76,7 @@ const bar=document.getElementById('bar'),toggle=document.getElementById('toggle'
 let cur=0,open=true;
 const btns=items.map((d,i)=>{
   const b=document.createElement('button');
-  b.type='button';b.className='item';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',d.name);
+  b.type='button';b.className='item';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',d.name);b.title=d.name;
   const ic=document.createElement('span');ic.className='ic';ic.setAttribute('aria-hidden','true');ic.textContent=d.icon;
   const lb=document.createElement('span');lb.className='lb';lb.textContent=d.name;
   b.append(ic,lb);

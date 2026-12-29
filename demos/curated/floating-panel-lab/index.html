@@ -407,7 +407,7 @@ function toggleMinimize(id){
    移动中先吸附后钳制，钳制改过数值则标记，手势结束计一次。 */
 function attachGesture(target,id,kind,dir){
   target.addEventListener('pointerdown',ev=>{
-    if(ev.button!==undefined&&ev.button!==0) return;
+    if(ev.isPrimary===false||ev.button!==undefined&&ev.button!==0) return;
     if(ev.target.closest('.fpanel-min')) return;
     ev.preventDefault();
     raisePanel(id,true);
@@ -418,6 +418,7 @@ function attachGesture(target,id,kind,dir){
     let moved=false,clampEngaged=false;
     target.setPointerCapture(ev.pointerId);
     const onMove=mv=>{
+      if(mv.pointerId!==ev.pointerId)return;
       const dx=mv.clientX-startX,dy=mv.clientY-startY;
       if(Math.abs(dx)+Math.abs(dy)>2) moved=true;
       if(!moved) return;
@@ -432,7 +433,9 @@ function attachGesture(target,id,kind,dir){
       if(!p.minimized) p.h=rect.h;
       render();
     };
-    const onUp=()=>{
+    const onUp=end=>{
+      if(end.pointerId!==ev.pointerId)return;
+      target.removeEventListener('lostpointercapture',onUp);
       target.removeEventListener('pointermove',onMove);
       target.removeEventListener('pointerup',onUp);
       target.removeEventListener('pointercancel',onUp);
@@ -445,6 +448,7 @@ function attachGesture(target,id,kind,dir){
     };
     target.addEventListener('pointermove',onMove);
     target.addEventListener('pointerup',onUp);
+    target.addEventListener('lostpointercapture',onUp);
     target.addEventListener('pointercancel',onUp);
     render();
   });

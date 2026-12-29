@@ -225,7 +225,10 @@ INITIAL.E8='=SUM(E2:E7)';INITIAL.F8='=AVERAGE(B2:D7)';INITIAL.G8='=SUM(G2:G7)';
 INITIAL.B10='=MAX(B2:D7)';INITIAL.B11='=MIN(B2:D7)';INITIAL.B12='=COUNT(B2:D7)';
 
 const state={cells:{...INITIAL},sel:{col:4,row:1},editing:null,showFormulas:false,
-highlight:true,decimals:2,undoStack:[],computed:{},refDrag:null};
+highlight:true,decimals:2,undoStack:[],cycleBackup:null,computed:{},refDrag:null};
+function rememberSheet(){
+  state.undoStack.push({cells:{...state.cells},cycleBackup:state.cycleBackup});
+}
 const $=id=>document.getElementById(id);
 const gridEl=$('grid'),fxInput=$('fxInput'),fxBackdrop=$('fxBackdrop');
 function addrOf(col,row){return COLS[col]+(row+1);}
@@ -489,6 +492,8 @@ function renderReadout(){
     :'<span class="empty">没有错误。试试「制造循环引用」。</span>';
 }
 function renderAll(){
+  $('makeCycle').disabled=!!state.cycleBackup;
+  $('fixCycle').disabled=!state.cycleBackup;
   state.computed=evaluateAll(state.cells).computed;
   renderGrid();renderFormulaBar();renderReadout();
 }
@@ -523,7 +528,7 @@ function commitEdit(move){
   if(!state.editing)return;
   const{addr,draft}=state.editing;
   if((state.cells[addr]||'')!==draft.trim()){
-    state.undoStack.push({...state.cells});
+    rememberSheet();
     if(draft.trim()==='')delete state.cells[addr];else state.cells[addr]=draft.trim();
   }
   state.editing=null;renderAll();
@@ -643,7 +648,7 @@ gridEl.addEventListener('keydown',e=>{
   else if(e.key==='End'){e.preventDefault();selectCell(PARAMS.cols-1,e.ctrlKey||e.metaKey?PARAMS.rows-1:row,true);}
   else if(e.key==='F2'){e.preventDefault();startEdit(addr);}
   else if(e.key==='Delete'||e.key==='Backspace'){
-    e.preventDefault();state.undoStack.push({...state.cells});
+    e.preventDefault();rememberSheet();
     delete state.cells[addr];renderAll();focusCell();announce(addr+' 已清空');}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
   else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -651,7 +656,7 @@ gridEl.addEventListener('keydown',e=>{
 });
 function undo(){
   const prev=state.undoStack.pop();if(!prev){announce('没有可撤销的操作');return;}
-  state.cells=prev;state.editing=null;renderAll();focusCell();announce('已撤销');
+  Object.assign(state,prev);state.editing=null;renderAll();focusCell();announce('已撤销');
 }
 fxInput.addEventListener('input',()=>{
   if(!state.editing){
@@ -698,15 +703,24 @@ $('toggleHighlight').addEventListener('click',e=>{
   state.highlight=!state.highlight;
   e.currentTarget.setAttribute('aria-pressed',String(state.highlight));renderAll();});
 $('makeCycle').addEventListener('click',()=>{
-  state.undoStack.push({...state.cells});
+  if(state.editing)commitEdit(null);
+  rememberSheet();
+  state.cycleBackup={H2:state.cells.H2,H3:state.cells.H3};
   state.cells.H2='=H3+1';state.cells.H3='=H2+1';state.editing=null;
   selectCell(7,1,true);announce('H2 与 H3 互相引用，出现循环引用错误');});
 $('fixCycle').addEventListener('click',()=>{
-  state.undoStack.push({...state.cells});
-  state.cells.H2='主力';delete state.cells.H3;state.editing=null;renderAll();focusCell();
-  announce('循环引用已修复');});
+  if(!state.cycleBackup)return;
+  if(state.editing)commitEdit(null);
+  rememberSheet();
+  for(const [addr,formula] of [['H2','=H3+1'],['H3','=H2+1']]){
+    if(state.cells[addr]!==formula)continue;
+    const value=state.cycleBackup[addr];
+    if(value===undefined)delete state.cells[addr];else state.cells[addr]=value;
+  }
+  state.cycleBackup=null;renderAll();focusCell();
+  announce('已移除示例循环公式，保留手动修改');});
 $('resetSheet').addEventListener('click',()=>{
-  state.undoStack.push({...state.cells});
+  rememberSheet();state.cycleBackup=null;
   state.cells={...INITIAL};state.editing=null;renderAll();focusCell();announce('表格已重置');});
 document.addEventListener('click',e=>{
   const go=e.target.closest('[data-goto]');

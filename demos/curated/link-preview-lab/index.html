@@ -68,7 +68,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .article{max-width:640px;margin:0 auto;font-size:16px;line-height:1.9}
 .article p{margin:0 0 14px}
 a.pv-link{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.preview-card{--pv-bg:#fff;--pv-ink:#1c1e21;position:fixed;z-index:50;width:280px;background:var(--pv-bg);color:var(--pv-ink);
+.preview-card{max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;--pv-bg:#fff;--pv-ink:#1c1e21;position:fixed;z-index:50;width:280px;background:var(--pv-bg);color:var(--pv-ink);
   border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(10,12,16,.22);padding:12px;
   opacity:0;transform:translateY(4px) scale(.98);pointer-events:none;transition:opacity 140ms ease,transform 140ms ease;visibility:hidden}
 .preview-card.open{opacity:1;transform:none;pointer-events:auto;visibility:visible}
@@ -88,6 +88,13 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active,a.pv-link:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .preview-card{transition:none}
+}
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .article{font-size:15px}
 }
 </style>
 </head>
@@ -129,11 +136,16 @@ footer a:active,a.pv-link:active{color:var(--ink);text-decoration:underline doub
     <section class="card" aria-label="舞台">
       <h2>舞台 · 一篇带链接的短文</h2>
       <div class="article" id="article">
-        <p>做文档站时，正文里的外链最怕读者点开就回不来。一种折中是先给预览：比如引用 <a class="pv-link" href="#article" data-preview="motion" >动效编排指南</a> 时，先让读者瞥一眼目标页的大意，再决定要不要跳过去。</p>
-        <p>同样的手法也适合产品内链。提到 <a class="pv-link" href="#article" data-preview="tokens" >设计 Token 规范</a> 或 <a class="pv-link" href="#article" data-preview="a11y" >无障碍检查清单</a> 时，预览卡承担的是“确认这就是我要找的那一页”的工作，而不是把正文挤开。</p>
-        <p>边界也要说清：预览卡只适合目标稳定的引用页；像 <a class="pv-link" href="#article" data-preview="changelog" >每周变更日志</a> 这种内容天天变的页面，预览很容易过期，反而误导读者。</p>
+        <p>做文档站时，正文里的外链最怕读者点开就回不来。一种折中是先给预览：比如引用 <a class="pv-link" href="#note-motion" data-preview="motion" >动效编排指南</a> 时，先让读者瞥一眼目标页的大意，再决定要不要跳过去。</p>
+        <p>同样的手法也适合产品内链。提到 <a class="pv-link" href="#note-tokens" data-preview="tokens" >设计 Token 规范</a> 或 <a class="pv-link" href="#note-a11y" data-preview="a11y" >无障碍检查清单</a> 时，预览卡承担的是“确认这就是我要找的那一页”的工作，而不是把正文挤开。</p>
+        <p>边界也要说清：预览卡只适合目标稳定的引用页；像 <a class="pv-link" href="#note-changelog" data-preview="changelog" >每周变更日志</a> 这种内容天天变的页面，预览很容易过期，反而误导读者。</p>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：Tab 聚焦链接即打开预览，Esc 关闭。触摸：第一次点按只打开预览，再点一次才跟随链接（本页链接均为本地锚点，不离开页面）。</p>
+      <p class="muted" style="margin-top:10px">键盘：Tab 聚焦链接即打开预览，Esc 关闭。触摸：第一次点按只打开预览，再点一次可跳到对应的本页笔记。</p>
+      <h3>本页笔记</h3>
+      <p id="note-motion" tabindex="-1"><b>动效编排指南</b>　先保留交互反馈，再安排装饰动画。开启减少动效后，预览直接出现。</p>
+      <p id="note-tokens" tabindex="-1"><b>设计 Token 规范</b>　用同一强调色标记链接与预览网址，浮层边框沿用正文的分隔色。</p>
+      <p id="note-a11y" tabindex="-1"><b>无障碍检查清单</b>　用 Tab 进入链接，按 Esc 收起卡片，再按 Enter 跳到笔记。</p>
+      <p id="note-changelog" tabindex="-1"><b>每周变更日志</b>　本周为窄屏预览增加宽度上限。旧摘要仍可用来对照内容差异。</p>
     </section>
   </div>
   <div class="preview-card" id="previewCard" role="status" aria-hidden="true">
@@ -180,10 +192,11 @@ function placeCard(anchor){
   let side='top';
   let top=r.top-GAP-ch;
   if(top<8&&state.allowFlip){side='bottom';top=r.bottom+GAP;}
-  if(top<8){top=8;}
+  top=Math.max(8,Math.min(top,window.innerHeight-ch-8));
   state.side=side;
   card.style.left=left+'px';
   card.style.top=top+'px';
+  if(state.open)renderStats();
 }
 function showPreview(anchor,key){
   const data=PREVIEWS[key];if(!data)return;
@@ -218,7 +231,7 @@ function scheduleClose(){
 }
 function renderStats(){
   el('statTarget').textContent=state.currentTarget?PREVIEWS[state.currentTarget].title:'—';
-  el('statState').textContent=state.open?'打开':(state.pendingOpen?'待打开':(state.pendingClose?'待关闭':'关闭'));
+  el('statState').textContent=state.pendingOpen?'待打开':state.pendingClose?'待关闭':state.open?'打开':'关闭';
   el('statOpens').textContent=String(state.openCount);
   el('statSide').textContent=state.open?(state.side==='top'?'上方':'下方'):'—';
 }
@@ -232,13 +245,14 @@ document.querySelectorAll('.pv-link').forEach(a=>{
   a.addEventListener('focus',()=>{const r=a.getBoundingClientRect();state.lastX=r.left+r.width/2;scheduleOpen(a,key);renderStats();});
   a.addEventListener('blur',()=>{scheduleClose();renderStats();});
   a.addEventListener('click',e=>{
-    if(e.detail===0)return;
-    if(!state.open||state.currentTarget!==key){e.preventDefault();clearPending();showPreview(a,key);}
+    if(e.detail!==0&&(!state.open||state.currentTarget!==key)){e.preventDefault();clearPending();showPreview(a,key);return;}
+    clearPending();hidePreview();
   });
 });
 card.addEventListener('pointerenter',()=>{if(state.pendingClose){clearTimeout(state.pendingClose);state.pendingClose=null;renderStats();}});
 card.addEventListener('pointerleave',()=>{scheduleClose();renderStats();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.open){clearPending();hidePreview();announce('预览已关闭');}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(state.open||state.pendingOpen)){clearPending();hidePreview();announce('预览已关闭');}});
+window.addEventListener('resize',()=>{if(state.open&&state.anchorEl)placeCard(state.anchorEl);});
 window.addEventListener('scroll',()=>{if(state.open&&state.anchorEl)placeCard(state.anchorEl);},{passive:true});
 el('openDelay').addEventListener('input',e=>setOpenDelay(e.target.value));
 el('closeDelay').addEventListener('input',e=>setCloseDelay(e.target.value));

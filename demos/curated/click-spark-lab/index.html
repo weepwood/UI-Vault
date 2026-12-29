@@ -372,6 +372,7 @@ function fire(x, y, viaKeyboard) {
 }
 
 stageArea.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || event.button !== 0) return;
   const rect = stageArea.getBoundingClientRect();
   const x = clamp((event.clientX - rect.left) / rect.width * STAGE_W, 0, STAGE_W);
   const y = clamp((event.clientY - rect.top) / rect.height * STAGE_H, 0, STAGE_H);
@@ -540,7 +541,11 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 
 reducedQuery.addEventListener('change', (event) => {
   state.reducedMotion = event.matches;
-  if (event.matches) state.bursts = [];
+  if (event.matches) {
+    rapidTimers.forEach(clearTimeout);
+    rapidTimers = [];
+    state.bursts = [];
+  }
   render();
 });
 

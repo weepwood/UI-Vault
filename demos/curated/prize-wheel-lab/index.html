@@ -186,7 +186,8 @@ button:disabled{transition:opacity 220ms}
 <script>
 'use strict';
 /* 参数：起始次数、保底阈值、旋转时长、整圈数。奖项权重之和为 100，公示概率即权重百分比。 */
-const PARAMS = { startChances: 12, pityThreshold: 10, spinSeconds: 4, fullTurns: 5 };
+const DEFAULT_PARAMS = Object.freeze({ startChances: 12, pityThreshold: 10, spinSeconds: 4, fullTurns: 5 });
+const PARAMS = {...DEFAULT_PARAMS};
 const RARITY = {
   common: { label: '普通', color: '#b7b0a1' },
   rare:   { label: '稀有', color: '#7fb0c4' },
@@ -417,7 +418,7 @@ function settleSpin(spin){
 }
 function spinWheel(){
   if(state.spinning)return;
-  if(state.chances<=0){announce('次数已用完，可补充演示次数。');return}
+  if(state.chances<=0){announce('次数已用完，可补充演示次数。');$('addBtn').focus();return}
   const spin=activeSpin=drawPrize();
   const sector=sectorAngles().find(s=>s.prize===spin.prize);
   state.rotation=targetRotation(state.rotation,sector.center);
@@ -459,6 +460,11 @@ function addChances(n) {
 }
 function resetDemo() {
   clearSpin();
+  Object.assign(PARAMS,DEFAULT_PARAMS);
+  $('pityRange').value=PARAMS.pityThreshold;
+  $('pityRangeVal').textContent=PARAMS.pityThreshold+' 抽';
+  $('durRange').value=PARAMS.spinSeconds;
+  $('durRangeVal').textContent=PARAMS.spinSeconds+' 秒';
   state.chances = PARAMS.startChances;
   state.pityCount = 0;
   state.pityHits = 0;

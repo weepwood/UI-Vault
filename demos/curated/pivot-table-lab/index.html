@@ -225,6 +225,7 @@ function moveField(fieldId, zoneId, index){
   const check = canDrop(fieldId, zoneId);
   if (!check.ok){ announce(check.reason); return false; }
   const from = zoneOf(fieldId);
+  if(from===zoneId&&index==null){announce('该字段已经在此区域，无需移动。');return false;}
   if (from !== 'pool') state.zones[from] = state.zones[from].filter(id => id !== fieldId);
   if (zoneId !== 'pool'){
     const arr = state.zones[zoneId];
@@ -241,10 +242,10 @@ function moveField(fieldId, zoneId, index){
 }
 function reorderInZone(fieldId, delta){
   const zoneId = zoneOf(fieldId);
-  if (zoneId === 'pool') return;
+  if (zoneId === 'pool') {announce('字段池按原始顺序排列，移入行、列或值区后可排序。');return;}
   const arr = state.zones[zoneId];
   const i = arr.indexOf(fieldId), j = i + delta;
-  if (j < 0 || j >= arr.length) return;
+  if (j < 0 || j >= arr.length) {announce('已到本区边界。');return;}
   [arr[i], arr[j]] = [arr[j], arr[i]];
   renderAll(); refocusChip(fieldId);
   announce(`「${FIELD[fieldId].label}」在${ZONES.find(z=>z.id===zoneId).label}区移到第 ${j+1} 位。${summaryText()}`);
@@ -464,13 +465,17 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', e => {
   if (!drag || e.pointerId !== drag.pointer) return;
-  const { fieldId, active, hotZone } = drag;
+  const { fieldId, active } = drag;
+  const hotZone=document.elementFromPoint(e.clientX,e.clientY)?.closest('.zone')?.dataset.zone;
   drag.ghost?.remove();
   zonesEl.querySelectorAll('.zone').forEach(z => z.classList.remove('drop-hot','drop-bad'));
   drag = null;
   if (!active) return;
-  if (hotZone && hotZone !== zoneOf(fieldId)) { if(!moveField(fieldId, hotZone)) renderZones(); }
-  else renderZones();
+  if(!hotZone||hotZone===zoneOf(fieldId)){
+    renderZones();refocusChip(fieldId);announce('字段位置未改变。');
+  }else if(!moveField(fieldId,hotZone)){
+    renderZones();refocusChip(fieldId);
+  }
 });
 function cancelDrag(){
   if (!drag) return;
@@ -492,7 +497,7 @@ zonesEl.addEventListener('click', e => {
   const removeBtn = e.target.closest('[data-remove]');
   if (removeBtn){ moveField(removeBtn.dataset.remove, 'pool'); return; }
   const zoneEl = e.target.closest('.zone');
-  if (zoneEl && state.selected && !e.target.closest('.chip') && !e.target.closest('input')){
+  if (zoneEl && state.selected && !e.target.closest('.chip') && !e.target.closest('input,label,button,select')){
     if (zoneEl.dataset.zone !== zoneOf(state.selected)) moveField(state.selected, zoneEl.dataset.zone);
     else { state.selected = null; renderZones(); }
   }
@@ -505,6 +510,7 @@ zonesEl.addEventListener('keydown', e => {
   if (!chip || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   const fieldId = chip.dataset.field;
   const key = e.key.toLowerCase();
+  if(key==='escape'&&state.selected){e.preventDefault();state.selected=null;renderZones();refocusChip(fieldId);announce('已取消字段选择。');return;}
   if (KEY_ZONE[key]){ e.preventDefault(); moveField(fieldId, KEY_ZONE[key]); }
   else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); moveField(fieldId, 'pool'); }
   else if (e.key === 'ArrowLeft'){ e.preventDefault(); reorderInZone(fieldId, -1); }

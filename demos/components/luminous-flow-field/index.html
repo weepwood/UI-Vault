@@ -80,7 +80,7 @@ function stop(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0;last=null;s
 function fallback(){failed=true;stop();canvas.hidden=true;$('renderer').textContent='Canvas 不可用 · 静态渐变';for(const k of ['density','bend','phase','particles'])$(k).disabled=true;$('status').textContent='已降级为静态渐变，保留色盘和内容层。';if(document.activeElement?.disabled)$('palette').focus();}
 function tick(now){raf=0;if(!playing||reduced.matches||document.hidden||failed){stop();return;}if(last!==null)phase=(phase+Math.max(0,now-last)*.018)%360;last=now;sync();draw();if(playing&&!failed)raf=requestAnimationFrame(tick);}
 $('play').addEventListener('click',()=>{if(playing){stop();$('status').textContent='已暂停光流。';return;}if(failed||reduced.matches||document.hidden)return;playing=true;last=null;sync();raf=requestAnimationFrame(tick);$('status').textContent='正在播放光流。';});
-$('phase').addEventListener('input',()=>{const value=Number($('phase').value);stop();phase=value;sync();draw();});
+$('phase').addEventListener('input',()=>{const value=Number($('phase').value);stop();phase=value;sync();draw();if(!failed)$('status').textContent='已停在 '+value+'° 的静态帧。';});
 for(const k of ['palette','density','bend','particles','show-caption'])$(k).addEventListener('input',()=>{sync();draw();});
 $('reset').addEventListener('click',()=>{stop();phase=0;$('palette').value='ice';$('density').value=24;$('bend').value=60;$('particles').checked=$('show-caption').checked=true;sync();draw();$('status').textContent=failed?'已恢复默认静态渐变。':'已恢复默认静态光场。';});
 reduced.addEventListener('change',()=>{stop();$('status').textContent=reduced.matches?'已按系统偏好停止动效。':'可主动播放光流。';});

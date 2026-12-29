@@ -448,6 +448,7 @@ trigger.addEventListener("click", () => {
 });
 
 trigger.addEventListener("keydown", (event) => {
+  if (event.isComposing || event.keyCode === 229) return;
   const d = deriveSelectState(state);
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
@@ -467,6 +468,7 @@ trigger.addEventListener("keydown", (event) => {
     moveHighlight(event.key === "PageDown" ? PAGE_JUMP : -PAGE_JUMP);
   } else if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
+    if (event.repeat) return;
     if (!state.open) openList(false);
     else if (d.highlight >= 0) commitSelection(d.highlight, false);
   } else if (event.key === "Escape" && state.open) {
@@ -485,6 +487,7 @@ trigger.addEventListener("keydown", (event) => {
 });
 
 listbox.addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse" || event.buttons) return;
   const item = event.target.closest(".select-option");
   if (!item) return;
   const index = Number(item.dataset.index);
@@ -494,9 +497,12 @@ listbox.addEventListener("pointermove", (event) => {
   }
 });
 listbox.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse" && event.button === 0) event.preventDefault();
+});
+// 触屏滑动列表时只滚动，只有完成一次点击才提交。
+listbox.addEventListener("click", (event) => {
   const item = event.target.closest(".select-option");
-  if (!item) return;
-  event.preventDefault(); // 保住触发器焦点，关闭路径口径统一
+  if (!item || !state.open) return;
   const index = Number(item.dataset.index);
   if (PORTS[index].disabled) {
     state.disabledRejectedTotal++;
@@ -516,6 +522,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 clearButton.addEventListener("click", () => {
+  if (state.open) closeList();
   state.selectedId = null;
   state.clearTotal++;
   announce("已清除选定");

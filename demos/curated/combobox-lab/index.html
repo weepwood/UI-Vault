@@ -301,8 +301,10 @@ function issueRequest(query) {
 }
 
 function requestForInput() {
+  window.clearTimeout(debounceTimer);
   if (state.debounceEnabled) {
-    window.clearTimeout(debounceTimer);
+    // 进入等待时立即让旧请求失效，避免防抖窗口内误选上一批候选。
+    state.pendingGeneration = ++state.generation;
     debounceTimer = window.setTimeout(() => issueRequest(state.inputValue), DEBOUNCE_MS);
     render();
   } else {
@@ -316,7 +318,7 @@ function deriveComboboxState(s) {
   const loading = s.pendingGeneration !== 0;
   const showingStale = loading && s.appliedQuery !== null && s.appliedQuery !== s.inputValue;
   let highlight = -1;
-  if (s.open && results.length && s.highlightIntent >= 0) {
+  if (s.open && !showingStale && results.length && s.highlightIntent >= 0) {
     highlight = Math.min(s.highlightIntent, results.length - 1);
   }
   const selected = STATIONS.find(st => st.id === s.selectedId) || null;
@@ -353,7 +355,7 @@ function markMatch(text, query) {
 
 function render() {
   const d = deriveComboboxState(state);
-  input.value = state.inputValue;
+  if (input.value !== state.inputValue) input.value = state.inputValue;
   input.setAttribute("aria-expanded", String(state.open));
   input.setAttribute("aria-activedescendant", d.activeDescendant);
   clearButton.hidden = !(state.inputValue || state.selectedId);
@@ -431,7 +433,10 @@ function closeList() {
 function selectOption(index) {
   const d = deriveComboboxState(state);
   const option = d.results[index];
-  if (!option) return;
+  if (!option || d.showingStale) return;
+  window.clearTimeout(debounceTimer);
+  state.generation++;
+  state.pendingGeneration = 0;
   state.selectedId = option.id;
   state.inputValue = option.name;
   state.open = false;
@@ -444,7 +449,13 @@ function clearAll() {
   state.inputValue = "";
   state.selectedId = null;
   state.highlightIntent = -1;
-  if (state.open) requestForInput(); else render();
+  if (state.open) requestForInput();
+  else {
+    window.clearTimeout(debounceTimer);
+    state.generation++;
+    state.pendingGeneration = 0;
+    render();
+  }
 }
 
 input.addEventListener("focus", openList);
@@ -454,6 +465,7 @@ input.addEventListener("input", () => {
   requestForInput();
 });
 input.addEventListener("keydown", (event) => {
+  if (event.isComposing || event.keyCode === 229) return;
   const d = deriveComboboxState(state);
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
@@ -489,6 +501,7 @@ input.addEventListener("keydown", (event) => {
 });
 
 listbox.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "touch") return;
   const item = event.target.closest(".combo-option");
   if (!item) return;
   const index = Number(item.dataset.index);
@@ -498,11 +511,14 @@ listbox.addEventListener("pointermove", (event) => {
   }
 });
 listbox.addEventListener("pointerdown", (event) => {
+  if (event.button === 0 && event.isPrimary) event.preventDefault();
+});
+listbox.addEventListener("click", (event) => {
   const item = event.target.closest(".combo-option");
   if (!item) return;
   event.preventDefault(); // 保住输入焦点，选中后口径统一
-  selectOption(Number(item.dataset.index));
   input.focus();
+  selectOption(Number(item.dataset.index));
 });
 
 document.addEventListener("pointerdown", (event) => {

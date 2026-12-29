@@ -144,6 +144,7 @@ const el=id=>document.getElementById(id);
 const stage=el('stage');
 let panel=null;
 let settleTimer=null;
+let rapidTimer=null;
 function announce(text){el('live').textContent=text;}
 function buildPanel(){
   const node=document.createElement('div');
@@ -166,6 +167,7 @@ function syncInner(){
   if(btn)btn.textContent='面板内计数：'+state.innerCount+'（点我 +1）';
 }
 function mountPanel(){
+  state.innerCount=0;
   panel=buildPanel();
   panel.style.setProperty('--dur',state.durationMs+'ms');
   stage.insertBefore(panel,el('domNote'));
@@ -197,6 +199,7 @@ function settlePhase(){
     announce('进场完成，onEnterComplete 已触发');
   }else if(state.phase==='exiting'){
     state.exitComplete++;
+    if(panel.contains(document.activeElement))el('presentBtn').focus();
     if(state.unmountOnExit){
       panel.remove();panel=null;state.phase='unmounted';
       announce('退场完成，节点已卸载，onExitComplete 已触发');
@@ -241,6 +244,7 @@ function setPresent(next){
   render();
 }
 function resetLab(){
+  clearTimeout(rapidTimer);
   clearTimeout(settleTimer);
   if(panel){panel.remove();panel=null;}
   state.present=false;state.phase='unmounted';state.mountCount=0;state.enterComplete=0;
@@ -259,10 +263,11 @@ function bindToggle(id,key){
     announce(key+' 已'+(state[key]?'开启':'关闭'));
   });
 }
-el('presentBtn').addEventListener('click',()=>setPresent(!state.present));
+el('presentBtn').addEventListener('click',()=>{clearTimeout(rapidTimer);setPresent(!state.present);});
 el('rapidBtn').addEventListener('click',()=>{
+  clearTimeout(rapidTimer);
   let n=0;
-  const step=()=>{setPresent(!state.present);n++;if(n<5)setTimeout(step,140);};
+  const step=()=>{setPresent(!state.present);n++;if(n<5)rapidTimer=setTimeout(step,140);};
   step();
 });
 bindToggle('lazyBtn','lazyMount');

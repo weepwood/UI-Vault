@@ -379,7 +379,7 @@ function doCreate(){
 }
 function init(){
   const grid=document.getElementById('grid');
-  let dragging=false;
+  let drag=null;
   function cellDateFromPoint(x,y){
     const el=document.elementFromPoint(x,y);
     const week=el?.closest('.week');
@@ -387,32 +387,40 @@ function init(){
     const bounds=week.getBoundingClientRect();
     const col=Math.floor((x-bounds.left)*7/bounds.width);
     const cell=week.children[col];
-    return cell?Number(cell.dataset.date):null;
+    return cell?.dataset.date ? Number(cell.dataset.date) : null;
   }
   grid.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.event-bar,.more-btn'))return;
+    if(drag||!e.isPrimary||e.button!==0||e.target.closest('.event-bar,.more-btn'))return;
     const ts=cellDateFromPoint(e.clientX,e.clientY);if(ts==null)return;
-    dragging=true;state.anchor=ts;state.focusDate=ts;setSelection(ts,ts);
+    drag={id:e.pointerId,anchor:state.anchor,focusDate:state.focusDate,selection:state.selection};
+    state.anchor=ts;state.focusDate=ts;setSelection(ts,ts);
     grid.setPointerCapture(e.pointerId);render();focusCell();
   });
   grid.addEventListener('pointermove',e=>{
-    if(!dragging)return;
+    if(drag?.id!==e.pointerId)return;
     const ts=cellDateFromPoint(e.clientX,e.clientY);if(ts==null)return;
     state.focusDate=ts;setSelection(state.anchor,ts);render();
   });
-  function endDrag(){
-    if(!dragging)return;dragging=false;focusCell();
+  function endDrag(e){
+    if(drag?.id!==e.pointerId)return;
+    if(e.type!=='pointerup'){
+      const {anchor,focusDate,selection}=drag;
+      drag=null;Object.assign(state,{anchor,focusDate,selection});
+      render();focusCell();announce('拖选已取消，已恢复先前选区。');return;
+    }
+    drag=null;focusCell();
     const sel=state.selection;
     if(sel)announce('已选 '+fmtShort(sel.start)+' 到 '+fmtShort(sel.end)+'，共 '+(Math.round((sel.end-sel.start)/DAY)+1)+' 天，可在右侧创建日程');
   }
   grid.addEventListener('pointerup',endDrag);
   grid.addEventListener('pointercancel',endDrag);
+  grid.addEventListener('lostpointercapture',endDrag);
   grid.addEventListener('keydown',e=>{
     // 按钮上的 Enter / 空格只打开日程或展开，不能误建新日程。
-    if(!e.target.matches('[role="gridcell"]'))return;
+    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||!e.target.matches('[role="gridcell"]'))return;
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
     if(step!=null){e.preventDefault();moveFocus(step,e.shiftKey);}
-    else if(e.key==='Enter'){e.preventDefault();if(state.selection){doCreate();focusCell();}else{setSelection(state.focusDate,state.focusDate);render();focusCell();announce('已选择当天，再按回车创建日程');}}
+    else if(e.key==='Enter'){e.preventDefault();if(e.repeat)return;if(state.selection){doCreate();focusCell();}else{setSelection(state.focusDate,state.focusDate);render();focusCell();announce('已选择当天，再按回车创建日程');}}
     else if(e.key==='Escape'){state.selection=null;state.anchor=null;render();focusCell();announce('已清除选区');}
     else if(e.key==='PageUp'){e.preventDefault();shiftMonth(-1);render();focusCell();announce('已切换到 '+state.viewYear+' 年 '+(state.viewMonth+1)+' 月');}
     else if(e.key==='PageDown'){e.preventDefault();shiftMonth(1);render();focusCell();announce('已切换到 '+state.viewYear+' 年 '+(state.viewMonth+1)+' 月');}

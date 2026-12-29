@@ -423,7 +423,8 @@ function pointerHour(event) {
 }
 
 chart.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 && event.pointerType === "mouse") return;
+  if (dragState || !event.isPrimary || event.button !== 0) return;
+  const original = brushSelection?.slice() ?? null;
   const part = event.target.dataset ? event.target.dataset.brushPart : null;
   const hour = pointerHour(event);
   chart.setPointerCapture(event.pointerId);
@@ -435,24 +436,24 @@ chart.addEventListener("pointerdown", (event) => {
     dragState = { mode: "new", anchor: snapHour(hour) };
     setSelection(dragState.anchor, dragState.anchor, false);
   }
+  Object.assign(dragState, {original, pointerId:event.pointerId});
   event.preventDefault();
 });
 chart.addEventListener("pointermove", (event) => {
-  if (!dragState) return;
+  if (dragState?.pointerId !== event.pointerId) return;
   const hour = pointerHour(event);
   if (dragState.mode === "move") {
     const start = snapHour(hour - dragState.grabOffset);
     const clampedStart = Math.min(HOURS - 1 - dragState.span, Math.max(0, start));
     brushSelection = [clampedStart, clampedStart + dragState.span];
     render(false);
-  } else if (dragState.mode === "new") {
-    setSelection(dragState.anchor, hour, false);
   } else {
     setSelection(dragState.anchor, hour, false);
   }
 });
 function endDrag(event) {
-  if (!dragState) return;
+  if (dragState?.pointerId !== event.pointerId) return;
+  if (event.type !== "pointerup") brushSelection = dragState.original;
   dragState = null;
   if (chart.hasPointerCapture && chart.hasPointerCapture(event.pointerId)) {
     chart.releasePointerCapture(event.pointerId);
@@ -461,6 +462,7 @@ function endDrag(event) {
 }
 chart.addEventListener("pointerup", endDrag);
 chart.addEventListener("pointercancel", endDrag);
+chart.addEventListener("lostpointercapture", endDrag);
 chart.addEventListener("dblclick", (event) => {
   event.preventDefault();
   clearSelection();

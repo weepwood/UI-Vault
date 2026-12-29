@@ -14,7 +14,7 @@
 - 筛选口径：同维度「或」、跨维度「与」；租金区间为单选预设（`RENT_RANGES`，边界含上限，2500–4000 档为 250001–400000 分）。排序五种：租金升/降、单价升、面积降、地铁步行升，全部由 `sortListings` 派生、不改原数组。
 - 金额全程整数分：`rentCents` 存储，`unitPriceCents` 单价 = 月租分 ÷ 面积四舍五入到分，`firstPaymentCents` 首期 = 月租 ×（1 + 押金月数），展示统一走 `formatMoney`，避免浮点误差。
 - 对比：`compareRows` 生成 11 行（区域/户型/面积/月租/单价/朝向/楼层/地铁/押金/首期/标签），值不同行高亮；Esc 清空对比。收藏与对比超限都拦截并 aria-live 播报，不静默失败。
-- 时段占用三源合并，`slotState` 单入口判定：`seedOccupied` 固定种子预置（键哈希 % 5，同一房源同一天同一时段结果稳定）、`othersTaken` 脚本模拟他人预约、`bookings` 我的预约；优先级 mine > others > free。`confirmBooking` 确认前复检占用，被抢先占用则报错并清选择；`cancelBooking` 取消后时段立即释放回可选。`simulateOthers` 只占当前房源当前日期的一个空闲时段，若恰好占走用户已选时段则清选择并就地报错——这是刻意保留的冲突演示。
+- 时段占用三源合并，`slotState` 单入口判定：`seedOccupied` 固定种子预置（键哈希 % 5，同一房源同一天同一时段结果稳定）、`othersTaken` 脚本模拟他人预约、`bookings` 我的预约；同一时段的其他房源标记为另有看房（`busy`），避免重复预约。`confirmBooking` 确认前复检占用，被抢先占用则报错并清选择；`cancelBooking` 取消后时段立即释放回可选。`simulateOthers` 只占当前房源当前日期的一个空闲时段，若恰好占走用户已选时段则清选择并就地报错——这是刻意保留的冲突演示。
 - 日期：`dateLabel(dayOffset)` 以今天为基准生成未来 `PARAMS.bookingDays=5` 天标签（今天/明天/后天 + 月日周几），预约只存 dayOffset；真实产品须存绝对日期与时区，见复用边界。
 - 键盘：筛选芯片、卡片按钮、日期芯片、时段均为原生 button 可 Tab 到达；时段网格方向键按列数漫游（跳过禁用时段），Enter 选中；aria-pressed 表达芯片与时段选中态，时段 aria-label 含日期、时间与占用状态，占用同时用斜纹 + 文字双表达，不只靠颜色。
 

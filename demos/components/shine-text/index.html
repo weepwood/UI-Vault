@@ -130,6 +130,14 @@ function connectMotion(update,read=()=>settings){
 if(window.parent!==window)document.documentElement.classList.add("embedded");
 const shine=document.getElementById('shine');
 const toggle=document.getElementById('toggle'),speed=document.getElementById('speed');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function syncMotion(){
+  toggle.disabled=speed.disabled=reducedMotion.matches;
+  const paused=shine.classList.contains('paused');
+  toggle.textContent=reducedMotion.matches?'系统已减少动态效果':paused?'继续流光':'暂停流光';
+}
+reducedMotion.addEventListener('change',syncMotion);
+syncMotion();
 toggle.addEventListener('click',()=>{
   const off=shine.classList.toggle('paused');
   toggle.setAttribute('aria-pressed',String(off));toggle.textContent=off?'继续流光':'暂停流光';

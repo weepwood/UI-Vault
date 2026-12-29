@@ -182,8 +182,9 @@ items:ELEMENTS.map(function(e){return{id:e.id,ripples:[],spawned:0,lastRadius:nu
 function itemOf(id){return state.items.find(function(it){return it.id===id;});}
 function elOf(id){return ELEMENTS.find(function(e){return e.id===id;});}
 function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
-function spawnRipple(id,lx,ly,via){const it=itemOf(id);if(!it)return false;const el=elOf(id);const p=localPoint(lx,ly,el.w,el.h);
-const target=targetRadius(p.x,p.y,el.w,el.h);state.seq+=1;
+function spawnRipple(id,lx,ly,via,width,height){const it=itemOf(id);if(!it)return false;const el=elOf(id);
+const w=width||el.w,h=height||el.h,p=localPoint(lx,ly,w,h);
+const target=targetRadius(p.x,p.y,w,h);state.seq+=1;
 if(state.reduced){it.ripples=[{seq:state.seq,x:p.x,y:p.y,target:target,born:state.timeMs,isStatic:true}];}
 else{while(it.ripples.length>=state.maxConcurrent){it.ripples.shift();state.totalRecycled+=1;}
 it.ripples.push({seq:state.seq,x:p.x,y:p.y,target:target,born:state.timeMs,isStatic:false});}
@@ -218,7 +219,8 @@ function summary(){const r=itemReadout();return{spawned:state.totalSpawned,finis
 active:r.reduce(function(n,o){return n+o.active;},0),
 maxRadius:r.reduce(function(m,o){return Math.max(m,o.lastRadius||0);},0)};}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+let reducedMotion=motionQuery.matches;
 const stageEl=document.getElementById('stage');
 const itemEls={};
 ELEMENTS.forEach(function(e){const b=document.createElement('button');b.type='button';b.className='rip '+e.kind;b.id='rip-'+e.id;
@@ -253,14 +255,32 @@ CURVES.forEach(function(c){document.getElementById('curve-'+c).setAttribute('ari
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':state.feedbackKind==='warn'?' warn':'');}
 hooks.render=renderAll;
 ELEMENTS.forEach(function(e){const b=itemEls[e.id];
-b.addEventListener('pointerdown',function(ev){const rect=b.getBoundingClientRect();spawnRipple(e.id,ev.clientX-rect.left,ev.clientY-rect.top,'pointer');kick();});
-b.addEventListener('click',function(ev){if(ev.detail===0){const it=itemOf(e.id);spawnRipple(e.id,e.w/2,e.h/2,'keyboard');kick();}});});
+b.addEventListener('pointerdown',function(ev){
+  if(ev.button!==0)return;
+  const rect=b.getBoundingClientRect();
+  spawnRipple(e.id,ev.clientX-rect.left-b.clientLeft,ev.clientY-rect.top-b.clientTop,'pointer',b.clientWidth,b.clientHeight);
+  kick();
+});
+b.addEventListener('click',function(ev){
+  if(ev.detail===0){
+    spawnRipple(e.id,b.clientWidth/2,b.clientHeight/2,'keyboard',b.clientWidth,b.clientHeight);kick();
+  }
+});});
 document.getElementById('expand-slider').addEventListener('input',function(){setExpandMs(Number(this.value));});
 document.getElementById('fade-slider').addEventListener('input',function(){setFadeMs(Number(this.value));});
 document.getElementById('max-slider').addEventListener('input',function(){setMaxConcurrent(Number(this.value));});
 CURVES.forEach(function(c){document.getElementById('curve-'+c).addEventListener('click',function(){setCurve(c);});});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
 setReduced(reducedMotion);
+motionQuery.addEventListener('change',event=>{
+  reducedMotion=event.matches;
+  if(rafId)cancelAnimationFrame(rafId);
+  rafId=0;
+  if(!reducedMotion)state.items.forEach(it=>{it.ripples=[];});
+  setReduced(reducedMotion);
+  setFeedback(reducedMotion?'改为单个静态环。':'已恢复扩散动效。','',true);
+  renderAll();
+});
 if(reducedMotion){setFeedback('检测到减少动效偏好：点按只在点按点处定格一圈静态圆环（半径直接取目标半径），每元素只保留一圈、再次点按替换位置；在任意元素上点按试试。','',false);}
 else{setFeedback('在任意元素上点按试试：点中心与点角落的最近半径读数不同（中心最小、角落最大）；快速连点同一元素超过并发上限会回收最旧一圈。','',false);}
 renderAll();

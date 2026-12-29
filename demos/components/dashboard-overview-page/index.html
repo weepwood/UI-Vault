@@ -70,10 +70,10 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
     <a href="#overview" aria-current="page"><span class="ic" aria-hidden="true">▦</span>总览</a>
     <a href="#orders"><span class="ic" aria-hidden="true">≡</span>订单</a>
     <a href="#activity"><span class="ic" aria-hidden="true">◔</span>动态</a>
-    <a href="#overview"><span class="ic" aria-hidden="true">◈</span>报表</a>
-    <a href="#orders"><span class="ic" aria-hidden="true">⚙</span>设置</a>
+    <a href="#trend"><span class="ic" aria-hidden="true">◈</span>营收</a>
+    <a href="#channels"><span class="ic" aria-hidden="true">▥</span>渠道</a>
   </nav>
-  <p class="side-note">整页模式示例：导航锚点全部落到本页真实区块；数据均为虚构。</p>
+  <p class="side-note">按栏目查看本月数据，金额单位为人民币。</p>
 </aside>
 <div class="wrap">
 <header class="top">
@@ -88,8 +88,8 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
     <article class="card"><div class="k">退款率</div><div class="v">0.8%</div><div class="delta up">▼ 0.2pt <span>较上月（下降为好）</span></div></article>
   </section>
   <div class="grid2">
-    <section class="panel" aria-labelledby="chart-h">
-      <h2 id="chart-h">营收趋势</h2><p class="hint">近 7 天营收（千元），内联 SVG 绘制，无图表库</p>
+    <section class="panel" id="trend" aria-labelledby="chart-h">
+      <h2 id="chart-h">营收趋势</h2><p class="hint">近 7 天营收 · 周三最低 4 万元，周日达到 8.8 万元</p>
       <svg viewBox="0 0 560 186" role="img" aria-label="折线图：近 7 天营收从 52 千元波动上升到 88 千元，周三为低点 40 千元">
         <g stroke="var(--rule)" stroke-width="1"><line x1="36" y1="30" x2="536" y2="30"/><line x1="36" y1="80" x2="536" y2="80"/><line x1="36" y1="130" x2="536" y2="130"/><line x1="36" y1="180" x2="536" y2="180"/></g>
         <path d="M36 96 L119 74 L203 116 L286 60 L369 84 L453 44 L536 34 L536 180 L36 180 Z" fill="var(--accent)" opacity=".14"/>
@@ -99,6 +99,8 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
         </g>
       </svg>
       <div class="axis"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
+      <h2 id="channels" style="margin-top:20px;scroll-margin-top:92px">渠道订单量</h2>
+      <p class="hint">应用内 1,240 单 · 网页 860 单 · 小程序 690 单 · 线下 310 单</p>
       <svg viewBox="0 0 560 116" role="img" aria-label="柱状图：各渠道订单量，应用内 1240、网页 860、小程序 690、线下 310" style="margin-top:10px">
         <g fill="var(--accent)">
           <rect x="56" y="18" width="52" height="92" rx="5"/><rect x="176" y="46" width="52" height="64" rx="5" opacity=".75"/><rect x="296" y="60" width="52" height="50" rx="5" opacity=".55"/><rect x="416" y="88" width="52" height="22" rx="5" opacity=".4"/>
@@ -135,6 +137,16 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;padding:4px 0 10px}
 </div>
 </div>
 <script>
+const links=[...document.querySelectorAll('aside nav a')];
+function markSection(){
+  const active=links.find(link=>link.hash===location.hash)||links[0];
+  for(const link of links){
+    if(link===active)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange',markSection);
+markSection();
 const area=document.querySelector('.tablewrap');
 function checkWidth(){
   area.tabIndex=area.scrollWidth>area.clientWidth+1?0:-1;

@@ -343,7 +343,8 @@ else if(e.key==='Backspace'&&inputEl.value===''){e.preventDefault();backspaceOnE
 else if(e.key==='ArrowLeft'&&inputEl.selectionStart===0&&inputEl.selectionEnd===0){e.preventDefault();moveFocus(-1);focusByIndex();}
 });
 inputEl.addEventListener('paste',e=>{
-const text=(e.clipboardData||window.clipboardData).getData('text');
+const text=(e.clipboardData||window.clipboardData)?.getData('text');
+if(!text)return;
 if(!/[,，、;；\n\r]/.test(text))return;
 e.preventDefault();
 commitPaste(text,'paste');
@@ -385,7 +386,7 @@ $('maxlen-range').addEventListener('input',e=>{setMaxLen(Number(e.target.value),
 $('maxlen-range').addEventListener('change',()=>{if(state.lastNote)setFeedback(state.lastNote);});
 $('maxcount-range').addEventListener('input',e=>{setMaxCount(Number(e.target.value),'slider');renderAll();});
 $('maxcount-range').addEventListener('change',()=>{if(state.lastNote)setFeedback(state.lastNote);});
-$('reset-button').addEventListener('click',()=>{resetAll();afterChange();inputEl.focus();});
+$('reset-button').addEventListener('click',()=>{resetAll();inputEl.value='';afterChange();inputEl.focus();});
 renderAll();
 setFeedback('已就绪：预置 3 个标签（晨雾 / 霜冻 / 山风），单签上限 12 字符、总数上限 10 个。试着粘贴「星空，溪流、鸟鸣」一次成多签，或重复输入「晨雾」看重复拦截。');
 </script>

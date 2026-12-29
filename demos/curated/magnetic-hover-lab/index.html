@@ -237,7 +237,11 @@ motionPreference.addEventListener('change',kick);
 ELEMENTS.forEach(function(e){const b=itemEls[e.id];
 b.addEventListener('focus',function(){setFocus(e.id,b.matches(':focus-visible'));kick();});
 b.addEventListener('blur',function(){setFocus(e.id,false);kick();});
-b.addEventListener('click',function(){setFeedback('已点按「'+e.name+'」：虚构元素，无实际动作；点按语义与吸附位移互不影响。','ok',true);renderAll();});});
+b.addEventListener('click',function(){
+  const reading=itemReadout().find(o=>o.id===e.id);
+  setFeedback('点按快照 · '+e.name+'，偏移 ('+reading.x+', '+reading.y+') px，距原位 '+reading.dist+'px，状态为'+MODE_LABEL[reading.mode]+'。','ok',true);
+  renderAll();
+});});
 document.getElementById('strength-slider').addEventListener('input',function(){setStrength(Number(this.value));kick();});
 document.getElementById('radius-slider').addEventListener('input',function(){setRadiusScale(Number(this.value));kick();});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();kick();});

@@ -54,7 +54,7 @@ input[type=range].hue::-moz-range-thumb{width:18px;height:18px;border-radius:50%
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:99px;padding:3px;background:var(--surface2);gap:2px}
 .seg button{border:0;background:transparent;color:var(--muted);font:600 13px/1 inherit;padding:7px 16px;border-radius:99px;cursor:pointer}
 .seg button[aria-checked="true"]{background:var(--acc);color:var(--on-acc);text-decoration:underline 2px;text-underline-offset:3px}
-.btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:600 13.5px/1 inherit;padding:9px 16px;border-radius:var(--radius);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;line-height:1.2;padding:9px 16px;border-radius:var(--radius);cursor:pointer}
 @media (hover: hover){.btn:hover:where(:not(:disabled)){border-color:var(--acc)}}
 .btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 @media (hover: hover){.btn.primary:hover:where(:not(:disabled)){background:var(--acc-strong)}}
@@ -208,7 +208,7 @@ button:not(.btn):not(:disabled):active{box-shadow:inset 0 0 0 2px currentColor;t
       <h2 id="p1t">按钮与徽标</h2>
       <p class="hint">主按钮用主色实色，次按钮描边，徽标用主色浅底。</p>
       <div class="btnrow">
-        <button class="btn primary" type="button" id="ctaBtn">创建项目</button>
+        <button class="btn primary" type="button" id="ctaBtn">切换风格预设</button>
         <button class="btn" type="button" id="saveDraft">保存草稿</button>
         <button class="btn" type="button" id="loadDraft" hidden>恢复草稿</button>
         <button class="btn ghost" type="button" id="readTokens">查看令牌</button>
@@ -461,7 +461,12 @@ $('#readTokens').addEventListener('click',()=>{
   $('#tokOut').scrollIntoView({block:'center'});
 });
 /* 画廊控件 */
-$('#ctaBtn').addEventListener('click',()=>{$('#ctaSt').textContent='主按钮已点击（演示，不会真的创建项目）。'});
+$('#ctaBtn').addEventListener('click',()=>{
+  const current=PRESETS.findIndex(p=>p.id===state.preset);
+  const next=PRESETS[(current+1)%PRESETS.length];
+  restore({...state,preset:next.id});
+  $('#ctaSt').textContent='已切换到「'+next.name+'」风格，'+next.desc+'。';
+});
 const sw=$('#ntfSwitch');
 sw.addEventListener('click',()=>{
   const on=sw.getAttribute('aria-checked')!=='true';

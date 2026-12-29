@@ -243,6 +243,7 @@ function vaccineStatus(item){
  return {code:'ok',label:daysLeft+' 天后到期',daysLeft};
 }
 function vaccineRecords(petId){return vaccineItems(petId).filter(item=>item.id!=='deworm');}
+function nextRecord(){return vaccineRecords().sort((a,b)=>a.dueInDays-b.dueInDays)[0];}
 function dueVaccines(petId){return vaccineRecords(petId).filter(i=>vaccineStatus(i).code!=='ok');}
 function filterDoctors(){
  return DOCTORS.filter(d=>(state.dept==='全部'||d.dept===state.dept)&&(!state.distanceCap||d.distanceKm<=state.distanceCap));
@@ -329,7 +330,7 @@ function placeBooking(){
  const blocker=orderBlocker();
  if(blocker){log('预约拦截：'+blocker);renderAll();return false;}
  const q=computeQuote();
- const record=state.visitId==='vaccine'?vaccineRecords().sort((a,b)=>a.dueInDays-b.dueInDays)[0]:null;
+ const record=state.visitId==='vaccine'?nextRecord():null;
  state.booking={recordId:record?.id,recordName:record?.name,petId:state.petId,doctorId:state.doctorId,visitId:state.visitId,day:state.day,hour:state.slotHour,
   totalCents:q.totalCents,stage:0,addons:Object.keys(state.addons).filter(k=>state.addons[k])};
  log('预约成功（演示）：'+petOf().name+' · '+visitOf().name+'，'+dateLabel(state.day)+' '+state.slotHour+':00，'+doctorOf().name+'，合计 '+formatMoney(q.totalCents)+'。');
@@ -341,7 +342,9 @@ function advanceVisit(){
  if(b.stage===3){
   if(b.visitId==='vaccine'&&b.recordId){
    const target=vaccineRecords(b.petId).find(item=>item.id===b.recordId);
+   b.before=vaccineStatus(target).label;
    target.dueInDays=clockDays()+365;
+   b.after=vaccineStatus(target).label;
    log('就诊完成（演示）：'+petOf(b.petId).name+' 的「'+target.name+'」记录已更新，页面使用固定示例间隔。');
   }else{
    log('就诊完成（演示）：面诊记录已生成；本页不作诊断与用药建议，如有异常请遵线下医嘱。');
@@ -465,7 +468,10 @@ function renderOptions(){
  document.querySelectorAll('[data-visit]').forEach(el=>el.addEventListener('click',()=>selectVisitType(el.dataset.visit)));
  $('addonChips').innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+Boolean(state.addons[a.id])+'" data-addon="'+a.id+'">'+a.name+' +'+formatMoney(a.cents)+'</button>').join('');
  document.querySelectorAll('[data-addon]').forEach(el=>el.addEventListener('click',()=>toggleAddon(el.dataset.addon)));
- $('visitHint').textContent=state.visitId==='vaccine'&&dueVaccines().length?'当前宠物有疫苗已逾期或临近到期，疫苗接种完成后将更新最紧迫一项的到期记录（演示）。':'附加项为演示项目，是否需要请以线下医生评估为准。';
+ const next=nextRecord();
+ $('visitHint').textContent=state.visitId==='vaccine'
+   ?'本次预约将锁定「'+next.name+'」示例记录（'+vaccineStatus(next).label+'）。完成后只更新这一项，日期仅用于演示。'
+   :'本次预约不改变疫苗示例记录。';
 }
 function renderSlots(){
  if(state.day<firstDay()){state.day=firstDay();state.slotHour=null;}
@@ -499,13 +505,24 @@ function renderOrder(){
  let card='';
  if(b.stage===3)card='<div class="card"><b>就诊记录（虚构演示）</b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+' · '+escapeHtml(doctorOf(b.doctorId).hospital)+' '+escapeHtml(doctorOf(b.doctorId).name)+'\n合计 '+formatMoney(b.totalCents)+'。本记录不作诊断与用药建议，后续安排请遵线下医嘱。</div>';
  $('orderBox').innerHTML='<p><b>'+escapeHtml(petOf(b.petId).name)+' · '+VISITS.find(v=>v.id===b.visitId).name+'</b><br><span class="hint">'+escapeHtml(doctorOf(b.doctorId).hospital)+' · '+escapeHtml(doctorOf(b.doctorId).name)+'（'+doctorOf(b.doctorId).dept+'）<br>'+dateLabel(b.day)+' '+b.hour+':00 · 合计 '+formatMoney(b.totalCents)+(b.stage<3?' · 当前取消费 '+(fee===null?'不可取消':formatMoney(fee)):'')+'</span></p>'
-  +(b.recordName?'<p class="hint">本次模拟更新「'+escapeHtml(b.recordName)+'」，其他记录保留。</p>':'')
+  +(b.recordName?'<p class="hint">「'+escapeHtml(b.recordName)+'」'+(b.stage===3?'完成时的记录变化 · '+b.before+' → '+b.after:'已锁定，完成就诊后更新')+'。其他记录保留。</p>':'')
+  +(b.addons.length?'<p class="hint">已选附加项 · '+ADDONS.filter(a=>b.addons.includes(a.id)).map(a=>escapeHtml(a.name)).join('、')+'</p>':'')
   +'<ol class="stages">'+stages+'</ol>'+card
   +'<div class="row">'
   +(b.stage<3?'<button class="act primary" id="advanceBtn" type="button">推进就诊（演示）</button>':'')
   +(b.stage===0?'<button class="act" id="rescheduleBtn" type="button">改期到所选时段</button><button class="act" id="cancelBtn" type="button">取消预约</button>':'')
   +'</div>';
  const adv=$('advanceBtn');if(adv)adv.addEventListener('click',advanceVisit);
+ if(b.stage===3&&b.recordId){
+   const back=document.createElement('button');
+   back.type='button';back.className='act';
+   back.textContent='查看'+petOf(b.petId).name+'的最新记录';
+   back.addEventListener('click',()=>{
+     selectPet(b.petId);
+     const records=$('vaccineList');records.tabIndex=-1;records.focus();
+   });
+   $('orderBox').querySelector('.row').append(back);
+ }
  const res=$('rescheduleBtn');
  if(res){
   res.disabled=b.doctorId!==state.doctorId||b.petId!==state.petId;

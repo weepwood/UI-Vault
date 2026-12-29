@@ -301,6 +301,7 @@ function render(source){
     row.tabIndex=id===focusedId?0:-1;
     row.setAttribute("aria-checked",st);
     if(node.children){
+      row.querySelector(".chev").disabled=!!query;
       const open=query?subtreeMatches(node)&&node.children.some(subtreeMatches):expanded.has(id);
       row.setAttribute("aria-expanded",String(Boolean(open)));
       document.getElementById("group-"+id).hidden=!open;
@@ -334,6 +335,7 @@ function render(source){
   statusLine.innerHTML=PARAMS.cascade
     ?"级联开启：父选带子孙，子变汇总半选。当前已选 <strong>"+selectedLeaves.length+"</strong> 个叶子类目。"
     :"级联关闭：每个节点独立勾选，父节点不再汇总半选。当前已选 <strong>"+selectedLeaves.length+"</strong> 个叶子类目。";
+  if(query)statusLine.append(" 搜索期间自动展开匹配路径，清空搜索后可调整层级。");
   if(source)treeRoot.dataset.lastSource=source;
 }
 function focusNode(id,moveDom=true){
@@ -341,6 +343,7 @@ function focusNode(id,moveDom=true){
   if(moveDom){const el=document.getElementById("node-"+id);if(el)el.focus({preventScroll:false});}
 }
 function toggleExpand(id){
+  if(query){announce("搜索时自动展开匹配路径，清空搜索后可折叠。");return;}
   if(!nodes.get(id).children)return;
   if(expanded.has(id))expanded.delete(id);else expanded.add(id);
   render("expand");
@@ -348,10 +351,13 @@ function toggleExpand(id){
 }
 function applySearch(value){
   query=value.trim();
+  for(const id of ["expandAllBtn","collapseAllBtn","applyDepthBtn","depthSelect"]) {
+    document.getElementById(id).disabled=!!query;
+  }
   render("search");
   if(query){
     const hits=order.filter(id=>nodes.get(id).label.includes(query));
-    announce(hits.length?"搜索到 "+hits.length+" 个匹配类目，已保留祖先链。":"没有匹配的类目。");
+    announce(hits.length?"搜索到 "+hits.length+" 个匹配类目，已保留祖先链。清空搜索后可调整展开层级。":"没有匹配的类目。");
   }else{announce("已清除搜索。");}
 }
 function onTreeKeydown(event){
@@ -376,7 +382,7 @@ function onTreeKeydown(event){
     event.preventDefault();
     if(node.children)toggleExpand(id);else toggleNode(id,"enter");
     focusNode(id);
-  }else if(key==="*"){
+  }else if(key==="*"&&!query){
     event.preventDefault();
     const p=parentOf.get(id);
     const siblings=p?nodes.get(p).children:DATA;

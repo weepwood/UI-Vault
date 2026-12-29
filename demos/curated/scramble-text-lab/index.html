@@ -395,8 +395,9 @@ function nextSeed(){
 stage.addEventListener('mouseenter',()=>replay(true));
 stage.addEventListener('click',nextText);
 stage.addEventListener('keydown',event=>{
-  if(event.key==='Enter'||event.key===' '){event.preventDefault();nextText();}
-  else if(event.key==='r'||event.key==='R'){replay(false);}
+  if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!event.repeat)nextText();}
+  else if(event.key==='r'||event.key==='R'){if(!event.repeat)replay(false);}
 });
 document.getElementById('replayBtn').addEventListener('click',()=>replay(false));
 document.getElementById('nextBtn').addEventListener('click',nextText);

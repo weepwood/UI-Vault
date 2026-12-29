@@ -155,7 +155,7 @@ button.act:disabled{transition:opacity 220ms}
 <div id="lesson-body"></div>
 </section>
 <section class="panel" id="cert-panel" aria-labelledby="h-cert" hidden>
-<h2 id="h-cert">结业卡片</h2>
+<h2 id="h-cert" tabindex="-1">结业卡片</h2>
 <div id="cert-body"></div>
 </section>
 </div>
@@ -211,6 +211,7 @@ const ALL_LESSONS = CHAPTERS.flatMap((c) => c.lessons.map((l) => ({ ...l, chapte
 const state = {
   completed: new Set(),
   quizBest: {},
+  quizLast: {},
   quizAnswers: {},
   currentLessonId: "l1",
   frames: {},
@@ -262,6 +263,7 @@ function toggleLessonComplete(id) {
 function answerQuestion(lessonId, qIndex, optionIndex) {
   if (!state.quizAnswers[lessonId]) state.quizAnswers[lessonId] = {};
   state.quizAnswers[lessonId][qIndex] = optionIndex;
+  delete state.quizLast[lessonId];
   const lesson = lessonById(lessonId);
   const q = lesson.questions[qIndex];
   announce(optionIndex === q.answer ? "第 " + (qIndex + 1) + " 题答对了。" : "第 " + (qIndex + 1) + " 题答错了，可查看解析后重答。");
@@ -281,6 +283,7 @@ function submitQuiz(id) {
   }
   const score = gradeQuiz(lesson);
   const prevBest = state.quizBest[id] ?? 0;
+  state.quizLast[id] = score;
   state.quizBest[id] = Math.max(prevBest, score);
   const passed = score >= PARAMS.passScore;
   const idx = CHAPTERS.indexOf(chapterOf(id));
@@ -289,15 +292,25 @@ function submitQuiz(id) {
     (passed ? "已通过，本节完成。" + (next && chapterUnlocked(idx + 1) ? next.title + " 已解锁。" : "") : "未达到及格线 " + PARAMS.passScore + " 分，可重答后再提交。"));
   renderAll();
 }
+function nextIncomplete(){
+  return ALL_LESSONS.find(lesson=>!lessonComplete(lesson));
+}
+function appendNext(controls){
+  const next=nextIncomplete();
+  const link=document.createElement("button");
+  link.type="button";link.className="act primary";
+  link.textContent=next?"继续 · "+next.title:"查看结业卡片";
+  link.addEventListener("click",()=>next?continueLearning():$("h-cert").focus());
+  controls.append(link);
+}
 function continueLearning() {
-  const idx = CHAPTERS.findIndex((c, i) => chapterUnlocked(i) && !chapterComplete(c));
-  const chapter = idx === -1 ? CHAPTERS[CHAPTERS.length - 1] : CHAPTERS[idx];
-  const lesson = chapter.lessons.find((l) => !lessonComplete(l)) || chapter.lessons[chapter.lessons.length - 1];
+  const lesson = nextIncomplete() || ALL_LESSONS[ALL_LESSONS.length - 1];
   selectLesson(lesson.id);
 }
 function resetCourse() {
   state.completed.clear();
   state.quizBest = {};
+  state.quizLast = {};
   state.quizAnswers = {};
   state.currentLessonId = "l1";
   state.frames = {};
@@ -606,6 +619,7 @@ function renderLesson() {
     badge.className = "badge " + (done ? "done" : "open");
     badge.textContent = done ? "已完成" : "未完成";
     controls.append(btn, badge);
+    if(done)appendNext(controls);
     box.append(stage, body, controls);
     return;
   }
@@ -650,10 +664,16 @@ function renderLesson() {
   const badge = document.createElement("span");
   const done = lessonComplete(lesson);
   badge.className = "badge " + (done ? "done" : "open");
-  badge.textContent = done ? "已通过" : "未通过";
+  badge.textContent = done ? "已通过" : state.quizBest[lesson.id]==null ? "待提交" : "未通过";
   const note = document.createElement("span");
   note.id = "quiz-message";
+  if(state.quizLast[lesson.id]!=null){
+    const score=state.quizLast[lesson.id];
+    note.textContent="本次 "+score+" / "+lesson.questions.length+" 分 · 最高 "+state.quizBest[lesson.id]+" 分"+
+      (score>=PARAMS.passScore?"，本次通过。":done?"，本次未达标，保留此前通过记录。":"，可修改答案后重新提交。");
+  }
   controls.append(submit, badge, note);
+  if(done)appendNext(controls);
   box.append(controls);
 }
 function renderCertificate() {

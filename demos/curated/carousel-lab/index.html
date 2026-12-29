@@ -336,7 +336,8 @@ function renderAll(){
   const s=summary(state,state.clock);
   track.style.transform='translateX('+(-state.index*100)+'%)';
   wrap.setAttribute('aria-live',s.rotating?'off':'polite');
-  playBtn.textContent=state.playing?'停止自动轮播':'开始自动轮播';
+  const enabled=state.playing&&!state.focusStop;
+  playBtn.textContent=state.reduced?(enabled?'暂停手动推进':'继续手动推进'):(enabled?'停止自动轮播':'开始自动轮播');
   prevBtn.disabled=!s.canPrev;
   nextBtn.disabled=!s.canNext;
   const dots=dotsBox.querySelectorAll('button.dot');
@@ -352,7 +353,7 @@ function renderAll(){
     reasonsBox.innerHTML=s.reasons.map(function(r){ return '<li>'+escapeHtml(r)+'</li>'; }).join('');
   }else{
     reasonsBox.classList.add('none');
-    reasonsBox.innerHTML='<li>无（正在自动轮播）</li>';
+    reasonsBox.innerHTML=state.reduced?'<li>减少动态，等待手动推进</li>':'<li>无（正在自动轮播）</li>';
   }
   progressBox.setAttribute('aria-valuenow',String(s.progressPct));
   progressFill.style.width=s.progressPct+'%';
@@ -367,14 +368,16 @@ function afterManual(changed,verb){
   if(changed){
     const s=summary(state,state.clock);
     const text=verb+'：第 '+(s.index+1)+' 张「'+s.title+'」';
-    setFeedback(text+(state.resumeDelayMs>0?'，自动轮播暂停 '+(state.resumeDelayMs/1000)+' 秒后恢复。':'。'));
+    setFeedback(text+(state.playing&&!state.focusStop&&!state.reduced&&state.resumeDelayMs>0?'，自动轮播暂停 '+(state.resumeDelayMs/1000)+' 秒后恢复。':'。'));
     announce(text);
   }
 }
 playBtn.addEventListener('click',function(){
+  if(state.focusStop) state.playing=false;
   const nowPlaying=togglePlay();
   renderAll();
-  const text=nowPlaying?'已开始自动轮播。':'已停止自动轮播。';
+  const text=state.reduced?(nowPlaying?'可用「推进一拍」手动推进。':'已暂停手动推进。'):
+    nowPlaying?'已开始自动轮播。':'已停止自动轮播。';
   setFeedback(text);
   announce(text);
 });
@@ -391,13 +394,14 @@ stage.addEventListener('keydown',function(event){
   else if(event.key==='Home'){ event.preventDefault(); afterManual(setIndex(0,'manual'),'已跳转'); }
   else if(event.key==='End'){ event.preventDefault(); afterManual(setIndex(SLIDES.length-1,'manual'),'已跳转'); }
 });
-stage.addEventListener('pointerenter',function(){ if(setHover(true)) renderAll(); });
+stage.addEventListener('pointerenter',function(event){ if(event.pointerType!=='touch'&&setHover(true)) renderAll(); });
 stage.addEventListener('pointerleave',function(){ if(setHover(false)) renderAll(); });
 stage.addEventListener('focusin',function(){
-  if(!state.focusStop){
+  if(!state.focusStop&&(document.activeElement!==playBtn||playBtn.matches(':focus-visible'))){
     setFocusStop(true);
     renderAll();
-    if(state.playing) setFeedback('键盘聚焦进入轮播，自动轮播已按 APG 口径停止；失焦不会自动恢复，需要按「开始自动轮播」。');
+    if(state.reduced) setFeedback('键盘聚焦已暂停计时，点「继续手动推进」后可推进一拍。');
+    else if(state.playing) setFeedback('键盘聚焦进入轮播，自动轮播已按 APG 口径停止；失焦不会自动恢复，需要按「开始自动轮播」。');
   }
 });
 intervalSlider.addEventListener('input',function(){
@@ -426,13 +430,23 @@ function rafLoop(ts){
     if(state.ended&&!wasEnded) setFeedback('已播完一轮（循环关闭），自动轮播停止；按「开始自动轮播」从第一张重新开始。');
   }
   lastTs=ts;
-  requestAnimationFrame(rafLoop);
+  frameId=requestAnimationFrame(rafLoop);
 }
-if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) setReduced(true);
+const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let frameId=null;
+setReduced(motion.matches);
+motion.addEventListener('change',event=>{
+  setReduced(event.matches);
+  if(frameId!==null)cancelAnimationFrame(frameId);
+  lastTs=0;
+  renderAll();
+  setFeedback(state.reduced?'减少动态已开启，可手动推进。':'减少动态已关闭，播放状态按当前设置恢复。');
+  if(!state.reduced)frameId=requestAnimationFrame(rafLoop);
+});
 renderSlides();
 renderAll();
 setFeedback(state.reduced?'减少动效已开启：自动轮播默认关闭，用「推进一拍」手动步进。':'自动轮播进行中：每 '+(state.intervalMs/1000).toFixed(1)+' 秒推进一张，悬停、聚焦或手动切换都会暂停（口径见左侧读数）。');
-requestAnimationFrame(rafLoop);
+if(!state.reduced)frameId=requestAnimationFrame(rafLoop);
 </script>
 </main>
 </body>

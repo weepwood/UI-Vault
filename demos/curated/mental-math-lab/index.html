@@ -92,9 +92,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="row" id="types" role="group" aria-label="题型筛选"></div>
 <div class="row" id="levels" role="group" aria-label="难度筛选"></div>
 <div class="row">
-<label>题量 <input type="number" id="count" min="5" max="30" step="5" value="10"></label>
-<label>每题秒数 <input type="number" id="limit" min="5" max="60" step="5" value="20"></label>
-<label>种子 <input type="number" id="seed" min="1" max="9999" value="82"></label>
+<label>题量 <input type="number" id="count" required min="5" max="30" step="5" value="10"></label>
+<label>每题秒数 <input type="number" id="limit" required min="5" max="60" step="5" value="20"></label>
+<label>种子 <input type="number" id="seed" required min="1" max="9999" value="82"></label>
 </div>
 <div class="row">
 <button class="act" type="button" id="toggle-timed" aria-pressed="true">限时：开</button>
@@ -112,7 +112,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 <section>
 <section class="card" aria-label="答题区">
-<h2>答题区</h2>
+<h2 id="answer-title" tabindex="-1">答题区</h2>
 <p class="muted" id="timer-text">限时模式下每题倒计时，超时按答错计入错题本；减少动效时改为静态计数、手动推进。</p>
 <div class="bar time" aria-hidden="true"><i id="time-bar" style="width:100%"></i></div>
 <div class="question" id="question">选好题型后点「开始一轮」</div>
@@ -191,15 +191,22 @@ function currentQuestion(){return state.questions[state.index]||null;}
 function accuracy(){return state.answered?Math.round(state.correct/state.answered*100):0;}
 function setType(id){state.type=id;renderSetup();}
 function setLevel(id){state.level=id;renderSetup();}
-function toggleTimed(){state.timed=!state.timed;renderSetup();announce(state.timed?"已开启限时。":"已关闭限时，不限时答题。");}
+function toggleTimed(){
+ state.timed=!state.timed;
+ if(state.phase==="answering")startTimer();
+ renderSetup();renderTimer();announce(state.timed?"已开启限时。":"已关闭限时，不限时答题。");}
 function startSession(mode){
+ if(mode==="wrong"&&!state.wrong.length){announce("错题本是空的。");return;}
+ for(const id of mode==="wrong"?["limit"]:["count","limit","seed"]){
+  const field=$(id);
+  if(!field.reportValidity())return;
+ }
  stopTimer();
+ state.limit=Number($("limit").value)||20;
  if(mode==="wrong"){
-  if(!state.wrong.length){announce("错题本是空的。");return;}
   state.questions=state.wrong.map(w=>({text:w.text,answer:w.answer,explain:w.explain}));
  }else{
   state.count=Math.min(30,Math.max(5,Number($("count").value)||10));
-  state.limit=Math.min(60,Math.max(5,Number($("limit").value)||20));
   state.seed=Math.min(9999,Math.max(1,Number($("seed").value)||82));
   state.questions=generateSet(state.type,state.level,state.count,state.seed);
  }
@@ -207,7 +214,11 @@ function startSession(mode){
  state.answered=0;state.correct=0;state.streak=0;state.bestStreak=0;state.lastResult=null;
  beginQuestion();
  announce((mode==="wrong"?"开始重练错题，共 ":"开始一轮，共 ")+state.questions.length+" 题。");
- renderAll();
+ renderAll();focusQuestion();
+}
+function focusQuestion(){
+ $("answer-title").focus({preventScroll:true});
+ $("answer-title").scrollIntoView({block:"start"});
 }
 function beginQuestion(){state.input="";state.timeLeft=state.limit;state.lastResult=null;startTimer();}
 function startTimer(){
@@ -233,7 +244,10 @@ function backspace(){if(state.phase!=="answering")return;state.input=state.input
 function clearInput(){if(state.phase!=="answering")return;state.input="";renderAnswer();}
 function submitAnswer(){
  if(state.phase!=="answering")return;
- if(state.input===""||state.input==="-"){announce("先输入答案再提交。");return;}
+ if(state.input===""||state.input==="-"){
+  $("feedback").textContent="先输入答案再提交。";
+  announce("先输入答案再提交。");return;
+ }
  gradeAnswer(Number(state.input),false);
 }
 function skipQuestion(){if(state.phase!=="answering")return;gradeAnswer(null,false);}
@@ -249,17 +263,18 @@ function gradeAnswer(value,timeout){
  state.phase="feedback";
  announce(ok?"答对了。":timeout?"超时了，正确答案是 "+q.answer+"。":"答错了，正确答案是 "+q.answer+"。");
  renderAll();
+ $("next").focus();
 }
 function nextQuestion(){
  if(state.phase!=="feedback")return;
  if(state.index+1>=state.questions.length){finishSession();return;}
- state.index+=1;state.phase="answering";beginQuestion();renderAll();
+ state.index+=1;state.phase="answering";beginQuestion();renderAll();focusQuestion();
 }
 function finishSession(){
  state.phase="finished";stopTimer();
  if(state.mode==="normal")state.finishedRounds+=1;
  announce("本轮完成：答对 "+state.correct+" / "+state.answered+"，正确率 "+accuracy()+"%。");
- renderAll();
+ renderAll();focusQuestion();
 }
 function addWrong(q){
  if(state.wrong.some(w=>w.text===q.text))return;
@@ -276,17 +291,22 @@ function practiceCheckin(minutes){
 }
 function resetDemo(){
  stopTimer();
- Object.assign(state,{phase:"idle",questions:[],index:0,input:"",answered:0,correct:0,streak:0,bestStreak:0,wrong:[],checkinMinutes:0,finishedRounds:0,lastResult:null,mode:"normal"});
+ for(const id of ["count","limit","seed"])$(id).value=$(id).defaultValue;
+ Object.assign(state,{type:"addsub",level:1,count:10,limit:20,seed:82,timed:true,timeLeft:0,phase:"idle",questions:[],index:0,input:"",answered:0,correct:0,streak:0,bestStreak:0,wrong:[],checkinMinutes:0,finishedRounds:0,lastResult:null,mode:"normal"});
  announce("演示已重置。");renderAll();
 }
 function formatTime(sec){return sec+" 秒";}
 function renderSetup(){
+ const focused=document.activeElement;
+ const key=focused?.dataset.type?"type":focused?.dataset.level?"level":null;
  $("types").innerHTML=TYPES.map(t=>'<button class="chip" type="button" data-type="'+t.id+'" aria-pressed="'+(state.type===t.id)+'">'+t.name+"</button>").join("");
  $("levels").innerHTML=LEVELS.map(l=>'<button class="chip" type="button" data-level="'+l.id+'" aria-pressed="'+(state.level===l.id)+'">'+l.name+"</button>").join("");
+ if(key)document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]').focus({preventScroll:true});
+ $("start").textContent=["answering","feedback"].includes(state.phase)?"重新开始一轮":"开始一轮";
  $("toggle-timed").textContent="限时："+(state.timed?"开":"关");
  $("toggle-timed").setAttribute("aria-pressed",String(state.timed));
  const t=TYPES.find(x=>x.id===state.type);
- $("set-info").textContent=t.name+" · "+t.desc+"；同种子同题型同难度题目确定，可复现。";
+ $("set-info").textContent=(["answering","feedback"].includes(state.phase)?"下一轮设置 · ":"")+t.name+" · "+t.desc+"；同种子同题型同难度题目确定，可复现。";
  document.querySelectorAll("[data-type]").forEach(b=>b.onclick=()=>setType(b.dataset.type));
  document.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>setLevel(Number(b.dataset.level)));
 }
@@ -312,6 +332,7 @@ function renderTimer(){
  $("tick").hidden=!(reduced&&state.timed&&state.phase==="answering");
 }
 function renderAnswer(){
+ if(state.phase==="answering")$("feedback").textContent="";
  $("answerbox").innerHTML=state.input?escapeHtml(state.input):'<span class="placeholder">用下方数字键盘或电脑键盘输入答案</span>';
 }
 function renderQuestion(){
@@ -319,6 +340,7 @@ function renderQuestion(){
  if(state.phase==="idle"){$("question").textContent="选好题型后点「开始一轮」";}
  else if(state.phase==="finished"){$("question").textContent="本轮完成 · 答对 "+state.correct+" / "+state.answered;}
  else if(q){$("question").textContent="第 "+(state.index+1)+" 题："+q.text;}
+ for(const key of $("pad").children)key.disabled=state.phase!=="answering";
  $("submit").disabled=state.phase!=="answering";
  $("skip").disabled=state.phase!=="answering";
  $("next").disabled=state.phase!=="feedback";
@@ -362,7 +384,12 @@ $("tick").onclick=tickTimer;
 $("retry-wrong").onclick=retryWrong;
 $("clear-wrong").onclick=clearWrong;
 document.addEventListener("keydown",e=>{
- if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||e.target?.matches?.("input,textarea,select"))return;
+ if(e.key==="Enter"){
+  if(e.repeat){e.preventDefault();return;}
+  if(e.target?.closest?.("button,a"))return;
+  e.preventDefault();
+ }
  if(state.phase==="answering"){
   if(/^[0-9]$/.test(e.key))appendDigit(e.key);
   else if(e.key==="Backspace"){e.preventDefault();backspace();}

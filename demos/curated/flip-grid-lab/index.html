@@ -391,7 +391,7 @@ function finish(label, count) {
     ["当前筛选", filter],
     ["可见卡片", count + " / " + ITEMS.length],
     ["上次操作", label],
-    ["参与换位", lastMoved + " 张"]
+    ["保留的卡片", lastMoved + " 张"]
   ];
   for (const [key, value] of lines) {
     const row = document.createElement("div");
@@ -421,7 +421,11 @@ document.getElementById("sort-heat").addEventListener("click", () => {
   flipRearrange(order.slice().sort((a, b) => byHeat.get(b) - byHeat.get(a)), "按热度排序");
 });
 document.getElementById("reset").addEventListener("click", () => {
-  flipRearrange(ITEMS.map((item) => item.id), "恢复初始顺序");
+  filter = "全部";
+  for (const [name, button] of filterButtons) {
+    button.setAttribute("aria-pressed", String(name === filter));
+  }
+  flipRearrange(ITEMS.map((item) => item.id), "恢复初始顺序并显示全部卡片");
 });
 
 /* 卡片间方向键移动焦点（按可见顺序）。 */

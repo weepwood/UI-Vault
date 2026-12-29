@@ -58,7 +58,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
       <span class="fill" id="holdFill" aria-hidden="true"></span>
       <span class="label" id="holdLabel">长按删除演示记录</span>
     </button>
-    <p class="muted" id="holdHint" style="margin:0">按住按钮约 1.2 秒才会执行，中途松手进度快速回退；普通点按不会触发。键盘：聚焦后按住空格或回车。</p>
+    <p class="muted" id="holdHint" style="margin:0">按住按钮约 1.2 秒才会执行，松手或移出按钮即可取消。键盘可按住空格或回车，按 Esc 取消。</p>
     <p class="muted progress-note" id="holdState" style="margin:0">当前进度：0%</p>
     <button type="button" id="resetBtn" hidden>重置演示</button>
   </div>
@@ -164,10 +164,16 @@ function complete(){
   resetBtn.hidden=false;
 }
 btn.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();btn.setPointerCapture(e.pointerId);begin();});
+btn.addEventListener('pointermove',event=>{
+  if(!holding||!btn.hasPointerCapture(event.pointerId))return;
+  const rect=btn.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)cancel();
+});
 btn.addEventListener('pointerup',cancel);
 btn.addEventListener('pointercancel',cancel);
 btn.addEventListener('keydown',e=>{
-  if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();begin();}
+  if(e.key==='Escape'&&holding){e.preventDefault();cancel();live.textContent='已取消长按。';return;}
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)begin();}
 });
 btn.addEventListener('keyup',e=>{
   if(e.key===' '||e.key==='Enter'){e.preventDefault();cancel();}
@@ -190,7 +196,7 @@ connectMotion(next=>{
   if(!done)progress=0;
   DURATION=next.duration;
   btn.style.borderRadius=next.radius+'px';
-  document.getElementById('holdHint').textContent='按住按钮约 '+DURATION/1000+' 秒才会执行，中途松手回退。键盘可按住空格或回车。';
+  document.getElementById('holdHint').textContent='按住按钮约 '+DURATION/1000+' 秒才会执行，松手或移出按钮即可取消。键盘可按住空格或回车，按 Esc 取消。';
   render();
 });
 </script></body></html>

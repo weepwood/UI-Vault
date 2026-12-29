@@ -60,6 +60,10 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <section class="panel">
   <p class="muted" style="margin-top:0">向左滑一行露出「归档 / 删除」：归档点一次即移除；删除需点两次（先变成「确认删除」）防误触。键盘 Tab 聚焦到操作按钮时该行自动滑开。移除后可撤销。</p>
   <ul class="swipe-list" id="swipeList"></ul>
+  <div id="emptyList" hidden>
+    <p class="muted">消息已全部处理。</p>
+    <button type="button" id="resetRows">重新载入示例消息</button>
+  </div>
   <div class="undo-bar" id="undoBar"><span id="undoText"></span><button type="button" id="undoBtn">撤销</button></div>
   <p class="sr-only" id="live" role="status"></p>
 </section>
@@ -68,6 +72,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <script>
 const listEl=document.getElementById('swipeList'),live=document.getElementById('live'),undoBar=document.getElementById('undoBar'),undoText=document.getElementById('undoText'),undoBtn=document.getElementById('undoBtn');
 const ROWS=[['会议纪要待整理','10:24'],['机票订单已出票','昨天'],['设计稿评论 3 条','昨天'],['服务器费用账单','周一']];
+const emptyList=document.getElementById('emptyList'),resetRows=document.getElementById('resetRows');
 let lastRemoved=null,undoTimer=null;
 function closeAll(except){document.querySelectorAll('.swipe').forEach(s=>{if(s!==except){s.querySelector('.row').style.transform='';s.classList.remove('open');}});}
 function removeRow(wrap,action){
@@ -80,12 +85,13 @@ function removeRow(wrap,action){
     const restoreFocus=wrap.contains(document.activeElement);
     lastRemoved={node:wrap,idx};
     wrap.remove();
+    emptyList.hidden=!!listEl.childElementCount;
     undoText.textContent=action==='archive'?'已归档 1 条消息':'已删除 1 条消息';
     undoBar.classList.add('show');
     if(restoreFocus)undoBtn.focus();
     live.textContent=undoText.textContent+'，可撤销';
     clearTimeout(undoTimer);undoTimer=setTimeout(()=>{
-      if(document.activeElement===undoBtn)(listEl.children[idx]||listEl.lastElementChild||listEl).focus();
+      if(document.activeElement===undoBtn)(listEl.children[idx]||listEl.lastElementChild||resetRows).focus();
       undoBar.classList.remove('show');lastRemoved=null;
     },6000);
   },240);
@@ -132,8 +138,19 @@ function makeRow([title,time]){
   row.addEventListener('lostpointercapture',end);
   return li;
 }
-listEl.tabIndex=-1;
-ROWS.forEach(r=>listEl.appendChild(makeRow(r)));
+function populate(){
+  ROWS.forEach(r=>listEl.appendChild(makeRow(r)));
+  emptyList.hidden=true;
+}
+populate();
+resetRows.addEventListener('click',()=>{
+  if(listEl.childElementCount)return;
+  clearTimeout(undoTimer);
+  lastRemoved=null;undoBar.classList.remove('show');
+  populate();
+  listEl.firstElementChild.focus();
+  live.textContent='已重新载入 '+ROWS.length+' 条示例消息。';
+});
 undoBtn.addEventListener('click',()=>{
   if(!lastRemoved)return;
   clearTimeout(undoTimer);
@@ -142,6 +159,7 @@ undoBtn.addEventListener('click',()=>{
   node.classList.remove('removing');
   node.querySelector('.row').style.transform='';node.classList.remove('open');
   const del=node.querySelector('.act-delete');del.classList.remove('armed');del.textContent='删除';del.setAttribute('aria-label',del.getAttribute('aria-label').replace('确认删除','删除'));
+  emptyList.hidden=true;
   listEl.insertBefore(node,listEl.children[idx]||null);
   lastRemoved=null;undoBar.classList.remove('show');
   if(restoreFocus)node.focus();

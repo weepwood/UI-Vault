@@ -26,6 +26,7 @@ h1{font-size:26px;margin:0 0 6px}
 .phone figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;max-width:180px}
 .marker{cursor:pointer}
 .marker circle{stroke:#fff;stroke-width:2}
+.marker[aria-pressed="true"] circle{stroke:#ffde65;stroke-width:5}
 .marker text{fill:#fff;font-size:12px;line-height:1.35;font-weight:700;text-anchor:middle;pointer-events:none}
 .marker:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .summary{flex:1 1 260px;min-width:240px}
@@ -230,16 +231,19 @@ function referenceRangeCents(){
   return{low:Math.round(mid*0.94/100)*100,high:Math.round(mid*1.05/100)*100};
 }
 function parseOfferCents(text){
-  const t=String(text).trim().replace(/[¥,，\s]/g,"");
-  if(!/^\d+(\.\d{1,2})?$/.test(t))return null;
-  const cents=Math.round(parseFloat(t)*100);
-  return cents>0?cents:null;
+  const t=String(text).trim().replace(/^[¥￥]\s*/,"").replace(/，/g,",");
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(t))return null;
+  const cents=Math.round(Number(t.replace(/,/g,""))*100);
+  return Number.isSafeInteger(cents)&&cents>0?cents:null;
 }
 function validateOffer(cents){
   if(cents===null)return{ok:false,level:"err",msg:"请输入有效金额，如 2600 或 2600.50。"};
-  if(cents>=PARAMS.listCents)return{ok:true,level:"warn",msg:"出价不低于标价 "+fmt(PARAMS.listCents)+"，将按标价直接成交。"};
+  if(cents>=state.sellerAskCents)return{ok:true,level:"warn",msg:"已达到卖家当前要价，将按 "+fmt(state.sellerAskCents)+" 成交。"};
   if(cents<PARAMS.floorCents)return{ok:true,level:"warn",msg:"出价低于卖家底价区间，卖家大概率拒绝或还价。"};
-  return{ok:true,level:"ok",msg:"出价在参考价区间附近，可发送。"};
+  const range=referenceRangeCents();
+  if(cents>range.high)return{ok:true,level:"warn",msg:"比验机参考价上限高 "+fmt(cents-range.high)+"，可修改后再出价。"};
+  if(cents<range.low)return{ok:true,level:"warn",msg:"低于验机参考价下限 "+fmt(range.low-cents)+"，可能收到还价。"};
+  return{ok:true,level:"ok",msg:"出价在验机参考区间内，比卖家当前要价低 "+fmt(state.sellerAskCents-cents)+"。"};
 }
 function sellerRespond(offerCents,askCents,round){
   if(offerCents>=askCents)return{action:"accept",priceCents:askCents};
@@ -266,16 +270,18 @@ function renderLog(){
 function setHint(text,level){const h=$("offerHint");h.textContent=text;h.className="hint "+(level||"");}
 function highlightItem(id){
   document.querySelectorAll("tr[data-item]").forEach(tr=>tr.classList.toggle("hl",tr.dataset.item===id));
+  document.querySelectorAll("#phoneSvg .marker").forEach(marker=>marker.setAttribute("aria-pressed",String(marker.dataset.item===id)));
   const tr=document.querySelector('tr[data-item="'+id+'"]');
   if(tr)tr.scrollIntoView({block:"nearest"});
 }
 function renderReport(){
   const body=$("reportBody");body.textContent="";
   const label={pass:"✓ 通过",flaw:"! 瑕疵",fail:"✕ 异常"};
-  ITEMS.forEach((item,idx)=>{
+  let markNumber=0;
+  ITEMS.forEach(item=>{
     const tr=document.createElement("tr");tr.dataset.item=item.id;tr.tabIndex=0;
     tr.setAttribute("aria-label",item.name+" "+label[item.status]);
-    const tdName=document.createElement("td");tdName.textContent=(item.mark?"● ":"")+item.name;
+    const tdName=document.createElement("td");tdName.textContent=(item.mark?String(++markNumber)+" · ":"")+item.name;
     const tdStatus=document.createElement("td");
     const badge=document.createElement("span");badge.className="badge "+item.status;badge.textContent=label[item.status];
     tdStatus.append(badge);
@@ -287,7 +293,7 @@ function renderReport(){
     body.append(tr);
   });
   const counts={pass:0,flaw:0,fail:0};ITEMS.forEach(i=>counts[i.status]++);
-  $("reportMeta").textContent="共 "+ITEMS.length+" 项：通过 "+counts.pass+"、瑕疵 "+counts.flaw+"、异常 "+counts.fail+"。带 ● 的项目在机身示意上有瑕疵点位。";
+  $("reportMeta").textContent="共 "+ITEMS.length+" 项：通过 "+counts.pass+"、瑕疵 "+counts.flaw+"、异常 "+counts.fail+"。编号对应机身瑕疵点位。";
   const score=inspectionScore(),range=referenceRangeCents();
   $("gradeText").textContent=gradeFor(score);
   $("gradeMeta").textContent="星野 X2 Pro · 256GB · 曜石黑 · 购入 14 个月 · 配件：原装充电器、手机壳";
@@ -314,7 +320,7 @@ function renderPhone(){
   ITEMS.filter(i=>i.mark).forEach(item=>{
     n++;
     const g=document.createElementNS(NS,"g");
-    g.setAttribute("class","marker");g.setAttribute("tabindex","0");g.setAttribute("role","button");
+    g.dataset.item=item.id;g.setAttribute("aria-pressed","false");g.setAttribute("class","marker");g.setAttribute("tabindex","0");g.setAttribute("role","button");
     g.setAttribute("aria-label","瑕疵点位 "+n+"："+item.name+"，"+item.note);
     const c=document.createElementNS(NS,"circle");
     c.setAttribute("cx",item.mark.x);c.setAttribute("cy",item.mark.y);c.setAttribute("r",11);
@@ -369,12 +375,12 @@ function submitOffer(){
     state.phase="rejected";
     pushLog("卖家","这个价格实在出不了，交易关闭。可以重新议价再试。","seller");
     setHint("卖家拒绝并关闭交易，可点「重新议价」。","err");
-    $("offerBtn").disabled=true;$("acceptBtn").disabled=true;
+    $("offerBtn").disabled=true;$("acceptBtn").disabled=true;$("offerInput").disabled=true;
     announce("卖家拒绝，交易关闭。");return;
   }
   state.sellerAskCents=res.priceCents;
   pushLog("卖家（模拟）","还价 "+fmt(res.priceCents)+"，还剩 "+(PARAMS.maxRounds-state.round)+" 轮。可以接受，或继续出价。","seller");
-  setHint(v.msg+" 卖家还价 "+fmt(res.priceCents)+"。",v.level);
+  setHint("卖家还价 "+fmt(res.priceCents)+"，比本轮出价高 "+fmt(res.priceCents-cents)+"。还可出价 "+(PARAMS.maxRounds-state.round)+" 轮。",v.level);
   $("acceptBtn").disabled=false;
   announce("卖家还价 "+fmt(res.priceCents)+"。");
 }

@@ -96,7 +96,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       </div>
       <div class="row">
         <button class="act" type="button" id="glowBtn" aria-pressed="true">光晕开</button>
-        <button class="act" type="button" id="dirBtn" aria-pressed="false">逆时针</button>
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">顺时针</button>
       </div>
       <div class="stats" role="group" aria-label="读数">
         <div><b id="statAngle">0°</b><span>当前角度 angleDeg</span></div>
@@ -159,15 +159,28 @@ function stepFrame(dt){
   }
   render();
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=0,frameId=null;
+function syncClock(){
+  if(!state.reduced&&!document.hidden){
+    if(frameId===null)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=0;
+  }
+}
+function loop(ts){
+  frameId=null;
+  const dt=lastTs?ts-lastTs:0;
+  lastTs=ts;stepFrame(dt);syncClock();
+}
+document.addEventListener('visibilitychange',syncClock);
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setRotateMs(v){state.rotateMs=clampNum(Math.round(v),1200,9000);el('rotateVal').textContent=(state.rotateMs/1000).toFixed(1)+'s';}
 function setBorderPx(v){state.borderPx=clampNum(Math.round(v),2,6);el('bwVal').textContent=state.borderPx+'px';render();}
 function toggleGlow(){state.glowOn=!state.glowOn;el('glowBtn').setAttribute('aria-pressed',String(state.glowOn));el('glowBtn').textContent=state.glowOn?'光晕开':'光晕关';render();}
 function toggleDir(){state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'顺时针':'逆时针';}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on)state.angleDeg=120;render();}
+function setReduced(on){state.reduced=!!on;if(on)state.angleDeg=120;render();syncClock();}
 el('rotate').addEventListener('input',e=>setRotateMs(e.target.value));
 el('bw').addEventListener('input',e=>setBorderPx(e.target.value));
 el('glowBtn').addEventListener('click',toggleGlow);
@@ -180,7 +193,6 @@ const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 render();
-requestAnimationFrame(loop);
 </script>
 </body>
 </html>

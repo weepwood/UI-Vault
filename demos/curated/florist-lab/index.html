@@ -196,7 +196,8 @@ textarea{line-height:1.5}
 <label for="cardFrom">署名（可选）</label>
 <input type="text" id="cardFrom" maxlength="20" placeholder="例如：阿澈">
 </div>
-<p class="hint">留言超字数会拦截下单；清空留言则不附贺卡。</p>
+<p class="hint" id="cardStatus">不填写留言则不附贺卡。</p>
+<div class="card" id="cardPreview" aria-label="贺卡预览" hidden></div>
 </section>
 <section class="panel" aria-labelledby="h-slots">
 <h2 id="h-slots">4 · 配送日期与时段</h2>
@@ -636,7 +637,15 @@ function renderPackaging(){
   '<button type="button" class="chip" data-addon="'+a.id+'" aria-pressed="'+state.addons.has(a.id)+'">'+escapeHtml(a.name)+' '+formatMoney(a.priceCents)+'</button>'
  ).join('');
 }
+function renderCardPreview(){
+ const message=state.cardMessage.trim(),to=state.cardTo.trim(),from=state.cardFrom.trim();
+ const preview=$('cardPreview');
+ preview.hidden=!message;
+ preview.textContent=message?[(to?to+'：':''),message,(from?'—— '+from:'')].filter(Boolean).join('\n'):'';
+ $('cardStatus').textContent=message?(validateCard().ok?'贺卡预览 · 随花附送':'留言超长，删减后才能随花附送。'):(to||from?'只填称呼或署名不会附卡，请补充留言。':'不填写留言则不附贺卡。');
+}
 function renderCardCount(){
+ renderCardPreview();
  const len=cardLength(),el=$('cardCount');
  el.textContent=len+' / '+PARAMS.cardMaxChars+' 字';
  el.classList.toggle('over',len>PARAMS.cardMaxChars);
@@ -666,7 +675,7 @@ function renderSlots(){
 function renderQuote(){
  const q=computeQuote(),blocker=orderBlocker();
  const banner=$('quoteBanner');
- if(blocker)banner.innerHTML='<div class="banner err" role="alert">'+escapeHtml(blocker)+'</div>';
+ if(blocker)banner.innerHTML='<div class="banner'+(state.slot===null&&blocker==='请先选择配送时段。'?'':' err')+'">'+escapeHtml(blocker)+'</div>';
  else if(q.rate>1)banner.innerHTML='<div class="banner">'+escapeHtml(FESTIVALS[state.day].name)+'：花材溢价系数 ×'+q.rate+'，已计入试算。</div>';
  else banner.innerHTML='<div class="banner ok">可下单：'+dateLabel(state.day)+' '+SLOT_TIMES[state.slot].label+' 配送。</div>';
  const rows=[
@@ -679,7 +688,7 @@ function renderQuote(){
  if(q.expressCents>0)rows.push(['同城加急',q.expressCents]);
  $('quoteList').innerHTML=rows.map(r=>'<li><span>'+escapeHtml(r[0])+'</span><span>'+formatMoney(r[1])+'</span></li>').join('')
   +'<li class="total"><span>合计</span><span>'+formatMoney(q.totalCents)+'</span></li>'
-  +'<li><span class="sub">金额全程整数分试算；下单后冻结快照，改定制不影响已下订单。</span></li>';
+  +'<li><span class="sub">'+(q.deliveryCents?'还差 '+formatMoney(PARAMS.freeDeliveryFromCents-q.goodsCents)+' 免配送费。':'已免配送费。')+'加急费另计。</span></li>';
  $('orderBtn').disabled=Boolean(blocker);
 }
 function renderOrder(){
@@ -751,8 +760,8 @@ $('clockBtn').addEventListener('click',advanceClock);
 $('orderBtn').addEventListener('click',placeOrder);
 $('resetBtn').addEventListener('click',resetDemo);
 $('slotGrid').addEventListener('keydown',onSlotKeydown);
-$('cardTo').addEventListener('input',e=>{state.cardTo=e.target.value;});
-$('cardFrom').addEventListener('input',e=>{state.cardFrom=e.target.value;});
+$('cardTo').addEventListener('input',e=>{state.cardTo=e.target.value;renderCardPreview();});
+$('cardFrom').addEventListener('input',e=>{state.cardFrom=e.target.value;renderCardPreview();});
 $('cardMessage').addEventListener('input',e=>setCardMessage(e.target.value));
 renderAll();
 </script>

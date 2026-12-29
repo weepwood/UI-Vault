@@ -271,7 +271,7 @@ function animatePanel(){
 }
 
 function setActive(index,y,mode,announce=false){
-  const wasVisible=state.visible;
+  const wasVisible=state.visible,changed=index!==state.activeIndex;
   state.activeIndex=index;
   state.pointerY=y;
   state.mode=mode;
@@ -279,7 +279,7 @@ function setActive(index,y,mode,announce=false){
   if(index>=0){
     state.targetY=panelTargetFor(y);
     if(!wasVisible||reduced())state.panelY=state.targetY;
-    if(mode==='pointer')scheduleScene(index);
+    if(mode==='pointer'){if(changed||!wasVisible)scheduleScene(index);}
     else commitScene(index,announce);
   }
   render();
@@ -290,7 +290,8 @@ function render(){
   rows.forEach((row,index)=>{
     row.classList.toggle('is-active',index===state.activeIndex);
     row.classList.toggle('is-expanded',index===state.expandedIndex);
-    buttons[index].setAttribute('aria-expanded',String(index===state.expandedIndex));
+    if(window.innerWidth<=760)buttons[index].setAttribute('aria-expanded',String(index===state.expandedIndex));
+    else buttons[index].removeAttribute('aria-expanded');
   });
   panel.classList.toggle('is-visible',state.visible);
   const scale=reduced()?1:.96+Math.min(.04,Math.abs(state.targetY-state.panelY)/900);
@@ -330,12 +331,14 @@ buttons.forEach((button,index)=>{
     setActive(index,center,'keyboard',true);
   });
   button.addEventListener('click',event=>{
-    const coarse=window.matchMedia('(pointer: coarse)').matches;
-    if(coarse||window.innerWidth<=760||event.detail===0){
+    if(window.innerWidth<=760){
       state.expandedIndex=state.expandedIndex===index?-1:index;
       state.mode='touch';
       live.textContent=state.expandedIndex===index?`已展开${projects[index].name}预览`:`已收起${projects[index].name}预览`;
       render();
+    }else{
+      const row=rows[index].getBoundingClientRect();
+      setActive(index,row.top-stage.getBoundingClientRect().top+row.height/2,'keyboard',true);
     }
   });
   button.addEventListener('keydown',event=>{
@@ -378,6 +381,7 @@ reduceInput.addEventListener('change',()=>{
   render();
 });
 systemReduced.addEventListener?.('change',render);
+window.addEventListener('resize',render);
 document.querySelector('#reset').addEventListener('click',()=>{
   window.clearTimeout(sceneTimer);
   Object.assign(state,{activeIndex:-1,displayedIndex:-1,pointerY:0,panelY:0,targetY:0,visible:false,mode:'idle',expandedIndex:-1});

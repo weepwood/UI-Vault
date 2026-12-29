@@ -94,7 +94,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2>种子</h2>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子重开</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
@@ -191,10 +191,12 @@ function undoMove(){const snap=state.history.pop();if(!snap){setFeedback('没有
  setFeedback('已撤销一步：剩余 '+remainingPairs(state.board)+' 对，得分 '+state.score+'。','');renderAll();}
 function newGame(){state.rand=mulberry32(state.seed);state.board=buildBoard(state.rand);state.selected=-1;state.score=0;state.moves=0;state.clears=0;state.combo=0;state.bestCombo=0;state.shuffles=0;state.history=[];state.started=false;state.finished=false;state.paused=false;state.seconds=0;stopTimer();state.lastPath=[];state.lastPair=[];state.hintPair=[];setFeedback('新局开始（种子 '+state.seed+'）：24 对图案已布阵，点两张同图案牌、连线 ≤2 次转弯消除。','');renderAll();}
 function restartGame(){newGame();}
-function applySeed(){const v=parseInt(document.getElementById('seed-input').value,10);state.seed=Number.isFinite(v)&&v>0?v:1;document.getElementById('seed-input').value=state.seed;newGame();}
-function nextSeed(){state.seed=state.seed%999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
+function applySeed(){const v=Number(document.getElementById('seed-input').value);
+if(!Number.isInteger(v)||v<1||v>999999999){setFeedback('请输入 1 至 999999999 的整数种子，当前棋局已保留。','bad');renderAll();return;}
+state.seed=v;document.getElementById('seed-input').value=state.seed;newGame();}
+function nextSeed(){state.seed=state.seed%999999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
 function tickTimer(){if(!state.timerOn||state.paused||state.finished)return;state.seconds++;renderStats();}
-function advanceTimer(seconds){state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
+function advanceTimer(seconds){if(state.paused||state.finished)return;state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
 function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true;if(!reducedMotion)state.timerId=setInterval(tickTimer,1000);}
 function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
 function togglePause(){if(state.finished)return;state.paused=!state.paused;if(state.paused){setFeedback('已暂停在 '+formatTime(state.seconds)+'，选牌与计时都冻结。','');}else{setFeedback(reducedMotion?'已继续（静态计数，用「推进 10 秒」手动推进）。':'已继续。','');}renderAll();}
@@ -208,7 +210,7 @@ document.getElementById('board').addEventListener('focusin',event=>{
  tile.tabIndex=0;
  tabStop=Number(tile.dataset.idx);
 });
-function onBoardKeydown(event){
+function onBoardKeydown(event){if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
  if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
  const k=event.key;const target=event.target;const idx=target&&target.dataset?Number(target.dataset.idx):NaN;
  if(k==='h'||k==='H'){event.preventDefault();showHint();return;}
@@ -236,7 +238,11 @@ function renderBoard(){document.getElementById('board-title').textContent='牌�
  board.innerHTML=html;
  if(focused)(board.querySelector('[tabindex="0"]')||document.getElementById('restart')).focus({preventScroll:true});
  const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
-function renderControls(){}
+function renderControls(){
+  document.getElementById('toggle-pause').disabled=state.finished;
+  document.getElementById('advance-timer').disabled=state.finished||state.paused;
+  for(const id of ['shuffle','hint'])document.getElementById(id).disabled=state.finished||state.paused;
+}
 function renderAll(){renderStats();renderBoard();renderControls();}
 document.getElementById('board').addEventListener('click',event=>{const btn=event.target.closest('.tile');if(btn)selectCell(Number(btn.dataset.idx));});
 document.getElementById('board').addEventListener('keydown',onBoardKeydown);

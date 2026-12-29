@@ -487,12 +487,13 @@ verifyBtn.addEventListener("click", () => {
 
 resendBtn.addEventListener("click", () => {
   state.resendLeft = 30;
+  const deadline=Date.now()+30000;
   resetFeedback();
   render();
   log("已模拟重新发送，30 秒内不可重复点击（倒计时为本地演示）。");
   clearInterval(resendTimer);
   resendTimer = setInterval(() => {
-    state.resendLeft -= 1;
+    state.resendLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     if (state.resendLeft <= 0) { state.resendLeft = 0; clearInterval(resendTimer); }
     render();
   }, 1000);

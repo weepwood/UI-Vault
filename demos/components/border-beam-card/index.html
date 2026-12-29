@@ -153,6 +153,14 @@ document.querySelectorAll('[data-dur]').forEach(b=>b.addEventListener('click',()
   settings.duration=parseFloat(b.dataset.dur)*1000;
   b.setAttribute('aria-pressed','true');card.style.setProperty('--dur',b.dataset.dur);
 }));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function syncMotion(){
+  pause.disabled=reduced.matches;
+  pause.textContent=reduced.matches?'已减少动态效果':card.classList.contains('paused')?'继续流光':'暂停流光';
+  for(const button of document.querySelectorAll('[data-dur]'))button.disabled=reduced.matches;
+}
+reduced.addEventListener('change',syncMotion);
+syncMotion();
 pause.addEventListener('click',()=>{
   const off=card.classList.toggle('paused');
   pause.setAttribute('aria-pressed',String(off));pause.textContent=off?'继续流光':'暂停流光';

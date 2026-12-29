@@ -24,11 +24,12 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .lbtop{display:flex;align-items:center;gap:10px;padding:12px 16px}
 .lbcount{font-variant-numeric:tabular-nums;font-weight:600}
 .lbcap{color:#c8d2c9;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbbtn[aria-disabled=true]{opacity:.55;cursor:default}
 .lbbtns{margin-left:auto;display:flex;gap:8px}
 .lbbtn{width:38px;height:38px;border-radius:10px;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
 .viewport{flex:1;overflow:hidden;position:relative;touch-action:none}
 .inner{position:absolute;inset:0;display:grid;place-items:center;will-change:transform}
-.holder{width:min(86vw,980px);aspect-ratio:4/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0/.5)}
+.holder{width:min(86vw,980px);max-width:calc((100dvh - 100px) * 4 / 3);aspect-ratio:4/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0/.5)}
 .holder svg{width:100%;height:100%;display:block}
 .holder.from-r{animation:inR .38s cubic-bezier(.2,.9,.3,1)}
 .holder.from-l{animation:inL .38s cubic-bezier(.2,.9,.3,1)}
@@ -49,7 +50,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .thumb,.navbtn{transition:background-color 120ms,border-color 120ms,box-shadow 120ms,opacity 220ms}
 .lb button:focus-visible{outline-color:#fff}
 @media (hover: hover){
-  .lbbtn:not(:disabled):hover{
+  .lbbtn:not(:disabled):not([aria-disabled=true]):hover{
     background-color:var(--hover-fill);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
   }
@@ -57,7 +58,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
   .thumb:not(:disabled):hover .pic svg{transform:scale(1.05)}
   .navbtn:not(:disabled):hover{background-color:rgb(0 0 0/.6);box-shadow:inset 0 0 0 1px #fff}
 }
-.lbbtn:not(:disabled):active{
+.lbbtn:not(:disabled):not([aria-disabled=true]):active{
   background-color:var(--press-fill);
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
@@ -134,8 +135,12 @@ function applyTransform(){
   const mx=Math.max(0,(holder.offsetWidth*scale-viewport.clientWidth)/2),
         my=Math.max(0,(holder.offsetHeight*scale-viewport.clientHeight)/2);
   tx=Math.min(mx,Math.max(-mx,tx));ty=Math.min(my,Math.max(-my,ty));
+  document.getElementById('zoomout').setAttribute('aria-disabled',String(scale<=1));
+  document.getElementById('zoomin').setAttribute('aria-disabled',String(scale>=3));
+  document.getElementById('zoomreset').setAttribute('aria-disabled',String(scale===1));
   inner.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
 }
+window.addEventListener('resize',()=>{if(lb.classList.contains('open')){stopDrag();applyTransform();}});
 function show(i,dir){
   stopDrag();
   cur=(i+SLIDES.length)%SLIDES.length;
@@ -155,7 +160,9 @@ function close(){
   if(lastThumb)lastThumb.focus();
 }
 function setZoom(s){
-  scale=Math.min(3,Math.max(1,s));
+  const next=Math.min(3,Math.max(1,s));
+  if(scale===next)return;
+  scale=next;
   if(scale===1){stopDrag();tx=0;ty=0;}
   applyTransform();
 }

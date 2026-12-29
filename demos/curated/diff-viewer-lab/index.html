@@ -434,14 +434,16 @@ function syncPaneScroll(a,b){
 }
 function goToHunk(delta){
   if(!hunks.length){announce('没有变更');return;}
-  currentHunk=(currentHunk+delta+hunks.length)%hunks.length;
-  render();
+  currentHunk=currentHunk<0?(delta<0?hunks.length-1:0):(currentHunk+delta+hunks.length)%hunks.length;
+  for(const row of panesEl.querySelectorAll('[data-row]')){
+    row.classList.toggle('current',rows[Number(row.dataset.row)]?.hunk===currentHunk);
+  }
   const hunk=hunks[currentHunk];
-  const target=panesEl.querySelector('[data-row="'+hunk.firstRow+'"]');
-  if(target){
+  for(const target of panesEl.querySelectorAll('[data-row="'+hunk.firstRow+'"]')){
     const pane=target.closest('.pane');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    pane.scrollTo({top:Math.max(0,target.offsetTop-70),behavior:reduced?'auto':'smooth'});
+    const offset=pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top;
+    pane.scrollTo({top:Math.max(0,offset-70),behavior:reduced?'auto':'smooth'});
   }
   updateHunkReadout();
   announce('第 '+(currentHunk+1)+' 处变更，共 '+hunks.length+' 处：新增 '+hunk.adds+' 行，删除 '+hunk.dels+' 行');
@@ -466,6 +468,7 @@ $('viewSplit').addEventListener('click',()=>setView('split'));
 $('viewUnified').addEventListener('click',()=>setView('unified'));
 function setView(view){
   PARAMS.view=view;
+  $('syncCheck').disabled=view!=='split';
   $('viewSplit').setAttribute('aria-pressed',String(view==='split'));
   $('viewUnified').setAttribute('aria-pressed',String(view==='unified'));
   render();announce(view==='split'?'已切换到双栏视图':'已切换到统一视图');

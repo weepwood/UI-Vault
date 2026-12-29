@@ -238,6 +238,7 @@ function summary(){
 const $=id=>document.getElementById(id);
 const stage=$('stage'),splitter=$('splitter'),feedback=$('feedback'),live=$('live'),stats=$('stats'),rangeInfo=$('range-info');
 let lastLive='',dragId=null;
+let grabOffset=0;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setFeedback(msg){feedback.textContent=msg;}
 function announce(msg){if(msg===lastLive)return;lastLive=msg;live.textContent=msg;}
@@ -246,9 +247,9 @@ function renderStage(){
 }
 function renderChrome(){
   const s=summary();
-  splitter.setAttribute('aria-valuenow',String(Math.round(s.pct)));
-  splitter.setAttribute('aria-valuemin',String(Math.ceil(s.minPct)));
-  splitter.setAttribute('aria-valuemax',String(Math.floor(s.maxPct)));
+  splitter.setAttribute('aria-valuenow',String(s.pct));
+  splitter.setAttribute('aria-valuemin',String(s.minPct));
+  splitter.setAttribute('aria-valuemax',String(s.maxPct));
   splitter.setAttribute('aria-valuetext',valueText(s.pct,s.width));
   stats.innerHTML=
     '<div><b>'+s.pct+'%</b><span>左栏占比</span></div>'+
@@ -276,8 +277,10 @@ function doBoundary(which){
   else setFeedback('已经在'+(which==='min'?'最小':'最大')+'边界，比例不变。');
 }
 function doReset(){
-  if(resetPct()){renderAll();setFeedback('已复位到 50%：'+valueText(state.pct,state.width)+'。');announce('已复位到 50%');}
-  else setFeedback('已经是 50%，比例不变。');
+  const changed=resetPct();
+  renderAll();
+  const message=(changed?'已复位：':'当前已在复位位置：')+valueText(state.pct,state.width)+'。';
+  setFeedback(message);announce(message);
 }
 function doToggleCollapse(){
   const wasCollapsed=summary().collapsed;
@@ -291,17 +294,18 @@ function doSetSnap(){
   if(setSnap(!state.snap)){renderChrome();setFeedback(state.snap?'吸附刻度已开：指针拖拽经过 25/50/75% 附近（±'+SNAP_TOLERANCE+'%）时吸附。':'吸附刻度已关：指针拖拽按原始位置落位。');}
 }
 function onSplitterPointerDown(e){
-  if(dragId!==null)return;
+  if(dragId!==null||!e.isPrimary||e.button!==0)return;
+  grabOffset=e.clientX-splitter.getBoundingClientRect().left;
   dragId=e.pointerId;
   try{splitter.setPointerCapture(e.pointerId);}catch(err){/* 捕获失败时仍按移动事件跟随 */}
   stage.classList.add('dragging');
-  onSplitterPointerMove(e);
+  splitter.focus({preventScroll:true});
 }
 function onSplitterPointerMove(e){
   if(dragId===null||e.pointerId!==dragId)return;
   const rect=stage.getBoundingClientRect();
   if(rect.width<=0)return;
-  const pct=(e.clientX-rect.left)/rect.width*100;
+  const pct=(e.clientX-rect.left-stage.clientLeft-grabOffset)/Math.max(1,usableWidth(stage.clientWidth))*100;
   const before=state.pct;
   if(setPct(pct,{snap:true})){
     renderAll();
@@ -309,7 +313,7 @@ function onSplitterPointerMove(e){
   }
 }
 function onSplitterPointerUp(e){
-  if(e.pointerId!==dragId)return;
+  if(dragId===null||(e.type!=='blur'&&e.pointerId!==dragId))return;
   dragId=null;
   stage.classList.remove('dragging');
   setFeedback('拖拽结束：'+valueText(state.pct,state.width)+'。');
@@ -330,6 +334,8 @@ splitter.addEventListener('pointerdown',onSplitterPointerDown);
 splitter.addEventListener('pointermove',onSplitterPointerMove);
 splitter.addEventListener('pointerup',onSplitterPointerUp);
 splitter.addEventListener('pointercancel',onSplitterPointerUp);
+splitter.addEventListener('lostpointercapture',onSplitterPointerUp);
+window.addEventListener('blur',onSplitterPointerUp);
 splitter.addEventListener('keydown',onSplitterKeydown);
 splitter.addEventListener('dblclick',doReset);
 $('snap-toggle').addEventListener('click',doSetSnap);

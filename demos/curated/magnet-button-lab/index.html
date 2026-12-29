@@ -52,11 +52,11 @@ input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .stage{position:relative;background:radial-gradient(circle at 50% 42%,#fdfdfa,#eceee8);border:1px solid var(--line);border-radius:12px;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:34px 18px;overflow:hidden}
-.zone-ring{position:absolute;border:1.5px dashed #b6c2ae;border-radius:50%;left:50%;top:44%;transform:translate(-50%,-50%);pointer-events:none}
+.zone-ring{position:absolute;border:1.5px dashed #b6c2ae;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 .magnet-wrap{position:relative;z-index:2}
 .magnet-btn{border:0;border-radius:999px;background:#171a1f;color:#fff;font-size:17px;font-weight:700;padding:16px 34px;cursor:pointer;box-shadow:0 10px 26px rgba(20,24,30,.28)}
 .magnet-btn .inner{display:inline-block}
-.stage .cap{color:var(--muted);font-size:13px;z-index:2}
+.stage .cap{position:absolute;bottom:14px;inset-inline:12px;text-align:center;color:var(--muted);font-size:13px;z-index:2}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -173,17 +173,15 @@ const el=id=>document.getElementById(id);
 const stage=el('magnetStage'),wrap=el('magnetWrap'),btn=el('magnetBtn'),inner=el('magnetInner'),ring=el('zoneRing');
 function maxPull(){return state.zoneR*0.45;}
 function updateTarget(px,py){
-  const r=btn.getBoundingClientRect();
-  const cx=r.left+r.width/2-state.offset.x,cy=r.top+r.height/2-state.offset.y; /* 中心按未位移位置算，避免自激 */
-  const dx=px-cx,dy=py-cy;
-  const dist=Math.hypot(dx,dy);
+  if(state.reduced)return;
   const sr=stage.getBoundingClientRect();
-  const inStage=px>=sr.left&&px<=sr.right&&py>=sr.top&&py<=sr.bottom;
-  if(!inStage||dist>state.zoneR+ r.width/2){state.target={x:0,y:0};return;}
+  const dx=px-sr.left-sr.width/2,dy=py-sr.top-sr.height/2;
+  if(Math.hypot(dx,dy)>state.zoneR){state.target={x:0,y:0};return;}
   let tx=dx*state.strength,ty=dy*state.strength;
   const m=Math.hypot(tx,ty),cap=maxPull();
   if(m>cap){tx=tx/m*cap;ty=ty/m*cap;}
-  state.target={tx:tx,ty:ty};
+  const room=Math.max(0,(stage.clientWidth-btn.offsetWidth)/2-4);
+  state.target={x:clampNum(tx,-room,room),y:ty};
 }
 function render(){
   wrap.style.transform='translate('+state.offset.x.toFixed(1)+'px,'+state.offset.y.toFixed(1)+'px)';
@@ -212,19 +210,28 @@ function setEase(v){state.ease=clampNum(v,0.08,0.3);el('easeVal').textContent=st
 function setZoneR(v){state.zoneR=clampNum(Math.round(v),90,220);el('zoneRVal').textContent=state.zoneR+'px';render();}
 function setParallax(v){state.parallax=clampNum(v,0,0.5);el('parallaxVal').textContent=state.parallax.toFixed(2);render();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on){state.offset={x:0,y:0};state.target={x:0,y:0};}render();}
+const guidance=el('feedback').textContent;
+function setReduced(on){
+  state.reduced=!!on;
+  if(on){state.offset={x:0,y:0};state.target={x:0,y:0};}
+  for(const id of ['strength','ease','parallax','pauseBtn'])el(id).disabled=on;
+  el('feedback').textContent=on?'已按减弱动效设置停用位移，仍可调整虚线圈并点击按钮计数。':guidance;
+  render();
+}
 stage.addEventListener('pointermove',e=>updateTarget(e.clientX,e.clientY));
-stage.addEventListener('pointerleave',()=>{state.target={x:0,y:0};});
+function releasePointer(){state.target={x:0,y:0};}
+for(const name of ['pointerleave','pointercancel'])stage.addEventListener(name,releasePointer);
+window.addEventListener('blur',releasePointer);
 btn.addEventListener('click',()=>{state.clickCount++;render();announce('按钮已点击，累计 '+state.clickCount+' 次（磁吸不改变按钮语义）');});
-btn.addEventListener('focus',()=>{state.btnFocus=true;});
-btn.addEventListener('blur',()=>{state.btnFocus=false;});
+btn.addEventListener('focus',()=>{state.btnFocus=btn.matches(':focus-visible');});
+btn.addEventListener('blur',()=>{if(state.btnFocus)releasePointer();state.btnFocus=false;});
 el('strength').addEventListener('input',e=>setStrength(e.target.value));
 el('ease').addEventListener('input',e=>setEase(e.target.value));
 el('zoneR').addEventListener('input',e=>setZoneR(e.target.value));
 el('parallax').addEventListener('input',e=>setParallax(e.target.value));
 el('ringBtn').addEventListener('click',()=>{state.showRing=!state.showRing;el('ringBtn').setAttribute('aria-pressed',String(state.showRing));el('ringBtn').textContent=state.showRing?'触发区虚线开':'触发区虚线关';render();});
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻位移':'冻结位移';announce(state.pauseManual?'位移已冻结':'位移继续');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
+stage.addEventListener('focus',()=>{state.focusHold=stage.matches(':focus-visible');});
 stage.addEventListener('blur',()=>{state.focusHold=false;});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);

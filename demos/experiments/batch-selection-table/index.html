@@ -20,7 +20,7 @@ button:disabled,button[aria-disabled=true]{opacity:.6;cursor:default}button:focu
 .pill{display:inline-flex;align-items:center;border-radius:4px;background:var(--soft);color:var(--accent);padding:2px 6px;font-size:11px;font-weight:620}
 .table-wrap{overflow-x:auto}.table-wrap table{width:100%;min-width:286px;border-collapse:collapse;text-align:left;font-size:14px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:620;background:var(--header)}
-th:first-child,td:first-child{padding:0;width:44px;position:sticky;left:0;z-index:1;background:var(--panel)}thead th:first-child{background:var(--header)}tbody tr:has(input:checked) td:first-child{background:var(--soft)}tbody th[scope=row]{font-weight:550;color:var(--ink);background:transparent}.check-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.row-state{display:inline-flex;align-items:center;gap:5px;font-size:12px}.row-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}.row-state[data-state="已复核"]::before{background:var(--accent)}tbody tr:has(input:checked){background:var(--soft)}
+th:first-child,td:first-child:not([colspan]){padding:0;width:44px;position:sticky;left:0;z-index:1;background:var(--panel)}thead th:first-child{background:var(--header)}tbody tr:has(input:checked) td:first-child{background:var(--soft)}.table-wrap td[colspan]{white-space:normal;padding:16px;color:var(--muted)}tbody th[scope=row]{font-weight:550;color:var(--ink);background:transparent}.check-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}.check-hit input{margin:0}.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.row-state{display:inline-flex;align-items:center;gap:5px;font-size:12px}.row-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}.row-state[data-state="已复核"]::before{background:var(--accent)}tbody tr:has(input:checked){background:var(--soft)}
 input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}
 .modebar{display:flex;align-items:center;min-height:58px;padding:9px 13px;background:var(--soft);border-bottom:1px solid var(--line)}
 .modebar .toolbar{width:100%}.modebar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.modebar strong{font-size:14px}
@@ -38,7 +38,7 @@ input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-
 <div class="scope-line"><strong id="scope-summary"></strong><span id="page-summary"></span></div><div class="table-wrap" tabindex="0" role="region" aria-label="素材审核数据"><table aria-label="素材审核队列">
 <thead><tr><th scope="col"><label class="check-hit"><input type="checkbox" id="all" aria-label="选择本页全部条目"></label></th><th scope="col">名称</th><th scope="col">类型</th><th scope="col">状态</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
-<div class="details"><p class="status" role="status" id="note" tabindex="-1"></p><div class="undo-group" id="undo-group" hidden><small id="undo-scope"></small><button class="action" type="button" id="undo" aria-describedby="undo-scope">撤销归档</button></div><div class="pager"><button class="action" type="button" id="prev">上一页</button><span id="page"></span><button class="action" type="button" id="next">下一页</button></div></div>
+<div class="details"><p class="status" role="status" id="note" tabindex="-1"></p><div class="undo-group" id="undo-group" hidden><small id="undo-scope"></small><button class="action" type="button" id="undo" aria-describedby="undo-scope">撤销归档</button></div><button type="button" id="reset-data" class="action" hidden>重置示例</button><div class="pager"><button class="action" type="button" id="prev">上一页</button><span id="page"></span><button class="action" type="button" id="next">下一页</button></div></div>
 </section><p class="source">案例参考：IBM Carbon Design System · Data table。原创演示，未引入 Carbon 组件。</p>
 </main>
 <script>
@@ -74,7 +74,11 @@ function render(message=''){
   const status=document.createElement('span');status.className='row-state';status.dataset.state=state;status.textContent=state;row.insertCell().append(status);
   rows.append(row);
  }
- if(!visible.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent='当前没有可处理的素材。';}
+ if(!visible.length){
+  const cell=rows.insertRow().insertCell();cell.colSpan=4;
+  cell.textContent=archived.size===data.length?'本页示例已全部归档。可撤销上次操作，或重置示例。':'当前筛选下没有素材。可切换筛选状态。';
+ }
+ $('#reset-data').hidden=!archived.size;
  all.disabled=!visible.length;prev.disabled=page===0;next.disabled=page+1===pages;
  $('#page').textContent=(page+1)+' / '+pages;
  $('#scope-summary').textContent=filter.value==='all'?'全部状态':filter.value;
@@ -92,6 +96,10 @@ function movePage(delta){
  render(hadSelection?'已切换页面并清除上一页选择。':'已切换页面。');(all.disabled?note:all).focus();
 }
 prev.addEventListener('click',()=>movePage(-1));next.addEventListener('click',()=>movePage(1));
+$('#reset-data').addEventListener('click',()=>{
+ archived.clear();selected.clear();mostRecent=[];filter.value='all';page=0;
+ render('已恢复全部 '+data.length+' 项示例，清空筛选与选择。');filter.focus();
+});
 $('#archive').addEventListener('click',()=>{
  if(!selected.size)return;
  mostRecent=[...selected];for(const id of mostRecent)archived.add(id);

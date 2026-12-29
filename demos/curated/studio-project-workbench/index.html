@@ -555,13 +555,19 @@ function renderOverview(){
 function taskRow(task){
  return '<div class="task-row" role="group" data-task-row="'+task.id+'"><label class="task-toggle"><input class="task-check" type="checkbox" aria-label="标记完成：'+escapeHTML(task.title)+'" data-complete="'+task.id+'" '+(task.status==='已完成'?'checked':'')+'></label><button class="task-select" type="button" data-task-select="'+task.id+'" aria-pressed="'+String(state.selected.type==='task'&&state.selected.id===task.id)+'"><span class="task-title" data-done="'+String(task.status==='已完成')+'">'+escapeHTML(task.title)+'</span></button><span class="status-chip" data-status="'+task.status+'">'+task.status+'</span><span class="task-date">'+task.due+'</span></div>';
 }
-function renderTasks(){
+function renderTasks(updateRows=false){
  const rows=projectTasks().filter(task=>(state.taskFilter==='all'||task.status===state.taskFilter)&&(!state.taskQuery||task.title.toLocaleLowerCase().includes(state.taskQuery.toLocaleLowerCase())||task.id.toLowerCase().includes(state.taskQuery.toLowerCase())));
+ const list=rows.map(taskRow).join('')||'<div class="empty-state">没有符合条件的任务。试试清除筛选条件。</div>';
+ if(updateRows===true){
+  $('task-list').innerHTML=list;
+  $('content').querySelector('.task-toolbar small').textContent=rows.length+' 项任务';
+  return;
+ }
  const header=pageHeading('任务列表','按状态查看当前项目的执行进度。','<button class="toolbar-button primary" type="button" id="task-create-inline">'+icon('plus',13)+' 新建任务</button>');
  const controls='<div class="task-toolbar"><label class="search-field">'+icon('search',13)+'<input id="task-search" type="search" value="'+state.taskQuery.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" placeholder="搜索任务或编号" aria-label="搜索任务"></label><select id="task-filter" aria-label="筛选任务状态"><option value="all">全部状态</option><option value="待处理">待处理</option><option value="进行中">进行中</option><option value="已完成">已完成</option></select><span class="section-row" style="margin:0"><small>'+rows.length+' 项任务</small></span></div>';
- $('content').innerHTML=header+'<section class="panel">'+controls+'<div class="table-header"><span></span><span>任务</span><span>状态</span><span class="task-date">截止日期</span></div><div class="task-list" id="task-list">'+(rows.map(taskRow).join('')||'<div class="empty-state">没有符合条件的任务。试试清除筛选条件。</div>')+'</div></section>';
+ $('content').innerHTML=header+'<section class="panel">'+controls+'<div class="table-header"><span></span><span>任务</span><span>状态</span><span class="task-date">截止日期</span></div><div class="task-list" id="task-list">'+list+'</div></section>';
  $('task-filter').value=state.taskFilter;
- $('task-search').addEventListener('input',event=>{state.taskQuery=event.target.value;const pos=event.target.selectionStart;renderTasks();const input=$('task-search');input.focus();input.setSelectionRange(pos,pos)});
+ $('task-search').addEventListener('input',event=>{state.taskQuery=event.target.value;renderTasks(true)});
  $('task-filter').addEventListener('change',event=>{
   const focused=document.activeElement===event.target;
   state.taskFilter=event.target.value;renderTasks();
@@ -569,11 +575,16 @@ function renderTasks(){
  });
  $('task-create-inline').addEventListener('click',openTaskDialog);
 }
-function renderFiles(){
+function renderFiles(updateRows=false){
  const rows=projectFiles().filter(file=>!state.fileQuery||file.name.toLowerCase().includes(state.fileQuery.toLowerCase())||file.kind.toLowerCase().includes(state.fileQuery.toLowerCase()));
  const list=rows.map(file=>'<button class="file-row" type="button" data-file="'+file.id+'" aria-current="'+String(state.selected.type==='file'&&state.selected.id===file.id)+'"><span class="file-icon">'+icon(file.name.endsWith('.fig')?'layers':file.name.endsWith('.json')?'code':'file',15)+'</span><span class="file-name"><strong>'+file.name+'</strong><small>'+file.kind+' · '+file.size+'</small></span><span class="file-meta">'+file.updated+'</span><span class="file-meta file-date">'+(file.name.endsWith('.md')?'文档':'文件')+'</span></button>').join('');
+ if(updateRows===true){
+  $('content').querySelector('.file-list').innerHTML=list||'<div class="empty-state">没有找到匹配的文件。</div>';
+  $('content').querySelector('.task-toolbar small').textContent=rows.length+' 个文件';
+  return;
+ }
  $('content').innerHTML=pageHeading('项目文件','查看当前项目的设计交付物与参考资料。')+'<section class="panel"><div class="task-toolbar"><label class="search-field">'+icon('search',13)+'<input id="file-search" type="search" value="'+state.fileQuery.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" placeholder="搜索文件名或类型" aria-label="搜索文件"></label><small>'+rows.length+' 个文件</small></div><div class="file-list">'+(list||'<div class="empty-state">没有找到匹配的文件。</div>')+'</div></section>';
- $('file-search').addEventListener('input',event=>{state.fileQuery=event.target.value;const pos=event.target.selectionStart;renderFiles();const input=$('file-search');input.focus();input.setSelectionRange(pos,pos)});
+ $('file-search').addEventListener('input',event=>{state.fileQuery=event.target.value;renderFiles(true)});
 }
 function renderActivity(){
  $('content').innerHTML=pageHeading('项目动态','按时间查看团队最近的项目活动。')+'<section class="panel activity-feed">'+activity.map(([person,message,time])=>'<div class="feed-row"><span class="avatar">'+person+'</span><div><p><strong>'+person+'</strong> '+message+'</p><small>品牌系统 2.0</small></div><span class="feed-time">'+time+'</span></div>').join('')+'</section>';
@@ -760,7 +771,7 @@ $('bottom-resizer').addEventListener('keydown',event=>{
  setBottomHeight(event.key==='Home'?min:event.key==='End'?max:current+(event.key==='ArrowUp'?1:-1)*(event.shiftKey?24:8));
 });
 function openTaskDialog(){
- $('task-dialog').showModal();$('task-name').value='';$('task-name').focus();
+ $('task-name').setCustomValidity('');$('task-dialog').showModal();$('task-name').value='';$('task-name').focus();
 }
 $('create-task').addEventListener('click',openTaskDialog);
 $('cancel-task').addEventListener('click',()=>$('task-dialog').close());
@@ -769,11 +780,12 @@ function createTask(){
  const form=$('task-form');
  if(!form.checkValidity()){form.reportValidity();return}
  const title=$('task-name').value.trim();
- if(!title){$('task-name').focus();return}
+ if(!title){$('task-name').setCustomValidity('请输入任务名称，不能只填空格');$('task-name').reportValidity();return}
  const task={id:'T-'+String(26+tasks.length).padStart(3,'0'),project:state.project,title,status:'待处理',priority:$('task-priority').value,owner:$('task-owner').value,due:'待定'};
  tasks.unshift(task);state.selected={type:'task',id:task.id};state.view='tasks';state.taskFilter='all';state.taskQuery='';
  $('task-dialog').close();setView('tasks');selectItem('task',task.id);setStatus('已在本地演示中创建任务');
 }
+$('task-name').addEventListener('input',()=>$('task-name').setCustomValidity(''));
 $('task-form').addEventListener('submit',event=>{event.preventDefault();createTask()});
 $('task-form').addEventListener('keydown',event=>{
  if(event.target.id!=='task-name'||event.key!=='Enter')return;
@@ -864,6 +876,7 @@ $('command-dialog').addEventListener('click',event=>{if(event.target===$('comman
 $('command-dialog').addEventListener('cancel',event=>{event.preventDefault();closeCommands()});
 document.addEventListener('keydown',event=>{
  if(event.isComposing||event.keyCode===229)return;
+ if($('task-dialog').open)return;
  if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();$('command-dialog').open?closeCommands():openCommands()}
  if(event.key==='Escape'&&(state.sidebarOpen||state.inspectorOpen))closeMobilePanel(true);
 });

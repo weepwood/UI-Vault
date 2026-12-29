@@ -395,7 +395,7 @@ canvas.addEventListener('pointermove',event=>{
 });
 canvas.addEventListener('pointerleave',()=>{
   lastCell=null;
-  state.currentCell=virtualCell;
+  state.currentCell=document.activeElement===stage?virtualCell:null;
   scheduleRender();
 });
 
@@ -425,12 +425,17 @@ stage.addEventListener('focus',()=>{
   }
   scheduleRender();
 });
-stage.addEventListener('blur',()=>scheduleRender());
+stage.addEventListener('blur',()=>{
+  if(!canvas.matches(':hover')){state.currentCell=null;lastCell=null;}
+  scheduleRender();
+});
+systemReduce.addEventListener('change',scheduleRender);
 
 function clearTrail(announce){
   if(state.litAt.size>0)counters.clearedTotal++;
   state.litAt.clear();
   lastCell=null;
+  state.currentCell=null;
   if(announce)liveRegion.textContent='拖尾已清空';
   scheduleRender();
 }

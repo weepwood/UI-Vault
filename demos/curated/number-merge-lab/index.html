@@ -80,6 +80,7 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+.board{touch-action:pinch-zoom;user-select:none;cursor:grab}.board:active{cursor:grabbing}
 </style>
 </head>
 <body>
@@ -91,7 +92,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <h2>种子</h2>
 <div class="row">
 <label class="seed" for="seed-input">种子</label>
-<input class="seed" id="seed-input" type="number" min="1" max="999999" step="1" value="20261207">
+<input class="seed" id="seed-input" type="number" min="1" max="999999999" step="1" value="20261207">
 <button class="act" type="button" id="apply-seed">用此种子重开</button>
 <button class="act" type="button" id="next-seed">换个种子</button>
 </div>
@@ -166,17 +167,19 @@ function finishGame(){state.finished=true;stopTimer();if(state.score>state.best)
 function undoMove(){const snap=state.history.pop();if(!snap){setFeedback('没有可撤销的步数。','bad');renderAll();return;}
  state.board=snap.board;state.score=snap.score;state.moves=snap.moves;state.won=snap.won;state.finished=snap.finished;state.lastSpawn=snap.lastSpawn;state.lastMerges=snap.lastMerges;if(state.rand)state.rand.restore(snap.rngState);
  setFeedback('已撤销一步，回到第 '+state.moves+' 步，得分 '+state.score+'。','');renderAll();}
-function newGame(){state.rand=mulberry32(state.seed);state.board=new Array(CELLS).fill(0);state.score=0;state.moves=0;state.history=[];state.started=false;state.finished=false;state.won=false;state.paused=false;state.seconds=0;stopTimer();state.lastMerges=[];spawnTile(state.board,state.rand);state.lastSpawn=spawnTile(state.board,state.rand);setFeedback('新局开始（种子 '+state.seed+'）：两块已生成，整盘滑动合并同值，目标 '+TARGET+'。','');renderAll();}
+function newGame(){state.rand=mulberry32(state.seed);state.board=new Array(CELLS).fill(0);state.score=0;state.moves=0;state.history=[];state.started=false;state.finished=false;state.won=false;state.paused=false;state.seconds=0;stopTimer();state.lastMerges=[];spawnTile(state.board,state.rand);state.lastSpawn=spawnTile(state.board,state.rand);setFeedback('新局开始（种子 '+state.seed+'）：两块已生成，在棋盘上滑动或按方向键合并同值，目标 '+TARGET+'。','');renderAll();}
 function restartGame(){newGame();}
-function applySeed(){const v=parseInt(document.getElementById('seed-input').value,10);state.seed=Number.isFinite(v)&&v>0?v:1;document.getElementById('seed-input').value=state.seed;newGame();}
-function nextSeed(){state.seed=state.seed%999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
+function applySeed(){const v=Number(document.getElementById('seed-input').value);
+if(!Number.isInteger(v)||v<1||v>999999999){setFeedback('请输入 1 至 999999999 的整数种子，当前棋局已保留。','bad');renderAll();return;}
+state.seed=v;document.getElementById('seed-input').value=state.seed;newGame();}
+function nextSeed(){state.seed=state.seed%999999999+1;document.getElementById('seed-input').value=state.seed;newGame();}
 function tickTimer(){if(!state.timerOn||state.paused||state.finished)return;state.seconds++;renderStats();}
-function advanceTimer(seconds){state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
+function advanceTimer(seconds){if(state.paused||state.finished)return;state.seconds+=seconds;setFeedback('计时已推进到 '+formatTime(state.seconds)+'。','');renderAll();}
 function startTimer(){if(state.timerOn||state.finished)return;state.timerOn=true;if(!reducedMotion)state.timerId=setInterval(tickTimer,1000);}
 function stopTimer(){state.timerOn=false;if(state.timerId){clearInterval(state.timerId);state.timerId=null;}}
 function togglePause(){if(state.finished)return;state.paused=!state.paused;if(state.paused){setFeedback('已暂停在 '+formatTime(state.seconds)+'，滑动与计时都冻结。','');}else{setFeedback(reducedMotion?'已继续（静态计数，用「推进 10 秒」手动推进）。':'已继续。','');}renderAll();}
 function resetDemo(){state.seed=20261207;state.best=0;document.getElementById('seed-input').value=state.seed;newGame();}
-function onBoardKeydown(event){const k=event.key;let dir=null;if(k==='ArrowLeft'||k==='a'||k==='A')dir='left';else if(k==='ArrowRight'||k==='d'||k==='D')dir='right';else if(k==='ArrowUp'||k==='w'||k==='W')dir='up';else if(k==='ArrowDown'||k==='s'||k==='S')dir='down';else if(k==='u'||k==='U'){event.preventDefault();undoMove();return;}else if(k==='p'||k==='P'){event.preventDefault();togglePause();return;}else return;event.preventDefault();applyMove(dir);}
+function onBoardKeydown(event){if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;const k=event.key;let dir=null;if(k==='ArrowLeft'||k==='a'||k==='A')dir='left';else if(k==='ArrowRight'||k==='d'||k==='D')dir='right';else if(k==='ArrowUp'||k==='w'||k==='W')dir='up';else if(k==='ArrowDown'||k==='s'||k==='S')dir='down';else if(k==='u'||k==='U'){event.preventDefault();undoMove();return;}else if(k==='p'||k==='P'){event.preventDefault();togglePause();return;}else return;event.preventDefault();applyMove(dir);}
 function renderStats(){document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+maxTile(state.board)+'</b><span>最大块</span></div>';document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';document.getElementById('progress-info').textContent='用时 '+formatTime(state.seconds)+' · 空格 '+emptyCount(state.board)+' · '+(state.finished?'已终局。':state.won?'已达成 '+TARGET+'，继续挑战中。':'目标 '+TARGET+'，当前最大块 '+maxTile(state.board)+'。');const btn=document.getElementById('toggle-pause');btn.textContent=state.paused?'继续':'暂停';btn.setAttribute('aria-pressed',String(state.paused));document.getElementById('undo').disabled=!state.history.length;}
 function renderBoard(){document.getElementById('board-title').textContent='棋盘 · 4×4 · 种子 '+state.seed+' · 目标 '+TARGET+(state.won?' · 已达成':'')+(state.finished?' · 已终局':'');const board=document.getElementById('board');let html='';
 for(let i=0;i<CELLS;i++){
@@ -185,9 +188,28 @@ for(let i=0;i<CELLS;i++){
  if(i%SIZE===SIZE-1)html+='</div>';
 }
 board.innerHTML=html;const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
-function renderControls(){}
+function renderControls(){
+  document.getElementById('toggle-pause').disabled=state.finished;
+  document.getElementById('advance-timer').disabled=state.finished||state.paused;
+  document.querySelectorAll('[data-dir]').forEach(b=>{b.disabled=state.finished||state.paused;});
+}
 function renderAll(){renderStats();renderBoard();renderControls();}
-document.getElementById('board').addEventListener('keydown',onBoardKeydown);
+const playBoard=document.getElementById('board');
+playBoard.addEventListener('keydown',onBoardKeydown);
+let swipe=null;
+playBoard.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||state.finished||state.paused)return;
+  swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+  playBoard.setPointerCapture(e.pointerId);
+});
+playBoard.addEventListener('pointercancel',e=>{if(swipe?.id===e.pointerId)swipe=null;});
+playBoard.addEventListener('pointerup',e=>{
+  if(swipe?.id!==e.pointerId)return;
+  const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+  swipe=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+  applyMove(Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down'));
+});
 document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>applyMove(b.dataset.dir)));
 document.getElementById('restart').addEventListener('click',restartGame);
 document.getElementById('apply-seed').addEventListener('click',applySeed);

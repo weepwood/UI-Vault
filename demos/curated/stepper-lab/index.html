@@ -163,8 +163,8 @@ const state={value:2,stock:8,step:1,bigStep:5,reduced:false,editing:false,
   counts:{inc:0,dec:0,typed:0,clamps:0,holdFires:0,reverts:0},
   lastNote:'',lastClamp:''};
 function maxFor(s){return Math.min(HARD_MAX,s.stock)}
-function minFor(){return HARD_MIN}
-function clampValue(v,s){return Math.max(minFor(),Math.min(maxFor(s),v))}
+function minFor(s=state){return Math.min(HARD_MIN,maxFor(s))}
+function clampValue(v,s){return Math.max(minFor(s),Math.min(maxFor(s),v))}
 function maxReason(s){return s.stock<HARD_MAX?'库存':'硬上限'}
 function setValue(next,source){
   if(typeof next!=='number'||!Number.isFinite(next)||!Number.isInteger(next))return{ok:false,reason:'not-integer'};
@@ -206,7 +206,11 @@ function setStock(next){
   if(typeof next!=='number'||!Number.isInteger(next))return{ok:false,reason:'not-integer'};
   const clamped=Math.max(0,Math.min(STOCK_MAX,next));
   state.stock=clamped;
-  if(state.value>maxFor(state)){
+  if(!clamped){
+    holdEnd();setValue(0,"stock");state.lastNote="暂时缺货，补充库存后可重新选择数量";
+  }else if(state.value<minFor()){
+    setValue(minFor(),"stock");state.lastNote="库存已恢复，可重新选择数量";
+  }else if(state.value>maxFor(state)){
     const before=state.value;
     setValue(maxFor(state),'stock');
     state.lastNote='库存降至 '+clamped+'，数量由 '+before+' 收紧到 '+state.value;
@@ -236,7 +240,7 @@ function holdIntervalFor(heldMs){
 function holdStart(dir){
   if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
   state.hold.dir=dir;state.hold.heldMs=0;state.hold.acc=0;state.hold.fired=0;
-  const r=stepBy(dir,dir>0?'hold-inc':'hold-dec');
+  const r=stepBy(dir*state.step,dir>0?'hold-inc':'hold-dec');
   if(r.changed)state.counts.holdFires++;
   return{ok:true,first:r};
 }
@@ -257,7 +261,7 @@ function stepFrame(dtMs){
     const interval=holdIntervalFor(state.hold.heldMs);
     if(state.hold.acc<interval)break;
     state.hold.acc-=interval;
-    const r=stepBy(state.hold.dir,state.hold.dir>0?'hold-inc':'hold-dec');
+    const r=stepBy(state.hold.dir*state.step,state.hold.dir>0?'hold-inc':'hold-dec');
     if(r.changed){state.hold.fired++;state.counts.holdFires++;firedNow++;}
     else{state.hold.acc=0;break;}
   }
@@ -271,9 +275,9 @@ function formatYuan(cents){
 }
 function valueText(s){return s.value+' '+PRODUCT.unit+'，合计 '+formatYuan(totalCents(s))}
 function summary(s){
-  return{value:s.value,stock:s.stock,max:maxFor(s),min:minFor(),maxReason:maxReason(s),
+  return{value:s.value,stock:s.stock,max:maxFor(s),min:minFor(s),maxReason:maxReason(s),
     totalCents:totalCents(s),totalText:formatYuan(totalCents(s)),
-    canInc:s.value<maxFor(s),canDec:s.value>minFor(),
+    canInc:s.value<maxFor(s),canDec:s.value>minFor(s),
     counts:{inc:s.counts.inc,dec:s.counts.dec,typed:s.counts.typed,clamps:s.counts.clamps,holdFires:s.counts.holdFires,reverts:s.counts.reverts},
     holding:s.hold.dir!==0,holdStage:s.hold.dir===0?0:HOLD_STAGES.findIndex(st=>s.hold.heldMs<st.until)+1};
 }
@@ -291,6 +295,9 @@ function setFeedback(msg){feedbackEl.textContent=msg;state.lastNote=msg;}
 function renderAll(){
   const s=summary(state);
   if(!state.editing)qtyEl.value=String(state.value);
+  qtyEl.disabled=s.stock===0;
+  $('stock-dec').disabled=s.stock===0;
+  $('stock-inc').disabled=s.stock===STOCK_MAX;
   qtyEl.setAttribute('aria-valuemin',String(s.min));
   qtyEl.setAttribute('aria-valuemax',String(s.max));
   qtyEl.setAttribute('aria-valuenow',String(state.value));
@@ -301,7 +308,7 @@ function renderAll(){
   $('total').textContent=s.totalText;
   $('total-note').textContent='（'+state.value+' × '+formatYuan(UNIT_PRICE_CENTS)+'，整数分计算）';
   const note=$('range-note');
-  note.innerHTML='当前可买 <b>'+s.min+'–'+s.max+' '+PRODUCT.unit+'</b>，库存 '+s.stock+' '+PRODUCT.unit+'；上限由<b>'+escapeHtml(s.maxReason)+'</b>决定。'+(state.lastClamp?' <span class="warn">'+escapeHtml(state.lastClamp)+'</span>':'');
+  note.innerHTML=!s.stock?'暂时缺货。点击「库存 ＋」补充示例库存。':'当前可买 <b>'+s.min+'–'+s.max+' '+PRODUCT.unit+'</b>，库存 '+s.stock+' '+PRODUCT.unit+'；上限由<b>'+escapeHtml(s.maxReason)+'</b>决定。'+(state.lastClamp?' <span class="warn">'+escapeHtml(state.lastClamp)+'</span>':'');
   $('stats').innerHTML=
     '<div><b>'+s.value+'</b><span>当前数量</span></div>'+
     '<div><b>'+s.max+'</b><span>有效上限（'+escapeHtml(s.maxReason)+'）</span></div>'+
@@ -336,17 +343,20 @@ function loop(ts){
 function startLoop(){if(!rafId)rafId=requestAnimationFrame(loop)}
 function bindHold(btn,dir){
   btn.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||state.hold.dir!==0)return;
     e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
     const hs=holdStart(dir);
     afterChange(hs.first,dir>0?'增加':'减少');
     if(!state.reduced)startLoop();
   });
   const stop=()=>{if(state.hold.dir!==0){holdEnd();renderAll();}};
+  window.addEventListener('blur',stop);
   btn.addEventListener('pointerup',stop);
   btn.addEventListener('pointercancel',stop);
   btn.addEventListener('lostpointercapture',stop);
   btn.addEventListener('click',e=>{
-    if(e.detail===0){const r=stepBy(dir);afterChange(r,dir>0?'增加':'减少');}
+    if(e.detail===0){const r=stepBy(dir*state.step);afterChange(r,dir>0?'增加':'减少');}
   });
 }
 bindHold($('btn-inc'),1);

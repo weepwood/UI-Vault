@@ -352,6 +352,7 @@ function jumpToMove(index){
 }
 function exitReview(){state.reviewIndex=null;announce('已回到对局局面。');renderAll();}
 function onBoardKeydown(event){
+  if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
   const key=event.key;let{r,c}=state.focus;
   if(key==='ArrowUp')r=Math.max(0,r-1);
   else if(key==='ArrowDown')r=Math.min(SIZE-1,r+1);
@@ -406,8 +407,8 @@ function renderStatus(){
   el.innerHTML='<strong>'+text+'</strong>';
   const notice=document.getElementById('notice');
   if(notice)notice.innerHTML=state.finished&&state.reviewIndex===null?'<div class="'+(state.winner===BLACK?'okbox':'warn')+'">'+escapeHtml(state.resultText)+' 可步进复盘或重开。</div>':'';
-  const undo=document.getElementById('undo-btn');if(undo)undo.disabled=!state.moves.length;
-  const resign=document.getElementById('resign-btn');if(resign)resign.disabled=state.finished;
+  const undo=document.getElementById('undo-btn');if(undo)undo.disabled=!state.moves.length||state.reviewIndex!==null;
+  const resign=document.getElementById('resign-btn');if(resign)resign.disabled=state.finished||state.reviewIndex!==null;
   const hint=document.getElementById('hint-btn');if(hint)hint.disabled=state.finished||state.reviewIndex!==null;
   const prev=document.getElementById('review-prev');if(prev)prev.disabled=!state.moves.length||state.reviewIndex===0;
   const next=document.getElementById('review-next');if(next)next.disabled=state.reviewIndex===null;
@@ -435,7 +436,12 @@ function renderCoords(){
   if(coords&&!coords.children.length)coords.innerHTML=Array.from({length:SIZE},(_,c)=>'<span>'+String.fromCharCode(65+c)+'</span>').join('');
   if(rows&&!rows.children.length)rows.innerHTML=Array.from({length:SIZE},(_,r)=>'<span>'+(SIZE-r)+'</span>').join('');
 }
-function renderAll(){renderCoords();renderBoard();renderStatus();renderMoves();renderControls();}
+function renderAll(){
+  const active=document.activeElement;
+  const key=['index','id'].find(k=>active?.dataset?.[k]!==undefined);
+  renderCoords();renderBoard();renderStatus();renderMoves();renderControls();
+  if(key)document.querySelector('[data-'+key+'="'+CSS.escape(active.dataset[key])+'"]')?.focus({preventScroll:true});
+}
 function resetDemo(){restartGame();}
 if(typeof document!=='undefined'&&document.getElementById('board')){
   document.getElementById('hint-btn').addEventListener('click',showHint);

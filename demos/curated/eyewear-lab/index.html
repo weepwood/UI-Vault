@@ -148,7 +148,7 @@ input[type=range]:disabled{opacity:.65;cursor:not-allowed}
 <body>
 <main>
 <h1>在线配镜 · 验光预约、镜框试戴与度数试算</h1>
-<p class="lede">虚构演示：按框型、材质与价格筛选镜框，在抽象轮廓上预览试戴与宽度适配，录入左右眼球镜、柱镜、轴位与瞳距并校验范围，按镜片折射率粗估厚度并试算费用，预约验光时段后模拟镜片加工、装配、质检与交付。镜框、门店、价格与预约均为虚构，他人预约由本地脚本模拟并明确标注；本页不替代专业验光，不采集面部数据，不真下单、不联网、不保存。</p>
+<p class="lede">虚构演示：拖动试戴区的脸宽滑杆，比较不同镜框的总宽。输入示例度数后可对照镜片厚度和价格。他人预约由本地脚本模拟。本页不替代专业验光，不采集面部数据，不真下单、不联网、不保存。</p>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-frame">
@@ -447,12 +447,12 @@ function stepPrescription(side,field,delta){
  state.rx[side][field]=field==='axis'?Math.round(next):Math.round(next*100)/100;
  syncRxInputs();renderRxState();renderLens();renderQuote();
 }
-function setPd(value){state.rx.pd=value===''||value===null?NaN:Number(value);renderRxState();renderQuote();}
+function setPd(value){state.rx.pd=value===''||value===null?NaN:Number(value);renderRxState();renderLens();renderQuote();}
 function stepPd(delta){
  const range=PARAMS.rxRanges.pd;
  const current=Number.isFinite(state.rx.pd)?state.rx.pd:64;
  state.rx.pd=Math.min(range.max,Math.max(range.min,Math.round((current+delta)/range.step)*range.step));
- syncRxInputs();renderRxState();renderQuote();
+ syncRxInputs();renderRxState();renderLens();renderQuote();
 }
 function selectLens(id){state.lensId=id;log('已选择镜片：'+lensOf().label+'。');renderAll();}
 function toggleCoating(id){state.coatings[id]=!state.coatings[id];renderAll();}
@@ -605,7 +605,7 @@ function renderFrames(){
  document.querySelectorAll('[data-sort]').forEach(el=>el.addEventListener('click',()=>setSort(el.dataset.sort)));
  const list=sortFrames(filterFrames());
  $('frameOptions').innerHTML=list.length?list.map(f=>
-  '<button type="button" class="option" aria-pressed="'+(f.id===state.frameId)+'" data-frame="'+f.id+'">'+thumbnail(f)+'<b>'+escapeHtml(f.name)+' · '+formatMoney(f.priceCents)+'</b><span>'+shapeLabel(f.shape)+' / '+f.material+' · 评分 '+f.rating+'</span><span>镜片宽 '+f.lensWidth+' · 鼻梁 '+f.bridge+' · 镜腿 '+f.temple+' mm · '+f.weightG+' g</span></button>'
+  '<button type="button" class="option" aria-pressed="'+(f.id===state.frameId)+'" data-frame="'+f.id+'">'+thumbnail(f)+'<b>'+escapeHtml(f.name)+' · '+formatMoney(f.priceCents)+'</b><span>'+shapeLabel(f.shape)+' / '+f.material+' · 评分 '+f.rating+'</span><span>镜片宽 '+f.lensWidth+' · 鼻梁 '+f.bridge+' · 镜腿 '+f.temple+' mm · '+f.weightG+' g</span><span data-fit="'+f.id+'"></span></button>'
  ).join(''):'<p class="hint">当前筛选下没有镜框，请放宽框型、材质或价格。</p>';
  document.querySelectorAll('[data-frame]').forEach(el=>el.addEventListener('click',()=>selectFrame(el.dataset.frame)));
  $('frameHint').textContent=list.some(f=>f.id===state.frameId)?'共 '+list.length+' 款镜框可选（虚构名录）。':'所选镜框不在当前筛选结果中，试戴与试算仍按所选镜框计算，下单会被拦截。';
@@ -621,6 +621,10 @@ function renderTryOn(){
  $('fitFill').style.width=Math.min(100,fit.ratio/1.2*100)+'%';
  $('faceWidth').value=state.faceWidth;
  $('faceWidthValue').textContent=state.faceWidth;
+ document.querySelectorAll('[data-fit]').forEach(el=>{
+  const candidate=fitAssessment(FRAMES.find(f=>f.id===el.dataset.fit));
+  el.textContent='总宽 '+candidate.total+' mm · '+candidate.label;
+ });
  if(document.querySelector('[data-color="'+state.colorId+'"][aria-pressed="true"]'))return;
  $('colorChips').innerHTML=COLORS.map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===state.colorId)+'" data-color="'+c.id+'"><i aria-hidden="true" style="background:'+c.hex+'"></i>'+c.label+'</button>').join('');
  document.querySelectorAll('[data-color]').forEach(el=>el.addEventListener('click',()=>selectColor(el.dataset.color)));
@@ -661,14 +665,16 @@ function renderRxState(){
  }
 }
 function renderLens(){
- const recommended=recommendedLens();const thickness=thicknessSummary();
+ const valid=validatePrescription().valid;
+ const recommended=valid?recommendedLens():null;const thickness=valid?thicknessSummary():null;
  $('lensOptions').innerHTML=LENSES.map(l=>{
-  const t=thicknessSummary(l);
-  return '<button type="button" class="option" aria-pressed="'+(l.id===state.lensId)+'" data-lens="'+l.id+'"><b>'+l.label+' · '+formatMoney(l.priceCents)+(l.id===recommended.id?' · 演示推荐':'')+'</b><span>'+l.desc+'</span><span>最大厚度粗估 '+t.max.toFixed(2)+' mm</span></button>';
+  const t=valid?thicknessSummary(l):null;
+  return '<button type="button" class="option" aria-pressed="'+(l.id===state.lensId)+'" data-lens="'+l.id+'"><b>'+l.label+' · '+formatMoney(l.priceCents)+(l.id===recommended?.id?' · 演示推荐':'')+'</b><span>'+l.desc+'</span><span>'+(valid?'最大厚度粗估 '+t.max.toFixed(2)+' mm':'待核对输入')+'</span></button>';
  }).join('');
  document.querySelectorAll('[data-lens]').forEach(el=>el.addEventListener('click',()=>selectLens(el.dataset.lens)));
  $('coatingChips').innerHTML=COATINGS.map(c=>'<button type="button" class="chip" aria-pressed="'+Boolean(state.coatings[c.id])+'" data-coating="'+c.id+'">'+c.name+' +'+formatMoney(c.cents)+'</button>').join('');
  document.querySelectorAll('[data-coating]').forEach(el=>el.addEventListener('click',()=>toggleCoating(el.dataset.coating)));
+ if(!valid){$('lensHint').textContent='请先修正上方度数，厚度对比与推荐已暂停。';return;}
  const below=lensOf().index<recommended.index;
  $('lensHint').textContent='当前 '+lensOf().label+'：右眼厚度粗估 '+thickness.right.toFixed(2)+' mm，左眼 '+thickness.left.toFixed(2)+' mm。'
   +(below?'所选折射率低于演示推荐的 '+recommended.label+'，边缘会更厚。':'所选折射率不低于演示推荐档位。')
@@ -694,6 +700,12 @@ function renderSlots(){
  $('clockHint').textContent='模拟时钟：第 '+(firstDay()+1)+' 天，已推进 '+state.clockHours+' 小时；已过时段自动禁用。';
 }
 function renderQuote(){
+ if(!validatePrescription().valid){
+  $('quoteBanner').textContent='请修正度数输入后再试算费用。';
+  $('quoteList').replaceChildren();
+  $('bookBtn').disabled=true;
+  return;
+ }
  const q=computeQuote();const blocker=orderBlocker();const thickness=thicknessSummary();
  $('quoteBanner').innerHTML=blocker?'<div class="banner err">'+escapeHtml(blocker)+'</div>'
   :'<div class="banner ok">可下单：'+escapeHtml(frameOf().name)+' + '+lensOf().label+'，最大厚度粗估 '+thickness.max.toFixed(2)+' mm；'+dateLabel(state.day)+' '+state.slotHour+':00 到'+escapeHtml(storeOf().name)+'验光。</div>';

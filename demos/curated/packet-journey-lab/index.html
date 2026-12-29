@@ -380,9 +380,8 @@ function render(){
   document.querySelector('#latencyReadout').textContent=`${Math.round(view.cumulativeLatency)} ms`;
   document.querySelector('#stationReadout').textContent=view.stationIndex;
   document.querySelector('#modeReadout').textContent=reduced()?'stepped':'travel';
-  if(document.activeElement!==timeline){
-    timeline.value=Math.round(state.journeyProgress*1000);
-  }
+  timeline.value=Math.round(state.journeyProgress*1000);
+  timeline.setAttribute('aria-valuetext',view.atStation?station.name:Math.round(state.journeyProgress*100)+'%');
   prevBtn.disabled=view.atStart;
   nextBtn.disabled=view.atEnd;
   playBtn.disabled=reduced();
@@ -450,6 +449,13 @@ nextBtn.addEventListener('click',()=>{
   stepToStation(view.stationIndex+1);
 });
 stationBtns.forEach(btn=>btn.addEventListener('click',()=>stepToStation(Number(btn.dataset.index))));
+timeline.addEventListener('keydown',event=>{
+  if(!reduced()||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+  const delta={ArrowRight:1,ArrowUp:1,PageUp:1,ArrowLeft:-1,ArrowDown:-1,PageDown:-1}[event.key];
+  if(!delta)return;
+  event.preventDefault();
+  stepToStation(deriveJourneyState(state.journeyProgress).stationIndex+delta);
+});
 timeline.addEventListener('input',()=>{
   stopPlaying();
   let progress=Number(timeline.value)/1000;

@@ -29,6 +29,7 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .sub{color:var(--muted);font-size:15.5px;max-width:34em;margin:14px 0 0;opacity:0;animation:fade .6s ease .3s forwards}
 @keyframes fade{to{opacity:1}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;opacity:0;animation:fade .6s ease .45s forwards}
+.cta[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
 .cta.big{font-size:14.5px;padding:11px 22px}
 .ghost{border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-size:14.5px;padding:11px 22px;border-radius:999px;cursor:pointer}
 .fine{color:var(--muted);font-size:12.5px;margin-top:12px;opacity:0;animation:fade .6s ease .55s forwards}
@@ -39,16 +40,18 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .mock .bar .murl{margin-left:8px;overflow-wrap:anywhere;font:12px ui-monospace,monospace;color:var(--muted)}
 .mock .body{padding:12px 16px 14px}
 .msearch{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12.5px;padding:2px 0 6px}
-.mrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--rule)}
-.mrow .sw{flex:0 0 auto;width:30px;height:30px;border-radius:8px;background:light-dark(#e7efe8,#33443b);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px}
-.mrow .mname{font-weight:600;font-size:13.5px}
-.mrow .mmeta{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+details{border-top:1px solid var(--rule);font-size:14px}
+summary{padding:12px 0;min-height:44px;font-weight:650;cursor:pointer}
+summary:hover{color:var(--accent);text-decoration:underline}
+details p,#prompt{margin:0 0 12px;color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+[id]{scroll-margin-top:16px}
 .logos{margin-top:26px;border-top:1px solid var(--rule);padding-top:16px}
 .logos .lcap{font-size:12px;color:var(--muted);margin:0 0 10px}
 .logos .track{display:flex;gap:10px 40px;flex-wrap:wrap}
 .logos span{font-weight:700;color:var(--muted);letter-spacing:.02em;font-size:14px}
 .replay{margin-top:16px;border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:7px 14px;border-radius:999px;cursor:pointer}
-@media (max-width:560px){.hnav nav{margin-left:0}.mrow .mmeta{display:none}}
+@media (max-width:560px){.hero h2{font-size:clamp(23px,7.6vw,30px)}.hnav nav{margin-left:0}.hnav{gap:8px}.hnav nav{order:3}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}.hero h2 .line span{transform:none}.sub,.actions,.fine{opacity:1}.mock{opacity:1;transform:none}}
 
 button{
@@ -81,31 +84,32 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
     <div class="hnav">
       <span class="logo"><i aria-hidden="true">苇</i>苇航科技</span>
       <nav aria-label="示例站点导航">
-        <a href="#hero">产品</a><a href="#hero">方案</a><a href="#hero">价格</a><a href="#hero">文档</a>
+        <a href="#product">产品</a><a href="#examples">样例</a><a href="#teams">团队</a><a href="#replay">重播</a>
       </nav>
-      <button type="button" class="cta" data-act="免费开始">免费开始</button>
+      <button type="button" class="cta" data-act="examples">浏览样例</button>
     </div>
     <span class="badge">2.0 新增：语义搜索与提示词交付</span>
-    <h2><span class="line"><span>把好设计，</span></span><span class="line"><span>变成可复用的资产。</span></span></h2>
-    <p class="sub">苇航把散落在各处的组件、风格与提示词收进一个库：496 个资产、70 个来源项目，全部带真实预览。复制源码直接用，或把提示词交给 AI，在新项目里按同一套规范再生。</p>
+    <h2 id="product" tabindex="-1"><span class="line"><span>把好设计，</span></span><span class="line"><span>变成可复用的资产。</span></span></h2>
+    <p class="sub">在苇航，把按钮、配色和流程收进同一份团队资产库。选中一个样例，就能查看它的复用说明。</p>
     <div class="actions">
-      <button type="button" class="cta big" data-act="免费试用 14 天">免费试用 14 天</button>
-      <button type="button" class="ghost" data-act="观看 2 分钟演示">观看 2 分钟演示</button>
+      <button type="button" class="cta big" data-act="components" aria-pressed="false" aria-controls="examples">只看组件</button>
+      <button type="button" class="ghost" data-act="prompt" aria-expanded="false" aria-controls="prompt">查看复用提示词</button>
     </div>
-    <p class="fine">免费试用 14 天 · 无需绑定付款方式 · 随时取消</p>
-    <div class="mock" aria-hidden="true">
+    <p class="fine" id="readout" role="status">3 个本地样例 · 选择下方标题查看复用说明</p>
+    <p id="prompt" hidden>为现有主按钮添加轻微磁吸反馈。只在精细指针靠近时偏移，离开时回到原位。键盘操作和减少动态效果时保持静止。</p>
+    <div class="mock" id="examples" tabindex="-1">
       <div class="bar"><i></i><i></i><i></i><span class="murl">vault.weihe.example/assets</span></div>
       <div class="body">
-        <div class="msearch"><span>搜索组件、风格、提示词…</span><span>496 个资产</span></div>
-        <div class="mrow"><span class="sw">磁</span><span class="mname">磁吸按钮 Magnet Button</span><span class="mmeta">组件 · 单文件可复制</span></div>
-        <div class="mrow"><span class="sw">柔</span><span class="mname">柔和渐变 Soft Gradient</span><span class="mmeta">风格 · 主题图鉴</span></div>
-        <div class="mrow"><span class="sw">导</span><span class="mname">分步向导 Wizard</span><span class="mmeta">流程 · 含校验状态</span></div>
+        <div class="msearch"><span>资产样例</span><span id="total">全部 3 项</span></div>
+        <details><summary>磁吸按钮 Magnet Button</summary><p>组件 · 触摸与键盘保留原生点击区域，光标靠近时只移动视觉层。</p></details>
+        <details><summary>柔和渐变 Soft Gradient</summary><p>风格 · 以两种相近色铺底，正文区域保留足够的明暗对比。</p></details>
+        <details><summary>分步向导 Wizard</summary><p>流程 · 已完成的步骤可返回编辑，当前步骤校验通过后再前进。</p></details>
       </div>
     </div>
-    <div class="logos" role="group" aria-label="示例客户名单（虚构）"><p class="lcap">已接入的设计与前端团队（示例）</p><div class="track" id="track"></div></div>
+    <div class="logos" id="teams" tabindex="-1" role="group" aria-label="示例客户名单（虚构）"><p class="lcap">已接入的设计与前端团队（示例）</p><div class="track" id="track"></div></div>
   </div>
   <button type="button" class="replay" id="replay">重播入场动画</button>
-  <p class="muted" role="status" id="readout" style="text-align:center;margin-top:10px"></p>
+
 </section>
 </main>
 <script>
@@ -113,16 +117,31 @@ const names=['北屿资本','青禾医疗','云杉物流','鹿原市集','枫桥
 const track=document.getElementById('track');
 names.forEach(n=>{const s=document.createElement('span');s.textContent=n;track.appendChild(s);});
 const readout=document.getElementById('readout');
-document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
-  readout.textContent=`示例按钮「${b.dataset.act}」—— 这是演示区块，按钮未接真实业务。`;
-}));
+const examples=document.getElementById('examples');
+const filter=document.querySelector('[data-act="components"]');
+const promptButton=document.querySelector('[data-act="prompt"]');
+const promptText=document.getElementById('prompt');
+document.querySelector('[data-act="examples"]').addEventListener('click',()=>{
+  examples.focus();
+  examples.scrollIntoView({block:'nearest'});
+});
+filter.addEventListener('click',()=>{
+  const only=filter.getAttribute('aria-pressed')!=='true';
+  filter.setAttribute('aria-pressed',String(only));
+  examples.querySelectorAll('details').forEach((item,i)=>{item.hidden=only&&i>0;});
+  document.getElementById('total').textContent=only?'组件 1 项':'全部 3 项';
+  readout.textContent=only?'已筛选出 1 个组件，再次点击显示全部。':'全部 3 个样例已显示。';
+});
+promptButton.addEventListener('click',()=>{
+  promptText.hidden=!promptText.hidden;
+  promptButton.setAttribute('aria-expanded',String(!promptText.hidden));
+  promptButton.textContent=promptText.hidden?'查看复用提示词':'收起复用提示词';
+});
 document.getElementById('replay').addEventListener('click',()=>{
   const hero=document.getElementById('hero');
-  const clone=hero.cloneNode(true);
-  hero.replaceWith(clone);
-  clone.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
-    readout.textContent=`示例按钮「${b.dataset.act}」—— 这是演示区块，按钮未接真实业务。`;
-  }));
-  readout.textContent='入场动画已重播。';
+  hero.scrollIntoView({block:'start'});
+  const entry=(hero.getAnimations?.({subtree:true})||[]).filter(animation=>['rise','fade','mockin'].includes(animation.animationName));
+  for(const animation of entry){animation.cancel();animation.play();}
+  readout.textContent=entry.length?'重新播放入场动画，保留当前筛选。':'已减少动态效果，直接显示内容。';
 });
 </script></body></html>

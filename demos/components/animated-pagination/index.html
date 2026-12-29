@@ -63,7 +63,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   </div>
   <div class="page-view" id="pageView">
     <h2 id="pageTitle">第 1 页 · 概览</h2>
-    <p class="muted" id="pageBody" style="margin:0">这是第 1 页的演示内容。切换页码时，胶囊指示滑到目标页码下方，内容区整体滑入替换。</p>
+    <p class="muted" id="pageBody" style="margin:0">本周新增 12 件素材，3 件等待设计复核。</p>
   </div>
   <p class="sr-only" id="live" role="status"></p>
 </section>
@@ -72,6 +72,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <script>
 const pager=document.getElementById('pager'),pill=document.getElementById('pill'),view=document.getElementById('pageView'),title=document.getElementById('pageTitle'),body=document.getElementById('pageBody'),live=document.getElementById('live');
 const TOPICS=['概览','数据表','图表','成员','权限','素材','设置','归档'];
+const summaries=['本周新增 12 件素材，3 件等待设计复核。','交付清单按文件名、负责人和最后修改时间排列。','本周下载量在周五达到峰值，比上周多 18 次。','林小禾负责组件，顾青负责主题，李然复核文案。','3 位成员可编辑，其余访客仅能查看。','插图 5 件、图标 4 件、动效 3 件，共 12 件。','每周五生成一次摘要，发送范围仅限项目成员。','上月交付稿已归档，当前版本保留最近 30 天的修改记录。'];
 const TOTAL=TOPICS.length;let current=1;const btns=[];
 for(let i=1;i<=TOTAL;i++){
   const b=document.createElement('button');b.type='button';b.className='page-btn';b.textContent=String(i);
@@ -90,18 +91,22 @@ function go(n,focus=false){
   btns.forEach((b,i)=>{if(i===current-1)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   place();
   title.textContent=`第 ${current} 页 · ${TOPICS[current-1]}`;
-  body.textContent=`这是第 ${current} 页的演示内容。切换页码时，胶囊指示滑到目标页码下方，内容区整体滑入替换。`;
+  body.textContent=summaries[current-1];
   view.classList.remove('swap');void view.offsetWidth;view.classList.add('swap');
   live.textContent=`已切换到第 ${current} 页：${TOPICS[current-1]}`;
-  if(focus)btns[current-1].focus();
+  const trigger=document.activeElement;
+  if(focus||(current===1&&trigger?.id==='prevBtn')||(current===TOTAL&&trigger?.id==='nextBtn'))btns[current-1].focus();
   document.getElementById('prevBtn').disabled=current===1;
   document.getElementById('nextBtn').disabled=current===TOTAL;
 }
 document.getElementById('prevBtn').addEventListener('click',()=>go(current-1));
 document.getElementById('nextBtn').addEventListener('click',()=>go(current+1));
 pager.addEventListener('keydown',e=>{
-  if(e.key==='ArrowRight')go(current+1,true);
-  if(e.key==='ArrowLeft')go(current-1,true);
+  if(e.altKey||e.metaKey||e.ctrlKey)return;
+  const index=btns.indexOf(e.target);
+  if(index<0)return;
+  const targets={ArrowRight:index+2,ArrowLeft:index,Home:1,End:TOTAL};
+  if(Object.hasOwn(targets,e.key)){e.preventDefault();go(targets[e.key],true);}
 });
 addEventListener('resize',place);
 matchMedia('(any-pointer: coarse)').addEventListener('change',place);

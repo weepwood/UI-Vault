@@ -103,7 +103,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="row">
 <button class="act primary" type="button" id="restart">重开本题</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
-<button class="act" type="button" id="undo">撤销（竞速禁用）</button>
+<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button>
 <button class="act" type="button" id="advance">推进 1 秒</button>
 </div>
 <div class="row">
@@ -211,10 +211,20 @@ document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.remaining
 document.getElementById('progress-bar').style.width=progressRate()+'%';
 const p=puzzleData(state.puzzle);document.getElementById('level-info').textContent='题目「'+p.name+'」（'+p.level+' · '+p.size+'×'+p.size+' · 限时 '+formatTime(p.limit)+'）；模式：'+(state.mode==='fill'?'填涂':'标叉')+'；错填/错标扣 '+PENALTY_SECONDS+' 秒，满 '+MAX_ERRORS+' 次错误提前结束；提示每次扣 '+HINT_COST+' 分；完赛每剩余 1 秒 +'+TIME_BONUS_PER_SEC+' 分'+(reducedMotion?'；减少动效：倒计时手动推进。':'')+'。';
 const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
+document.getElementById('advance').disabled=over||paused;
+const hint=document.getElementById('hint');
+hint.disabled=over||paused||state.hints>=HINT_LIMIT;
+hint.textContent='提示一格（剩 '+(HINT_LIMIT-state.hints)+' 次）';
+for(const id of ['mode-fill','mode-mark'])document.getElementById(id).disabled=state.status!=='playing';
 document.getElementById('mode-fill').setAttribute('aria-pressed',state.mode==='fill'?'true':'false');
 document.getElementById('mode-mark').setAttribute('aria-pressed',state.mode==='mark'?'true':'false');
 document.getElementById('board-title').textContent='棋盘 · '+p.name+'（'+p.size+'×'+p.size+'）';
-const sw=document.getElementById('puzzle-switch');sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+' · '+formatTime(pz.limit)+'</button>';}).join('');
+const sw=document.getElementById('puzzle-switch');
+if(sw.childElementCount){
+  for(const b of sw.querySelectorAll('[data-puzzle]'))b.setAttribute('aria-pressed',String(Number(b.dataset.puzzle)===state.puzzle));
+  return;
+}
+sw.innerHTML=PUZZLES.map(function(pz,i){return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(pz.name)+' · '+pz.level+' '+pz.rows.length+'×'+pz.rows.length+' · '+formatTime(pz.limit)+'</button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
 function renderBoard(){
 const hadFocus=boardEl.contains(document.activeElement);
@@ -267,6 +277,7 @@ hooks.render=renderAll;
 function focusCell(idx){state.focusIdx=idx;renderBoardOnly();const b=boardEl.querySelector('button.cell[data-idx="'+idx+'"]');if(b)b.focus();}
 function onBoardKeydown(e){
 if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+if(e.repeat&&!e.key.startsWith('Arrow')){e.preventDefault();return;}
 if(state.status!=='playing'&&!['p','P'].includes(e.key))return;
 const n=size();const r=Math.floor(state.focusIdx/n),c=state.focusIdx%n;const k=e.key;
 if(k==='Home'){e.preventDefault();focusCell(r*n);}

@@ -178,7 +178,13 @@ function setMode(mode){if(mode!=='scroll'&&mode!=='manual'){setFeedback('驱动�
 function setActivation(ratio){ratio=Number(ratio);if(!isFinite(ratio))return false;ratio=Math.max(0,Math.min(0.5,Math.round(ratio*20)/20));state.activation=ratio;const prev=state.active;state.active=activeSectionAt(state.scrollTop);state.visited[state.active]=true;setFeedback('判定线比例设为 '+Math.round(ratio*100)+'%（判定线在视口顶部下方 '+activationOffset()+'px）'+(state.active!==prev?'，当前章节变为'+sectionLabel(state.active):'，当前章节不变')+'。','',true);hooks.render();return true;}
 function resetReading(){state.visited={0:true};state.lastMilestone=0;setScrollTop(0,'step');setFeedback('已回到手册开头，阅读进度清零，已读标记重置。','ok',true);hooks.render();return true;}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+let reducedMotion=motionPreference.matches;
+motionPreference.addEventListener('change',event=>{
+  reducedMotion=event.matches;
+  if(reducedMotion)scrollerEl.scrollTo({top:scrollerEl.scrollTop,behavior:'instant'});
+  renderChrome();
+});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const scrollerEl=document.getElementById('scroller');
 let lastAnnounce=0;
@@ -223,7 +229,7 @@ function renderAll(){renderNav();renderChrome();}
 hooks.render=renderAll;
 function onScrollerScroll(){setScrollTop(scrollerEl.scrollTop,'scroll');}
 scrollerEl.addEventListener('scroll',onScrollerScroll,{passive:true});
-scrollerEl.addEventListener('keydown',function(e){if(e.key==='Home'){e.preventDefault();goToSection(0);syncScroller(false);}else if(e.key==='End'){e.preventDefault();goToSection(SECTIONS.length-1);syncScroller(false);}});
+scrollerEl.addEventListener('keydown',function(e){if(e.key==='Home'){e.preventDefault();goToSection(0);syncScroller(false);}else if(e.key==='End'){e.preventDefault();setScrollTop(maxScroll(),'step');syncScroller(false);}});
 function onSliderInput(){const v=Number(document.getElementById('pos-slider').value);if(setScrollTop(v,'slider'))syncScroller(true);}
 document.getElementById('pos-slider').addEventListener('input',onSliderInput);
 document.getElementById('act-slider').addEventListener('input',function(){setActivation(Number(this.value)/100);});

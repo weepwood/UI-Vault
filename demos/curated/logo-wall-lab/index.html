@@ -280,6 +280,9 @@ var countEl = document.getElementById('wallCount');
 var statusEl = document.getElementById('status');
 
 function render(announce){
+  var focus = document.activeElement;
+  var key = wallEl.contains(focus) ? 'data-id' : chipsEl.contains(focus) ? 'data-cat' : null;
+  var value = key && focus.getAttribute(key);
   var d = deriveWallState(state);
   /* 分类 chips */
   var cats = ['all'].concat(CATEGORIES);
@@ -323,6 +326,10 @@ function render(announce){
     sw.innerHTML = '<span class="swatch"><i style="background:'+sel.c1+'"></i>主色<code>'+sel.c1.toUpperCase()+'</code></span>'
       + '<span class="swatch"><i style="background:'+sel.c2+'"></i>辅色<code>'+sel.c2.toUpperCase()+'</code></span>';
   }
+  if(value){
+    var restored=(key==='data-id'?wallEl:chipsEl).querySelector('['+key+'="'+value+'"]');
+    if(restored)restored.focus({preventScroll:true});
+  }
   if(announce) statusEl.textContent = announce;
 }
 
@@ -342,7 +349,7 @@ function onTileKeydown(ev){
   var tiles = Array.prototype.slice.call(wallEl.querySelectorAll('.logo-tile'));
   var idx = tiles.indexOf(ev.currentTarget);
   if(idx < 0) return;
-  var cols = Math.max(1, Math.round(wallEl.clientWidth / tiles[0].offsetWidth));
+  var cols = tiles.filter(function(tile){ return tile.offsetTop === tiles[0].offsetTop; }).length;
   var next = null;
   if(ev.key === 'ArrowRight') next = idx + 1;
   else if(ev.key === 'ArrowLeft') next = idx - 1;
@@ -353,10 +360,9 @@ function onTileKeydown(ev){
   if(next === null) return;
   ev.preventDefault();
   next = Math.max(0, Math.min(tiles.length - 1, next));
-  tiles[next].focus();
-  selectBrand(tiles[next].getAttribute('data-id'), true);
-  var fresh = wallEl.querySelector('[data-id="'+tiles[next].getAttribute('data-id')+'"]');
-  if(fresh) fresh.focus();
+  var id = tiles[next].getAttribute('data-id');
+  selectBrand(id, true);
+  wallEl.querySelector('[data-id="'+id+'"]').focus();
 }
 
 document.getElementById('modeColor').addEventListener('click', function(){

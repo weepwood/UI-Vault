@@ -359,6 +359,7 @@ function renderAll(){
   }).join('');
 }
 function afterCommit(changed,cleared){
+  setHover(null);
   renderAll();
   if(!changed) return;
   const text=cleared?'评分已清零。':'已提交评分：'+formatValue(state.value)+'。';
@@ -366,9 +367,10 @@ function afterCommit(changed,cleared){
   announce(text);
 }
 starsBox.addEventListener('pointermove',function(event){
+  if(event.pointerType==='touch')return;
   const seg=segmentOf(event.target);
   if(!seg) return;
-  if(setHover(Number(seg.dataset.value))) renderAll();
+  if(state.hover!==Number(seg.dataset.value)&&setHover(Number(seg.dataset.value))) renderAll();
 });
 starsBox.addEventListener('pointerleave',function(){
   if(setHover(null)) renderAll();
@@ -390,6 +392,7 @@ starsBox.addEventListener('focusin',function(event){
 starsBox.addEventListener('keydown',function(event){
   const seg=segmentOf(event.target);
   if(!seg) return;
+  if(state.hover!==null){setHover(null);renderAll();}
   if(event.key==='ArrowRight'||event.key==='ArrowDown'){
     event.preventDefault();
     if(stepFocus(1)){ renderAll(); focusSegment(state.focusValue); announce('已选 '+formatValue(state.value)+'。'); }

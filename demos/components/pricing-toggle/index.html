@@ -51,7 +51,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
   <div class="seg" role="group" aria-label="计费周期">
     <span class="thumb" id="thumb" aria-hidden="true"></span>
     <button type="button" id="btnMonthly" aria-pressed="true">按月付</button>
-    <button type="button" id="btnYearly" aria-pressed="false">按年付<span class="save">省 20%</span></button>
+    <button type="button" id="btnYearly" aria-pressed="false">按年付<span class="save">约省 20%</span></button>
   </div>
   <div class="plans" id="plans"></div>
   <p class="muted" role="status" id="status" style="text-align:center;margin:16px 0 0">当前为按月付价格（演示数据）。</p>
@@ -78,13 +78,15 @@ function placeThumb(){
 }
 function tween(i,from,to){
   const numEl=cards[i].querySelector('.num');
+  cancelAnimationFrame(numEl.frameId);
   if(reduce.matches||from===to){numEl.textContent=String(to);shown[i]=to;return;}
   const t0=performance.now(),D=480;
   (function frame(ts){
     const k=Math.min(1,(ts-t0)/D),e=1-Math.pow(1-k,3);
     const v=Math.round(from+(to-from)*e);
     numEl.textContent=String(v);
-    if(k<1)requestAnimationFrame(frame);else shown[i]=to;
+    shown[i]=v;
+    numEl.frameId=k<1?requestAnimationFrame(frame):null;
   })(t0);
 }
 function render(animate){
@@ -93,9 +95,10 @@ function render(animate){
     if(animate)tween(i,shown[i],target);else{shown[i]=target;cards[i].querySelector('.num').textContent=String(target);}
     cards[i].querySelector('.bill').textContent=yearly?`按年支付 ¥${target*12}，已省 ¥${(monthly-target)*12}`:'按月支付，随时取消';
   });
-  status.textContent=yearly?'当前为按年付价格：每月价已按八折滚动到位，年总额见各卡片。':'当前为按月付价格（演示数据）。';
+  status.textContent=yearly?'当前按年付，卡片显示折算月价、全年总额与节省金额。':'当前为按月付价格（演示数据）。';
 }
 function setYearly(v){
+  if(v===yearly)return;
   yearly=v;
   btnM.setAttribute('aria-pressed',String(!v));btnY.setAttribute('aria-pressed',String(v));
   placeThumb();render(true);

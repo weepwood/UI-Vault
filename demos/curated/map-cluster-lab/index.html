@@ -621,6 +621,8 @@ mapEl.addEventListener('pointerup',endPointer);
 mapEl.addEventListener('pointercancel',endPointer);
 mapEl.addEventListener('lostpointercapture',endPointer);
 mapEl.addEventListener('wheel',event=>{
+  if(event.ctrlKey||event.metaKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+  if(event.deltaY>0?viewport.k<=zoomFloor():viewport.k>=PARAMS.maxZoom)return;
   event.preventDefault();
   const rect=mapEl.getBoundingClientRect();
   zoomAt(event.clientX-rect.left,event.clientY-rect.top,event.deltaY<0?1.16:1/1.16);
@@ -663,7 +665,9 @@ $('zoomOut').addEventListener('click',()=>{const r=mapEl.getBoundingClientRect()
 $('fitMap').addEventListener('click',()=>fitMap());
 $('fitMapHud').addEventListener('click',()=>fitMap());
 $('clusterRadius').addEventListener('input',event=>{$('clusterRadiusText').textContent=event.target.value+'px';spiderfiedKey=null;renderMap(true);});
-$('clusteringEnabled').addEventListener('change',event=>{spiderfiedKey=null;renderMap(true);setStatus(event.target.checked?'聚类已启用，邻近标记按屏幕距离合并。':'聚类已关闭，全部单个标记直接显示。');});
+$('clusteringEnabled').addEventListener('change',event=>{$('clusterRadius').disabled=!event.target.checked;
+  $('coverageEnabled').disabled=!event.target.checked;
+  spiderfiedKey=null;renderMap(true);setStatus(event.target.checked?'聚类已启用，邻近标记按屏幕距离合并。':'聚类已关闭，全部单个标记直接显示。');});
 $('coverageEnabled').addEventListener('change',()=>renderOverlay());
 function refreshFilter(){
   animationToken++;
@@ -681,6 +685,7 @@ $('searchInput').addEventListener('compositionend',refreshFilter);
 $('resetMap').addEventListener('click',()=>{
   $('categoryFilter').value='all';$('searchInput').value='';$('clusterRadius').value=PARAMS.defaultRadius;$('clusterRadiusText').textContent=PARAMS.defaultRadius+'px';
   $('clusteringEnabled').checked=true;$('coverageEnabled').checked=true;selectedId=null;highlightId=null;spiderfiedKey=null;
+  $('clusterRadius').disabled=$('coverageEnabled').disabled=false;
   $('detail').innerHTML='<p>尚未选中。点击地图标记，或从下方列表选择一家门店。</p>';
   renderList();fitMap(false);setStatus('演示已重置为全部类别与默认聚类半径。');
 });

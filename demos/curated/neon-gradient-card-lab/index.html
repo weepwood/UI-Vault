@@ -123,7 +123,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <span class="rval" id="radiusVal">20px</span>
       </div>
       <div class="row">
-        <button class="act" type="button" id="dirBtn" aria-pressed="false">逆时针</button>
+        <button class="act" type="button" id="dirBtn" aria-pressed="false">顺时针</button>
         <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停角度</button>
       </div>
       <div class="stats" role="group" aria-label="读数">
@@ -209,7 +209,13 @@ function setHue(which,v){
 function setBorderPx(v){state.borderPx=clampNum(Math.round(v),1,6);el('bwVal').textContent=state.borderPx+'px';render();}
 function setRadius(v){state.radius=clampNum(Math.round(v),12,32);el('radiusVal').textContent=state.radius+'px';render();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on){state.angleDeg=210;state.glow=0.5;}render();}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on){state.angleDeg=210;state.glow=0.5;}
+  for(const id of ['rotate','dirBtn','pauseBtn'])el(id).disabled=state.reduced;
+  el('pauseBtn').textContent=on?'已减弱动效':state.pauseManual?'继续角度':'暂停角度';
+  render();
+}
 el('rotate').addEventListener('input',e=>setRotateMs(e.target.value));
 el('hueA').addEventListener('input',e=>setHue('a',e.target.value));
 el('hueB').addEventListener('input',e=>setHue('b',e.target.value));

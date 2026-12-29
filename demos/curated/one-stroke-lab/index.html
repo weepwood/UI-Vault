@@ -147,12 +147,12 @@ else if(isStuck()){setFeedback('走到节点 '+id.toUpperCase()+' 后无未走�
 else setFeedback('已走到节点 '+id.toUpperCase()+'，已走 '+state.used.length+'/'+levelGraph().edges.length+' 条边。','',false);
 hooks.render();return true;}
 function undoMove(){if(state.status==='cleared'){setFeedback('已通关，重开本关再练习。','bad',true);return false;}
-if(!state.path.length)return false;
+if(!state.path.length||state.paused)return false;
 state.hintEdge=null;
 if(state.path.length===1){state.path=[];state.current=null;state.status='ready';setFeedback('已撤销起笔，可重新选择起点。','',true);hooks.render();return true;}
 const prev=state.path[state.path.length-2];const cur=state.path[state.path.length-1];const key=edgeKey(prev,cur);state.used=state.used.filter(function(k){return k!==key;});state.path.pop();state.current=prev;state.status='drawing';setFeedback('已撤销一步，回到节点 '+prev.toUpperCase()+'。','',true);hooks.render();return true;}
 function hintMove(){if(state.status==='cleared'){setFeedback('本关已通关。','ok',true);return null;}
-if(!state.current){const odds=oddNodes();const start=odds.length?odds[0]:Object.keys(levelGraph().nodes)[0];state.hintEdge=null;setFeedback('提示：从奇点 '+start.toUpperCase()+' 起笔'+(odds.length?'（奇点共 '+odds.length+' 个）':'（全偶点，任意节点起笔）')+'。','',true);hooks.render();return start;}
+if(!state.current){const odds=oddNodes();const start=odds.length?odds[0]:Object.keys(levelGraph().nodes)[0];state.hintEdge=null;setFeedback((odds.length?'提示：从奇点 ':'提示：从节点 ')+start.toUpperCase()+' 起笔'+(odds.length?'（奇点共 '+odds.length+' 个）':'（全偶点，任意节点起笔）')+'。','',true);hooks.render();return start;}
 const trail=eulerTrail(state.current);if(!trail||trail.length<2){state.hintEdge=null;setFeedback('提示：剩余边已无法一笔走完，建议撤销一步或重开本关。','bad',true);hooks.render();return null;}
 state.hintEdge=[state.current,trail[1]];setFeedback('提示：下一步走 '+state.current.toUpperCase()+' → '+trail[1].toUpperCase()+'。','',true);hooks.render();return trail[1];}
 function restartGame(){state.current=null;state.path=[];state.used=[];state.elapsed=0;state.paused=false;state.status='ready';state.hintEdge=null;setFeedback('已重开「'+levelGraph().name+'」，点任意节点起笔。','',true);hooks.render();}
@@ -179,15 +179,20 @@ if(previous){
 }
 board.setAttribute('aria-label','一笔画画布，关卡 '+g.name+'，已走 '+state.used.length+'/'+g.edges.length+' 条边'+(state.current?'，当前节点 '+state.current.toUpperCase():''));}
 function renderStats(){const g=levelGraph();const odds=oddNodes();statsEl.innerHTML='<div><b>'+state.used.length+'/'+g.edges.length+'</b><span>已走边</span></div><div><b>'+progressRate()+'%</b><span>进度</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';levelInfo.textContent='关卡「'+g.name+'」（'+g.level+'）：'+g.edges.length+' 条边，奇点 '+odds.length+' 个'+(odds.length===2?'，须从一个奇点起笔、另一个收笔':odds.length===0?'，全偶点可任意起笔并回到起点':'')+'。';}
-function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
+function renderAll(){
+pauseBtn.disabled=state.status!=='drawing';
+document.getElementById('undo').disabled=state.paused||!state.path.length||state.status==='cleared';
+document.getElementById('hint').disabled=state.paused||state.status==='cleared';
+renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
 Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('aria-pressed',Number(btn.dataset.level)===state.level?'true':'false');});}
 LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
 board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-node]');if(btn)moveToNode(btn.dataset.node);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
 function onBoardKeydown(ev){
 if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;
+if(state.paused||state.status==='cleared')return;
 if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
-if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(ev.key)<0)return;ev.preventDefault();if(!state.current)return;const g=levelGraph();const cur=g.nodes[state.current];const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];let best=null,bestScore=0.55;neighborsOf(state.current).forEach(function(n){const p=g.nodes[n];const dx=p[0]-cur[0],dy=p[1]-cur[1];const len=Math.hypot(dx,dy);if(!len)return;const dot=(dx*dir[0]+dy*dir[1])/len;const usedPenalty=state.used.indexOf(edgeKey(state.current,n))>=0?0.3:0;const score=dot-usedPenalty;if(score>bestScore){bestScore=score;best=n;}});if(best)moveToNode(best);else setFeedback('该方向没有可走的相邻节点。','bad',true);}
+if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(ev.key)<0)return;ev.preventDefault();if(!state.current){setFeedback('先选择起点，按回车起笔，再用方向键沿边移动。','',true);hooks.render();return;}const g=levelGraph();const cur=g.nodes[state.current];const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];let best=null,bestScore=0.55;neighborsOf(state.current).forEach(function(n){const p=g.nodes[n];const dx=p[0]-cur[0],dy=p[1]-cur[1];const len=Math.hypot(dx,dy);if(!len)return;const dot=(dx*dir[0]+dy*dir[1])/len;const usedPenalty=state.used.indexOf(edgeKey(state.current,n))>=0?0.3:0;if(usedPenalty)return;const score=dot;if(score>bestScore){bestScore=score;best=n;}});if(best)moveToNode(best);else{setFeedback('该方向没有可走的相邻节点。','bad',true);hooks.render();}}
 document.getElementById('restart').addEventListener('click',restartGame);
 document.getElementById('undo').addEventListener('click',undoMove);
 document.getElementById('hint').addEventListener('click',hintMove);

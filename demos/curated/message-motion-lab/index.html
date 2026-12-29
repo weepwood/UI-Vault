@@ -215,9 +215,12 @@ function toggleReaction(id){
   if(currentDuration())target.animate([{transform:'scale(.65)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:Math.min(currentDuration(),220),easing:easePresets[preset]});
  }
 }
+const drafts=new Map();
 function changeChat(target){
  if(!threads[target]||target===current)return;
+ drafts.set(current,$('message-input').value);
  cancelGestures();cancelFlights();cancelReply();savePosition();current=target;
+ $('message-input').value=drafts.get(current)||'';
  $('chat-name').textContent=target==='motion'?'动效评审':'设计复盘';
  document.querySelectorAll('[data-chat]').forEach(button=>{if(button.dataset.chat===target)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
  renderThread();notice('已切换会话');
@@ -225,7 +228,7 @@ function changeChat(target){
 $('change-chat').addEventListener('click',()=>changeChat(current==='motion'?'review':'motion'));
 document.querySelectorAll('[data-chat]').forEach(button=>button.addEventListener('click',()=>changeChat(button.dataset.chat)));
 function send(textValue,fromComposer=true){
- const content=textValue.trim();if(!content)return;
+ const content=textValue.trim();if(!content){notice('请输入消息内容');$('message-input').focus();return;}
  cancelFlights();cancelGestures();
  const origin=$('message-input').getBoundingClientRect(),root=$('messages');
  const bottom=root.scrollHeight-root.scrollTop-root.clientHeight<=4,top=root.scrollTop;
@@ -234,7 +237,7 @@ function send(textValue,fromComposer=true){
  threads[current].push(msg);
  if(fromComposer){$('message-input').value='';cancelReply();}
  const row=messageNode(msg);root.append(row);
- if(fromComposer||bottom)pushBottom();else root.scrollTop=top;
+ if(fromComposer||bottom)pushBottom();else{root.scrollTop=top;notice('已追加演示消息，滚动到底部查看。')}
  const bubble=row.querySelector('.bubble'),ms=currentDuration();
  if(!ms||!bubble.animate||(!fromComposer&&!bottom))return;
  const destination=bubble.getBoundingClientRect(),viewport=root.getBoundingClientRect();

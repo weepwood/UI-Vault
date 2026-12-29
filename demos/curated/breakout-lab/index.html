@@ -75,6 +75,8 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.board{width:min(100%,max(218px,46svh));margin-inline:auto}
+@media(max-width:899px){.card{min-width:0;padding:12px}.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -90,8 +92,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" data-level="3" aria-pressed="false">关卡三</button>
 </div>
 <div class="row">
-<button class="act primary" type="button" id="restart">重开本局</button>
-<button class="act" type="button" id="launch">发球</button>
+<button class="act" type="button" id="restart">重开本局</button>
+<button class="act primary" type="button" id="launch">发球</button>
 <button class="act" type="button" id="pause-toggle" aria-pressed="false">暂停</button>
 <button class="act" type="button" id="step-once">步进一步</button>
 </div>
@@ -169,7 +171,13 @@ const boardEl=document.getElementById('board');
 let cellEls=[],loopTimer=null;
 function announce(msg){const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderStats(){const total=bricksTotal(),left=bricksRemaining();document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.lives+'</b><span>命数</span></div><div><b>'+state.level+'</b><span>关卡</span></div><div><b>'+left+'</b><span>剩余砖块</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('clear-bar').style.width=(total?Math.round((total-left)/total*100):0)+'%';document.getElementById('level-info').textContent='关卡 '+state.level+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束',won:'已通关'})[state.status]+'；步进 '+stepInterval(state.level)+' 毫秒/步；连击 ×'+state.combo+'；击砖 '+state.hits+' 次'+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',Number(b.getAttribute('data-level'))===state.level?'true':'false');});}
+function renderStats(){const total=bricksTotal(),left=bricksRemaining();document.getElementById('stats').innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.best+'</b><span>本页最高</span></div><div><b>'+state.lives+'</b><span>命数</span></div><div><b>'+state.level+'</b><span>关卡</span></div><div><b>'+left+'</b><span>剩余砖块</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';document.getElementById('clear-bar').style.width=(total?Math.round((total-left)/total*100):0)+'%';document.getElementById('level-info').textContent='关卡 '+state.level+'；状态：'+({playing:state.launched?'进行中':'待发球',paused:'已暂停',over:'已结束',won:'已通关'})[state.status]+'；步进 '+stepInterval(state.level)+' 毫秒/步；连击 ×'+state.combo+'；击砖 '+state.hits+' 次'+(reducedMotion?'；减少动效：手动步进。':'')+'。';const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=!(state.status==='playing'||paused);document.getElementById('launch').disabled=!(state.status==='playing'&&!state.launched);
+const padLaunch=document.getElementById('pad-launch');
+padLaunch.disabled=pt.disabled;
+padLaunch.textContent=paused?'继续':state.launched?'暂停':'发球';
+document.getElementById('step-once').disabled=state.status!=='playing'||!state.launched;
+for(const id of ['pad-left','pad-right'])document.getElementById(id).disabled=state.status!=='playing';
+document.querySelectorAll('[data-level]').forEach(function(b){b.setAttribute('aria-pressed',Number(b.getAttribute('data-level'))===state.level?'true':'false');});}
 function renderBoard(){if(cellEls.length!==COLS*ROWS){boardEl.innerHTML='';boardEl.style.gridTemplateColumns='repeat('+COLS+',1fr)';cellEls=[];
 for(let r=0;r<ROWS;r++){
   const row=document.createElement('div');
@@ -192,10 +200,17 @@ cell.className=cls;
 if(cls==='cell')cell.removeAttribute('aria-label');
 else cell.setAttribute('aria-label',brickMap.has(i)?'砖块，剩余耐久 '+brickMap.get(i):cls==='cell ball'?'小球':'挡板');}
 boardEl.setAttribute('aria-label','打砖块场地，挡板位于第 '+(state.paddleX+1)+' 至 '+(state.paddleX+PADDLE_W)+' 列，小球位于第 '+(state.ball.x+1)+' 列第 '+(state.ball.y+1)+' 行，剩余砖块 '+bricksRemaining()+' 块，得分 '+state.score);}
-function scheduleLoop(){if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}if(reducedMotion)return;if(state.status==='playing'&&state.launched){loopTimer=setTimeout(function(){stepBall();},stepInterval(state.level));}}
+function scheduleLoop(){
+  if(reducedMotion||state.status!=='playing'||!state.launched){
+    clearTimeout(loopTimer);loopTimer=null;return;
+  }
+  // 挡板移动会重绘场地，不应推迟已经排定的下一步。
+  if(loopTimer===null)loopTimer=setTimeout(function(){loopTimer=null;stepBall();},stepInterval(state.level));
+}
 function renderAll(){renderBoard();renderStats();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');scheduleLoop();}
 hooks.render=renderAll;
-function onBoardKeydown(e){const k=e.key;if(k==='ArrowLeft'){e.preventDefault();movePaddle(-1);}else if(k==='ArrowRight'){e.preventDefault();movePaddle(1);}else if(k===' '){e.preventDefault();if(!state.launched)launchBall();else togglePause();}else if(k==='p'||k==='P'){e.preventDefault();togglePause();}}
+function launchOrPause(){if(state.status==='paused'||state.launched)togglePause();else launchBall();}
+function onBoardKeydown(e){const k=e.key;if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||(e.repeat&&[' ','p','P'].includes(k)))return;if(k==='ArrowLeft'){e.preventDefault();movePaddle(-1);}else if(k==='ArrowRight'){e.preventDefault();movePaddle(1);}else if(k===' '){e.preventDefault();launchOrPause();}else if(k==='p'||k==='P'){e.preventDefault();togglePause();}}
 boardEl.addEventListener('keydown',onBoardKeydown);
 function onBoardPointer(e){const rect=boardEl.getBoundingClientRect();if(!rect.width)return;const col=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-rect.left)/rect.width*COLS)));setPaddleCenter(col);}
 boardEl.addEventListener('pointermove',onBoardPointer);
@@ -203,11 +218,11 @@ boardEl.addEventListener('pointerdown',function(e){onBoardPointer(e);boardEl.foc
 document.querySelectorAll('[data-level]').forEach(function(b){b.addEventListener('click',function(){selectLevel(b.getAttribute('data-level'));boardEl.focus();});});
 document.getElementById('restart').addEventListener('click',function(){restartGame();boardEl.focus();});
 document.getElementById('launch').addEventListener('click',function(){launchBall();boardEl.focus();});
-document.getElementById('pad-launch').addEventListener('click',function(){launchBall();boardEl.focus();});
+document.getElementById('pad-launch').addEventListener('click',function(){launchOrPause();boardEl.focus({preventScroll:true});});
 document.getElementById('pause-toggle').addEventListener('click',function(){togglePause();});
 document.getElementById('step-once').addEventListener('click',function(){stepBall();});
-document.getElementById('pad-left').addEventListener('click',function(){movePaddle(-1);boardEl.focus();});
-document.getElementById('pad-right').addEventListener('click',function(){movePaddle(1);boardEl.focus();});
+document.getElementById('pad-left').addEventListener('click',function(){movePaddle(-1);boardEl.focus({preventScroll:true});});
+document.getElementById('pad-right').addEventListener('click',function(){movePaddle(1);boardEl.focus({preventScroll:true});});
 window.setInterval(function(){tickTimer();if(state.status==='playing'&&state.launched)renderStats();},1000);
 newGame(1);
 </script>

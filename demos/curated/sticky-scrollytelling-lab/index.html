@@ -437,7 +437,12 @@ story.addEventListener('keydown', (event) => {
   goToStep(actions[event.key]);
 });
 
-const observer = new IntersectionObserver((entries) => {
+// 垂直触发带按实际视口高度计算，避免横屏时百分比根边距挤掉整条触发带。
+let observer;
+function observeSteps() {
+  observer?.disconnect();
+  const margin = value => Math.round(window.innerHeight * parseFloat(value) / 100) + 'px';
+  observer = new IntersectionObserver((entries) => {
   const visible = entries.filter((entry) => entry.isIntersecting);
   if (!visible.length) return;
   const center = window.innerHeight / 2;
@@ -447,8 +452,11 @@ const observer = new IntersectionObserver((entries) => {
     return Math.abs(aMid - center) - Math.abs(bMid - center);
   });
   setActive(Number(visible[0].target.dataset.step), true);
-}, { root: null, rootMargin: PARAMS.triggerTop + ' 0px ' + PARAMS.triggerBottom + ' 0px', threshold: 0 });
-steps.forEach((step) => observer.observe(step));
+  }, { root: null, rootMargin: margin(PARAMS.triggerTop) + ' 0px ' + margin(PARAMS.triggerBottom) + ' 0px', threshold: 0 });
+  steps.forEach((step) => observer.observe(step));
+}
+observeSteps();
+window.addEventListener('resize', observeSteps);
 
 const stickyInput = document.getElementById('sticky-offset');
 const stickyOutput = document.getElementById('sticky-offset-out');

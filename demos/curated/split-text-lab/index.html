@@ -101,7 +101,7 @@ body:has(#reducedBtn[aria-pressed="true"]) button.act{transform:none!important;t
       <h2>文案</h2>
       <div class="row" id="presetRow" role="group" aria-label="预置文案"></div>
       <label class="field" for="customText">自定义标题（最多 64 个字素簇）</label>
-      <input id="customText" type="text" value="让想法逐字亮起来" maxlength="96" autocomplete="off">
+      <input id="customText" type="text" value="让想法逐字亮起来" autocomplete="off">
       <div class="row">
         <button class="act" id="applyText" type="button">应用文案</button>
         <button class="act primary" id="replayBtn" type="button">重播入场</button>
@@ -345,7 +345,7 @@ PRESETS.forEach((preset,index)=>{
 });
 el('applyText').addEventListener('click',()=>applyText(el('customText').value,'custom'));
 el('customText').addEventListener('keydown',event=>{
-  if(event.key==='Enter')applyText(el('customText').value,'custom');
+  if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229&&!event.repeat)applyText(el('customText').value,'custom');
 });
 el('replayBtn').addEventListener('click',()=>playReveal('replay'));
 bindPressed('[data-mode]','mode',mode=>{

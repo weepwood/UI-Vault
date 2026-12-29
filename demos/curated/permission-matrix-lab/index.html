@@ -516,7 +516,7 @@ function renderSummary(added,removed){
   $('ro-added').textContent=String(added.length);
   $('ro-removed').textContent=String(removed.length);
   $('dirty-flag').hidden=total===0;
-  $('save-btn').disabled=total===0||saving;
+  $('save-btn').disabled=total===0||saving||broken.length>0;
   $('undo-btn').disabled=total===0||saving;
   const list=$('change-list');
   if(!total&&!broken.length){
@@ -524,7 +524,7 @@ function renderSummary(added,removed){
     list.innerHTML='';return;
   }
   $('summary-text').textContent=changeSummaryText()
-    +(broken.length?' 另有 '+broken.length+' 处依赖不一致（已授权但缺前置），保存前应先处理。':'');
+    +(broken.length?' 另有 '+broken.length+' 处依赖不一致（已授权但缺前置），请补齐前置权限或取消相关授权后再保存。':'');
   const item=(k,kind)=>{
     const [permId,roleId]=k.split('|');
     return '<li><span class="tag '+(kind==='add'?'add':'del')+'">'+(kind==='add'?'新增':'移除')+'</span>'
@@ -538,7 +538,7 @@ function renderSummary(added,removed){
 /* 模拟保存仅记录提交时的快照，等待中的修改保留在 grants。 */
 function saveChanges(){
   const {added,removed}=computeChanges();
-  if(saving||(!added.length&&!removed.length))return;
+  if(saving||brokenDependencies().length||(!added.length&&!removed.length))return;
   const pending=new Set(grants);
   saving=true;renderSummary(added,removed);
   $('save-btn').textContent='保存中…';

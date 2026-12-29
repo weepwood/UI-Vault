@@ -79,6 +79,7 @@ footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.board{width:min(100%,max(236px,66svh))}
 </style>
 </head>
 <body>
@@ -150,7 +151,7 @@ function tickTimer(dtMs){if(state.status!=='playing'||state.paused)return state.
 while(state.sinceSpawnMs>=spawnInterval()&&state.targets.length<maxConcurrent()){state.sinceSpawnMs-=spawnInterval();if(!spawnTarget())break;}
 if(state.elapsedMs>=DURATION_MS){state.elapsedMs=DURATION_MS;finishGame();}
 hooks.render();return state.elapsedMs;}
-function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
+function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('先开始一局再步进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);if(wasPaused&&state.status==='playing'){state.paused=true;hooks.render();}return state.elapsedMs;}
 const REASONS={'not-started':'还没开始，先点「开始 / 重开」。','paused':'已暂停，先恢复再继续。','ended':'本局已结束，可重开一局。'};
 function whackHole(index){if(state.status!=='playing'){setFeedback(REASONS[state.status==='ended'?'ended':'not-started'],'bad',true);hooks.render();return false;}
 if(state.paused){setFeedback(REASONS.paused,'bad',true);hooks.render();return false;}
@@ -161,8 +162,8 @@ setFeedback((target.type==='gold'?'金色目标':'命中')+' +'+points+' 分，�
 function resetRound(){rng=mulberry32(state.seed);state.status='ready';state.paused=false;state.elapsedMs=0;state.sinceSpawnMs=spawnInterval();state.targets=[];state.lastHole=-1;state.score=0;state.hits=0;state.misses=0;state.expired=0;state.spawned=0;state.combo=0;state.bestCombo=0;state.reactionTotalMs=0;state.reactionCount=0;}
 function startGame(){resetRound();state.status='playing';setFeedback('开始！目标冒头后尽快敲击，一局 '+formatTime(DURATION_MS)+'。','',true);hooks.render();return true;}
 function restartGame(){return startGame();}
-function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成冒头序列。','',true);hooks.render();return true;}
-function nextSeed(){return applySeed(state.seed+1);}
+function applySeed(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+'，点「开始 / 重开」按此种子生成冒头序列。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed>=999999999?1:state.seed+1);}
 function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度，点「开始 / 重开」。','',true);hooks.render();return true;}
 function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续敲击。','',true);hooks.render();return state.paused;}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -217,21 +218,26 @@ function renderBoard(){
 function renderStats(){statsEl.innerHTML='<div><b>'+state.score+'</b><span>得分</span></div><div><b>'+state.hits+'/'+state.spawned+'</b><span>命中/冒头</span></div><div><b>'+state.combo+'</b><span>连击</span></div><div><b>'+formatTime(DURATION_MS-state.elapsedMs)+'</b><span>剩余</span></div>';
 barEl.style.width=progressRate()+'%';const d=difficultyData();
 roundInfo.textContent='难度「'+d.name+'」（'+d.cols+'×'+d.rows+'）：命中率 '+hitRate()+'%，敲空 '+state.misses+' 次，过期 '+state.expired+' 个，最高连击 '+state.bestCombo+'，平均反应 '+(state.reactionCount?formatMs(avgReaction()):'—')+'，本页最高分 '+state.bestScore+'。';}
-function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';seedInput.value=state.seed;
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';pauseBtn.disabled=state.status!=='playing';
+document.getElementById('advance').disabled=state.status!=='playing';
+if(seedInput.dataset.applied!==String(state.seed)){
+  seedInput.value=state.seed;
+  seedInput.dataset.applied=String(state.seed);
+}
 Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});
 }
 DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
 board.addEventListener('click',function(ev){const btn=ev.target.closest('[data-hole]');if(!btn)return;focusHole=Number(btn.dataset.hole);whackHole(focusHole);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
-function onBoardKeydown(ev){const d=difficultyData();const btn=ev.target.closest('[data-hole]');let idx=btn?Number(btn.dataset.hole):focusHole;
-if(ev.key==='p'||ev.key==='P'){ev.preventDefault();togglePause();return;}
+function onBoardKeydown(ev){if(ev.ctrlKey||ev.altKey||ev.metaKey||ev.isComposing)return;const d=difficultyData();const btn=ev.target.closest('[data-hole]');let idx=btn?Number(btn.dataset.hole):focusHole;
+if(ev.key==='p'||ev.key==='P'){ev.preventDefault();if(!ev.repeat)togglePause();return;}
 let next=null;
 if(ev.key==='ArrowRight')next=idx%d.cols===d.cols-1?idx:idx+1;
 else if(ev.key==='ArrowLeft')next=idx%d.cols===0?idx:idx-1;
 else if(ev.key==='ArrowDown')next=idx+d.cols<holeCount()?idx+d.cols:idx;
 else if(ev.key==='ArrowUp')next=idx>=d.cols?idx-d.cols:idx;
 if(next!==null){ev.preventDefault();focusHole=next;renderBoard();const el=board.querySelector('[data-hole="'+next+'"]');if(el)el.focus();}}
-document.getElementById('start').addEventListener('click',startGame);
+document.getElementById('start').addEventListener('click',function(){startGame();holes[focusHole]?.focus({preventScroll:true});board.scrollIntoView({block:'center'});});
 document.getElementById('apply-seed').addEventListener('click',function(){applySeed(seedInput.value);});
 document.getElementById('next-seed').addEventListener('click',nextSeed);
 document.getElementById('advance').addEventListener('click',function(){advanceTimer(500);});

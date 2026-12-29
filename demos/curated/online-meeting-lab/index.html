@@ -310,9 +310,9 @@ function unreadCount(){return state.unread}
 /* 入会流程 */
 function joinMeeting(){
   const name=$('nameInput').value.trim();
-  if(!name){announceThrottled('请先填写显示名称');$('nameInput').focus();return}
+  if(!name){$('nameInput').setAttribute('aria-invalid','true');$('nameInput').setCustomValidity('请先填写显示名称');$('nameInput').reportValidity();return}
   state.myName=name;state.phase='waiting';state.waitingStep=0;
-  renderAll();announceThrottled('已申请加入，正在等候室等待主持人放行');
+  renderAll();$('waitTickBtn').focus();announceThrottled('已申请加入，正在等候室等待主持人放行');
 }
 function requestAdmission(){ // 模拟主持人放行进度
   if(state.phase!=='waiting')return;
@@ -324,19 +324,20 @@ function admitFromWaiting(){
   buildParticipants();
   state.phase='meeting';state.page=0;state.sharingId=null;state.handRaised=false;
   state.messages=[{who:'系统',text:'你已加入会议。他人行为由本地脚本模拟。',kind:'sys'}];
-  state.unread=0;state.joinedAtStep=state.simStep;
-  renderAll();announceThrottled('主持人已放行，你已加入会议，共 '+presentList().length+' 人在会');
+  state.unread=0;state.simStep=0;state.joinedAtStep=0;state.chatIdx=0;state.chatOpen=false;
+  $('chatInput').value='';$('chatHint').textContent='消息仅本页模拟';
+  renderAll();$('ctlMic').focus();announceThrottled('主持人已放行，你已加入会议，共 '+presentList().length+' 人在会');
 }
 function cancelWaiting(){
-  state.phase='preview';renderAll();announceThrottled('已取消入会申请');
+  state.phase='preview';renderAll();$('joinBtn').focus();announceThrottled('已取消入会申请');
 }
 function leaveMeeting(){
-  state.phase='left';stopAuto();
+  state.phase='left';stopAuto();$('autoSim').checked=false;
   $('leftSummary').textContent='本次参会共经历 '+Math.max(0,state.simStep-state.joinedAtStep)+' 拍模拟推进，聊天 '+state.messages.filter(m=>m.kind!=='sys').length+' 条。';
-  renderAll();announceThrottled('你已离开会议');
+  renderAll();$('rejoinBtn').focus();announceThrottled('你已离开会议');
 }
 function rejoinMeeting(){
-  state.phase='preview';renderAll();announceThrottled('回到入会预览，可再次申请加入');
+  state.phase='preview';renderAll();$('joinBtn').focus();announceThrottled('回到入会预览，可再次申请加入');
 }
 
 /* 控制条 */
@@ -370,6 +371,7 @@ function toggleChat(open){
   if(state.chatOpen)state.unread=0;
   renderMeeting();
   if(state.chatOpen)$('chatInput').focus();
+  else $('ctlChat').focus();
 }
 
 /* 聊天 */
@@ -380,7 +382,7 @@ function pushMessage(who,text,kind){
 function sendChat(text){
   const t=text.trim();if(!t)return;
   pushMessage(state.myName,t,'me');
-  renderChat();renderControls();
+  renderChat(true);renderControls();
 }
 function receiveChat(from){
   const text=CHAT_SCRIPT[state.chatIdx%CHAT_SCRIPT.length];state.chatIdx++;
@@ -471,7 +473,7 @@ function tileHtml(p){
   const flags=(p.hand?'<span class="flagtxt">举手</span>':'')
     +(p.micOn?'':'<span title="已静音">'+ico('micOff',13)+'</span>')
     +(state.sharingId===p.id?'<span class="share" title="正在共享">'+ico('monitor',13)+'</span>':'');
-  const body=p.camOn?avatarSvg(p,58):avatarSvg(p,58);
+  const body=avatarSvg(p,p.camOn?58:36);
   return '<div class="tile'+(p.speaking?' speaking':'')+'" aria-label="'+esc(p.name)+(p.speaking?'，正在发言':'')+(p.micOn?'':'，已静音')+(p.hand?'，已举手':'')+'">'
     +'<span class="role">'+esc(p.role)+'</span><span class="flags">'+flags+'</span>'
     +body+'<span class="nm">'+esc(p.name)+(p.isMe?'（我）':'')+'</span>'
@@ -505,6 +507,7 @@ function pageParticipants(delta){
   renderStage();
 }
 function renderControls(){
+  const active=$('controls').contains(document.activeElement)?document.activeElement.id:null;
   const sharingOther=state.sharingId&&state.sharingId!=='me';
   $('controls').innerHTML=
     '<button type="button" class="ctl'+(state.micOn?'':' off')+'" id="ctlMic" aria-pressed="'+state.micOn+'">'+ico(state.micOn?'mic':'micOff',19)+(state.micOn?'麦克风':'已静音')+'<span class="st">M</span></button>'
@@ -518,16 +521,21 @@ function renderControls(){
   $('ctlShare').addEventListener('click',toggleShare);
   $('ctlHand').addEventListener('click',toggleHand);
   $('ctlChat').addEventListener('click',()=>toggleChat());
-  $('ctlLeave').addEventListener('click',()=>{$('leaveConfirm').classList.remove('hidden');$('leaveOkBtn').focus()});
+  $('ctlLeave').addEventListener('click',()=>{$('leaveConfirm').classList.remove('hidden');$('leaveCancelBtn').focus()});
+  if(active)($(active)?.disabled?$('ctlMic'):$(active))?.focus({preventScroll:true});
 }
-function renderChat(){
+function renderChat(forceEnd=false){
+  const box=$('msgs');
+  const follow=forceEnd||!state.chatOpen||box.scrollHeight-box.scrollTop-box.clientHeight<4;
+  const top=box.scrollTop;
   $('msgs').innerHTML=state.messages.map(m=>{
     if(m.kind==='sys')return '<div class="msg sys">'+esc(m.text)+'</div>';
     return '<div class="msg '+m.kind+'"><div class="who">'+esc(m.who)+'</div>'+esc(m.text)+'</div>';
   }).join('');
-  $('msgs').scrollTop=$('msgs').scrollHeight;
+  box.scrollTop=follow?box.scrollHeight:top;
 }
 function renderMeeting(){
+  $('phaseBadge').textContent='会议中 · '+presentList().length+' 人';
   $('meetingWrap').classList.toggle('nochat',!state.chatOpen);
   $('chatPanel').classList.toggle('hidden',!state.chatOpen);
   renderStage();renderControls();renderChat();
@@ -546,7 +554,7 @@ function renderAll(){
 /* 事件绑定 */
 $('preMic').addEventListener('click',()=>{state.micOn=!state.micOn;renderPreview()});
 $('preCam').addEventListener('click',()=>{state.camOn=!state.camOn;renderPreview()});
-$('nameInput').addEventListener('input',e=>{state.myName=e.target.value.trim()||'沈嘉树';renderPreview()});
+$('nameInput').addEventListener('input',e=>{e.target.removeAttribute('aria-invalid');e.target.setCustomValidity('');state.myName=e.target.value.trim()||'沈嘉树';renderPreview()});
 $('joinBtn').addEventListener('click',joinMeeting);
 $('waitTickBtn').addEventListener('click',requestAdmission);
 $('cancelWaitBtn').addEventListener('click',cancelWaiting);
@@ -556,15 +564,27 @@ $('pageSizeSel').addEventListener('change',e=>{state.pageSize=Number(e.target.va
 function postChat(e){
   e.preventDefault();
   const input=$('chatInput');
-  if(input.value.trim()){sendChat(input.value);input.value='';}
+  if(input.value.trim()){sendChat(input.value);input.value='';$('chatHint').textContent='消息仅本页模拟';}
+  else $('chatHint').textContent='请先输入消息内容。';
   input.focus({preventScroll:true});
 }
 $('chatForm').addEventListener('submit',postChat);
+$('chatInput').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+  e.preventDefault();if(!e.repeat)postChat(e);
+});
 $('chatForm').querySelector('button').addEventListener('click',postChat);
-$('leaveCancelBtn').addEventListener('click',()=>$('leaveConfirm').classList.add('hidden'));
+function cancelLeave(){$('leaveConfirm').classList.add('hidden');$('ctlLeave').focus();}
+$('leaveCancelBtn').addEventListener('click',cancelLeave);
 $('leaveOkBtn').addEventListener('click',()=>{$('leaveConfirm').classList.add('hidden');leaveMeeting()});
 $('rejoinBtn').addEventListener('click',rejoinMeeting);
 document.addEventListener('keydown',e=>{
+  if(state.phase!=='meeting'||e.isComposing||e.repeat||e.defaultPrevented)return;
+  if(e.key==='Escape'){
+    if(!$('leaveConfirm').classList.contains('hidden')){e.preventDefault();cancelLeave();}
+    else if(state.chatOpen){e.preventDefault();toggleChat(false);}
+    return;
+  }
   const tag=(e.target&&e.target.tagName)||'';
   if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
   if(state.phase!=='meeting')return;
@@ -574,7 +594,6 @@ document.addEventListener('keydown',e=>{
   else if(k==='s')toggleShare();
   else if(k==='h')toggleHand();
   else if(k==='c')toggleChat();
-  else if(k==='escape'&&state.chatOpen)toggleChat(false);
 });
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   $('simHint').textContent='已检测到减少动效偏好：自动推进默认关闭，可用「推进一拍」手动模拟。';

@@ -188,6 +188,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 
     <section aria-label="姿势卡片库">
       <div class="library-head"><h2>姿势库</h2><span id="library-count"></span></div>
+      <p class="note" id="library-note" hidden>本轮姿势已固定。筛选只影响下轮，点卡片将结束本轮并查看大图。</p>
       <div class="cards" id="cards"></div>
       <div class="empty" id="empty" hidden>这个筛选组合下没有姿势，换个类别或难度试试。</div>
     </section>
@@ -352,7 +353,9 @@ function startTimer(){
 
 function announce(text){live.textContent=text;}
 
+let sessionSummary="";
 function startSession(){
+  sessionSummary="";
   const list=filteredPoses();
   if(!list.length||state.session)return;
   const queue=list.map(p=>p.id);
@@ -380,6 +383,7 @@ function endSession(message){
   if(s)state.selectedId=s.queue[Math.min(s.index,s.queue.length-1)];
   state.session=null;
   stopTimer();
+  sessionSummary=message||"";
   if(message)announce(message);
   render();
 }
@@ -466,13 +470,13 @@ function renderStage(){
   }
   renderTime(view);
   $('prev-btn').disabled=!view.canPrev;
-  $('next-btn').disabled=!view.canNext&&view.phase!=='manual';
-  $('next-btn').textContent=view.phase==='manual'&&!view.canNext?'完成练习':'下一张';
+  $('next-btn').disabled=!view.canNext&&!view.active;
+  $('next-btn').textContent=view.active&&!view.canNext?'完成练习':'下一张';
   $('pause-btn').disabled=!view.active||view.phase==='manual';
   $('pause-btn').textContent=view.phase==='paused'?'继续':'暂停';
   $('end-btn').disabled=!view.active;
   $('session-status').textContent=!view.active
-    ?(pose?'未开始会话，点卡片看大图':'没有可练习的姿势')
+    ?(pose?sessionSummary||'未开始会话，点卡片看大图':'没有可练习的姿势')
     :view.phase==='running'?'自动轮换中 · 每张 '+state.session.secondsPerPose+' 秒'
     :view.phase==='paused'?'已暂停'
     :'手动换张（减少动效）';
@@ -483,6 +487,7 @@ function renderCards(){
   $('library-count').textContent='当前筛选 '+list.length+' / '+POSES.length+' 个';
   $('empty').hidden=list.length>0;
   $('start-btn').disabled=list.length===0||Boolean(state.session);
+  $('library-note').hidden=!state.session;
   const box=$('cards');
   if(!box.childElementCount)for(const pose of POSES){
     const card=document.createElement('button');
@@ -494,9 +499,15 @@ function renderCards(){
       +'<span class="card-meta">'+pose.category+' · '+pose.difficulty+'</span>';
     card.addEventListener('click',()=>{
       if(state.session)endSession('已结束会话，查看参考姿势：'+pose.name);
+      sessionSummary="";
       state.selectedId=pose.id;
       announce('参考姿势：'+pose.name+'（'+pose.category+' · '+pose.difficulty+'）');
       render();
+      const stage=$("poseReferenceStage");
+      if(stage.getBoundingClientRect().bottom<0||window.matchMedia("(max-width: 900px)").matches){
+        stage.focus({preventScroll:true});
+        stage.scrollIntoView({block:"start"});
+      }
     });
     box.appendChild(card);
   }
@@ -513,10 +524,10 @@ function render(){
     if(!list.some(p=>p.id===state.selectedId))state.selectedId=list[0]?.id;
   }
   renderChips('category-chips',CATEGORIES,state.category,value=>{
-    state.category=value;render();
+    sessionSummary="";state.category=value;render();
   });
   renderChips('difficulty-chips',DIFFICULTIES,state.difficulty,value=>{
-    state.difficulty=value;render();
+    sessionSummary="";state.difficulty=value;render();
   });
   renderStage();
   renderCards();
@@ -569,7 +580,7 @@ function stepSelection(step){
   if(!list.length)return;
   const at=list.findIndex(p=>p.id===state.selectedId);
   const next=list[Math.max(0,Math.min(list.length-1,(at<0?0:at)+step))];
-  state.selectedId=next.id;
+  sessionSummary="";state.selectedId=next.id;
   announce('参考姿势：'+next.name);
   render();
 }

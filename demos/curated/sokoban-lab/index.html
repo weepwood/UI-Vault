@@ -159,11 +159,11 @@ else if(chk.push&&isDeadlocked()){setFeedback('已推箱，但有箱子进入死
 else if(chk.push){setFeedback('推箱一次，已归位 '+boxesOnGoals()+'/'+state.boxes.length+' 个箱子。','',false);}
 else setFeedback('已向'+DIRNAMES[dir]+'移动。','',false);
 hooks.render();return true;}
-function undoMove(){if(!state.history.length){setFeedback('没有可撤销的步数。','bad',true);return false;}
+function undoMove(){if(!state.history.length){setFeedback('没有可撤销的步数。','bad',true);hooks.render();return false;}
 const prev=state.history.pop();state.player=prev.player;state.boxes=prev.boxes;state.moves=prev.moves;state.pushes=prev.pushes;state.hintCell=null;if(state.status==='won')state.status='playing';setFeedback('已撤销一步，回到第 '+state.moves+' 步。','',true);hooks.render();return true;}
 function solveHint(){const p=parsed();const goals=p.goals;const keyOf=function(boxes,rep){return boxes.slice().sort().join('|')+'@'+rep;};const canon=function(boxes,player){const r=reachableCells(boxes,player);return Array.from(r).sort()[0];};
 const startRep=canon(state.boxes,state.player);const seen=new Set([keyOf(state.boxes,startRep)]);const q=[{boxes:state.boxes.slice(),player:state.player.slice(),first:null}];let expanded=0;const CAP=60000;
-while(q.length){const cur=q.shift();expanded++;if(expanded>CAP)return null;
+while(expanded<q.length){if(expanded>=CAP)return null;const cur=q[expanded++];
 if(cur.boxes.every(function(b){return goals.has(b);}))return cur.first;
 const reach=reachableCells(cur.boxes,cur.player);
 for(let bi=0;bi<cur.boxes.length;bi++){const parts=cur.boxes[bi].split(',');const bx=Number(parts[0]),by=Number(parts[1]);
@@ -173,7 +173,7 @@ const nb=cur.boxes.filter(function(b){return b!==cur.boxes[bi];});nb.push(dest);
 q.push({boxes:nb,player:[bx,by],first:cur.first||{boxFrom:cur.boxes[bi],stand:stand,dir:d}});}}}
 return null;}
 function hintMove(){if(state.status==='won'){setFeedback('本关已通关。','ok',true);return null;}
-const first=solveHint();if(!first){state.hintCell=null;setFeedback('提示：当前局面已无解（可能已死锁），建议撤销一步或重开本关。','bad',true);hooks.render();return null;}
+const first=solveHint();if(!first){state.hintCell=null;setFeedback('提示：暂未找到可通关路径，可能遇到死锁或达到搜索上限。可撤销一步或重开。','bad',true);hooks.render();return null;}
 const stand=first.stand;
 if(state.player[0]===stand[0]&&state.player[1]===stand[1]){state.hintCell=first.boxFrom;setFeedback('提示：向'+DIRNAMES[first.dir]+'推箱子。','',true);hooks.render();return first.dir;}
 const path=walkPath(state.boxes,state.player,stand);if(!path||!path.length){state.hintCell=null;setFeedback('提示：先走到箱子后方。','',true);hooks.render();return null;}
@@ -206,14 +206,19 @@ html+='<div class="'+cls+'" role="gridcell" data-x="'+x+'" data-y="'+y+'" aria-l
 board.innerHTML=html;
 board.setAttribute('aria-label','推箱子棋盘，关卡 '+levelData().name+'，已归位 '+boxesOnGoals()+'/'+state.boxes.length+' 个箱子，小人在第 '+(state.player[1]+1)+' 行第 '+(state.player[0]+1)+' 列');}
 function renderStats(){statsEl.innerHTML='<div><b>'+state.moves+'</b><span>步数</span></div><div><b>'+state.pushes+'</b><span>推箱</span></div><div><b>'+boxesOnGoals()+'/'+state.boxes.length+'</b><span>已归位</span></div><div><b>'+formatTime(state.elapsed)+'</b><span>用时</span></div>';barEl.style.width=progressRate()+'%';const lv=levelData();levelInfo.textContent='关卡「'+lv.name+'」（'+lv.level+'）：'+state.boxes.length+' 个箱子、'+state.boxes.length+' 个目标点。';}
-function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
+function renderAll(){
+pauseBtn.disabled=state.status!=='playing';
+document.getElementById('undo').disabled=!state.history.length;
+document.getElementById('hint').disabled=state.status==='won'||state.paused;
+document.querySelectorAll('[data-dir]').forEach(b=>{b.disabled=state.paused||state.status==='won';});
+renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';
 Array.prototype.forEach.call(levelRow.children,function(btn){btn.setAttribute('aria-pressed',Number(btn.dataset.level)===state.level?'true':'false');});}
 LEVELS.forEach(function(l){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.level=l.id;b.textContent=l.name;b.setAttribute('aria-pressed',l.id===state.level?'true':'false');b.addEventListener('click',function(){selectLevel(l.id);});levelRow.appendChild(b);});
 board.addEventListener('click',function(ev){const cellEl=ev.target.closest('[data-x]');if(!cellEl)return;const x=Number(cellEl.dataset.x),y=Number(cellEl.dataset.y);const dx=x-state.player[0],dy=y-state.player[1];if(Math.abs(dx)+Math.abs(dy)!==1)return;const dir=dx===1?'right':dx===-1?'left':dy===1?'down':'up';movePlayer(dir);});
 board.addEventListener('keydown',function(ev){onBoardKeydown(ev);});
 function onBoardKeydown(ev){const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
 if(ev.key==='u'||ev.key==='U'){ev.preventDefault();undoMove();return;}
-if(ev.key==='h'||ev.key==='H'){ev.preventDefault();hintMove();return;}
+if(ev.key==='h'||ev.key==='H'){ev.preventDefault();if(!state.paused)hintMove();return;}
 if(ev.key==='p'||ev.key==='P'){ev.preventDefault();togglePause();return;}
 const dir=map[ev.key];if(dir){ev.preventDefault();movePlayer(dir);}}
 document.getElementById('restart').addEventListener('click',restartGame);

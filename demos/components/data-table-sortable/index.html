@@ -165,7 +165,14 @@ function render(animate){
   const stockTotal=list.reduce((s,d)=>s+d.stock,0);
   countEl.textContent=`共 ${list.length} 行 · 库存合计 ${stockTotal} 件`;
   pagesEl.textContent=`第 ${page} / ${pages} 页`;
+  const activeButton=document.activeElement;
   prevEl.disabled=page<=1;nextEl.disabled=page>=pages;
+  if(activeButton===prevEl&&prevEl.disabled)nextEl.focus();
+  if(activeButton===nextEl&&nextEl.disabled)prevEl.focus();
+  if(selectedName&&!list.some(item=>item.name===selectedName)){
+    selectedName=null;
+    readout.textContent='所选商品不在当前筛选结果中，已取消选择。';
+  }
   headEl.querySelectorAll('th').forEach((th,i)=>{
     const c=COLS[i],active=c.key===sortKey;
     if(active)th.setAttribute('aria-sort',sortDir===1?'ascending':'descending');else th.removeAttribute('aria-sort');
@@ -202,7 +209,7 @@ function render(animate){
         bodyEl.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
         tr.classList.add('selected');
         bodyEl.querySelectorAll('.row-pick').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.product===selectedName)));
-        readout.innerHTML=`已选 <b>${d.name}</b>（${d.cat}）：¥ ${d.price.toLocaleString('zh-CN')} · 库存 <b>${d.stock}</b> 件 · 评分 <b>${d.rating.toFixed(1)}</b>。`;
+        readout.textContent='已选 '+d.name+'（'+d.cat+'） · ¥ '+d.price.toLocaleString('zh-CN')+' · 库存 '+d.stock+' 件 · 评分 '+d.rating.toFixed(1)+'。';
       };
       tr.addEventListener('click',pick);
 

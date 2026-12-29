@@ -135,7 +135,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <div class="suppliers" id="supplierGrid"></div>
         <div class="row" style="margin-top:10px">
           <button type="button" class="act" id="simulateBtn">模拟他人预订（脚本）</button>
-          <span class="hint">斜纹为婚期当天档期已被约；每个品类最多订一家，报价超过该品类分配预算会被拦截。</span>
+          <span class="hint">斜纹为婚期当天档期已被约；每个品类最多订一家，报价须同时符合品类和总预算。</span>
         </div>
       </section>
     </div>
@@ -276,6 +276,8 @@ function bookingBlocker(supplier) {
       ' 超过' + catOf(supplier.cat).name + '分配预算 ' + formatMoney(budget) +
       '（差 ' + formatMoney(supplier.priceCents - budget) + '），请先调高分配或总预算';
   }
+  const excess = totalBookedCents() + supplier.priceCents - state.totalBudgetWan * WAN;
+  if (excess > 0) return '超出总预算 ' + formatMoney(excess) + '，请调整总预算或已订项目';
   return null;
 }
 function bookSupplier(id) {
@@ -295,7 +297,7 @@ function cancelBooking(catId) {
   render();
 }
 function simulateOthers() {
-  const candidate = SUPPLIERS.find((s) => supplierState(s) === 'free' && !state.bookings[s.cat]);
+  const candidate = filterSuppliers().find((s) => supplierState(s) === 'free' && !state.bookings[s.cat]);
   if (!candidate) { announce('没有可被模拟预订的空闲供应商了'); return; }
   state.othersTaken.push(candidate.id);
   announce('模拟他人预订（脚本）：' + catOf(candidate.cat).name + '「' + candidate.name + '」婚期档期已被约走');
@@ -409,17 +411,28 @@ function renderBudget() {
     const status = budgetStatus(cat.id);
     if (Number(slider.value) !== state.alloc[cat.id]) slider.value = String(state.alloc[cat.id]);
     bar.className = 'bar' + (status === 'over' ? ' over' : status === 'near' ? ' near' : '');
-    const ratio = budget > 0 ? Math.min(100, Math.round(booked / budget * 100)) : 0;
+    const ratio = budget > 0 ? Math.min(100, Math.round(booked / budget * 100)) : booked ? 100 : 0;
     bar.setAttribute('aria-valuenow', String(ratio));
     fill.style.width = ratio + '%';
     strong.textContent = state.alloc[cat.id] + '% · ' + formatMoney(budget);
     sub.textContent = booked
       ? '已订 ' + formatMoney(booked) + (status === 'over' ? '（超支）' : status === 'near' ? '（接近上限）' : '')
-      : '尚未预订';
+      : availableBudgetHint(cat.id, budget);
   }
 }
 
+function availableBudgetHint(id, budget) {
+  const options = SUPPLIERS.filter(s => s.cat === id && supplierState(s) === 'free');
+  if (!options.length) return '暂无空档';
+  const available = options.filter(s => !bookingBlocker(s)).length;
+  if (available) return available + ' 家可订';
+  const min = Math.min(...options.map(s => s.priceCents));
+  if (min > budget) return '品类还差 ' + formatMoney(min - budget);
+  return '总预算不足';
+}
+
 function renderSuppliers() {
+  const active = document.activeElement;
   const chips = $('catChips');
   chips.textContent = '';
   const filters = [{ id: 'all', name: '全部品类' }].concat(CATEGORIES);
@@ -427,6 +440,7 @@ function renderSuppliers() {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'chip';
     btn.textContent = f.name;
+    btn.id = 'category-' + f.id;
     btn.setAttribute('aria-pressed', String(state.filterCat === f.id));
     btn.addEventListener('click', () => setFilter(f.id));
     chips.appendChild(btn);
@@ -452,8 +466,9 @@ function renderSuppliers() {
     const blocker = st === 'free' ? bookingBlocker(s) : null;
     stateLine.textContent = st === 'mine' ? '✓ 我已订（婚期档期锁定）'
       : st === 'taken' ? '婚期当天档期已被约'
-      : blocker ? '可订档期，但当前预算下会被拦截'
-      : '婚期当天可订';
+      : state.bookings[s.cat] ? '本品类已订其他供应商'
+      : s.priceCents > categoryBudgetCents(s.cat) ? '品类预算还差 ' + formatMoney(s.priceCents - categoryBudgetCents(s.cat))
+      : blocker || '可订 · 订后品类剩余 ' + formatMoney(categoryBudgetCents(s.cat) - s.priceCents);
     card.append(title, note, price, stateLine);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -465,9 +480,11 @@ function renderSuppliers() {
       btn.disabled = st === 'taken';
       btn.addEventListener('click', () => bookSupplier(s.id));
     }
+    btn.id = 'supplier-' + s.id;
     card.appendChild(btn);
     grid.appendChild(card);
   }
+  if (active?.id && !active.isConnected) $(active.id)?.focus({preventScroll:true});
 }
 
 function renderSummary() {
@@ -502,7 +519,7 @@ function renderSummary() {
     ['已订合计（' + bookedCount + '/' + CATEGORIES.length + ' 个品类）', formatMoney(total)],
     ['订金合计（预订时支付）', formatMoney(deposit)],
     ['尾款合计（婚前结清）', formatMoney(total - deposit)],
-    ['总预算剩余', formatMoney(state.totalBudgetWan * WAN - total)],
+    [total > state.totalBudgetWan * WAN ? '总预算超支' : '总预算剩余', formatMoney(Math.abs(state.totalBudgetWan * WAN - total))],
   ];
   rows.forEach(([label, value], i) => {
     const li = document.createElement('li');
@@ -544,6 +561,7 @@ function buildTaskGroups() {
 const taskRows = buildTaskGroups();
 
 function renderTasks() {
+  $('advance7Btn').disabled = $('advance30Btn').disabled = state.daysLeft === 0;
   const p = taskProgress();
   const overdue = TASKS.filter((t) => taskStatus(t) === 'overdue').length;
   $('taskHint').textContent = '距婚期还有 ' + state.daysLeft + ' 天 · 已完成 ' + p.done + '/' + p.total +

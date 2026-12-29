@@ -262,16 +262,27 @@ document.getElementById('decay-val').textContent=state.decayRate+'%/s';
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;
 ELEMENTS.forEach(function(e){const b=itemEls[e.id].btn;
-b.addEventListener('pointerdown',function(ev){if(state.reduced)return;ev.preventDefault();try{b.setPointerCapture(ev.pointerId);}catch(err){}
-if(pressStart(e.id,'pointer'))kick();});
-b.addEventListener('pointerup',function(){if(state.reduced)return;if(pressEnd(e.id))kick();});
-b.addEventListener('pointercancel',function(){if(state.reduced)return;if(pressEnd(e.id))kick();});
+let activePointer=null;
+b.addEventListener('pointerdown',function(ev){
+  if(state.reduced||ev.button!==0||activePointer!==null||!pressStart(e.id,'pointer'))return;
+  ev.preventDefault();
+  activePointer=ev.pointerId;
+  try{b.setPointerCapture(ev.pointerId);}catch{release(ev);return;}
+  kick();
+});
+function release(ev){
+  if(ev.type!=='blur'&&ev.pointerId!==activePointer)return;
+  activePointer=null;
+  if(pressEnd(e.id))kick();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,release);
+window.addEventListener('blur',release);
 b.addEventListener('click',function(){if(state.reduced)tapCharge(e.id);});
 b.addEventListener('keydown',function(ev){if(ev.key!==' '&&ev.key!=='Enter')return;ev.preventDefault();if(ev.repeat)return;
 if(state.reduced){tapCharge(e.id);}else if(pressStart(e.id,'keyboard')){kick();}});
 b.addEventListener('keyup',function(ev){if(ev.key!==' '&&ev.key!=='Enter')return;ev.preventDefault();
-if(!state.reduced&&pressEnd(e.id))kick();});
-b.addEventListener('focusout',function(){if(!state.reduced&&pressEnd(e.id))kick();});});
+if(!state.reduced&&itemOf(e.id).via==='keyboard'&&pressEnd(e.id))kick();});
+b.addEventListener('focusout',function(){if(!state.reduced&&itemOf(e.id).via==='keyboard'&&pressEnd(e.id))kick();});});
 document.getElementById('charge-slider').addEventListener('input',function(ev){setChargeMs(Number(ev.target.value));});
 document.getElementById('threshold-slider').addEventListener('input',function(ev){setThreshold(Number(ev.target.value));});
 document.getElementById('decay-slider').addEventListener('input',function(ev){setDecayRate(Number(ev.target.value));});

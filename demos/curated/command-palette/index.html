@@ -474,7 +474,7 @@ function select(i) {
   const el = listEl.querySelector(`[data-i="${i}"]`);
   clearTimeout(pressTimer);pressedEl?.classList.remove('press');pressedEl=el;
   el?.classList.add('press'); pressTimer=setTimeout(() => el?.classList.remove('press'), 120);
-  toast.innerHTML = '<i></i>Ran <b></b>';
+  toast.innerHTML = '<i></i>Selected <b></b>';
   toast.querySelector('b').textContent = cmd.label;
   toast.classList.add('show'); clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
@@ -509,7 +509,7 @@ input.addEventListener('keydown', e => {
       if (input.value) { input.value = ''; render(''); syncEsc(); } else input.blur();
       break;
     case 'n': case 'j': if (ctrl) { e.preventDefault(); move(1); } break;
-    case 'p': case 'k': if (ctrl) { e.preventDefault(); move(-1); } break;
+    case 'p': if (ctrl) { e.preventDefault(); move(-1); } break;
   }
 });
 
@@ -531,7 +531,7 @@ listEl.addEventListener('click', e => {
 
 /* 全局快捷键：⌘/Ctrl+K 聚焦，⌘/Ctrl+⇧+字母 直接执行 */
 document.addEventListener('keydown', e => {
-  if(e.isComposing||e.keyCode===229||e.repeat||e.altKey)return;
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat||e.altKey)return;
   const mod = IS_MAC ? e.metaKey : e.ctrlKey;
   if (!mod) return;
   const k = e.key.toLowerCase();

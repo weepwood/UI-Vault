@@ -209,15 +209,15 @@ function pruneHistory(){
 function selected(){return shapes.find(s=>s.id===selectedId)||null;}
 function addShape(){
   const kind=KINDS[(nextShapeId-1)%KINDS.length];
-  const shape={id:nextShapeId,kind,x:24+((nextShapeId*53)%360),y:24+((nextShapeId*71)%240),
+  const shape={id:nextShapeId,kind,x:24+(nextShapeId*53)%Math.max(1,canvas.clientWidth-96),y:24+(nextShapeId*71)%Math.max(1,canvas.clientHeight-96),
     color:COLORS[(nextShapeId-1)%COLORS.length],name:KIND_LABEL[kind]+nextShapeId};
   executeCommand('add',shape.id,'添加'+shape.name,()=>{shapes.push(shape);selectedId=shape.id;nextShapeId++;});
 }
 function moveSelected(dx,dy,viaDrag){
   const s=selected();if(!s){announce('先选中一个图形');return;}
   executeCommand('move',s.id,'移动'+s.name,()=>{
-    s.x=Math.max(0,Math.min(canvas.clientWidth-64,s.x+dx));
-    s.y=Math.max(0,Math.min(canvas.clientHeight-64,s.y+dy));
+    s.x=Math.max(0,Math.min(canvas.clientWidth-64,Math.min(s.x,canvas.clientWidth-64)+dx));
+    s.y=Math.max(0,Math.min(canvas.clientHeight-64,Math.min(s.y,canvas.clientHeight-64)+dy));
   });
   if(viaDrag)lastCommandAt=0;
 }
@@ -241,7 +241,7 @@ function renderCanvas(){
   for(const s of shapes){
     const el=document.createElement('div');
     el.className='shape '+s.kind+(s.id===selectedId?' selected':'');
-    el.style.left=s.x+'px';el.style.top=s.y+'px';el.style.background=s.color;
+    el.style.left='min('+s.x+'px, 100% - 64px)';el.style.top='min('+s.y+'px, 100% - 64px)';el.style.background=s.color;
     el.textContent=s.name;el.dataset.id=s.id;
     el.setAttribute('role','button');el.setAttribute('tabindex','0');
     el.setAttribute('aria-label',s.name);el.setAttribute('aria-pressed',String(s.id===selectedId));
@@ -262,7 +262,7 @@ function startDrag(ev,shape,el){
   canvas.querySelectorAll('.shape').forEach(node=>{const on=node===el;node.classList.toggle('selected',on);node.setAttribute('aria-pressed',String(on));});
   el.focus({preventScroll:true});
   $('deleteBtn').disabled=$('moveBtn').disabled=$('colorBtn').disabled=false;
-  drag={id:shape.id,pointer:ev.pointerId,startX:ev.clientX,startY:ev.clientY,origX:shape.x,origY:shape.y,moved:false,el};
+  drag={id:shape.id,pointer:ev.pointerId,startX:ev.clientX,startY:ev.clientY,origX:el.offsetLeft,origY:el.offsetTop,left:el.style.left,top:el.style.top,moved:false,el};
   try{el.setPointerCapture(ev.pointerId);}catch(_){cancelDrag();return;}
   el.addEventListener('pointermove',moveDrag);
   el.addEventListener('pointerup',endDrag);
@@ -284,7 +284,7 @@ function releaseDrag(){
   d.el.removeEventListener('pointercancel',cancelPointer);
   d.el.removeEventListener('lostpointercapture',cancelPointer);
   if(d.el.hasPointerCapture(d.pointer))d.el.releasePointerCapture(d.pointer);
-  d.el.style.left=d.origX+'px';d.el.style.top=d.origY+'px';
+  d.el.style.left=d.left;d.el.style.top=d.top;
   return d;
 }
 function cancelDrag(){releaseDrag();}

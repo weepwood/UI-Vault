@@ -94,7 +94,7 @@ button:focus-visible,.otp input:focus{outline:2px solid var(--accent);outline-of
   <p class="muted">任意 6 位数字都能通过校验。</p>
 </header>
 <section class="panel">
-  <p class="muted" style="margin:0">请勿输入真实验证码。<br>逐位输入或在任意格粘贴全部数字，再点「校验」。</p>
+  <p class="muted" style="margin:0">请勿输入真实验证码。<br>逐位输入或在任意格粘贴全部数字，再点「校验」或按回车。</p>
   <div class="otp" id="otp" role="group" aria-label="六位验证码">
     <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="验证码第 1 位">
     <input type="text" inputmode="numeric" maxlength="1" aria-label="验证码第 2 位">
@@ -198,7 +198,10 @@ inputs.forEach((input, i) => {
   });
   input.addEventListener('keydown', event => {
     if (composing || event.isComposing) return;
-    if (event.key === 'Backspace' || event.key === 'Delete') {
+    if (event.key === 'Enter' && !verify.disabled) {
+      event.preventDefault();
+      verify.click();
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
       erase(i, event.key === 'Backspace');
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {

@@ -129,7 +129,8 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
           <p class="kicker" id="mockKicker">虚构产品 · 示例页面</p>
           <h3 id="mockTitle">把想法做成看得见的东西</h3>
           <p id="mockBody">这是一段虚构的正文占位，用来在真实语境里判断正文色与背景色的关系。配色不是色块排队，而是每个颜色在页面里担任的角色。</p>
-          <button class="cta" id="mockCta" type="button">开始使用</button>
+          <button class="cta" id="mockCta" type="button" aria-expanded="false" aria-controls="buttonPair">查看按钮配色</button>
+          <p id="buttonPair" hidden></p>
           <div class="mock-cards">
             <div class="mock-card" data-card><b>卡片一</b><span>卡片底色与标题、正文的层级关系。</span></div>
             <div class="mock-card" data-card><b>卡片二</b><span>同一角色色在三张卡上重复出现。</span></div>
@@ -144,7 +145,7 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
           </div>
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：色板切换与角色复制都是原生按钮，Tab 可达；样机内按钮为演示占位。</p>
+      <p class="muted" style="margin-top:10px">键盘：色板切换与角色复制都是原生按钮，Tab 可达；样机按钮可展开当前配色与文字对比度。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -202,6 +203,7 @@ function render(){
   cta.style.background=c.button;cta.style.color=c.buttonText;
   document.querySelectorAll('[data-card]').forEach(card=>{
     card.style.background=c.card;card.style.color=c.headline;
+    card.querySelector('span').style.color=c.body;
   });
   el('mockArt').style.background=c.card;
   el('mockArtText').style.color=c.body;
@@ -221,24 +223,34 @@ function render(){
   }
   renderContrast('statHead',c.headline,c.bg,3);
   renderContrast('statBody',c.body,c.bg,4.5);
-  renderContrast('statBtn',c.buttonText,c.button,4.5);
+  const ratio=renderContrast('statBtn',c.buttonText,c.button,4.5);
+  const pair=el('buttonPair');
+  pair.style.color=c.headline;
+  pair.textContent='底色 '+c.button+' · 文字 '+c.buttonText+' · 对比度 '+ratio.toFixed(2)+' ∶ 1，'+(ratio>=4.5?'达到':'未达到')+'普通文字 AA 要求。';
   el('paletteRow').querySelectorAll('button').forEach((btn,i)=>{
     btn.setAttribute('aria-pressed',String(i===state.paletteIndex));
   });
 }
+let copyTurn=0;
 function setPalette(index){
   if(index<0||index>=PALETTES.length)return;
+  copyTurn++;
+  el('copyFallback').value='';
+  el('feedback').textContent='当前色板为「'+PALETTES[index].name+'」。选择下方任一颜色角色可复制色值。';
   state.paletteIndex=index;
   render();
   announce('已切换到色板「'+currentPalette().name+'」');
 }
 async function copyHex(role,hex){
+  const turn=++copyTurn;
   el('copyFallback').value=hex;
   try{
     await navigator.clipboard.writeText(hex);
+    if(turn!==copyTurn)return;
     announce(role.label+'色值 '+hex+' 已复制');
     el('feedback').textContent='已复制'+role.label+'色值 '+hex+'。';
   }catch(err){
+    if(turn!==copyTurn)return;
     el('copyFallback').focus();el('copyFallback').select();
     announce('剪贴板不可用，已选中色值 '+hex+'，请手动复制');
     el('feedback').textContent='剪贴板不可用，已在下方文本框选中 '+hex+'，按 Ctrl/⌘+C 手动复制。';
@@ -254,7 +266,13 @@ function buildPaletteRow(){
     row.appendChild(btn);
   });
 }
-el('mockCta').addEventListener('click',()=>announce('样机按钮为演示占位，无实际跳转'));
+el('mockCta').addEventListener('click',event=>{
+  const pair=el('buttonPair');
+  pair.hidden=!pair.hidden;
+  event.currentTarget.setAttribute('aria-expanded',String(!pair.hidden));
+  event.currentTarget.textContent=pair.hidden?'查看按钮配色':'收起按钮配色';
+  if(!pair.hidden)announce(pair.textContent);
+});
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 state.reduced=mq.matches;
 if(mq.addEventListener)mq.addEventListener('change',e=>{state.reduced=e.matches;});

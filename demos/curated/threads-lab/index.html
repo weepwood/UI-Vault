@@ -514,7 +514,9 @@ if (typeof document !== 'undefined') {
     render();
     ensureLoop();
   });
-  stage.addEventListener('pointerleave', () => { clearPointer(state); render(); });
+  for (const type of ['pointerleave', 'pointercancel']) {
+    stage.addEventListener(type, () => { clearPointer(state); render(); });
+  }
 
   function showVirtual() {
     if (!state.virtual) { virtualPointer.style.display = 'none'; return; }
@@ -602,7 +604,7 @@ if (typeof document !== 'undefined') {
   });
   reduceMotion.addEventListener('change', () => {
     state.reducedMotion = reduceMotion.matches;
-    announce(state.reducedMotion ? '减少动效：自动相位冻结，只呈现静态相位，指针调制与手动单步仍可对照。' : '已恢复线浪自动推进。');
+    announce(state.reducedMotion ? '减少动效：自动相位冻结，只呈现静态相位，指针调制与手动单步仍可对照。' : state.running ? '已恢复线浪自动推进。' : '已关闭减少动效，线浪仍处于暂停状态。');
     render();
     ensureLoop();
   });

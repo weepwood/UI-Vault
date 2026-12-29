@@ -425,13 +425,14 @@ function eventLineCol(e){
   return {line,col};
 }
 editor.addEventListener('pointerdown',e=>{
+  if(drag||!e.isPrimary||e.button!==0)return;
   editor.focus();
   const lc=eventLineCol(e);
-  drag={start:lc,alt:e.altKey,shift:e.shiftKey,moved:false,prev:JSON.parse(JSON.stringify(selections)),prevMain:mainIndex};
+  drag={pointerId:e.pointerId,start:lc,alt:e.altKey,shift:e.shiftKey,moved:false,prev:JSON.parse(JSON.stringify(selections)),prevMain:mainIndex};
   editor.setPointerCapture(e.pointerId);
 });
 editor.addEventListener('pointermove',e=>{
-  if(!drag) return;
+  if(drag?.pointerId!==e.pointerId)return;
   const lc=eventLineCol(e);
   if(lc.line!==drag.start.line||lc.col!==drag.start.col) drag.moved=true;
   if(!drag.moved) return;
@@ -441,7 +442,7 @@ editor.addEventListener('pointermove',e=>{
   selections=[{anchor,head}];mainIndex=0;renderEditor();
 });
 editor.addEventListener('pointerup',e=>{
-  if(!drag) return;
+  if(drag?.pointerId!==e.pointerId)return;
   const lc=eventLineCol(e);
   const pos=lineColToPos(lc.line,lc.col);
   if(!drag.moved){
@@ -454,6 +455,11 @@ editor.addEventListener('pointerup',e=>{
   if(drag.alt&&drag.moved) columnSelect(drag.start,lc);
   drag=null;
 });
+for(const type of ['pointercancel','lostpointercapture'])editor.addEventListener(type,e=>{
+  if(drag?.pointerId!==e.pointerId)return;
+  selections=drag.prev;mainIndex=drag.prevMain;drag=null;
+  renderEditor();announce('拖选取消，已恢复原选区');
+});
 editor.addEventListener('dblclick',e=>{
   const lc=eventLineCol(e);
   const w=wordAt(lineColToPos(lc.line,lc.col));
@@ -463,6 +469,7 @@ editor.addEventListener('dblclick',e=>{
 
 /* ---------- 键盘全流程 ---------- */
 editor.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
   const mod=e.ctrlKey||e.metaKey;
   if(mod&&(e.key==='d'||e.key==='D')){e.preventDefault();selectNextOccurrence();return;}
   if(mod&&e.shiftKey&&(e.key==='l'||e.key==='L')){e.preventDefault();selectAllOccurrences();return;}

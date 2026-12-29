@@ -194,7 +194,7 @@ function setStiff(v){state.stiffness=clampNum(Math.round(v),40,140);el('stiffVal
 function setDamp(v){state.damping=clampNum(v,4,16);el('dampVal').textContent=state.damping.toFixed(1);render();}
 function setTilt(v){state.maxTilt=clampNum(Math.round(v),4,14);el('tiltVal').textContent=state.maxTilt+'°';}
 function setDepth(v){state.depth=clampNum(Math.round(v),0,18);el('depthVal').textContent=state.depth+'px';render();}
-function announce(text){el('live').textContent=text;}
+function announce(text){el('feedback').textContent=text;el('live').textContent=text;}
 function setReduced(on){state.reduced=!!on;}
 card.addEventListener('pointermove',e=>{
   const r=card.getBoundingClientRect();
@@ -202,12 +202,17 @@ card.addEventListener('pointermove',e=>{
   state.pointer={nx,ny,in:true};
   state.target={rx:-ny*state.maxTilt,ry:nx*state.maxTilt};
 });
-card.addEventListener('pointerleave',()=>{state.pointer.in=false;state.target={rx:0,ry:0};});
+function clearPointer(){state.pointer={nx:0,ny:0,in:false};state.target={rx:0,ry:0};}
+card.addEventListener('pointerleave',clearPointer);
+card.addEventListener('pointercancel',clearPointer);
 el('stiff').addEventListener('input',e=>setStiff(e.target.value));
 el('damp').addEventListener('input',e=>setDamp(e.target.value));
 el('tilt').addEventListener('input',e=>setTilt(e.target.value));
 el('depth').addEventListener('input',e=>setDepth(e.target.value));
-el('kickBtn').addEventListener('click',()=>{state.vel.x+=160;state.vel.y-=120;announce('已拨动卡片，观察过冲次数');});
+el('kickBtn').addEventListener('click',()=>{
+  if(state.reduced){announce('已开启减少动效，拨动不会触发弹簧。移动指针仍可观察静态倾角。');return;}
+  if(state.pauseManual){announce('卡片已暂停，请先恢复再拨动。');return;}
+  state.vel.x+=160;state.vel.y-=120;announce('已拨动卡片，观察过冲次数');});
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻姿态':'冻结姿态';announce(state.pauseManual?'姿态已冻结':'姿态继续');});
 stage.addEventListener('focus',()=>{state.focusHold=true;});
 stage.addEventListener('blur',()=>{state.focusHold=false;});

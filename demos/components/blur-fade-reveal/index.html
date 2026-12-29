@@ -26,6 +26,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
 .reveal{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .7s ease,transform .7s ease,filter .7s ease}
+.reveal.reset{transition:none}
 .reveal.in{opacity:1;transform:none;filter:blur(0)}
 .block{background:var(--surface);border-radius:10px;padding:clamp(18px,4vw,26px);margin-top:16px}
 .block h2{margin:0 0 6px;font-size:19px}
@@ -42,7 +43,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   <p class="muted">向下滚动，观察每段文字从模糊到清晰的过程。</p>
 </header>
 <div style="margin-top:16px"><button type="button" id="replay">回到顶部重播</button></div>
-<section class="block reveal"><h2>第一段 · 先被看见</h2><p>首屏内容直接以揭示态出现，不等滚动，避免空白开场。</p></section>
+<section class="block reveal in"><h2>第一段 · 先被看见</h2><p>首屏内容直接以揭示态出现，不等滚动，避免空白开场。</p></section>
 <div class="spacer" aria-hidden="true">↓ 继续滚动</div>
 <section class="block reveal"><h2>第二段 · 进入即揭示</h2><p>IntersectionObserver 在元素进入视口约 20% 时触发，模糊、上移与透明度同时收尾。</p></section>
 <div class="spacer" aria-hidden="true">↓ 还有一段</div>
@@ -54,18 +55,22 @@ const blocks=[...document.querySelectorAll('.reveal')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let io=null;
 function arm(){
-  if(io)io.disconnect();
-  if(reduced.matches){blocks.forEach(b=>b.classList.add('in'));return;}
-  io=new IntersectionObserver(es=>es.forEach(e=>{
-    if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}
+  if(io){io.disconnect();io=null;}
+  if(reduced.matches||!('IntersectionObserver' in window)){blocks.forEach(b=>b.classList.add('in'));return;}
+  io=new IntersectionObserver((es,observer)=>es.forEach(e=>{
+    if(observer!==io)return;
+    if(e.isIntersecting&&e.intersectionRatio>=.2){e.target.classList.add('in');io.unobserve(e.target);}
   }),{threshold:0.2});
   blocks.forEach(b=>io.observe(b));
 }
 document.getElementById('replay').addEventListener('click',()=>{
-  blocks.forEach(b=>b.classList.remove('in'));
-  scrollTo({top:0,behavior:reduced.matches?'auto':'smooth'});
-  setTimeout(arm,60);
+  blocks.forEach(b=>{b.classList.add('reset');b.classList.remove('in');});
+  scrollTo({top:0,behavior:'instant'});
+  void document.body.offsetHeight;
+  blocks.forEach(b=>b.classList.remove('reset'));
+  arm();
 });
+reduced.addEventListener('change',arm);
 arm();
 </script>
 </body></html>

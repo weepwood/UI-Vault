@@ -107,6 +107,8 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
   button{transition:none!important}
   .chip,.toggle{transform:none!important}
 }
+#cardLink{cursor:pointer;background:transparent;border:0;font:inherit;padding:6px 0}
+#hoverCardStage [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -140,7 +142,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
           </div>
           <p class="hc-bio" id="cardBio"></p>
           <div class="hc-meta" id="cardMeta"></div>
-          <a class="hc-link" href="#hoverCardStage" id="cardLink">查看虚构主页</a>
+          <button type="button" class="hc-link" id="cardLink">关闭并返回正文</button>
         </div>
       </div>
     </section>
@@ -377,6 +379,7 @@ function closeCard(reason) {
   state.counters.closeTotal += 1;
   if (reason === 'esc') state.counters.escCloseTotal += 1;
   logEl.textContent = reason === 'esc' ? `Esc 关闭「${name}」卡片，焦点已回到触发器。`
+    : reason === 'dismiss'||reason === 'focus-left' ? `已关闭「${name}」卡片。`
     : reason === 'touch' ? `触摸再次点击，关闭「${name}」卡片。`
     : `关闭宽限到期，关闭「${name}」卡片。`;
   scheduleDeadlines();
@@ -501,6 +504,14 @@ function buildControls() {
 }
 
 function bindStage() {
+  document.getElementById('cardLink').addEventListener('click',()=>{
+    const trigger=triggerEl(state.openValue);
+    trigger?.focus({preventScroll:true});
+    closeCard('dismiss');
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!card.contains(event.target)&&!event.target.closest('[data-trigger]')&&state.inputMode==='touch')closeCard('dismiss');
+  },true);
   triggers.forEach(trigger => {
     const id = trigger.dataset.trigger;
     trigger.addEventListener('pointerenter', event => {
@@ -567,6 +578,9 @@ function bindStage() {
   });
 
   document.addEventListener('keydown', event => {
+    if(event.key==='Escape'&&state.pendingOpen&&!state.openValue){
+      cancelPendingOpen(state.pendingOpen.id);render();return;
+    }
     if (event.key === 'Escape' && state.openValue) {
       const trigger = triggerEl(state.openValue);
       // 先归还焦点，避免触发器的 focus 在关闭后重新打开卡片。
@@ -606,9 +620,9 @@ function render() {
     const { apex, baseA, baseB } = state.corridor;
     triangleShape.setAttribute('points',
       `${apex.x},${apex.y} ${baseA.x},${baseA.y} ${baseB.x},${baseB.y}`);
-    triangleShape.hidden = false;
+    triangleShape.removeAttribute('hidden');
   } else {
-    triangleShape.hidden = true;
+    triangleShape.setAttribute('hidden','');
   }
 
   const phaseLabel = {

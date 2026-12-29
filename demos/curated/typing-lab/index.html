@@ -160,7 +160,7 @@ const LEVELS=['全部','入门','进阶','挑战'];
 const LENGTHS=[{key:'all',label:'全部长度'},{key:'short',label:'短篇 ≤40'},{key:'medium',label:'中篇 41–90'},{key:'long',label:'长篇 >90'}];
 const DURATIONS=[30,60,120];
 const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const state={lang:'全部',level:'全部',length:'all',selectedId:'t1',mode:'full',duration:60,pos:0,results:[],attempts:0,correctAttempts:0,seconds:0,started:false,finished:false,timerId:null,checkins:0,checkinMinutes:0,lastMilestone:0,feedback:'选好文本后开始输入，首字落下即开始计时。',feedbackKind:''};
+const state={lang:'全部',level:'全部',length:'all',selectedId:'t1',mode:'full',duration:60,pos:0,results:[],attempts:0,correctAttempts:0,seconds:0,started:false,finished:false,checkedIn:false,timerId:null,checkins:0,checkinMinutes:0,lastMilestone:0,feedback:'选好文本后开始输入，首字落下即开始计时。',feedbackKind:''};
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function textLength(text){return [...text.body].length;}
 function lengthBand(text){const n=textLength(text);return n<=40?'short':n<=90?'medium':'long';}
@@ -179,26 +179,26 @@ function stopTimer(){if(state.timerId){clearInterval(state.timerId);state.timerI
 function startTimer(){if(reducedMotion||state.timerId||state.finished)return;state.timerId=setInterval(tickTimer,1000);}
 function tickTimer(){if(!state.started||state.finished)return;state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}renderStats();}
 function advanceTimer(){if(!state.started||state.finished){setFeedback('先输入第一个字开始计时，再推进时间。','bad');renderAll();return;}for(let i=0;i<10;i++){state.seconds++;if(state.mode==='timed'&&state.seconds>=state.duration){finishSession('time');return;}}setFeedback('已推进 10 秒，用时 '+formatTime(state.seconds)+'。','');renderAll();}
-function startSession(){stopTimer();state.pos=0;state.results=[];state.attempts=0;state.correctAttempts=0;state.seconds=0;state.started=false;state.finished=false;state.lastMilestone=0;const cap=document.getElementById('capture');if(cap)cap.value='';setFeedback('「'+currentText().title+'」共 '+textLength(currentText())+' 字，'+(state.mode==='timed'?'限时 '+state.duration+' 秒':'全文模式')+'。开始输入，首字落下即计时。','');renderAll();}
+function startSession(){stopTimer();state.pos=0;state.results=[];state.attempts=0;state.correctAttempts=0;state.seconds=0;state.started=false;state.finished=false;state.checkedIn=false;state.lastMilestone=0;const cap=document.getElementById('capture');if(cap)cap.value='';setFeedback('「'+currentText().title+'」共 '+textLength(currentText())+' 字，'+(state.mode==='timed'?'限时 '+state.duration+' 秒':'全文模式')+'。开始输入，首字落下即计时。','');renderAll();}
 function selectText(id){if(!TEXTS.some(t=>t.id===id))return;state.selectedId=id;startSession();}
-function nextText(){const list=sortTexts(filterTexts());const pool=list.length?list:TEXTS;const idx=pool.findIndex(t=>t.id===state.selectedId);selectText(pool[(idx+1)%pool.length].id);}
-function setFilter(kind,value){state[kind]=value;const list=filterTexts();if(list.length&&!list.some(t=>t.id===state.selectedId)){state.selectedId=sortTexts(list)[0].id;}startSession();}
+function nextText(){const list=sortTexts(filterTexts());if(!list.length){setFeedback('没有匹配的文本，请先调整筛选条件。','bad');renderAll();return;}const pool=list;const idx=pool.findIndex(t=>t.id===state.selectedId);selectText(pool[(idx+1)%pool.length].id);}
+function setFilter(kind,value){state[kind]=value;const list=filterTexts();if(list.length&&!list.some(t=>t.id===state.selectedId)){state.selectedId=sortTexts(list)[0].id;startSession();return;}renderAll();}
 function setMode(mode){state.mode=mode;startSession();}
 function setDuration(seconds){state.duration=seconds;if(state.mode!=='timed')state.mode='timed';startSession();}
 function milestoneCheck(){const pct=Math.floor(progressRate()*100);const mark=[25,50,75].filter(m=>pct>=m).pop()||0;if(mark>state.lastMilestone){state.lastMilestone=mark;announce('进度 '+mark+'%，当前 '+Math.round(wordsPerMinute())+' WPM，准确率 '+Math.round(accuracyRate()*100)+'%');}}
 function processChar(ch){if(state.finished||!ch)return;const chars=[...currentText().body];if(state.pos>=chars.length)return;if(!state.started){state.started=true;startTimer();}const ok=ch===chars[state.pos];state.results[state.pos]=ok;state.pos++;state.attempts++;if(ok)state.correctAttempts++;milestoneCheck();if(state.pos>=chars.length){finishSession('done');return;}renderAll();}
 function backspace(){if(state.finished||state.pos===0)return;state.pos--;state.results.length=state.pos;renderAll();}
 function finishSession(reason){if(state.finished)return;state.finished=true;stopTimer();const wpm=Math.round(wordsPerMinute()),acc=Math.round(accuracyRate()*100);setFeedback((reason==='time'?'时间到！':'全文完成！')+'用时 '+formatTime(state.seconds)+'，完成 '+state.pos+' / '+textLength(currentText())+' 字，正确 '+correctCount()+' 字，'+wpm+' WPM（'+Math.round(charsPerMinute())+' 字/分钟），准确率 '+acc+'%。可打卡累计，或重开再练。','ok');renderAll();}
-function practiceCheckin(){if(!state.finished){setFeedback('先完成一轮练习（全文打完或限时结束），再打卡。','bad');renderAll();return;}state.checkins++;state.checkinMinutes+=Math.max(1,Math.round(state.seconds/60));setFeedback('打卡成功：累计 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。','ok');renderAll();}
+function practiceCheckin(){if(!state.finished){setFeedback('先完成一轮练习（全文打完或限时结束），再打卡。','bad');renderAll();return;}if(state.checkedIn)return;state.checkedIn=true;state.checkins++;state.checkinMinutes+=Math.max(1,Math.round(state.seconds/60));setFeedback('打卡成功：累计 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。','ok');renderAll();}
 function resetDemo(){state.lang='全部';state.level='全部';state.length='all';state.selectedId='t1';state.mode='full';state.duration=60;state.checkins=0;state.checkinMinutes=0;startSession();}
-function onTypingKeydown(event){if(event.metaKey||event.ctrlKey||event.altKey)return;if(event.key==='Backspace'){event.preventDefault();backspace();return;}if(event.key&&event.key.length===1){event.preventDefault();processChar(event.key);}}
+function onTypingKeydown(event){if(event.isComposing||event.keyCode===229||event.metaKey||event.ctrlKey||event.altKey)return;if(event.key==='Backspace'){event.preventDefault();backspace();return;}if(event.key&&event.key.length===1){event.preventDefault();processChar(event.key);}}
 function onCaptureInput(event){const input=event.target;if(event.isComposing)return;const value=input.value;input.value='';for(const ch of value)processChar(ch);}
 function chip(label,pressed,onclick){return '<button class="chip" type="button" aria-pressed="'+pressed+'" data-act="'+onclick+'">'+escapeHtml(label)+'</button>';}
 function renderFilters(){
  document.getElementById('lang-filters').innerHTML=LANGS.map(l=>chip(l,state.lang===l,'lang:'+l)).join('');
  document.getElementById('level-filters').innerHTML=LEVELS.map(l=>chip(l,state.level===l,'level:'+l)).join('');
  document.getElementById('length-filters').innerHTML=LENGTHS.map(l=>chip(l.label,state.length===l.key,'length:'+l.key)).join('');
- document.querySelectorAll('[data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');setFilter(kind,value);}));
+ document.querySelectorAll('#lang-filters [data-act],#level-filters [data-act],#length-filters [data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');setFilter(kind,value);}));
 }
 function renderTexts(){const list=sortTexts(filterTexts());const box=document.getElementById('texts');
  box.innerHTML=list.length?list.map(t=>'<button class="text-card" type="button" aria-pressed="'+(t.id===state.selectedId)+'" data-text="'+t.id+'"><b>'+escapeHtml(t.title)+'</b><span>'+t.lang+' · '+t.level+' · '+textLength(t)+' 字</span></button>').join(''):'<p class="muted">没有符合筛选的文本，换个条件试试。</p>';
@@ -211,11 +211,13 @@ function renderStats(){const remain=state.mode==='timed'?Math.max(0,state.durati
   '<div><b>'+(remain===null?formatTime(state.seconds):formatTime(remain))+'</b><span>'+(remain===null?'用时':'剩余')+'</span></div>';
  document.getElementById('progress-bar').style.width=Math.round(progressRate()*100)+'%';
  document.getElementById('progress-info').textContent='进度 '+Math.round(progressRate()*100)+'%，正确 '+correctCount()+' 字，击键 '+state.attempts+' 次，'+Math.round(charsPerMinute())+' 字/分钟。';
+ document.getElementById('checkin').disabled=state.checkedIn;
+ document.getElementById('checkin').textContent=state.checkedIn?'本轮已打卡':'练习打卡';
  document.getElementById('checkin-info').textContent='累计打卡 '+state.checkins+' 次、约 '+state.checkinMinutes+' 分钟。';}
 function renderPassage(){const chars=[...currentText().body];
  document.getElementById('passage-title').textContent='练习区 · '+currentText().title+'（'+currentText().lang+' · '+currentText().level+'）';
  document.getElementById('passage').innerHTML=chars.map((ch,i)=>{
-  const cls=reducedMotion?'pending':i<state.pos?(state.results[i]?'done':'wrong'):i===state.pos&&!state.finished?'current':'pending';
+  const cls=i<state.pos?(state.results[i]?'done':'wrong'):i===state.pos&&!state.finished?'current':'pending';
   return '<span class="ch '+cls+'">'+escapeHtml(ch===' '?'␣':ch)+'</span>';}).join('');}
 function renderControls(){
  document.getElementById('mode-controls').innerHTML=
@@ -223,10 +225,17 @@ function renderControls(){
   DURATIONS.map(d=>chip(d+' 秒',state.mode==='timed'&&state.duration===d,'duration:'+d)).join('');
  document.querySelectorAll('#mode-controls [data-act]').forEach(btn=>btn.addEventListener('click',()=>{const [kind,value]=btn.dataset.act.split(':');if(kind==='mode')setMode(value);else setDuration(Number(value));}));
  const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
-function renderAll(){renderFilters();renderTexts();renderStats();renderPassage();renderControls();}
+function renderAll(){
+ const focused=document.activeElement;
+ renderFilters();renderTexts();renderStats();renderPassage();renderControls();
+ if(focused?.matches('[data-act],[data-text]')){
+   const button=[...document.querySelectorAll('[data-act],[data-text]')].find(b=>b.dataset.act===focused.dataset.act&&b.dataset.text===focused.dataset.text);
+   button?.focus({preventScroll:true});
+ }
+}
 document.getElementById('passage').addEventListener('keydown',onTypingKeydown);
 document.getElementById('capture').addEventListener('input',onCaptureInput);
-document.getElementById('capture').addEventListener('keydown',event=>{if(event.key==='Backspace'&&!event.target.value){event.preventDefault();backspace();}});
+document.getElementById('capture').addEventListener('keydown',event=>{if(!event.isComposing&&event.keyCode!==229&&event.key==='Backspace'&&!event.target.value){event.preventDefault();backspace();}});
 document.getElementById('restart').addEventListener('click',startSession);
 document.getElementById('next-text').addEventListener('click',nextText);
 document.getElementById('advance-timer').addEventListener('click',advanceTimer);

@@ -150,19 +150,20 @@ function spawnParticles(n,origin,baseAngleDeg){
     if(state.particles.length>=MAX_PARTICLES){state.particles.shift();state.droppedCount+=1;}
     const spreadRad=state.spreadDeg*Math.PI/180;
     const ang=baseAngleDeg*Math.PI/180+(Math.random()-0.5)*spreadRad;
-    const speed=state.startVelocity*(0.7+Math.random()*0.6);
+    const speed=(state.reduced?1.2:state.startVelocity)*(0.7+Math.random()*0.6);
     state.particles.push({
       x:origin.x,y:origin.y,
       vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,
       angle:Math.random()*Math.PI,va:(Math.random()-0.5)*0.3,
       size:5+Math.random()*6,shape:Math.random()<0.5?'rect':'circle',
       color:COLORS[Math.floor(Math.random()*COLORS.length)],
-      born:state.timeMs,life:state.lifeMs*(0.75+Math.random()*0.5)
+      born:state.timeMs,life:(state.reduced?420:state.lifeMs)*(0.75+Math.random()*0.5)
     });
     state.spawnedTotal+=1;
   }
 }
 function fireConfetti(){
+  wake();
   state.burstCount+=1;
   const r=stage.getBoundingClientRect();
   const btn=el('fireBtn').getBoundingClientRect();
@@ -229,7 +230,16 @@ function stepFrame(dt){
   renderStats();
 }
 let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let frameId=null;
+function wake(){
+  if(frameId===null){lastTs=0;frameId=requestAnimationFrame(loop);}
+}
+function loop(ts){
+  const dt=lastTs?ts-lastTs:16;
+  lastTs=ts;
+  stepFrame(dt);
+  frameId=state.autoFire||state.particles.length?requestAnimationFrame(loop):null;
+}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setCount(v){state.count=clampNum(Math.round(v),20,240);el('countVal').textContent=String(state.count);}
 function setVelocity(v){state.startVelocity=clampNum(v,6,20);el('velocityVal').textContent=String(state.startVelocity);}
@@ -237,7 +247,18 @@ function setGravity(v){state.gravity=clampNum(v,0.05,0.4);el('gravityVal').textC
 function setSpread(v){state.spreadDeg=clampNum(Math.round(v),30,360);el('spreadVal').textContent=state.spreadDeg+'°';}
 function setLife(v){state.lifeMs=clampNum(Math.round(v),900,3200);el('lifeVal').textContent=state.lifeMs+'ms';}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on&&state.autoFire){state.autoFire=false;el('autoBtn').setAttribute('aria-pressed','false');el('autoBtn').textContent='自动连发';}}
+function setReduced(on){
+  state.reduced=!!on;
+  for(const control of document.querySelectorAll('#autoBtn,#velocity,#count,#life,[data-fmode]'))control.disabled=state.reduced;
+  el('autoBtn').textContent=on?'减少动态 · 手动撒花':'自动连发';
+  if(on){
+    state.particles=[];
+    state.autoFire=false;
+    el('autoBtn').setAttribute('aria-pressed','false');
+    drawParticles();
+    renderStats();
+  }
+}
 document.querySelectorAll('[data-fmode]').forEach(b=>b.addEventListener('click',()=>{state.mode=b.dataset.fmode;document.querySelectorAll('[data-fmode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fmode===state.mode)));}));
 el('count').addEventListener('input',e=>setCount(e.target.value));
 el('velocity').addEventListener('input',e=>setVelocity(e.target.value));
@@ -245,7 +266,7 @@ el('gravity').addEventListener('input',e=>setGravity(e.target.value));
 el('spread').addEventListener('input',e=>setSpread(e.target.value));
 el('life').addEventListener('input',e=>setLife(e.target.value));
 el('fireBtn').addEventListener('click',fireConfetti);
-el('autoBtn').addEventListener('click',()=>{state.autoFire=!state.autoFire&&!state.reduced;el('autoBtn').setAttribute('aria-pressed',String(state.autoFire));el('autoBtn').textContent=state.autoFire?'连发中（点停）':'自动连发';state.sinceAuto=0;});
+el('autoBtn').addEventListener('click',()=>{state.autoFire=!state.autoFire&&!state.reduced;el('autoBtn').setAttribute('aria-pressed',String(state.autoFire));el('autoBtn').textContent=state.autoFire?'连发中（点停）':'自动连发';state.sinceAuto=0;if(state.autoFire)wake();});
 el('clearBtn').addEventListener('click',()=>{state.particles=[];drawParticles();renderStats();announce('粒子已清空');});
 window.addEventListener('resize',fitCanvas);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -253,7 +274,6 @@ setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 fitCanvas();
 renderStats();
-requestAnimationFrame(loop);
 </script>
 </body>
 </html>

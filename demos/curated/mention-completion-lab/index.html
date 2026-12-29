@@ -314,7 +314,8 @@ function renderPopup(){
     const ini=document.createElement('span');ini.className='ini';
     highlightInto(ini,m.initials,triggerCtx?triggerCtx.query:'');
     opt.append(av,main,ini);
-    opt.addEventListener('mousedown',e=>{e.preventDefault();insertMention(m);});
+    opt.addEventListener('mousedown',e=>{if(e.button===0)e.preventDefault();});
+    opt.addEventListener('click',()=>insertMention(m));
     opt.addEventListener('mousemove',()=>{if(activeIndex!==i){activeIndex=i;syncActive();}});
     popup.append(opt);
   });
@@ -485,7 +486,7 @@ editor.addEventListener('input',refreshPopup);
 editor.addEventListener('click',refreshPopup);
 editor.addEventListener('compositionstart',()=>{composing=true;});
 editor.addEventListener('compositionend',()=>{composing=false;refreshPopup();});
-editor.addEventListener('blur',()=>setTimeout(()=>{if(!popup.contains(document.activeElement))closePopup();},120));
+editor.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==editor&&!popup.contains(document.activeElement))closePopup();},120));
 document.addEventListener('selectionchange',()=>{
   if(document.activeElement!==editor)return;
   if(popup.classList.contains('open')&&!detectTrigger())closePopup();
@@ -494,7 +495,11 @@ window.addEventListener('resize',()=>{if(popup.classList.contains('open'))positi
 
 document.getElementById('sendBtn').addEventListener('click',()=>{
   const {text,ids}=serializeEditor();
-  if(!text){announce('评论是空的，先写点内容');editor.focus();return;}
+  if(!text){
+    sent.classList.remove('show');sent.textContent='';
+    readout.textContent='评论为空，请先输入内容。';
+    announce(readout.textContent);editor.focus();return;
+  }
   sent.classList.add('show');
   sent.textContent='模拟发送成功（未真正发出）\n正文：'+text+
     '\n提及成员 ID：'+(ids.length?ids.join('、'):'无');

@@ -101,14 +101,14 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .proof-head{position:sticky;top:0;background:var(--panel);padding:6px 0 10px;z-index:1;border-bottom:1px solid var(--line)}
 .proof-head .hint{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .proof-head .row{margin:0}
-.proof-head button{font-size:13px;padding:7px}
+.proof-head button{font-size:13px;padding:7px;min-height:44px}
 .proof b{display:block;margin:6px 2px 3px}
 .proof .tag,.proof .light{display:inline-block;margin:2px;color:var(--muted)}
 .proof{scroll-margin-top:148px}
 .proof:disabled,.slot:disabled{opacity:1;cursor:default}
 .slot.full,.slot.full span{color:#543d43}
 #h-order:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(max-height:510px){.proof-head{position:static}.proof{scroll-margin-top:12px}}
+@media(max-height:510px),(max-width:390px){.proof-head{position:static}.proof{scroll-margin-top:12px}}
 </style>
 </head>
 <body>
@@ -259,7 +259,14 @@ function photoSvg(i){
     +'<path fill="'+sky+'" d="M0 0H120V90H0Z"/><circle cx="'+(label==="薄暮"?38:78)+'" cy="'+(label==="午后"?19:32)+'" r="12" fill="'+glow+'"/>'
     +'<path fill="'+mid+'" d="M0 60Q40 40 68 53T120 40V90H0Z"/>'+VIEWS[scene]+'</svg>';
 }
-function togglePhoto(i){const o=state.order;if(!o||o.stage!==2)return;state.selected.has(i)?state.selected.delete(i):state.selected.add(i);const s=selectionSummary();announce("已选 "+s.selected+" 张，配额 "+s.quota+" 张"+(s.extra?"，超额 "+s.extra+" 张加修 "+formatMoney(s.extraCents):""));renderProofs();}
+function togglePhoto(i,remember=true){
+  const o=state.order;if(!o||o.stage!==2)return;
+  if(remember)(o.changes??=[]).push(i);
+  state.selected.has(i)?state.selected.delete(i):state.selected.add(i);
+  const s=selectionSummary();
+  announce("已选 "+s.selected+" 张，配额 "+s.quota+" 张"+(s.extra?"，超额 "+s.extra+" 张加修 "+formatMoney(s.extraCents):""));
+  renderProofs();
+}
 function confirmSelection(){const o=state.order;if(!o||o.stage!==2)return;const s=selectionSummary();if(s.selected===0){announce("请至少勾选 1 张精修照片再提交选片。");return;}o.extraCents=s.extraCents;o.selectedCount=s.selected;o.stage=3;announce("选片已提交："+s.selected+" 张，超额加修 "+formatMoney(s.extraCents)+"，进入精修中。");log("提交选片 "+s.selected+" 张（配额 "+s.quota+"，超额 "+s.extra+" 张，加修 "+formatMoney(s.extraCents)+"）。");renderAll();$("advance")?.focus();}
 function hoursUntilSlot(o){return (slotDate(o.day,o.time)-nowSim())/3600000;}
 function cancelFeeCents(){const o=state.order;if(!o||o.cancelled)return 0;if(o.stage>=1)return -1;return hoursUntilSlot(o)>PARAMS.cancelFreeHours?0:Math.round(o.quoteCents*PARAMS.cancelRate);}
@@ -328,6 +335,7 @@ function makeProofs(area){
   area.innerHTML='<div class="proof-head"><p class="hint" id="selection-summary"></p>'
     +'<div class="meter" id="selection-meter" role="progressbar" aria-valuemin="0" aria-label="选片配额"><i></i></div>'
     +'<div class="row"><button class="chip" type="button" id="only-chosen" aria-pressed="false">只看已选</button>'
+    +'<button class="chip" type="button" id="undo-proof">撤销上次选片</button>'
     +'<button class="act primary" type="button" id="confirm-selection">提交选片</button></div></div>'
     +'<p class="hint" id="proof-help">示例展示 '+PARAMS.proofCount+' 张构图小样。用方向键移动，空格切换精修。</p>'
     +'<div class="proofs" role="group" aria-labelledby="h-proofs" aria-describedby="proof-help"></div>';
@@ -354,11 +362,20 @@ function makeProofs(area){
     for(const item of grid.children)item.tabIndex=item===proof?0:-1;
     const head=area.querySelector(".proof-head"),bounds=proof.getBoundingClientRect();
     // 浏览器只判断按钮是否在视口内，吸顶摘要仍可能盖住刚刚移入的焦点。
-    if(bounds.top<head.getBoundingClientRect().bottom+5||bounds.bottom>innerHeight-5){
+    if((getComputedStyle(head).position==='sticky'&&bounds.top<head.getBoundingClientRect().bottom+5)||bounds.bottom>innerHeight-5){
       proof.scrollIntoView({block:"center",inline:"nearest"});
     }
   });
   $("only-chosen").addEventListener("click",()=>{state.onlyChosen=!state.onlyChosen;renderProofs();});
+  $("undo-proof").addEventListener("click",()=>{
+    const order=state.order;
+    if(order?.stage!==2||!order.changes?.length)return;
+    const index=order.changes.pop();
+    togglePhoto(index,false);
+    const proof=grid.children[index];
+    if(!proof.hidden)proof.focus();
+    else grid.querySelector('[tabindex="0"]')?.focus();
+  });
   $("confirm-selection").addEventListener("click",confirmSelection);
 }
 function renderProofs(){
@@ -379,13 +396,17 @@ function renderProofs(){
   progress.classList.toggle("over",s.extra>0);
   progress.firstElementChild.style.width=Math.min(100,s.selected*100/Math.max(1,s.quota))+"%";
   const only=$("only-chosen"),confirm=$("confirm-selection");
+  const undo=$("undo-proof");
+  undo.hidden=locked;undo.disabled=!o.changes?.length;
+  if(!undo.disabled)undo.textContent='撤销 '+String(o.changes.at(-1)+1).padStart(2,'0')+' 号操作';
+  else undo.textContent='撤销上次选片';
   if(!s.selected)state.onlyChosen=false;
   only.disabled=!s.selected;
   only.setAttribute("aria-pressed",String(state.onlyChosen));
   confirm.hidden=locked;
   confirm.disabled=!s.selected;
   confirm.textContent="提交选片（"+s.selected+" 张）";
-  $("proof-help").textContent=locked?"已提交的精修清单锁定，可切换查看范围。":"示例展示 "+PARAMS.proofCount+" 张构图小样。方向键移动，空格切换精修。";
+  $("proof-help").textContent=locked?"已提交的精修清单锁定，可切换查看范围。":"方向键移动，空格切换精修。每张超额加修 "+formatMoney(PARAMS.extraRetouchCents)+"。本次共 "+formatMoney(o.quoteCents+s.extraCents)+"，扣除订金后余款 "+formatMoney(o.quoteCents+s.extraCents-o.depositCents)+"。";
   const buttons=[...area.querySelectorAll("[data-proof]")],focused=document.activeElement;
   const index=buttons.indexOf(focused),prior=buttons.find(b=>b.tabIndex===0);
   for(const [i,b] of buttons.entries()){

@@ -177,7 +177,7 @@ function curvePoint(t,W,H){
 }
 function buildSamples(){
   const rect=stage.getBoundingClientRect();
-  const W=Math.max(300,Math.round(rect.width)),H=320;
+  const W=Math.max(1,Math.round(rect.width)),H=stage.clientHeight||320;
   state.samples=[];let prev=curvePoint(0,W,H),cum=0;
   state.samples.push({x:prev.x,y:prev.y,cum:0,ang:0});
   for(let i=1;i<=SEG;i++){
@@ -239,8 +239,8 @@ function stepFrame(dt){
   if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!state.hoverHold&&state.totalLen>0){
     state.loopOffset+=state.dirSign*state.speedPx*step/1000;
     state.loopOffset=((state.loopOffset%state.totalLen)+state.totalLen)%state.totalLen;
+    render();
   }
-  render();
 }
 let lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
@@ -248,20 +248,29 @@ function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(
 function setBend(v){state.bendPct=clampNum(Math.round(v),5,95);el('bendVal').textContent=state.bendPct+'%';buildSamples();}
 function setSpeed(v){state.speedPx=clampNum(Math.round(v),20,200);el('speedVal').textContent=state.speedPx+'px/s';}
 function setFontPx(v){state.fontPx=clampNum(Math.round(v),16,34);el('fontVal').textContent=state.fontPx+'px';layoutText();}
-function announce(text){el('live').textContent=text;}
+function announce(text){el('live').textContent=text;el('feedback').textContent=text;}
 function applyText(){
   const raw=el('bandText').value;
-  if(Array.from(raw).length<4){state.rejectCount++;announce('文案至少需要 4 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
+  if(Array.from(raw.trim()).length<4){state.rejectCount++;announce('文案至少需要 4 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
   state.text=raw;layoutText();
   announce('文案已应用');
 }
-function setReduced(on){state.reduced=!!on;if(on){state.loopOffset=0;}render();}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on)state.loopOffset=0;
+  el('speed').disabled=el('dirBtn').disabled=el('pauseBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'减少动态':state.pauseManual?'继续':'暂停';
+  render();
+}
 el('bend').addEventListener('input',e=>setBend(e.target.value));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
 el('fontSize').addEventListener('input',e=>setFontPx(e.target.value));
 el('applyTextBtn').addEventListener('click',applyText);
+el('bandText').addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)applyText();
+});
 el('guideBtn').addEventListener('click',()=>{state.showGuide=!state.showGuide;el('guideBtn').setAttribute('aria-pressed',String(state.showGuide));el('guideBtn').textContent=state.showGuide?'曲线参考线开':'曲线参考线关';el('guideSvg').style.display=state.showGuide?'block':'none';});
-el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));el('dirBtn').textContent=state.dirSign>0?'正向':'反向';});
+el('dirBtn').addEventListener('click',()=>{state.dirSign=state.dirSign>0?-1:1;el('dirBtn').setAttribute('aria-pressed',String(state.dirSign<0));announce(state.dirSign>0?'字带正向移动':'字带反向移动');});
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'继续':'暂停';announce(state.pauseManual?'字带已暂停':'字带继续');});
 stage.addEventListener('focus',()=>{state.focusHold=true;});
 stage.addEventListener('blur',()=>{state.focusHold=false;});

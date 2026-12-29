@@ -96,7 +96,7 @@ function start(){
  setTimeout(()=>{
   requested=null;
   if(server.revision!==sent.revision){showConflict();return;}
-  if(failOnce){failOnce=false;if(draft.value===known.text)saved();else status('error','保存失败，草稿仍在。可重试。');return;}
+  if(failOnce){failOnce=false;get('fail').disabled=false;get('scenario').textContent='已模拟一次失败，下次保存恢复正常。';if(draft.value===known.text)saved();else status('error','保存失败，草稿仍在。可重试。');return;}
   known=server={revision:server.revision+1,text:sent.text};
   if(draft.value===known.text)saved();else queue();
  },520);
@@ -116,11 +116,12 @@ draft.addEventListener('compositionend',()=>{composing=false;queue();});
 save.addEventListener('click',start);
 get('accept').addEventListener('click',()=>resolve(true));
 get('keep').addEventListener('click',()=>resolve(false));
-get('fail').addEventListener('click',()=>{failOnce=true;get('scenario').textContent='已设置一次模拟失败。';});
+get('fail').addEventListener('click',()=>{failOnce=true;get('fail').disabled=true;get('scenario').textContent='已设置一次模拟失败。编辑草稿或重试保存即可触发。';});
 get('external').addEventListener('click',()=>{
  const revision=server.revision+1;
  server={revision,text:'另一端已更新这份素材说明（版本 '+revision+'）。'};
- get('scenario').textContent='另一端已生成版本 '+revision+'；下一次保存时进行比较。';
+ if(conflict)showConflict();
+ get('scenario').textContent='另一端已生成版本 '+revision+(conflict?'，已更新版本对照。':'，下一次保存时进行比较。');
 });
 saved();
 </script></body></html>

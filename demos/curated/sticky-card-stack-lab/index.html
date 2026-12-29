@@ -319,12 +319,13 @@ function stepToCard(index){
   if(reducedMotion())setScrollProgress(target*STEP);
   el('feedback').textContent='已步进到第 '+(target+1)+' 张。覆盖比例仍由实际滚动位置派生，平滑滚动途中读数会连续变化。';
 }
-function nearestIndex(){return clamp(Math.round(state.scrollTop/STEP),0,cards.length-1);}
+function nearestIndex(){return clamp(Math.floor(state.scrollTop/STEP),0,cards.length-1);}
 function nextCard(){stepToCard(Math.min(cards.length-1,nearestIndex()+1));}
 function prevCard(){stepToCard(Math.max(0,Math.ceil(state.scrollTop/STEP)-1));}
 
 viewport.addEventListener('scroll',()=>setScrollProgress(viewport.scrollTop),{passive:true});
 viewport.addEventListener('keydown',event=>{
+  if(event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
   if(event.key==='ArrowDown'||event.key==='PageDown'){
     event.preventDefault();nextCard();
   }else if(event.key==='ArrowUp'||event.key==='PageUp'){

@@ -160,6 +160,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
         <div class="dock-track" id="dockTrack" role="toolbar" aria-label="虚构工具坞"></div>
         <div class="dock-baseline" aria-hidden="true"></div>
       </div>
+      <p class="stage-hint" aria-live="polite" id="liveRegion"></p>
       <p class="stage-hint">键盘：←/→ 在图标间移动（首尾环绕），Home/End 跳首末，Enter/空格激活；放大倍率经右侧读数常驻可读，激活经 aria-live 播报，指针移动不播报。</p>
     </section>
 
@@ -200,7 +201,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 
   <p class="footer">灵感来自 React Bits 的 Dock 一类放大坞模式（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，衰减口径、状态模型、图标与文案均为原创，应用均为虚构。状态只在页面内存，不联网、不保存。</p>
 </div>
-<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
 
 <script>
 'use strict';
@@ -391,7 +392,7 @@ function renderCounters(){
 
 function activate(index){
   counters.activateTotal++;
-  liveRegion.textContent='已激活「'+ICONS[index].name+'」（虚构应用，不跳转）';
+  liveRegion.textContent='第 '+counters.activateTotal+' 次激活 · '+ICONS[index].name+'（虚构应用，不跳转）';
   renderCounters();
 }
 
@@ -403,6 +404,7 @@ function onIconKeydown(event,index){
   else if(event.key==='End')next=ICONS.length-1;
   if(next===null)return;
   event.preventDefault();
+  state.pointerX=null;
   counters.focusMoveTotal++;
   rovingIndex=next;syncTabindex();
   iconEls[next].focus();
@@ -426,6 +428,7 @@ track.addEventListener('pointerleave',()=>{
 });
 document.getElementById('resetCountersBtn').addEventListener('click',()=>{
   for(const key of Object.keys(counters))counters[key]=0;
+  liveRegion.textContent='激活和移动计数已重置。';
   renderCounters();
 });
 

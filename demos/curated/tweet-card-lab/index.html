@@ -289,6 +289,10 @@ function setLikesRaw(v){
 }
 function setTheme(theme){if(!['light','dark'].includes(theme))return;state.theme=theme;el('themeBtn').setAttribute('aria-pressed',String(theme==='dark'));el('themeBtn').textContent='卡片主题：'+(theme==='dark'?'深色':'浅色');render();}
 function toggleLike(){
+  if(!state.liked&&state.likesRaw>=99999999){
+    const message='已达到演示上限，降低喜欢数后再试。';
+    el('actionNote').textContent=message;announce(message);return;
+  }
   state.liked=!state.liked;
   state.likesRaw=Math.max(0,state.likesRaw+(state.liked?1:-1));
   el('fLikes').value=String(state.likesRaw);
@@ -302,6 +306,7 @@ function setReduced(on){state.reduced=!!on;}
 el('fName').addEventListener('input',e=>setField('name',e.target.value));
 el('fHandle').addEventListener('input',e=>setField('handle',e.target.value.replace(/^@+/,'')));
 el('fLikes').addEventListener('input',e=>setLikesRaw(e.target.value));
+el('fLikes').addEventListener('blur',e=>{e.target.value=String(state.likesRaw);});
 el('themeBtn').addEventListener('click',()=>setTheme(state.theme==='light'?'dark':'light'));
 el('badgeBtn').addEventListener('click',()=>{state.verified=!state.verified;el('badgeBtn').setAttribute('aria-pressed',String(state.verified));el('badgeBtn').textContent=state.verified?'认证徽章开':'认证徽章关';render();});
 el('actionsBtn').addEventListener('click',()=>{state.showActions=!state.showActions;el('actionsBtn').setAttribute('aria-pressed',String(state.showActions));el('actionsBtn').textContent=state.showActions?'操作行开':'操作行关';render();});

@@ -304,9 +304,13 @@ function applyPointerEvent(state, event) {
     state.velocityEstimate.x += (dx / dtSample - state.velocityEstimate.x) * alpha;
     state.velocityEstimate.y += (dy / dtSample - state.velocityEstimate.y) * alpha;
     state.dragLast = { x: event.x, y: event.y, t: event.t };
-  } else if (event.type === 'up') {
+  } else if (event.type === 'up'||event.type==='cancel') {
     if (state.mode !== 'dragging') return;
     state.mode = 'idle';
+    if(event.type==='cancel'||event.t-state.dragLast.t>0.12){
+      state.velocityEstimate.x=0;
+      state.velocityEstimate.y=0;
+    }
     state.dragLast = null;
     const speed = Math.hypot(state.velocityEstimate.x, state.velocityEstimate.y);
     if (speed > GLIDE_MIN_SPEED) {
@@ -499,7 +503,7 @@ function stagePoint(event) {
 
 let activePointerId = null;
 canvas.addEventListener('pointerdown', (event) => {
-  if (activePointerId !== null) return;
+  if (activePointerId !== null||event.button!==0) return;
   activePointerId = event.pointerId;
   canvas.setPointerCapture(event.pointerId);
   const p = stagePoint(event);
@@ -514,10 +518,11 @@ function endPointer(event) {
   if (event.pointerId !== activePointerId) return;
   activePointerId = null;
   const p = stagePoint(event);
-  queuePointerEvent(state, 'up', p.x, p.y, nextEventTime());
+  queuePointerEvent(state, event.type==='pointerup'?'up':'cancel', p.x, p.y, nextEventTime());
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('lostpointercapture', endPointer);
 
 stage.addEventListener('keydown', (event) => {
   const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

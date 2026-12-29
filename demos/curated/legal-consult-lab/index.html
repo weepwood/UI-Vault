@@ -109,7 +109,10 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .materials li{padding:5px 0;border-bottom:1px dashed var(--line)}
 .materials label{display:flex;gap:9px;align-items:center;cursor:pointer;font-size:14px}
 .materials input{width:17px;height:17px;accent-color:var(--accent)}
-.materials .done{color:var(--muted);text-decoration:line-through}
+.materials input:checked + span{color:var(--muted);text-decoration:line-through}
+#orderBody summary{cursor:pointer;padding-block:12px;min-height:44px}
+#orderBody summary:hover{text-decoration:underline}
+#orderBody summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -411,10 +414,10 @@ function advanceConsult(){
   }
   renderAll();
 }
-function toggleMaterial(index){
+function toggleMaterial(index,checked){
   const order=state.order;
   if(!order||order.status!=='drafting'||order.docStage!==0)return;
-  order.materials[index]=!order.materials[index];
+  order.materials[index]=checked;
   const doc=docOf(order.docId);
   const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
   announce('材料已勾选 '+doneCount+' / '+doc.materials.length+(doneCount===doc.materials.length?'，材料齐备，可推进到初稿':''));
@@ -558,7 +561,7 @@ function renderOrder(){
       if(order.docStage===0){
         const doneCount=doc.materials.filter((_,i)=>order.materials[i]).length;
         html+='<p class="hint">模拟材料清单 · <b id="material-count">'+doneCount+' / '+doc.materials.length+'</b>。只勾选状态，不提交文件。全部勾选后可推进到初稿。</p>'+
-          '<ul class="materials">'+doc.materials.map((m,i)=>'<li><label><input type="checkbox" data-material="'+i+'" '+(order.materials[i]?'checked':'')+'><span class="'+(order.materials[i]?'done':'')+'">'+m+'</span></label></li>').join('')+'</ul>';
+          '<ul class="materials">'+doc.materials.map((m,i)=>'<li><label><input type="checkbox" data-material="'+i+'" '+(order.materials[i]?'checked':'')+'><span>'+m+'</span></label></li>').join('')+'</ul>';
       }
       html+='<div class="row" style="margin-top:10px"><button type="button" class="act primary" id="docBtn" '+(order.docStage===0&&!materialsReady()?'disabled':'')+'>'+
         (order.docStage>=DOC_STAGES.length-2?'定稿交付（模拟）':'推进到'+DOC_STAGES[order.docStage+1]+'（模拟）')+'</button></div>';
@@ -568,6 +571,19 @@ function renderOrder(){
       '<button type="button" class="act" id="cancelBtn" '+(started?'disabled':'')+'>取消咨询</button></div>';
   }
   $('orderBody').innerHTML=html;
+  if(order.docStage>0){
+    const checklist=document.createElement('details');
+    const heading=document.createElement('summary');
+    const materials=docOf(order.docId).materials;
+    heading.textContent='回看「'+order.docName+'」材料清单（'+materials.length+' 项）';
+    checklist.open=Boolean(order.reviewOpen);
+    checklist.addEventListener('toggle',()=>{order.reviewOpen=checklist.open;});
+    const list=document.createElement('ul');
+    for(const title of materials){
+      const item=document.createElement('li');item.textContent=title;list.append(item);
+    }
+    checklist.append(heading,list);$('orderBody').append(checklist);
+  }
   const cb=$('consultBtn');if(cb)cb.addEventListener('click',advanceConsult);
   const db=$('docBtn');if(db)db.addEventListener('click',advanceDoc);
   const r=$('rescheduleBtn');
@@ -587,7 +603,7 @@ function renderOrder(){
   }
   const c=$('cancelBtn');if(c)c.addEventListener('click',cancelBooking);
   panel.querySelectorAll('[data-material]').forEach(box=>{
-    box.addEventListener('change',()=>toggleMaterial(Number(box.dataset.material)));
+    box.addEventListener('change',()=>toggleMaterial(Number(box.dataset.material),box.checked));
   });
 }
 function renderLog(){

@@ -120,21 +120,21 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
 <p class="muted">导航键要在焦点位于信息流内时才生效（先点任意条目）。追加只从池首按序补入，池空会被拦截；删掉正在读条目之前的条目，正在读条目的序号会自动前移，但读的还是同一条——这就是按 id 锚定的效果。</p>
-<h2 style="margin-top:18px">状态读数</h2>
+<details><summary style="cursor:pointer;margin-top:14px">条目位置与导航统计</summary>
 <div class="stats" id="stats"></div>
 <table class="items" id="item-table" aria-label="各条目位置读数"></table>
-<div class="feedback" id="feedback">正在初始化信息流…</div>
+</details><div class="feedback" id="feedback">正在初始化信息流…</div>
 </section>
 <section class="card" aria-label="信息流舞台">
 <h2 id="feed-title">舞台 · 云岭观测站动态流</h2>
 <div class="stagebox">
 <div class="anchor-row">
-<button class="act" type="button" id="before-feed">流外锚点（前）：Ctrl+Home 落点</button>
+<button class="act" type="button" id="before-feed">流外锚点（前）：Ctrl+Home 落点 · 继续阅读</button>
 <span class="muted">Ctrl+Home 把焦点移到信息流之前的第一个可聚焦元素，就是这个按钮。</span>
 </div>
 <div class="feed" id="feed" role="feed" aria-labelledby="feed-title" aria-busy="false"></div>
 <div class="anchor-row">
-<button class="act" type="button" id="after-feed">流外锚点（后）：Ctrl+End 落点</button>
+<button class="act" type="button" id="after-feed">流外锚点（后）：Ctrl+End 落点 · 继续阅读</button>
 <span class="muted">Ctrl+End 把焦点移到信息流之后的第一个可聚焦元素，就是这个按钮。</span>
 </div>
 </div>
@@ -289,6 +289,11 @@ feedEl.appendChild(art);articleEls[id]=art;});
 feedEl.setAttribute('aria-busy','false');}
 let builtSig='';
 function renderAll(){const s=summary();
+document.getElementById('remove-btn').disabled=!state.readingId;
+for(const id of ['before-feed','after-feed']){
+ const label=id==='before-feed'?'流外锚点（前）：Ctrl+Home':'流外锚点（后）：Ctrl+End';
+ document.getElementById(id).textContent=label+' 落点 · '+(state.readingId?'继续阅读':state.pool.length?'前往加载更多':'前往复位');
+}
 const sig=state.order.join(',');
 if(sig!==builtSig){builtSig=sig;buildArticles();}
 state.order.forEach(function(id,idx){const el=articleEls[id];if(!el)return;
@@ -303,6 +308,11 @@ return '<tr><td>'+r.posinset+'</td><td>'+escapeHtml(r.title)+(r.pinned?'（置�
 +'<tr><td colspan="4" class="muted">导航：下一条 '+s.navNext+' · 上一条 '+s.navPrev+'；追加 '+s.appends+' 批共 '+s.appendedTotal+' 条；删除 '+s.removes+' 条；跳出 feed '+s.exits+' 次'+(s.focusExit?('，最近落点：'+(s.focusExit==='after'?'流之后':'流之前')):'')+'。</td></tr>';
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;
+for(const id of ['before-feed','after-feed'])document.getElementById(id).addEventListener('click',()=>{
+  if(!state.readingId){document.getElementById(state.pool.length?'append-btn':'reset-all').focus();return;}
+  focusReading();
+  announce('继续阅读：'+itemById(state.readingId).title);
+});
 document.getElementById('nav-next').addEventListener('click',function(){if(stepReading(1))focusReading();});
 document.getElementById('nav-prev').addEventListener('click',function(){if(stepReading(-1))focusReading();});
 document.getElementById('nav-first').addEventListener('click',function(){if(goBoundary('first'))focusReading();});

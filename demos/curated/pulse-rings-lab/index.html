@@ -106,7 +106,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
       <h2>控制</h2>
       <div class="row">
         <label for="interval">发射间隔</label>
-        <input id="interval" type="range" min="10" max="90" step="5" value="42">
+        <input id="interval" type="range" min="10" max="90" step="1" value="42">
         <span class="rval" id="intervalVal">42t</span>
       </div>
       <div class="row">
@@ -175,7 +175,7 @@ function draw(){
     ctx.strokeStyle='hsla('+state.hue+',90%,70%,0.35)';
     ctx.lineWidth=state.lineWidth;
     ctx.arc(CX,CY,MAXR*0.55,0,Math.PI*2);ctx.stroke();
-    render(0);
+    render(MAXR*0.55);
     return;
   }
   let oldest=0;
@@ -192,7 +192,7 @@ function draw(){
   render(oldest);
 }
 function render(oldest){
-  el('statRings').textContent=String(state.rings.length);
+  el('statRings').textContent=String(state.reduced?1:state.rings.length);
   el('statOldest').textContent=Math.round(oldest)+'px';
   el('statDied').textContent=String(state.diedCount);
   el('statSkip').textContent=state.skippedCount+' / '+state.burstCount;
@@ -212,15 +212,34 @@ function stepFrame(dt){
   state.tickAcc+=Math.min(dt,DT_CLAMP);
   while(state.tickAcc>=TICK_MS){state.tickAcc-=TICK_MS;tick();}
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+let lastTs=0,frameId=null;
+function syncClock(){
+  if(!state.reduced&&!state.pauseManual&&!state.focusHold&&!document.hidden){
+    if(frameId===null)frameId=requestAnimationFrame(loop);
+  }else{
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;lastTs=0;
+  }
+}
+function loop(ts){
+  frameId=null;
+  const dt=lastTs?ts-lastTs:0;
+  lastTs=ts;stepFrame(dt);syncClock();
+}
+document.addEventListener('visibilitychange',syncClock);
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setInterval(v){state.intervalTicks=clampNum(Math.round(v),10,90);el('intervalVal').textContent=state.intervalTicks+'t';}
 function setSpeed(v){state.speed=clampNum(v,0.6,2.4);el('speedVal').textContent=state.speed.toFixed(1);draw();}
 function setWidth(v){state.lineWidth=clampNum(Math.round(v),1,5);el('widthVal').textContent=state.lineWidth+'px';draw();}
 function setHue(v){state.hue=clampNum(Math.round(v),160,320);el('hueVal').textContent=String(state.hue);draw();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;draw();}
+function setReduced(on){
+  state.reduced=!!on;
+  el('beaconBtn').disabled=state.reduced;
+  el('pauseBtn').disabled=state.reduced;
+  el('pauseBtn').textContent=on?'静态光环':state.pauseManual?'解冻光环':'冻结光环';
+  draw();syncClock();
+}
 el('interval').addEventListener('input',e=>setInterval(e.target.value));
 el('speed').addEventListener('input',e=>setSpeed(e.target.value));
 el('width').addEventListener('input',e=>setWidth(e.target.value));
@@ -231,16 +250,15 @@ el('beaconBtn').addEventListener('click',()=>{
   draw();
   announce('已爆环，累计 '+state.burstCount+' 次');
 });
-el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光环':'冻结光环';announce(state.pauseManual?'光环已冻结':'光环继续');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻光环':'冻结光环';syncClock();announce(state.pauseManual?'光环已冻结':'光环继续');});
+stage.addEventListener('focus',()=>{state.focusHold=true;syncClock();});
+stage.addEventListener('blur',()=>{state.focusHold=false;syncClock();});
 window.addEventListener('resize',resize);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 resize();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 draw();
-requestAnimationFrame(loop);
 </script>
 </body>
 </html>

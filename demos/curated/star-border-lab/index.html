@@ -183,8 +183,8 @@ function stepFrame(dt){
   if(!state.paused&&!state.hoverHold&&!state.reduced){
     state.starPhase+=step/state.travelMs;
     if(state.starPhase>=1){state.starPhase-=1;state.cycles+=1;}
+    render();
   }
-  render();
 }
 let lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
@@ -201,10 +201,12 @@ el('thick').addEventListener('input',e=>setThickness(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
 el('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;el('pauseBtn').setAttribute('aria-pressed',String(state.paused));el('pauseBtn').textContent=state.paused?'继续推进':'手动暂停';announce(state.paused?'星光已暂停':'星光继续推进');});
 const stage=el('starStage');
-frame.addEventListener('pointerenter',()=>{state.hoverHold=true;});
-frame.addEventListener('pointerleave',()=>{state.hoverHold=false;});
-stage.addEventListener('focus',()=>{state.hoverHold=true;});
-stage.addEventListener('blur',()=>{state.hoverHold=false;});
+let hovering=false,focused=false;
+function syncHold(){state.hoverHold=hovering||focused;}
+frame.addEventListener('pointerenter',()=>{hovering=true;syncHold();});
+frame.addEventListener('pointerleave',()=>{hovering=false;syncHold();});
+stage.addEventListener('focus',()=>{focused=true;syncHold();});
+stage.addEventListener('blur',()=>{focused=false;syncHold();});
 window.addEventListener('resize',render);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);

@@ -31,7 +31,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 14px}
 .stage{position:relative;overflow:hidden;border-radius:12px;border:1px solid #26332c;background:#101815;min-height:340px;display:grid;align-items:center;justify-items:start;padding:36px}
 .stage svg.beams{position:absolute;inset:0;width:100%;height:100%}
-.beam{fill:none;stroke:url(#beamGrad);stroke-width:1.6;stroke-linecap:round;pathLength:1;stroke-dasharray:.16 1.16;animation:flow linear infinite;opacity:.85}
+.beam{fill:none;stroke:url(#beamGrad);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:.16 1.16;animation:flow linear infinite;opacity:.85}
 .beam.thin{stroke-width:1;opacity:.5}
 @keyframes flow{from{stroke-dashoffset:1.32}to{stroke-dashoffset:0}}
 .stage.paused .beam{animation-play-state:paused}
@@ -61,25 +61,35 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
         <stop offset="1" stop-color="#8fceac" stop-opacity="0"/>
       </linearGradient>
     </defs>
-    <path class="beam" style="animation-duration:7s" d="M-20 300 C140 260 180 90 330 70 S560 30 630 10"/>
-    <path class="beam thin" style="animation-duration:9s;animation-delay:-3s" d="M-20 330 C160 300 240 160 380 130 S580 90 630 70"/>
-    <path class="beam" style="animation-duration:8s;animation-delay:-5s" d="M-20 240 C120 230 220 40 400 30 S590 -10 640 -20"/>
-    <path class="beam thin" style="animation-duration:11s;animation-delay:-1.5s" d="M-20 90 C150 120 260 300 430 320 S600 330 640 320"/>
-    <path class="beam" style="animation-duration:10s;animation-delay:-6.5s" d="M60 -20 C120 120 90 240 200 350"/>
-    <path class="beam thin" style="animation-duration:12s;animation-delay:-8s" d="M420 -20 C400 110 470 230 430 350"/>
-    <path class="beam" style="animation-duration:9.5s;animation-delay:-2.2s" d="M-20 160 C180 150 330 210 640 180"/>
+    <path pathLength="1" class="beam" style="animation-duration:7s" d="M-20 300 C140 260 180 90 330 70 S560 30 630 10"/>
+    <path pathLength="1" class="beam thin" style="animation-duration:9s;animation-delay:-3s" d="M-20 330 C160 300 240 160 380 130 S580 90 630 70"/>
+    <path pathLength="1" class="beam" style="animation-duration:8s;animation-delay:-5s" d="M-20 240 C120 230 220 40 400 30 S590 -10 640 -20"/>
+    <path pathLength="1" class="beam thin" style="animation-duration:11s;animation-delay:-1.5s" d="M-20 90 C150 120 260 300 430 320 S600 330 640 320"/>
+    <path pathLength="1" class="beam" style="animation-duration:10s;animation-delay:-6.5s" d="M60 -20 C120 120 90 240 200 350"/>
+    <path pathLength="1" class="beam thin" style="animation-duration:12s;animation-delay:-8s" d="M420 -20 C400 110 470 230 430 350"/>
+    <path pathLength="1" class="beam" style="animation-duration:9.5s;animation-delay:-2.2s" d="M-20 160 C180 150 330 210 640 180"/>
   </svg>
-  <div class="hero"><h2>织云 API 网关 2.4 版发布</h2><p>新增请求级限流与灰度发布，旧版配置自动迁移。升级窗口为本周六 02:00–04:00，期间服务不中断。</p><button type="button" class="cta" id="ctaBtn">查看更新日志</button></div>
+  <div class="hero"><h2>织云 API 网关 2.4 版发布</h2><p>新增请求级限流与灰度发布，旧版配置自动迁移。升级窗口为本周六 02:00–04:00，期间服务不中断。</p><button type="button" class="cta" id="ctaBtn" aria-expanded="false" aria-controls="release">查看更新日志</button><p id="release" hidden style="margin-top:12px">2.4 示例 · 可为每条路由单独设置限流阈值，先用少量流量验证新规则，再逐步扩大范围。</p></div>
 </section>
 <p class="muted" style="margin-top:12px" role="status" id="status">光束沿 SVG 路径流动中；暂停后停在当前相位，不跳变。</p>
 </main>
 <script>
 const stage=document.getElementById('stage'),toggle=document.getElementById('toggle'),status=document.getElementById('status');
-toggle.addEventListener('click',()=>{
-  const paused=stage.classList.toggle('paused');
-  toggle.setAttribute('aria-pressed',String(!paused));
-  toggle.textContent=paused?'继续流动':'暂停光束';
-  status.textContent=paused?'光束已暂停（静态淡线仍在）。':'光束继续沿 SVG 路径流动。';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+function updatePlayback(){
+  const paused=stage.classList.contains('paused');
+  toggle.disabled=reduce.matches;
+  toggle.setAttribute('aria-pressed',String(!paused&&!reduce.matches));
+  toggle.textContent=reduce.matches?'光束静止':paused?'继续流动':'暂停光束';
+  status.textContent=reduce.matches?'已按系统设置减少动态效果。':paused?'光束已暂停，继续时将保留当前位置。':'光束沿 SVG 路径流动中。';
+}
+toggle.addEventListener('click',()=>{stage.classList.toggle('paused');updatePlayback();});
+reduce.addEventListener('change',updatePlayback);
+updatePlayback();
+const cta=document.getElementById('ctaBtn'),release=document.getElementById('release');
+cta.addEventListener('click',()=>{
+  release.hidden=!release.hidden;
+  cta.setAttribute('aria-expanded',String(!release.hidden));
+  cta.textContent=release.hidden?'查看更新日志':'收起更新日志';
 });
-document.getElementById('ctaBtn').addEventListener('click',()=>{status.textContent='演示按钮：实际项目中这里跳转到 2.4 版更新日志。';});
 </script></body></html>

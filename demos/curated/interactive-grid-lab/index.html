@@ -82,6 +82,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 
 /* 预览优先 */
 .embedded main{padding:10px}.embedded main>h1,.embedded main>.sub{display:none}.embedded main>.grid{grid-template-columns:minmax(0,1fr)}.embedded main>.grid>section:nth-child(2){order:-1;min-width:0;padding:10px}.embedded .stage{height:clamp(230px,80vh,500px)}
+.grid>.card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:899px){
+  .grid>.card[aria-label="舞台"]{order:-1}
+  .grid>.card{padding:12px}
+  .grid .row input{min-width:0;max-width:100%}
+  .stage{height:clamp(200px,45vh,360px)}
+}
 </style>
 </head>
 <body>
@@ -129,7 +136,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <canvas id="gridCanvas" aria-hidden="true"></canvas>
         <div class="hint" id="gridHint">在墙上划动指针，或点按注入一次脉冲</div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦冻结衰减（余辉留住便于观察分布）；触摸设备用点按脉冲体验。</p>
+      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，键盘聚焦冻结衰减，按空格或回车点亮中心（余辉留住便于观察分布）；触摸设备用点按脉冲体验。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -149,9 +156,9 @@ const el=id=>document.getElementById(id);
 const stage=el('gridStage'),canvas=el('gridCanvas'),ctx=canvas.getContext('2d');
 function buildGrid(){
   const rect=stage.getBoundingClientRect();
-  canvas.width=Math.max(280,Math.round(rect.width));canvas.height=360;
-  state.cols=Math.max(6,Math.floor(canvas.width/state.cellPx));
-  state.rows=Math.max(5,Math.floor(canvas.height/state.cellPx));
+  canvas.width=Math.max(1,Math.round(rect.width));canvas.height=Math.max(1,Math.round(rect.height));
+  state.cols=Math.max(1,Math.ceil(canvas.width/state.cellPx));
+  state.rows=Math.max(1,Math.ceil(canvas.height/state.cellPx));
   state.levels=new Array(state.cols*state.rows).fill(0);
   draw();render();
 }
@@ -235,8 +242,15 @@ el('radius').addEventListener('input',e=>setRadius(e.target.value));
 el('decay').addEventListener('input',e=>setDecay(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
 el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻余辉':'冻结余辉';announce(state.pauseManual?'余辉已冻结':'余辉继续衰减');});
-el('clearBtn').addEventListener('click',()=>{state.levels.fill(0);draw();render();announce('已清除全部亮格');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
+el('clearBtn').addEventListener('click',()=>{state.levels.fill(0);state.touched=false;draw();render();announce('已清除全部亮格');});
+stage.addEventListener('focus',()=>{state.focusHold=stage.matches(':focus-visible');});
+stage.addEventListener('pointerdown',()=>{state.focusHold=false;});
+stage.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  e.preventDefault();if(e.repeat)return;
+  inject(canvas.width/2,canvas.height/2);
+  state.pulseCount++;render();announce('已在中央注入脉冲，累计 '+state.pulseCount+' 次');
+});
 stage.addEventListener('blur',()=>{state.focusHold=false;});
 window.addEventListener('resize',buildGrid);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');

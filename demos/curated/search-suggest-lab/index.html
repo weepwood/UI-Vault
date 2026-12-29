@@ -358,11 +358,11 @@ function clearRecent(){
 }
 function confirmEntry(entry){confirmSearch(entry?entry.text:input.value);}
 function confirmSearch(text){
-  const t=text.trim();if(!t){openPopup();return;}
+  const t=text.trim();if(!t){input.focus();openPopup();return;}
   input.value=t;state.query=t;pushRecent(t);closePopup();
   const kws=keywords(t),hits=CATALOG.filter(it=>matchItem(it,kws)).sort((a,b)=>b.heat-a.heat);
   const box=$('result');box.replaceChildren();
-  const h=document.createElement('h2');h.textContent='「'+t+'」命中 '+hits.length+' 条';box.append(h);
+  const h=document.createElement('h2');h.textContent='「'+t+'」命中 '+hits.length+' 条'+(hits.length>8?'，按热度展示前 8 条':'');box.append(h);
   const ul=document.createElement('ul');
   if(!hits.length){const li=document.createElement('li');li.textContent='没有命中，已记入最近搜索，可减少关键词重试。';ul.append(li);}
   for(const it of hits.slice(0,8)){const li=document.createElement('li');li.textContent=it.name+' · '+it.category+' · '+it.tags;ul.append(li);}

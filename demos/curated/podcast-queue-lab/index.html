@@ -226,13 +226,14 @@ function advancePlayback(state,deltaSec){
     if(!ep){state.playing=false;events.stopped=true;break}
     let step=Math.min(delta,ep.dur-ep.progress);
     if(state.sleepMode==='minutes'&&state.sleepRemain!=null){
-      step=Math.min(step,state.sleepRemain);
+      step=Math.min(step,state.sleepRemain*(state.rate||1));
     }
     ep.progress+=step;delta-=step;
     if(state.sleepMode==='minutes'&&state.sleepRemain!=null){
-      state.sleepRemain-=step;
-      if(state.sleepRemain<=0&&ep.progress<ep.dur){
+      state.sleepRemain-=step/(state.rate||1);
+      if(state.sleepRemain<=1e-8){
         state.sleepRemain=0;state.playing=false;events.sleepExpired=true;events.stopped=true;
+        if(ep.progress>=ep.dur){ep.played=true;ep.later=false;events.ended.push(ep.id)}
         return events;
       }
     }
@@ -289,6 +290,8 @@ function renderPlayer(){
   btn.textContent=state.playing?'⏸ 暂停':'▶ 播放';
   btn.setAttribute('aria-pressed',String(state.playing));
   btn.disabled=!ep;
+  $('back-btn').disabled=$('fwd-btn').disabled=!ep;
+  $('next-btn').disabled=!state.episodes.slice(state.episodes.indexOf(ep)+1).some(e=>!e.played);
   document.querySelectorAll('.rate-btn').forEach(b=>{
     b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===state.rate));
   });
@@ -297,27 +300,37 @@ function renderPlayer(){
     state.sleepMode==='episode'?'本集结束时暂停':
     `还剩 ${formatClock(state.sleepRemain||0)}`;
   const cur=ep?chapterAt(ep,ep.progress):null;
-  $('chapters').innerHTML=ep?ep.chapters.map(c=>
-    `<li><button data-at="${c.at}" aria-current="${cur&&c.at===cur.at}"><span class="at">${formatClock(c.at)}</span><span>${c.label}</span></button></li>`
-  ).join(''):'';
-  $('chapters').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
-    seekTo(Number(b.dataset.at));
-  }));
+  const chapters=$('chapters');
+  if(chapters.dataset.episode!==(ep?.id||'')){
+    chapters.dataset.episode=ep?.id||'';
+    $('chapters').innerHTML=ep?ep.chapters.map(c=>
+      `<li><button data-at="${c.at}" aria-current="${cur&&c.at===cur.at}"><span class="at">${formatClock(c.at)}</span><span>${c.label}</span></button></li>`
+    ).join(''):'';
+    $('chapters').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+      seekTo(Number(b.dataset.at));
+    }));
+  }else{
+    chapters.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(cur?.at===Number(b.dataset.at))));
+  }
+}
+function episodeProgress(ep){
+  const pct=ep.dur?Math.round(ep.progress/ep.dur*100):0;
+  return `${statusChip(ep)}${downloadChip(ep)}<span class="meta">${formatClock(ep.progress)} / ${formatClock(ep.dur)}${pct&&!ep.played?` · 已听 ${pct}%`:''}</span>
+      ${pct&&!ep.played?`<span class="minibar"><i style="width:${pct}%"></i></span>`:''}`;
 }
 function renderQueue(focusId){
   const list=$('queue');
+  const active=list.contains(document.activeElement)?document.activeElement.dataset:null;
   list.innerHTML=state.episodes.map((ep,i)=>{
-    const pct=ep.dur?Math.round(ep.progress/ep.dur*100):0;
     return `<li class="row${ep.id===state.currentId?' current':''}${ep.played?' played':''}" data-id="${ep.id}" tabindex="0"
       aria-label="第 ${i+1} 集：${ep.show}《${ep.title}》，${ep.played?'已播':ep.id===state.currentId?'当前集':'待播'}">
       <span class="handle" data-handle="${ep.id}" title="拖拽排序" aria-hidden="true">⠿</span>
       <span><span class="show">${ep.show}</span><br><span class="title">${ep.title}</span><br>
-      ${statusChip(ep)}${downloadChip(ep)}<span class="meta">${formatClock(ep.progress)} / ${formatClock(ep.dur)}${pct&&!ep.played?` · 已听 ${pct}%`:''}</span>
-      ${pct&&!ep.played?`<span class="minibar"><i style="width:${pct}%"></i></span>`:''}</span>
+      <span class="episode-progress">${episodeProgress(ep)}</span></span>
       <span class="ops">
         <button data-op="play" data-id="${ep.id}">播放</button>
-        <button data-op="pin" data-id="${ep.id}">置顶</button>
-        <button data-op="later" data-id="${ep.id}">稍后播</button>
+        <button data-op="pin" ${ep.id===state.currentId||ep.played?'disabled':''} data-id="${ep.id}">置顶</button>
+        <button data-op="later" ${ep.id===state.currentId||ep.played?'disabled':''} data-id="${ep.id}">稍后播</button>
         ${ep.download==='none'?`<button data-op="download" data-id="${ep.id}">下载</button>`:''}
         <button data-op="remove" data-id="${ep.id}">移除</button>
       </span></li>`;
@@ -335,6 +348,9 @@ function renderQueue(focusId){
   if(focusId){
     const row=list.querySelector(`.row[data-id="${focusId}"]`);
     if(row)row.focus();
+  }else if(active?.id){
+    const row=list.querySelector(`.row[data-id="${active.id}"]`);
+    (row?.querySelector(`button[data-op="${active.op}"]:enabled`)||row||$('undo-btn')).focus({preventScroll:true});
   }
 }
 function renderAll(focusId){renderPlayer();renderQueue(focusId)}
@@ -408,6 +424,7 @@ function rowOp(op,id){
 function togglePlay(){
   const ep=currentEpisode(state);
   if(!ep){announce('队列里没有可播放的单集。');return}
+  if(ep.played){ep.played=false;ep.progress=0}
   state.playing=!state.playing;
   renderAll();
   announce(state.playing?`继续播放《${ep.title}》。`:'已暂停。');
@@ -438,11 +455,13 @@ function setSleep(value){
 /* 拖拽排序：指针在把手上启动，按行中点判定插入位置，松手提交。 */
 let drag=null;
 function startDrag(event,row){
+  if(drag||!event.isPrimary||event.button!==0)return;
   event.preventDefault();
   const id=row.dataset.id;
   drag={id,from:state.episodes.findIndex(ep=>ep.id===id),to:null};
   row.classList.add('dragging');
   const move=e=>{
+    if(e.pointerId!==event.pointerId)return;
     const rows=[...document.querySelectorAll('#queue .row')];
     rows.forEach(r=>r.classList.remove('dropbefore','dropafter'));
     let target=rows.length-1,after=true;
@@ -450,20 +469,26 @@ function startDrag(event,row){
       const rect=rows[i].getBoundingClientRect();
       if(e.clientY<rect.top+rect.height/2){target=i;after=false;break}
     }
-    drag.to=target;
+    drag.to=after?target:target>drag.from?target-1:target;
     rows[target].classList.add(after?'dropafter':'dropbefore');
   };
-  const up=()=>{
+  const up=e=>{
+    if(e.type!=='blur'&&e.pointerId!==event.pointerId)return;
+    document.removeEventListener('pointercancel',up);
+    window.removeEventListener('blur',up);
     document.removeEventListener('pointermove',move);
     document.removeEventListener('pointerup',up);
     const {id:dragId,from,to}=drag;drag=null;
-    if(to==null||to===from){renderAll(dragId);return}
+    if(e.type!=='pointerup'||to==null||to===from){renderAll(dragId);return}
     moveEpisode(dragId,to);
   };
   document.addEventListener('pointermove',move);
   document.addEventListener('pointerup',up);
+  document.addEventListener('pointercancel',up);
+  window.addEventListener('blur',up);
 }
 function onRowKeydown(event){
+  if(event.target!==event.currentTarget)return;
   const row=event.currentTarget,id=row.dataset.id;
   const idx=state.episodes.findIndex(ep=>ep.id===id);
   if(event.altKey&&event.key==='ArrowUp'){event.preventDefault();if(idx>0)moveEpisode(id,idx-1)}
@@ -498,14 +523,31 @@ setInterval(()=>{
   const delta=(PARAMS.tickMs/1000)*state.simSpeed;
   const done=tickDownloads(state.episodes,delta);
   done.forEach(id=>announce(`《${episodeById(id).title}》模拟下载完成。`));
-  if(state.playing){
+  const wasPlaying=state.playing,previousId=state.currentId;
+  if(wasPlaying){
     const events=advancePlayback(state,delta*state.rate);
     events.ended.forEach(id=>announce(`《${episodeById(id).title}》播完。`));
     if(events.advancedTo)announce(`自动下一集：《${episodeById(events.advancedTo).title}》。`);
-    if(events.sleepExpired)announce('睡眠定时到时，已暂停。');
+    if(events.sleepExpired){
+      state.sleepMode='off';state.sleepRemain=null;$('sleep').value='off';
+      announce('睡眠定时到时，已暂停。');
+    }
     if(events.stopped&&!events.sleepExpired&&events.ended.length)announce('队列已播完。');
   }
-  if(state.playing||done.length||state.episodes.some(ep=>ep.download==='downloading'))renderAll();
+  if(wasPlaying||done.length||state.episodes.some(ep=>ep.download==='downloading')){
+    renderPlayer();
+    if(!drag&&(previousId!==state.currentId||wasPlaying!==state.playing)){
+      renderQueue();
+    }else{
+      // 进度刷新不替换把手与按钮，长按、拖动和键盘焦点可跨越多个时钟周期。
+      state.episodes.forEach(ep=>{
+        if(ep.id!==previousId&&ep.id!==state.currentId&&ep.download!=='downloading'&&!done.includes(ep.id))return;
+        const node=$('queue').querySelector(`.row[data-id="${ep.id}"] .episode-progress`);
+        if(node)node.innerHTML=episodeProgress(ep);
+      });
+      $('stat-remain').textContent=formatClock(remainingSeconds(state));
+    }
+  }
 },PARAMS.tickMs);
 renderAll();
 

@@ -155,7 +155,7 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
           </div>
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：把手可聚焦，↑/↓ 切档、Esc 关闭；遮罩点击关闭。</p>
+      <p class="muted" style="margin-top:10px">键盘：把手可点击或按 Enter 开关，↑/↓ 切档、Esc 关闭；遮罩点击关闭。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -220,14 +220,16 @@ function stepFrame(now){
   requestAnimationFrame(stepFrame);
 }
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;}
+function setReduced(on){state.reduced=!!on;if(on&&state.targetPx!==null){state.openPx=state.targetPx;state.targetPx=null;render();}}
 handle.addEventListener('pointerdown',e=>{
-  state.drag={on:true,startY:e.clientY,startOpen:state.openPx,lastY:e.clientY,lastT:performance.now(),vy:0};
+  if(e.button!==0||!e.isPrimary||state.drag.on)return;
+  state.inertiaUntil=0;
+  state.drag={on:true,id:e.pointerId,startY:e.clientY,startOpen:state.openPx,lastY:e.clientY,lastT:performance.now(),vy:0};
   state.targetPx=null;
   handle.setPointerCapture(e.pointerId);
 });
 handle.addEventListener('pointermove',e=>{
-  if(!state.drag.on)return;
+  if(!state.drag.on||e.pointerId!==state.drag.id)return;
   const now=performance.now();
   const dt=Math.max(1,now-state.drag.lastT);
   state.drag.vy=(state.drag.lastY-e.clientY)/dt; /* 上拖为正 */
@@ -235,16 +237,27 @@ handle.addEventListener('pointermove',e=>{
   state.openPx=state.drag.startOpen+(state.drag.startY-e.clientY);
   render();
 });
-function endDrag(){
-  if(!state.drag.on)return;
+function endDrag(e){
+  if(!state.drag.on||e.pointerId!==state.drag.id)return;
   state.drag.on=false;
-  state.inertiaUntil=performance.now()+INERTIA_MS;
+  const now=performance.now();
+  if(e.type!=='pointerup'){
+    state.openPx=state.drag.startOpen;
+    state.drag.vy=0;
+  }else if(Math.abs(e.clientY-state.drag.startY)<4&&Math.abs(state.openPx-state.drag.startOpen)<4){
+    goTo(state.openPx>8?0:1,true);
+    return;
+  }else if(now-state.drag.lastT>90)state.drag.vy=0;
+  state.inertiaUntil=now+INERTIA_MS;
   decideSnap();
 }
 handle.addEventListener('pointerup',endDrag);
 handle.addEventListener('pointercancel',endDrag);
+handle.addEventListener('lostpointercapture',endDrag);
 handle.addEventListener('keydown',e=>{
-  let idx=SNAPS.findIndex(s=>Math.abs(state.openPx-s)<4);
+  if(state.drag.on)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)goTo((state.targetPx??state.openPx)>8?0:1,true);return;}
+  let idx=SNAPS.findIndex(s=>Math.abs((state.targetPx??state.openPx)-s)<4);
   if(idx<0)idx=0;
   if(e.key==='ArrowUp'){e.preventDefault();goTo(Math.min(2,idx+1),true);}
   else if(e.key==='ArrowDown'){e.preventDefault();goTo(Math.max(0,idx-1),true);}

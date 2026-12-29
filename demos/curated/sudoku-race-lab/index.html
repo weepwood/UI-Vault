@@ -106,14 +106,14 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="row">
 <button class="act" type="button" id="hint">提示一格（限 3 次）</button>
-<button class="act" type="button" id="notes">候选笔记（竞速禁用）</button>
-<button class="act" type="button" id="undo">撤销（竞速禁用）</button>
+<button class="act" type="button" id="notes" disabled>候选笔记（竞速禁用）</button>
+<button class="act" type="button" id="undo" disabled>撤销（竞速禁用）</button>
 </div>
 <h2 style="margin-top:18px">本局统计</h2>
 <div class="stats" id="stats"></div>
 <div class="bar" aria-hidden="true"><i id="progress-bar"></i></div>
 <p class="muted" id="level-info"></p>
-<p class="muted">键盘：方向键在棋盘漫游，1–9 填数，退格/Delete 擦除，H 提示，N 笔记（竞速禁用，会说明原因），U 撤销（竞速禁用，会说明原因），P 暂停。填对第一格后倒计时开始；给定与提示数字不可修改。减少动效偏好下倒计时不自动推进，用「推进 10 秒」手动推进，判定口径不变。</p>
+<p class="muted">键盘：方向键在棋盘漫游，1–9 填数，退格/Delete 擦除，H 提示，N 笔记（竞速禁用，会说明原因），U 撤销（竞速禁用，会说明原因），P 暂停。首次尝试填数或使用提示后倒计时开始；给定与提示数字不可修改。减少动效偏好下倒计时不自动推进，用「推进 10 秒」手动推进，判定口径不变。</p>
 </section>
 <section class="card" aria-label="数独竞速棋盘">
 <h2 id="board-title">棋盘</h2>
@@ -209,13 +209,22 @@ const boardEl=document.getElementById('board');
 let lastAnnounce=0;
 function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
 hooks.announce=announce;
-function renderPuzzles(){const sw=document.getElementById('puzzle-switch');sw.innerHTML=PUZZLES.map(function(p,i){const d=puzzleData(i);return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(d.name)+' · '+d.levelLabel+' · 限时 '+formatTime(d.limit)+'</button>';}).join('');
+function renderPuzzles(){const sw=document.getElementById('puzzle-switch');
+if(sw.childElementCount){
+  for(const b of sw.querySelectorAll('[data-puzzle]'))b.setAttribute('aria-pressed',String(Number(b.dataset.puzzle)===state.puzzle));
+  return;
+}
+sw.innerHTML=PUZZLES.map(function(p,i){const d=puzzleData(i);return '<button class="act" type="button" data-puzzle="'+i+'" aria-pressed="'+(i===state.puzzle?'true':'false')+'">'+escapeHtml(d.name)+' · '+d.levelLabel+' · 限时 '+formatTime(d.limit)+'</button>';}).join('');
 sw.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){selectPuzzle(Number(b.getAttribute('data-puzzle')));});});}
 function renderStats(){const over=state.status==='won'||state.status==='lost';const score=over?finalScore():currentScore();
 document.getElementById('stats').innerHTML='<div><b>'+formatTime(state.remaining)+'</b><span>剩余时间</span></div><div><b>'+score+'</b><span>得分</span></div><div><b>'+state.errors+'/'+MAX_ERRORS+'</b><span>错误</span></div><div><b>'+state.hints+'/'+HINT_LIMIT+'</b><span>提示</span></div><div><b>'+correctCount()+'/'+blankTotal()+'</b><span>填对格</span></div><div><b>'+({playing:state.started?'竞速中':'未开始',paused:'已暂停',won:'已完赛',lost:'已结束'})[state.status]+'</b><span>状态</span></div>';
 document.getElementById('progress-bar').style.width=progressRate()+'%';
 const d=puzzleData(state.puzzle);document.getElementById('level-info').textContent='题目「'+d.name+'」（'+d.levelLabel+' · 给定 '+d.givens+' 格 · 空格 '+d.blanks+' · 限时 '+formatTime(d.limit)+'）；填对每格 +'+SCORE_PER_FILL+' 分，填错扣 '+PENALTY_SECONDS+' 秒，满 '+MAX_ERRORS+' 次错误提前结束；提示每次扣 '+HINT_COST+' 分；完赛每剩余 1 秒 +'+TIME_BONUS_PER_SEC+' 分'+(reducedMotion?'；减少动效：倒计时手动推进。':'')+'。';
 const pt=document.getElementById('pause-toggle');const paused=state.status==='paused';pt.setAttribute('aria-pressed',paused?'true':'false');pt.textContent=paused?'继续':'暂停';pt.disabled=state.status==='won'||state.status==='lost';
+document.getElementById('advance').disabled=over||paused||!state.started;
+const hint=document.getElementById('hint');
+hint.disabled=over||paused||state.hints>=HINT_LIMIT;
+hint.textContent='提示一格（剩 '+(HINT_LIMIT-state.hints)+' 次）';
 document.getElementById('board-title').textContent='棋盘 · '+d.name+'（'+d.levelLabel+'）';}
 function renderBoard(){const peers=new Set(peersOf(state.selected));const selectedValue=state.board[state.selected];
 const hadFocus=boardEl.contains(document.activeElement);
@@ -231,11 +240,23 @@ if(hadFocus)boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true})
 boardEl.setAttribute('aria-label','九乘九数独竞速棋盘，题目 '+PUZZLES[state.puzzle].name+'，剩余 '+formatTime(state.remaining)+'，错误 '+state.errors+'/'+MAX_ERRORS+'，已填对 '+correctCount()+' 格，共 '+blankTotal()+' 格');
 boardEl.querySelectorAll('button.cell').forEach(function(el){el.addEventListener('click',function(){selectCell(Number(el.getAttribute('data-cell')));});});}
 function renderBoardOnly(){const hadFocus=boardEl.contains(document.activeElement);renderBoard();if(hadFocus){const b=boardEl.querySelector('button.cell[data-cell="'+state.selected+'"]');if(b)b.focus();}}
-function renderPad(){const counts=remainingCounts();document.getElementById('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(function(n){return '<button type="button" data-digit="'+n+'" class="'+(counts[n]<=0?'done':'')+'" aria-label="填入 '+n+'，还剩 '+Math.max(counts[n],0)+' 个">'+n+'<small>剩 '+Math.max(counts[n],0)+'</small></button>';}).join('');
-document.querySelectorAll('[data-digit]').forEach(function(b){b.addEventListener('click',function(){attemptPlace(state.selected,Number(b.getAttribute('data-digit')));});});}
+function renderPad(){
+const activeDigit=document.activeElement?.dataset?.digit;
+const counts=remainingCounts();document.getElementById('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(function(n){return '<button type="button" data-digit="'+n+'" class="'+(counts[n]<=0?'done':'')+'" aria-label="填入 '+n+'，还剩 '+Math.max(counts[n],0)+' 个">'+n+'<small>剩 '+Math.max(counts[n],0)+'</small></button>';}).join('');
+document.querySelectorAll('[data-digit]').forEach(function(b){
+ b.disabled=state.status!=='playing';
+ b.addEventListener('click',function(){attemptPlace(state.selected,Number(b.getAttribute('data-digit')));});
+ if(b.dataset.digit===activeDigit&&!b.disabled)b.focus({preventScroll:true});
+});
+if(activeDigit&&state.status!=='playing')boardEl.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
+document.getElementById('erase').disabled=state.status!=='playing';
+}
 function renderAll(){renderPuzzles();renderStats();renderBoard();renderPad();const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 hooks.render=function(){const hadFocus=boardEl.contains(document.activeElement);renderAll();if(hadFocus){const b=boardEl.querySelector('button.cell[data-cell="'+state.selected+'"]');if(b)b.focus();}};
-function onBoardKeydown(e){const i=state.selected;const k=e.key;let next=null;
+function onBoardKeydown(e){
+if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+if(e.repeat&&!e.key.startsWith('Arrow')){e.preventDefault();return;}
+const i=state.selected;const k=e.key;let next=null;
 if(k==='ArrowLeft')next=colOf(i)>0?i-1:i;
 else if(k==='ArrowRight')next=colOf(i)<8?i+1:i;
 else if(k==='ArrowUp')next=rowOf(i)>0?i-9:i;

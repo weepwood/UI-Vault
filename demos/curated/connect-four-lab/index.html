@@ -199,7 +199,7 @@ function opponentMove(){if(state.status!=='playing'||state.turn!==OPPONENT||stat
 const col=chooseOpponentColumn(state.board,state.difficulty,rng);if(col<0)return false;return playTurn(col);}
 function undoMove(){if(!state.moves.length){setFeedback('还没有落子，无棋可悔。','bad',true);hooks.render();return false;}
 state.viewStep=-1;let popped=null;
-do{const m=state.moves.pop();state.board[m.row*COLS+m.col]=0;popped=m;state.turn=m.player;}while(popped.player!==PLAYER&&state.moves.length>=0&&state.turn!==PLAYER);
+do{const m=state.moves.pop();state.board[m.row*COLS+m.col]=0;popped=m;state.turn=m.player;}while(popped.player!==PLAYER&&state.moves.length>0&&state.turn!==PLAYER);
 state.status='playing';state.winner=0;state.winLine=[];state.turn=PLAYER;
 setFeedback('已悔棋，回到你落子之前，共 '+state.moves.length+' 手。','',true);hooks.render();return true;}
 function replayBoard(upto){const b=emptyBoard();const n=Math.max(0,Math.min(upto,state.moves.length));
@@ -210,13 +210,13 @@ state.viewStep=state.moves.length;setFeedback('已进入复盘：共 '+state.mov
 function stepReplay(delta){if(state.viewStep<0)return false;const next=Math.max(0,Math.min(state.moves.length,state.viewStep+delta));state.viewStep=next;
 setFeedback('复盘到第 '+next+' / '+state.moves.length+' 手。','',false);hooks.render();return true;}
 function exitReplay(){if(state.viewStep<0)return false;state.viewStep=-1;setFeedback('已退出复盘，回到当前对局。','',true);hooks.render();return true;}
-function tickTimer(dtMs){if(state.status!=='playing'||state.paused||!state.moves.length)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;hooks.render();return state.elapsedMs;}
+function tickTimer(dtMs){if(state.status!=='playing'||state.paused||state.viewStep>=0||!state.moves.length)return state.elapsedMs;const step=Math.max(0,Math.floor(Number(dtMs)||0));if(!step)return state.elapsedMs;state.elapsedMs+=step;hooks.clock?.();return state.elapsedMs;}
 function advanceTimer(ms){const step=Math.max(0,Math.floor(Number(ms)||0));if(state.status!=='playing'){setFeedback('本局已结束，计时不再推进。','bad',true);return state.elapsedMs;}const wasPaused=state.paused;state.paused=false;tickTimer(step);state.paused=wasPaused;return state.elapsedMs;}
 function togglePause(){if(state.status!=='playing')return false;state.paused=!state.paused;setFeedback(state.paused?'已暂停。':'已恢复，继续对局。','',true);hooks.render();return state.paused;}
 function resetRound(){state.board=emptyBoard();state.moves=[];state.turn=PLAYER;state.status='playing';state.winner=0;state.winLine=[];state.viewStep=-1;state.elapsedMs=0;state.paused=false;rng=mulberry32(state.seed);}
 function restartGame(){resetRound();setFeedback('新对局开始：你执红子先行，在任意列落子。','',true);hooks.render();return true;}
-function applySeed(value){const n=Math.floor(Number(value));if(!isFinite(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+' 并重开一局，种子只影响对手的随机选列。','',true);hooks.render();return true;}
-function nextSeed(){return applySeed(state.seed+1);}
+function applySeed(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>999999999){setFeedback('种子需为 1 到 999999999 的整数。','bad',true);hooks.render();return false;}state.seed=n;resetRound();setFeedback('已应用种子 '+n+' 并重开一局，种子只影响对手的随机选列。','',true);hooks.render();return true;}
+function nextSeed(){return applySeed(state.seed>=999999999?1:state.seed+1);}
 function setDifficulty(id){if(!DIFFICULTIES.some(function(d){return d.id===id;}))return false;state.difficulty=id;resetRound();setFeedback('已切换到「'+difficultyData().name+'」难度并重开一局。','',true);hooks.render();return true;}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 // === LOGIC END ===
@@ -225,6 +225,7 @@ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastAnnounce=0,focusIdx=38,opponentTimer=null;
 hooks.announce=function(msg){const now=Date.now();if(now-lastAnnounce<300&&state.status==='playing')return;lastAnnounce=now;liveEl.textContent=msg;};
 hooks.render=renderAll;
+hooks.clock=function(){const time=document.getElementById('round-time');if(time)time.textContent=formatTime(state.elapsedMs);};
 function cellLabel(board,idx){const r=Math.floor(idx/COLS),c=idx%COLS;const v=board[idx];const who=v===PLAYER?'红子（你）':v===OPPONENT?'蓝子（对手）':'空';return '第 '+(c+1)+' 列第 '+(ROWS-r)+' 行，'+who;}
 function renderBoard(){const board=displayBoard();const active=document.activeElement;const activeIdx=active&&active.classList&&active.classList.contains('cell')?Number(active.dataset.idx):-1;const last=state.viewStep>=0?(state.viewStep>0?state.moves[state.viewStep-1]:null):(state.moves.length?state.moves[state.moves.length-1]:null);
 let html='';
@@ -238,19 +239,27 @@ boardEl.innerHTML=html;
 if(activeIdx>=0){const el=boardEl.querySelector('[data-idx="'+activeIdx+'"]');if(el)el.focus();}
 boardTitle.textContent=state.viewStep>=0?('棋盘 · 复盘第 '+state.viewStep+' / '+state.moves.length+' 手'):('棋盘 · '+(state.status==='won'?(state.winner===PLAYER?'你获胜':'对手获胜'):state.status==='draw'?'平局':(state.turn===PLAYER?'轮到你落子':'对手落子中')));
 let drops='';
-for(let c=0;c<COLS;c++){const full=landingRow(state.board,c)<0;drops+='<button type="button" class="dropbtn" data-col="'+c+'" aria-label="在第 '+(c+1)+' 列落子"'+((full||state.status!=='playing'||state.viewStep>=0||state.turn!==PLAYER)?' disabled':'')+'>↓</button>';}
+for(let c=0;c<COLS;c++){const full=landingRow(state.board,c)<0;drops+='<button type="button" class="dropbtn" data-col="'+c+'" aria-label="在第 '+(c+1)+' 列落子"'+((full||state.paused||state.status!=='playing'||state.viewStep>=0||state.turn!==PLAYER)?' disabled':'')+'>↓</button>';}
 dropRow.innerHTML=drops;}
 function renderStats(){const statusText=state.status==='won'?(state.winner===PLAYER?'你获胜':'对手获胜'):state.status==='draw'?'平局':state.paused?'已暂停':state.turn===PLAYER?'轮到你':'对手思考';
-statsEl.innerHTML='<div><b>'+state.moves.length+'</b><span>已落子</span></div><div><b>'+statusText+'</b><span>状态</span></div><div><b>'+formatTime(state.elapsedMs)+'</b><span>用时</span></div><div><b>'+progressRate()+'%</b><span>棋盘填充</span></div>';
+statsEl.innerHTML='<div><b>'+state.moves.length+'</b><span>已落子</span></div><div><b>'+statusText+'</b><span>状态</span></div><div><b id="round-time">'+formatTime(state.elapsedMs)+'</b><span>用时</span></div><div><b>'+progressRate()+'%</b><span>棋盘填充</span></div>';
 barEl.style.width=progressRate()+'%';
 roundInfo.innerHTML='难度「'+escapeHtml(difficultyData().name)+'」：你执<span class="turndot red"></span>红子，对手执<span class="turndot blue"></span>蓝子（本地脚本）。种子 '+state.seed+'。';
 diffNote.textContent=difficultyData().note;
 let list='';for(let i=0;i<state.moves.length;i+=2){const a=state.moves[i],b=state.moves[i+1];list+='<li>红 第 '+(a.col+1)+' 列'+(b?'；蓝 第 '+(b.col+1)+' 列':'')+'</li>';}
 movesEl.innerHTML=list||'<li>暂无落子</li>';}
-function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';replayBtn.setAttribute('aria-pressed',state.viewStep>=0?'true':'false');replayBtn.textContent=state.viewStep>=0?'退出复盘':'进入复盘';seedInput.value=state.seed;
+function renderAll(){renderBoard();renderStats();feedbackEl.textContent=state.feedback;feedbackEl.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');pauseBtn.setAttribute('aria-pressed',state.paused?'true':'false');pauseBtn.textContent=state.paused?'恢复':'暂停';replayBtn.setAttribute('aria-pressed',state.viewStep>=0?'true':'false');replayBtn.textContent=state.viewStep>=0?'退出复盘':'进入复盘';if(seedInput.dataset.applied!==String(state.seed)){seedInput.value=state.seed;seedInput.dataset.applied=String(state.seed);}
+pauseBtn.disabled=state.status!=='playing'||state.viewStep>=0;
+replayBtn.disabled=!state.moves.length;
+document.getElementById('replay-prev').disabled=state.viewStep<=0;
+document.getElementById('replay-next').disabled=state.viewStep<0||state.viewStep>=state.moves.length;
+document.getElementById('undo').disabled=!state.moves.length||state.viewStep>=0;
 Array.prototype.forEach.call(diffRow.children,function(btn){btn.setAttribute('aria-pressed',btn.dataset.difficulty===state.difficulty?'true':'false');});
 scheduleOpponent();}
-function scheduleOpponent(){if(opponentTimer){clearTimeout(opponentTimer);opponentTimer=null;}
+function scheduleOpponent(){if(opponentTimer){
+  if(state.status==='playing'&&state.turn===OPPONENT&&state.viewStep<0&&!state.paused)return;
+  clearTimeout(opponentTimer);opponentTimer=null;
+}
 if(state.status==='playing'&&state.turn===OPPONENT&&state.viewStep<0&&!state.paused){opponentTimer=setTimeout(function(){opponentTimer=null;opponentMove();},reduced?60:450);}}
 DIFFICULTIES.forEach(function(d){const b=document.createElement('button');b.className='act';b.type='button';b.dataset.difficulty=d.id;b.textContent=d.name;b.setAttribute('aria-pressed',d.id===state.difficulty?'true':'false');b.addEventListener('click',function(){setDifficulty(d.id);});diffRow.appendChild(b);});
 dropRow.addEventListener('click',function(ev){const btn=ev.target.closest('.dropbtn');if(!btn||btn.disabled)return;dropColumn(Number(btn.dataset.col));});
@@ -258,7 +267,7 @@ boardEl.addEventListener('click',function(ev){const cell=ev.target.closest('.cel
 function onBoardKeydown(ev){
 if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;
 const cell=ev.target.closest?ev.target.closest('.cell'):null;
-if(cell){const idx=Number(cell.dataset.idx);const r=Math.floor(idx/COLS),c=idx%COLS;let next=-1;
+if(cell&&!/^[pu]$/i.test(ev.key)){const idx=Number(cell.dataset.idx);const r=Math.floor(idx/COLS),c=idx%COLS;let next=-1;
 if(ev.key==='ArrowLeft')next=r*COLS+Math.max(0,c-1);else if(ev.key==='ArrowRight')next=r*COLS+Math.min(COLS-1,c+1);
 else if(ev.key==='ArrowUp')next=Math.max(0,r-1)*COLS+c;else if(ev.key==='ArrowDown')next=Math.min(ROWS-1,r+1)*COLS+c;
 else if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();focusIdx=idx;dropColumn(c);return;}
@@ -266,6 +275,7 @@ else return;
 ev.preventDefault();focusIdx=next;renderBoard();const el=boardEl.querySelector('[data-idx="'+next+'"]');if(el)el.focus();return;}
 const tag=(ev.target&&ev.target.tagName)||'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ev.isComposing)return;
 const key=String(ev.key||'').toUpperCase();
+if(ev.repeat||state.viewStep>=0)return;
 if(key==='U'){ev.preventDefault();undoMove();}
 else if(key==='P'){ev.preventDefault();togglePause();}}
 document.addEventListener('keydown',onBoardKeydown);

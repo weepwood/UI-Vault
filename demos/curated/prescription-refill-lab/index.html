@@ -148,14 +148,14 @@ input:disabled{opacity:.6;cursor:not-allowed}
       <section class="panel" aria-labelledby="condition-h">
         <h2 id="condition-h">3 · 续方前确认</h2>
         <div class="field">
-          <label for="conditionSelect">近况变化（模拟审核依据）</label>
+          <label for="conditionSelect">选择虚构审核情景</label>
           <select id="conditionSelect">
-            <option value="stable">无明显变化，按原处方续方</option>
-            <option value="changed">症状有变化，希望调整药品</option>
-            <option value="allergy">出现疑似不良反应</option>
+            <option value="stable">材料齐全</option>
+            <option value="changed">清单版本不一致</option>
+            <option value="missing">缺少审核附件</option>
           </select>
         </div>
-        <p class="hint">选择“症状有变化”或“疑似不良反应”时，模拟药师会驳回续方并提示重新问诊；这只是交互状态演示，不是医疗判断。</p>
+        <p class="hint">试试「清单版本不一致」演示驳回。再切回「材料齐全」重新提交，保留刚才勾选的药品与数量。不需要提供个人资料。</p>
         <div class="row" style="margin-top:12px">
           <button type="button" class="act primary" id="submitBtn">提交续方申请（模拟）</button>
           <button type="button" class="act" id="advanceReviewBtn" disabled>推进药师审核</button>
@@ -268,8 +268,8 @@ function computeSettlement(input){
   const drugCents=lines.reduce((sum,line)=>sum+line.amountCents,0);
   const eligibleBaseCents=lines.reduce((sum,line)=>sum+line.eligibleCents,0);
   const categorySelfCents=drugCents-eligibleBaseCents;
-  const deductibleAppliedCents=Math.min(eligibleBaseCents,input.deductibleCents);
-  const afterDeductibleCents=Math.max(0,eligibleBaseCents-input.deductibleCents);
+  const deductibleAppliedCents=input.rate?Math.min(eligibleBaseCents,input.deductibleCents):0;
+  const afterDeductibleCents=eligibleBaseCents-deductibleAppliedCents;
   const pooledBeforeCapCents=Math.round(afterDeductibleCents*input.rate);
   const pooledCents=Math.min(pooledBeforeCapCents,input.capRemainingCents);
   const capLimitedCents=pooledBeforeCapCents-pooledCents;
@@ -282,10 +282,10 @@ function computeSettlement(input){
 }
 function reviewOutcome(prescription,condition,selectedCount){
   if(selectedCount===0)return {approved:false,reason:'尚未选择药品，请至少选择一种后再提交。'};
-  if(prescription.status==='expired')return {approved:false,reason:'历史处方已超过续方期限，模拟药师驳回；请重新问诊后开具新处方。'};
-  if(condition==='changed')return {approved:false,reason:'近况已有变化，模拟药师驳回续方；调整药品须重新问诊评估。'};
-  if(condition==='allergy')return {approved:false,reason:'存在疑似不良反应，模拟药师驳回续方；请尽快联系医生或线下就医评估。'};
-  return {approved:true,reason:'处方在有效期内且近况无变化，模拟药师审核通过，可进入医保结算。'};
+  if(prescription.status==='expired')return {approved:false,reason:'演示处方已过期。改选 A 或 B 再提交。'};
+  if(condition==='changed')return {approved:false,reason:'清单版本不一致。切回「材料齐全」模拟同步后重新提交。'};
+  if(condition!=='stable')return {approved:false,reason:'审核附件缺失。切回「材料齐全」模拟补齐后重新提交。'};
+  return {approved:true,reason:'演示处方在有效期内且材料齐全，可进入医保结算试算。'};
 }
 /* PURE-LOGIC-END */
 let state;
@@ -309,9 +309,10 @@ function selectedMedicines(){
     .map(medicine=>({medicine,qty:state.quantities[medicine.id]||medicine.defaultQty}));
 }
 function currentSettlement(){
-  return computeSettlement({medicines:selectedMedicines(),rate:insuranceOf().rate,
+  const medicines=selectedMedicines();
+  return computeSettlement({medicines,rate:insuranceOf().rate,
     deductibleCents:state.deductibleCents,capRemainingCents:state.capRemainingCents,
-    deliveryFeeCents:deliveryOf().feeCents});
+    deliveryFeeCents:medicines.length?deliveryOf().feeCents:0});
 }
 function resetMedicineSelection(){
   state.selected={};state.quantities={};
@@ -322,7 +323,7 @@ function resetMedicineSelection(){
 }
 function locked(){return Boolean(state.order);}
 function selectPrescription(id){
-  if(locked()||state.review.phase==='reviewing')return;
+  if(locked()||state.review.phase==='reviewing'||id===state.prescriptionId)return;
   state.prescriptionId=id;
   resetMedicineSelection();
   state.review={phase:'idle',stage:0,approved:false,reason:''};
@@ -364,7 +365,7 @@ function advanceReview(){
   if(state.review.phase!=='reviewing')return;
   if(state.review.stage===0){
     state.review.stage=1;
-    state.review.reason='模拟药师正在核对处方有效期、药品清单与近况确认。';
+    state.review.reason='模拟药师正在核对处方有效期、药品清单与审核材料。';
     log('模拟药师开始审核。');
     announce('模拟药师审核中');
   }else{
@@ -485,7 +486,7 @@ function renderReview(){
   $('submitBtn').textContent=review.phase==='rejected'?'修改后重新提交（模拟）':'提交续方申请（模拟）';
   $('advanceReviewBtn').disabled=review.phase!=='reviewing';
   if(review.phase==='idle'){
-    $('reviewBody').innerHTML='<p class="hint">尚未提交。选择历史处方 C、症状变化或疑似不良反应，可查看模拟驳回路径。</p>';
+    $('reviewBody').innerHTML='<p class="hint">尚未提交。处方 C 已过期，即使材料齐全也会被驳回。</p>';
     return;
   }
   const bannerClass=review.phase==='approved'?'ok':review.phase==='rejected'?'err':'info';
@@ -494,6 +495,18 @@ function renderReview(){
     '<ol class="steps" aria-label="续方审核进度">'+REVIEW_STAGES.map((stage,index)=>
       '<li class="'+(index<review.stage?'done':index===review.stage?'now':'')+'">'+stage+'</li>').join('')+'</ol>'+
     '<div class="banner '+bannerClass+'"><strong>'+title+'（脚本模拟）：</strong>'+review.reason+'</div>';
+  if(review.phase==='approved'&&!locked()){
+    const edit=document.createElement('button');
+    edit.type='button';edit.className='act';edit.id='editReviewBtn';
+    edit.textContent='撤回审核结果并修改清单';
+    edit.addEventListener('click',()=>{
+      state.review={phase:'idle',stage:0,approved:false,reason:''};
+      log('已撤回模拟审核结果，保留药品勾选和数量。');
+      renderAll();document.querySelector('[data-med]').focus();
+      announce('可修改清单，结算前需要重新提交审核。');
+    });
+    $('reviewBody').append(edit);
+  }
 }
 function renderSettlement(){
   $('insuranceChips').innerHTML=INSURANCE_PLANS.map(plan=>
@@ -520,12 +533,12 @@ function renderSettlement(){
     formatMoney(line.amountCents)+'</td></tr>').join('');
   $('settlementTable').innerHTML='<tbody>'+(rows||'<tr><td>尚未选择药品</td><td>¥0.00</td></tr>')+
     '<tr><td>药品合计<span class="sub">医保基数 '+formatMoney(s.eligibleBaseCents)+'，类别先自付 '+formatMoney(s.categorySelfCents)+'</span></td><td>'+formatMoney(s.drugCents)+'</td></tr>'+
-    '<tr><td>起付线抵扣<span class="sub">剩余起付线 '+formatMoney(state.deductibleCents)+'</span></td><td>−'+formatMoney(s.deductibleAppliedCents)+'</td></tr>'+
+    (insuranceOf().rate?'<tr><td>计入起付线<span class="sub">由个人承担，不从自付额扣除</span></td><td>'+formatMoney(s.deductibleAppliedCents)+'</td></tr>':'')+
     '<tr><td>统筹支付<span class="sub">'+insuranceOf().name+' '+(insuranceOf().rate?Math.round(insuranceOf().rate*100)+'%':'不报销')+
     (s.capLimitedCents?'，封顶线少付 '+formatMoney(s.capLimitedCents):'')+'</span></td><td>−'+formatMoney(s.pooledCents)+'</td></tr>'+
     '<tr><td>'+deliveryOf().name+'<span class="sub">配送费不计入医保</span></td><td>'+formatMoney(s.deliveryCents)+'</td></tr>'+
     '<tr class="total"><td>个人自付</td><td>'+formatMoney(s.selfCents)+'</td></tr></tbody>';
-  $('settlementNote').textContent=state.review.phase==='approved'
+  $('settlementNote').textContent=locked()?'已确认结算，医保与取药方式已锁定。':state.review.phase==='approved'
     ?'模拟审核已通过，可确认结算；下单后医保与取药方式锁定。'
     :'试算可先查看；须模拟药师审核通过后才能确认结算。';
   $('confirmBtn').disabled=state.review.phase!=='approved'||locked()||selectedMedicines().length===0;
@@ -556,12 +569,28 @@ function renderLog(){
     :'<li>暂无动态。提交续方后，这里记录审核、结算与配送变化。</li>';
 }
 function renderAll(){
+  const active=document.activeElement;
+  const attr=['data-inc','data-dec','data-rx','data-insurance','data-delivery'].find(key=>active?.hasAttribute(key));
   renderPrescriptions();
   renderMedicines();
   renderReview();
   renderSettlement();
   renderOrder();
   renderLog();
+  if(!active||active===document.body||active.isConnected&&!active.disabled)return;
+  const target=attr?document.querySelector('['+attr+'="'+active.getAttribute(attr)+'"]'):active.id&&$(active.id);
+  if(target&&!target.disabled){target.focus({preventScroll:true});return;}
+  if(attr==='data-inc'||attr==='data-dec'){
+    $('med-'+active.getAttribute(attr)).focus({preventScroll:true});return;
+  }
+  if(active.id==='submitBtn'||active.id==='advanceReviewBtn'){
+    (state.review.phase==='reviewing'?$('advanceReviewBtn'):state.review.approved?$('editReviewBtn'):$('conditionSelect')).focus();
+  }else if(active.id==='confirmBtn')$('advanceDeliveryBtn').focus();
+  else if(active.id==='cancelOrderBtn')$('confirmBtn').focus();
+  else if(active.id==='advanceDeliveryBtn'){
+    const steps=$('orderBody').querySelector('.steps');
+    steps.tabIndex=-1;steps.focus();
+  }
 }
 $('conditionSelect').addEventListener('change',event=>{
   state.condition=event.target.value;

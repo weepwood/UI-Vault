@@ -277,6 +277,7 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
           <button class="btn" id="saveBtn" type="button">保存预设</button>
         </div>
         <p class="feedback" id="feedback" aria-live="polite"></p>
+        <pre id="copyFallback" tabindex="0" hidden aria-label="可手动复制的参数 JSON" style="max-height:12em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all"></pre>
         <div class="save-row" style="margin-top:4px">
           <button class="btn ghost" id="resetBtn" type="button">还原当前预设</button>
           <button class="btn ghost" id="copyBtn" type="button">复制参数 JSON</button>
@@ -552,6 +553,7 @@ function queueEncoding(force = false) {
 }
 
 function render() {
+  $("copyFallback").hidden = true;
   const active = document.activeElement;
   const group = active?.closest("#presetChips, #gradientSwatches, #ratioChips");
   const d = deriveBeautifyState();
@@ -679,7 +681,10 @@ function savePreset() {
 $("paddingRange").addEventListener("input", (e) => { state.params.padding = Number(e.target.value); render(); });
 $("radiusRange").addEventListener("input", (e) => { state.params.radius = Number(e.target.value); render(); });
 $("shadowRange").addEventListener("input", (e) => { state.params.shadow = Number(e.target.value); render(); });
-$("qualityRange").addEventListener("input", () => queueEncoding());
+$("qualityRange").addEventListener("input", () => {
+  $("copyFallback").hidden = true;
+  queueEncoding();
+});
 $("compareRange").addEventListener("input", splitPreview);
 $("detailBtn").addEventListener("click", () => {
   const enabled = $("canvas").toggleAttribute("data-detail");
@@ -705,9 +710,19 @@ $("copyBtn").addEventListener("click", async () => {
   }, null, 2);
   try {
     await navigator.clipboard.writeText(payload);
+    $("copyFallback").hidden = true;
     setFeedback("参数 JSON 已复制到剪贴板。", "good");
   } catch {
-    setFeedback("剪贴板不可用，未能复制；参数读数见舞台下方说明。", "bad");
+    const output = $("copyFallback");
+    output.textContent = payload;
+    output.hidden = false;
+    output.focus();
+    const range = document.createRange();
+    range.selectNodeContents(output);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    setFeedback("剪贴板不可用，请手动复制下方已选中的参数 JSON。", "bad");
   }
 });
 

@@ -277,13 +277,28 @@ function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function renderAll(){
   const s=summary(state);
   const ind=s.indicator;
-  let html='<div class="seg-indicator" style="left:'+ind.left+'px;width:'+ind.width+'px"></div>';
-  if(state.activation==='manual'&&s.diverged&&s.focusGeo)html+='<div class="seg-focusring" style="left:'+s.focusGeo.left+'px;width:'+s.focusGeo.width+'px"></div>';
-  for(const i of state.segments){
-    const seg=SEGMENTS[i];
-    html+='<button type="button" class="seg" role="radio" data-index="'+i+'" style="width:'+seg.width+'px" aria-checked="'+(i===state.selected)+'" tabindex="'+(i===state.focused?0:-1)+'"'+(seg.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(seg.label)+'</button>';
+  const key=state.segments.join(',');
+  if(trackEl.dataset.segments!==key){
+    trackEl.dataset.segments=key;
+    let html='<div class="seg-indicator"></div><div class="seg-focusring" hidden></div>';
+    for(const i of state.segments){
+      const seg=SEGMENTS[i];
+      html+='<button type="button" class="seg" role="radio" data-index="'+i+'" style="width:'+seg.width+'px"'+(seg.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(seg.label)+'</button>';
+    }
+    trackEl.innerHTML=html;
   }
-  trackEl.innerHTML=html;
+  const indicator=trackEl.querySelector('.seg-indicator'),ring=trackEl.querySelector('.seg-focusring');
+  indicator.style.left=ind.left+'px';
+  indicator.style.width=ind.width+'px';
+  ring.hidden=!(state.activation==='manual'&&s.diverged&&s.focusGeo);
+  if(!ring.hidden){
+    ring.style.left=s.focusGeo.left+'px';ring.style.width=s.focusGeo.width+'px';
+  }
+  for(const btn of trackEl.querySelectorAll('[data-index]')){
+    const i=Number(btn.dataset.index);
+    btn.setAttribute('aria-checked',String(i===state.selected));
+    btn.tabIndex=i===state.focused?0:-1;
+  }
   trackEl.style.minWidth=s.totalWidth+'px';
   contentEl.innerHTML='<h3>'+escapeHtml(s.content.label)+'</h3><p class="metric">'+escapeHtml(s.content.metricLabel)+' <b>'+escapeHtml(s.content.metricValue)+'</b></p><p class="muted">'+escapeHtml(s.content.note)+'</p>';
   $('stat-selected').textContent=s.selectedLabel;

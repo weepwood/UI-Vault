@@ -18,6 +18,9 @@ button{font:inherit;cursor:pointer;color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .menu{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:248px;max-width:calc(100vw - 32px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .menu.drop-up{top:auto;bottom:calc(100% + 6px)}
+.menu.bounded{overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px}
+.menu.bounded .submenu{position:static;width:100%;box-shadow:none}
+@media(any-pointer:coarse){.menu .mi{min-height:44px}}
 @media (max-width:460px){.menu{left:50%;margin-left:max(-124px,16px - 50vw)}}
 .menu:not([hidden]){animation:menu-in .16s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
 .menu.drop-up:not([hidden]){transform-origin:bottom left}
@@ -37,6 +40,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}
 .msep{height:1px;margin:5px 4px;background:var(--line)}
 .subwrap{position:relative}
 .submenu{position:absolute;z-index:7;left:calc(100% + 4px);top:-6px;width:196px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.submenu .mi:is(:hover,:focus-visible){background:var(--soft)}
 .submenu.flip{left:auto;right:calc(100% + 4px)}
 .submenu:not([hidden]){animation:sub-in .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left}
 .submenu.flip:not([hidden]){transform-origin:top right}
@@ -110,23 +114,22 @@ const subItems=()=>[...submenu.querySelectorAll('.mi')].filter(el=>!el.disabled)
 const inSub=el=>!!el.closest('.submenu');
 
 function moveHL(item){
-  if(!item){hl.style.opacity='0';return;}
-  const host=item.closest('.submenu')||menu;
-  const hr=host.getBoundingClientRect(),r=item.getBoundingClientRect();
-  if(host===menu){
-    hl.style.left=(r.left-hr.left)+'px';hl.style.width=r.width+'px';
-    hl.style.top=(r.top-hr.top)+'px';hl.style.height=r.height+'px';
-  }else{
-    // 子菜单高亮复用同一块：换算到菜单坐标系
-    const mr=menu.getBoundingClientRect();
-    hl.style.left=(r.left-mr.left)+'px';hl.style.width=r.width+'px';
-    hl.style.top=(r.top-mr.top)+'px';hl.style.height=r.height+'px';
-  }
+  if(!item||inSub(item)){hl.style.opacity='0';return;}
+  const hr=menu.getBoundingClientRect(),r=item.getBoundingClientRect();
+  hl.style.left=(r.left-hr.left)+'px';hl.style.width=r.width+'px';
+  hl.style.top=(r.top-hr.top+menu.scrollTop)+'px';hl.style.height=r.height+'px';
   hl.style.opacity='1';
 }
 function setActive(item,{focus=false}={}){
   active=item;moveHL(item);
-  if(focus&&item)item.focus({preventScroll:true});
+  if(focus&&item){
+    item.focus({preventScroll:true});
+    if(menu.classList.contains('bounded')){
+      const viewport=menu.getBoundingClientRect(),r=item.getBoundingClientRect();
+      if(r.top<viewport.top+6)menu.scrollTop+=r.top-viewport.top-6;
+      else if(r.bottom>viewport.bottom-6)menu.scrollTop+=r.bottom-viewport.bottom+6;
+    }
+  }
 }
 function clearGrace(){clearTimeout(graceTimer);graceTimer=null;}
 function cancelSubOpen(){clearTimeout(subTimer);subTimer=null;}
@@ -134,6 +137,7 @@ function openSub(){
   cancelSubOpen();clearGrace();
   if(!isOpen||subIsOpen)return;subIsOpen=true;
   submenu.hidden=false;subtrigger.setAttribute('aria-expanded','true');
+  if(menu.classList.contains('bounded')){submenu.style.translate='none';return;}
   const wr=subtrigger.closest('.subwrap').getBoundingClientRect();
   submenu.classList.toggle('flip',wr.right+200>innerWidth-12);
   // 窄屏钳制：翻左可能把子菜单推出左缘（375px 实测 L=-64），用独立 translate 属性平移回视口
@@ -159,7 +163,16 @@ function openMenu(last=false){
   if(isOpen)return;isOpen=true;
   menu.hidden=false;trigger.setAttribute('aria-expanded','true');
   const tr=trigger.getBoundingClientRect();
-  menu.classList.toggle('drop-up',innerHeight-tr.bottom<menu.offsetHeight+14&&tr.top>menu.offsetHeight+14);
+  menu.classList.remove('bounded');
+  menu.style.maxHeight='';
+  const below=innerHeight-tr.bottom-14,above=tr.top-14;
+  const up=below<menu.offsetHeight&&above>below;
+  menu.classList.toggle('drop-up',up);
+  if(menu.offsetHeight>(up?above:below)){
+    menu.classList.add('bounded');
+    menu.style.maxHeight=Math.max(92,up?above:below)+'px';
+  }
+  menu.scrollTop=0;
   // 窄屏钳制：菜单 248px 在 375px 下右缘实测 377 出屏 2px，平移回视口。
   // 必须用 offset 布局几何：getBoundingClientRect 在打开瞬间读到的是入场动画 scale(.96) 的变换后包围盒（右缘恰 367、刚好不触发钳制），动画结束才暴露出屏。
   menu.style.translate='0px 0px';
@@ -210,12 +223,14 @@ function headingToSub(){
   return lastPX!==null&&toward&&lastPY>r.top-14&&lastPY<r.bottom+14;
 }
 menu.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch')return;
   const row=e.target.closest('.mi');
   if(row!==subtrigger)cancelSubOpen();
   if(!row||row.disabled)return;
   if(inSub(row)){clearGrace();setActive(row);return;}
   if(row===subtrigger){
     clearGrace();setActive(row);
+    if(menu.classList.contains('bounded'))return;
     if(!subIsOpen){clearTimeout(subTimer);subTimer=setTimeout(openSub,110);}
     return;
   }
@@ -283,7 +298,7 @@ menu.addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{
   if(isOpen&&!menu.contains(e.target)&&!trigger.contains(e.target))closeMenu(false);
 });
-document.addEventListener('scroll',()=>{if(isOpen)closeMenu(false);},{capture:true,passive:true});
+document.addEventListener('scroll',e=>{if(isOpen&&!menu.contains(e.target))closeMenu(false);},{capture:true,passive:true});
 addEventListener('resize',()=>closeMenu(false));
 </script>
 </body>

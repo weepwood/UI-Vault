@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>在线心理咨询 · 咨询师筛选、时段预约与量表自评</title>
+<title>在线心理咨询 · 咨询师筛选、时段预约与偏好自评</title>
 <style>
 /* TUNING
    主题：鼠尾草绿 + 雾紫点缀；时段状态用文字与纹理双表达，量表进度用进度条与题数双表达，
@@ -156,8 +156,8 @@ input:disabled{opacity:.6;cursor:not-allowed}
 </head>
 <body>
 <main>
-  <h1>在线心理咨询 · 咨询师筛选、时段预约与量表自评</h1>
-  <p class="lede">虚构心理服务演示：按擅长领域、咨询流派与价格上限筛选咨询师，咨询方式与时长实时试算（整数分），可选完成一份虚构状态自评，再选日期时段预约并模拟咨询进度。时段占用由固定种子预置，他人预约由本地脚本模拟并明确标注；咨询师、题目与费用均为虚构，<b>自评不作诊断</b>，不真咨询、不联网、不保存。</p>
+  <h1>在线心理咨询 · 咨询师筛选、时段预约与偏好自评</h1>
+  <p class="lede">按领域、流派和预算筛选咨询师，试算不同方式与时长的费用，再选择可约时段。也可以先替虚构访客整理希望了解的服务细节。所有预约与占位均在本页模拟，不联网、不保存。</p>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="counselor-h">
@@ -190,8 +190,8 @@ input:disabled{opacity:.6;cursor:not-allowed}
       </section>
 
       <section class="panel" aria-labelledby="assessment-h">
-        <h2 id="assessment-h">3 · 状态自评（可选，虚构演示题）</h2>
-        <p class="hint">请按最近两周的感受逐题选择。题目与分级均为本页虚构演示口径，只能帮助整理话题，<b>不能替代专业评估、更不作诊断</b>。答案只留在当前页面内存，重置或关闭页面即消失。</p>
+        <h2 id="assessment-h">3 · 预约偏好自评（可选）</h2>
+        <p class="hint">小禾第一次预约，想知道线上服务怎样进行。替这位虚构访客选择各项需要的介绍深度。得分仅表示希望了解多少细节，不评估心理状态。</p>
         <p class="hint" id="assessmentProgressText"></p>
         <div class="progress" role="progressbar" id="assessmentProgress" aria-label="自评完成进度" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="assessmentProgressBar" style="width:0%"></i></div>
         <div id="questionList"></div>
@@ -274,25 +274,25 @@ const DURATIONS=[
   {minutes:80,factor:1.45,label:'80 分钟 · 深度档'}
 ];
 const QUESTIONS=[
-  '睡眠容易被思绪打断，醒来仍觉得疲惫',
-  '对平时感兴趣的事情提不起劲',
-  '身体或心里总像绷着一根弦',
-  '注意力难以集中，做事反复走神',
-  '食欲明显变化，或总想靠吃东西缓解情绪',
-  '容易自责，觉得自己拖累了别人',
-  '不想回复消息，回避和人见面',
-  '遇到小事也容易烦躁或想哭'
+  '咨询师的简介与资质',
+  '第一次会面的流程',
+  '文字、语音和视频的区别',
+  '不同时长的费用构成',
+  '可预约时段与候补规则',
+  '开始前的设备准备',
+  '取消、改期与退款流程',
+  '摘要的分享与撤回方式'
 ];
 const ANSWER_OPTIONS=[
-  {value:0,label:'从未'},
-  {value:1,label:'偶尔'},
-  {value:2,label:'经常'},
-  {value:3,label:'几乎每天'}
+  {value:0,label:'跳过'},
+  {value:1,label:'一句话'},
+  {value:2,label:'列要点'},
+  {value:3,label:'举例说明'}
 ];
 const BANDS=[
-  {max:7,label:'状态较平稳',advice:'演示分级显示近期负担相对较低。可以把想聊的话题提前记下来，咨询时一起梳理。'},
-  {max:14,label:'需要留意',advice:'演示分级显示近期负担有所累积。建议留意睡眠与休息节奏，如持续困扰，可考虑寻求专业支持。'},
-  {max:24,label:'建议尽快寻求专业支持',advice:'演示分级显示近期负担较重。建议尽快联系可信赖的人或专业机构获得支持；若有紧急危险，请优先联系当地紧急服务。'}
+  {max:7,label:'简短介绍',advice:'0–7 分 · 跳过已了解的内容，保留必要提示。'},
+  {max:14,label:'要点介绍',advice:'8–14 分 · 将服务流程分成几个要点。'},
+  {max:24,label:'详细介绍',advice:'15–24 分 · 用预约实例逐步说明服务流程。'}
 ];
 const SLOT_HOURS=[9,10,14,15,19];
 const DAY_LABELS=['今天','明天','后天'];
@@ -330,7 +330,7 @@ function computeQuote(){
   const lines=[{label:counselor.name+' · '+mode.name+' '+dur.minutes+' 分钟',
     sub:'基准 '+formatMoney(counselor.rateCents)+'/50 分钟 × 时长系数 '+dur.factor+
       (mode.factor!==1?' × 方式系数 '+mode.factor:''),cents:consultCents}];
-  if(state.assessmentResult)lines.push({label:'状态自评摘要',sub:state.shareAssessment?'已同意随预约附带分级摘要（演示）':'未附带，仅自己查看',cents:0});
+  if(state.assessmentResult)lines.push({label:'预约偏好摘要',sub:state.shareAssessment?'已同意随预约附带分级摘要（演示）':'未附带，仅自己查看',cents:0});
   return {lines,consultCents,totalCents:consultCents};
 }
 function assessmentProgress(){return state.answers.filter(v=>v!==null).length;}
@@ -355,7 +355,7 @@ function submitAssessment(){
   const score=assessmentScore(),band=assessmentBand(score);
   state.assessmentResult={score,bandLabel:band.label,advice:band.advice};
   renderAssessment();renderQuote();
-  log('状态自评完成（虚构演示），动态记录不保留分数或答案。');
+  log('预约偏好自评完成（虚构演示），动态记录不保留分数或答案。');
   announce('自评完成，'+score+' 分，'+band.label+'。这是虚构演示分级，不作诊断');
 }
 function resetAssessment(){
@@ -565,7 +565,7 @@ function renderAssessment(){
   const result=state.assessmentResult;
   $('assessmentResult').innerHTML=result?
     '<div class="result" role="status"><b>'+result.score+' 分 · '+result.bandLabel+'</b>'+
-    '<p>'+result.advice+'</p><p>这是虚构演示题的计分分级，不作诊断，也不能替代专业评估。</p>'+
+    '<p>'+result.advice+'</p><p>希望举例的主题（仅本页可见） · '+(QUESTIONS.filter((q,i)=>state.answers[i]===3).join('、')||'无')+'</p>'+
     '<label class="share"><input type="checkbox" id="shareAssessment" '+(state.shareAssessment?'checked':'')+'>'+
     '<span>向'+counselorOf().name+'的下一次预约附带摘要（仅分数与分级）。改答案或切换咨询师需重新勾选。清空自评会一并移除演示订单中的摘要。</span></label></div>':'';
   const share=$('shareAssessment');

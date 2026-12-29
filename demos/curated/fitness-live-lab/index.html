@@ -67,7 +67,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font:inherit;font-size:13px;color:inherit}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stage{position:relative;background:#14231a;color:#eef6e9;border-radius:14px;aspect-ratio:16/9;overflow:hidden}
+.stage{width:100%;min-height:300px;position:relative;background:#14231a;color:#eef6e9;border-radius:14px;aspect-ratio:16/9;overflow:hidden}
 .stage .coach{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
 .stage .coach .avatar{width:92px;height:92px;border-radius:50%;background:#274434;display:grid;place-items:center;font-size:34px;font-weight:800;color:#cdeeb0;margin:0 auto 10px}
 .stage .coach b{font-size:18px;display:block}
@@ -78,7 +78,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .danmaku{position:absolute;right:0;white-space:nowrap;background:rgba(0,0,0,.42);border-radius:999px;padding:2px 11px;font-size:13px;animation:fly linear forwards}
 .danmaku.mine{background:var(--accent);font-weight:700}
 @keyframes fly{from{transform:translateX(105%)}to{transform:translateX(calc(-100vw))}}
-.danmaku-static{position:absolute;left:12px;bottom:12px;max-width:72%;background:rgba(0,0,0,.5);border-radius:12px;padding:8px 12px;font-size:13px}
+.danmaku-static{overflow:auto;max-height:63%;overflow-wrap:anywhere;position:absolute;left:12px;bottom:12px;max-width:72%;background:rgba(0,0,0,.5);border-radius:12px;padding:8px 12px;font-size:13px}
 .danmaku-static ul{list-style:none;margin:0;padding:0}
 .danmaku-static li{padding:2px 0}
 .sendbar{display:flex;gap:8px;margin-top:12px}
@@ -101,13 +101,19 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--motion-s
 .moves span{color:var(--muted);font-size:12px;display:block}
 .checkin{border:1px solid #bfe3cc;background:#eef8f1;border-radius:14px;padding:14px;margin-top:14px}
 .checkin b{font-size:16px}
-.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:170px;overflow:auto}
+.log{overflow-wrap:anywhere;list-style:none;margin:0;padding:0;font-size:13px;color:var(--muted);max-height:170px;overflow:auto}
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
 footer{color:var(--muted);font-size:13px;margin-top:8px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:450px){
+  .stage .viewers{left:12px;right:auto;top:44px}
+  .stage .coach{padding:62px 12px 8px}
+  .stage{min-height:330px}
+  .danmaku-layer{top:70px}
+}
 @media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.danmaku{animation:none!important}}
 </style>
@@ -117,6 +123,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
   <h1>健身直播课 · 课表预约、弹幕互动与跟练进度</h1>
   <p class="lede">虚构健身直播演示：课表含未开播、直播中与回放三态，未开播可预约提醒，模拟时钟推进到开播后进入直播间；弹幕由本地脚本模拟滚动，可发送自己的弹幕（屏蔽词拦截）、调节密度或关闭；跟练动作逐个推进完成，全部完成生成打卡卡片。</p>
   <div class="notice">演示说明：教练、课程、弹幕与观看人数均为虚构数据，他人弹幕由本地脚本模拟并明确标注；不真直播、不采集音视频、不联网、不保存。跟练强度与热量为演示估算，不构成健身或医疗建议。</div>
+  <div class="row" style="margin-bottom:14px">
+    <button class="act primary" type="button" id="jump-follow"></button>
+    <button class="act" type="button" id="jump-stage">查看当前直播间</button>
+  </div>
   <div class="layout">
     <div>
       <section class="panel" aria-labelledby="schedule-h">
@@ -136,7 +146,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
     </div>
     <div>
       <section class="panel" aria-labelledby="stage-h">
-        <h2 id="stage-h">2 · 直播间</h2>
+        <h2 id="stage-h" tabindex="-1">2 · 直播间</h2>
         <div id="stage"></div>
         <div class="row" role="group" aria-label="弹幕设置">
           <button class="chip" type="button" id="danmaku-toggle" aria-pressed="true">弹幕开</button>
@@ -155,7 +165,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <div id="send-feedback"></div>
       </section>
       <section class="panel" aria-labelledby="follow-h">
-        <h2 id="follow-h">3 · 跟练进度</h2>
+        <h2 id="follow-h" tabindex="-1">3 · 跟练进度</h2>
         <div id="follow"></div>
       </section>
     </div>
@@ -207,22 +217,26 @@ function toggleReserve(id){const cls=CLASSES.find(c=>c.id===id);
  if(classStatus(cls)!=="upcoming")return;
  if(state.reserved.has(id)){state.reserved.delete(id);pushLog("已取消预约《"+cls.title+"》");announceThrottled("已取消预约",true);}
  else{state.reserved.add(id);pushLog("已预约《"+cls.title+"》，开播前提醒（模拟）");announceThrottled("已预约，开播时将提醒",true);}
- renderSchedule();}
+ renderSchedule();
+ document.querySelector('[data-reserve="'+id+'"]').focus({preventScroll:true});}
 function enterClass(id){const cls=CLASSES.find(c=>c.id===id);const s=classStatus(cls);
  if(s==="upcoming"){announceThrottled("尚未开播，可先预约提醒",true);return;}
+ setAuto(false);
+ document.getElementById("send-feedback").replaceChildren();
+ document.getElementById("danmaku-input").value="";
  state.enteredId=id;state.danmaku=[];
  pushLog("进入"+(s==="live"?"直播间":"回放")+"《"+cls.title+"》");
  announceThrottled("已进入《"+cls.title+"》",true);
  if(s==="live")tickDanmaku();
- renderAll();}
+ renderAll();jumpTo("stage-h");}
 function pushDanmaku(name,text,mine){state.seq++;
  const lanes=DENSITY[state.density].lanes;
- state.danmaku.push({id:state.seq,name,text,mine:!!mine,lane:state.seq%lanes,speed:9+(state.seq%4)});
+ state.danmaku.push({id:state.seq,name,text,mine:!!mine,created:performance.now(),lane:state.seq%lanes,speed:9+(state.seq%4)});
  state.danmaku=state.danmaku.slice(-40);}
 function tickDanmaku(){const cls=CLASSES.find(c=>c.id===state.enteredId);
  if(!cls||classStatus(cls)!=="live"||!state.danmakuOn)return 0;
  const n=DENSITY[state.density].perTick;
- for(let i=0;i<n;i++){const p=DANMAKU_POOL[(state.seq+i)%DANMAKU_POOL.length];pushDanmaku(p[0],p[1],false);}
+ for(let i=0;i<n;i++){const p=DANMAKU_POOL[state.seq%DANMAKU_POOL.length];pushDanmaku(p[0],p[1],false);}
  renderStage();return n;}
 function sendDanmaku(raw){const text=(raw||"").trim();
  const cls=CLASSES.find(c=>c.id===state.enteredId);
@@ -241,6 +255,7 @@ function setDensity(d){if(!DENSITY[d])return;state.density=d;
  document.querySelectorAll("[data-density]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.density===d)));
  announceThrottled("弹幕密度："+DENSITY[d].label,true);renderStage();}
 function toggleDanmaku(){state.danmakuOn=!state.danmakuOn;
+ if(!state.danmakuOn)setAuto(false);
  const b=document.getElementById("danmaku-toggle");
  b.setAttribute("aria-pressed",String(state.danmakuOn));b.textContent=state.danmakuOn?"弹幕开":"弹幕关";
  announceThrottled(state.danmakuOn?"弹幕已开启":"弹幕已关闭",true);renderStage();}
@@ -255,12 +270,13 @@ function completeMove(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cl
  if(f.current>=cls.moves.length){announceThrottled("全部动作已完成，可打卡",true);return;}
  f.done.add(f.current);pushLog("完成动作「"+cls.moves[f.current][0]+"」");
  f.current++;announceThrottled("动作完成，跟练进度 "+followProgress(cls).percent+"%",true);
- renderFollow();}
+ renderFollow();
+ (document.getElementById("complete-btn")||document.getElementById("checkin-btn")).focus({preventScroll:true});}
 function checkIn(){const cls=CLASSES.find(c=>c.id===state.enteredId);if(!cls)return false;
  const p=followProgress(cls);
  if(p.done<p.total){announceThrottled("还有动作未完成，完成全部动作后可打卡",true);return false;}
  state.checkedIn.add(cls.id);pushLog("《"+cls.title+"》跟练打卡成功");
- announceThrottled("打卡成功",true);renderFollow();return true;}
+ announceThrottled("打卡成功",true);renderFollow();jumpTo("follow-h");return true;}
 function advanceClock(min){const before=CLASSES.map(c=>classStatus(c));
  state.clockMin+=min;
  CLASSES.forEach((cls,i)=>{const now=classStatus(cls);
@@ -268,11 +284,18 @@ function advanceClock(min){const before=CLASSES.map(c=>classStatus(c));
    pushLog("《"+cls.title+"》已开播"+(state.reserved.has(cls.id)?"（你预约的课程）":""));
    announceThrottled("《"+cls.title+"》已开播",true);}
   if(before[i]==="live"&&now==="replay"){pushLog("《"+cls.title+"》已结束，转为回放");
-   if(state.enteredId===cls.id)setAuto(false);}});
+   if(state.enteredId===cls.id){
+     setAuto(false);
+     document.getElementById("send-feedback").replaceChildren();
+   }}});
  renderAll();}
 function resetDemo(){setAuto(false);state.clockMin=0;state.reserved.clear();
  state.enteredId="hiit";state.danmaku=[];state.seq=0;state.blockedCount=0;
  state.follow={};state.checkedIn.clear();state.log=[];
+ document.getElementById("danmaku-input").value="";
+ document.getElementById("send-feedback").replaceChildren();
+ if(!state.danmakuOn)toggleDanmaku();
+ setDensity("med");
  pushLog("演示已重置");tickDanmaku();renderAll();}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function renderSchedule(){const el=document.getElementById("schedule");
@@ -297,9 +320,11 @@ function renderStage(){const el=document.getElementById("stage");
   if(reduced){const last=state.danmaku.slice(-6);
    layer='<div class="danmaku-static"><ul aria-label="弹幕列表（减少动效静止呈现）">'
     +last.map(d=>"<li>"+esc(d.name)+"："+esc(d.text)+"</li>").join("")+"</ul></div>";}
-  else layer='<div class="danmaku-layer" aria-hidden="true">'
-   +state.danmaku.slice(-24).map(d=>'<span class="danmaku'+(d.mine?" mine":"")+'" style="top:'
-     +(d.lane*30)+'px;animation-duration:'+d.speed+'s">'+esc(d.name)+"："+esc(d.text)+"</span>").join("")+"</div>";}
+  else {
+   const now=performance.now();
+   layer='<div class="danmaku-layer" aria-hidden="true">'
+   +state.danmaku.slice(-24).filter(d=>now-d.created<d.speed*1000).map(d=>'<span class="danmaku'+(d.mine?" mine":"")+'" style="top:'
+     +(d.lane*30)+'px;animation-delay:'+(d.created-now)+'ms;animation-duration:'+d.speed+'s">'+esc(d.name)+"："+esc(d.text)+"</span>").join("")+"</div>";}}
  el.innerHTML='<div class="stage"><span class="badge">'+statusLabel(s)+" · "+esc(cls.title)+"</span>"
   +'<span class="viewers">'+viewersOf(cls).toLocaleString()+" 人"+(s==="live"?"在看":"看过")+"</span>"
   +'<div class="coach"><div><div class="avatar" aria-hidden="true">'+esc(cls.coach.slice(0,1))+"</div><b>"
@@ -310,11 +335,16 @@ function renderStage(){const el=document.getElementById("stage");
   +(reduced?"已检测到减少动效偏好，弹幕以静止列表呈现。":"")+"</p>";
  const sendBtn=document.getElementById("send-btn");
  sendBtn.disabled=s!=="live";
+ document.getElementById("danmaku-input").disabled=sendBtn.disabled;
+ document.getElementById("tick").disabled=sendBtn.disabled||!state.danmakuOn;
+ document.getElementById("auto-toggle").disabled=sendBtn.disabled||!state.danmakuOn;
+ document.getElementById("jump-stage").textContent=s==="live"?"查看当前直播间":"查看当前回放";
  document.getElementById("danmaku-input").placeholder=s==="replay"?"回放不可发送弹幕":"发一条弹幕（回车发送，最多 40 字）";}
 function renderFollow(){const el=document.getElementById("follow");
  const cls=CLASSES.find(c=>c.id===state.enteredId);
  if(!cls){el.innerHTML='<p class="hint">进入课程后显示跟练动作。</p>';return;}
  const f=followOf(cls.id);const p=followProgress(cls);
+ document.getElementById("jump-follow").textContent=(state.checkedIn.has(cls.id)?"已打卡":p.done===p.total?"去打卡":"跟练 "+p.done+"/"+p.total)+" · "+cls.title;
  const items=cls.moves.map((m,i)=>{const done=f.done.has(i);const now=i===f.current&&!done;
   return '<li class="'+(done?"done":now?"now":"")+'"><span aria-hidden="true">'+(done?"✓":now?"▶":"○")+"</span>"
    +'<span class="grow"><b>'+esc(m[0])+"</b><span>"+m[1]+" 分钟"+(done?" · 已完成":now?" · 进行中":" · 待完成")+"</span></span></li>";}).join("");
@@ -335,6 +365,12 @@ function renderFollow(){const el=document.getElementById("follow");
 function renderLog(){document.getElementById("log").innerHTML=
  state.log.length?state.log.map(m=>"<li>"+esc(m)+"</li>").join(""):'<li>暂无记录</li>';}
 function renderAll(){renderSchedule();renderStage();renderFollow();renderLog();}
+function jumpTo(id){
+ const target=document.getElementById(id);
+ target.focus({preventScroll:true});target.scrollIntoView({block:"start"});
+}
+document.getElementById("jump-stage").onclick=()=>jumpTo("stage-h");
+document.getElementById("jump-follow").onclick=()=>jumpTo("follow-h");
 document.getElementById("clock-10").addEventListener("click",()=>advanceClock(10));
 document.getElementById("clock-30").addEventListener("click",()=>advanceClock(30));
 document.getElementById("reset").addEventListener("click",resetDemo);

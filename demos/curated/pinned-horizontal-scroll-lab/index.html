@@ -81,7 +81,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 /* 原生横滚模式：取消钉住与变换，轨道回到浏览器自己的横向滚动 */
 body.is-native .runway{height:auto!important}
 body.is-native .sticky-stage{position:static;height:auto;overflow:visible}
-body.is-native .viewport{overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px}
+body.is-native .viewport{overflow-x:auto;padding-bottom:10px}
 body.is-native .track{transform:none!important}
 body.is-native .exhibit{scroll-snap-align:center}
 @media (max-width:760px){
@@ -380,13 +380,21 @@ factorInput.addEventListener('input',()=>{
 });
 snapInput.addEventListener('change',()=>{
   state.snap=snapInput.checked;
+  viewport.style.scrollSnapType=reduced()&&state.snap?'x proximity':'none';
   snapToExhibit();
 });
 function applyMode(){
+  const progress=state.scrollProgress;
   document.body.classList.toggle('is-native',reduced());
+  viewport.style.scrollSnapType=reduced()&&state.snap?'x proximity':'none';
   stage.tabIndex=reduced()?-1:0;
   viewport.tabIndex=reduced()?0:-1;
   layoutRunway();
+  if(reduced())viewport.scrollLeft=progress*maxShift();
+  else {
+    viewport.scrollLeft=0;
+    if(progress>0)window.scrollTo({top:window.scrollY+runway.getBoundingClientRect().top+progress*runwayTravel(),behavior:'instant'});
+  }
   render();
 }
 reduceInput.addEventListener('change',()=>{

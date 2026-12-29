@@ -106,6 +106,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <main>
 <h1>在线家教 · 老师筛选、试听预约与课时包</h1>
 <p class="lede">虚构演示：家教老师、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实学生信息，试听反馈为脚本模拟，不真上课、不联网、不保存。先预约免费试听，试听完成生成反馈后解锁课时包购买，再预约正式课并勾选作业进度。</p>
+<div class="row" style="margin-bottom:14px">
+  <button class="act primary" type="button" id="jump-start"></button>
+  <button class="act" type="button" id="jump-order">查看预约进度</button>
+</div>
 <div class="layout">
 <div>
 <section class="panel" aria-labelledby="h-teachers">
@@ -126,7 +130,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="hint" id="teacher-hint"></p>
 </section>
 <section class="panel" aria-labelledby="h-trial">
-<h2 id="h-trial">2 · 预约免费试听（30 分钟）</h2>
+<h2 id="h-trial" tabindex="-1">2 · 预约免费试听（30 分钟）</h2>
 <p class="hint" id="clock-hint"></p>
 <div class="slots" id="trial-slots" role="group" aria-labelledby="h-trial" style="margin-top:10px"></div>
 <div class="row">
@@ -134,10 +138,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="clock-6h">模拟时钟 +6 小时</button>
 <button class="act" type="button" id="clock-1d">模拟时钟 +1 天</button>
 </div>
-<p class="hint">试听时段按老师独立占用：种子预置、脚本模拟他人与我的预约三源合并判定；方向键可在时段间漫游。</p>
+<p class="hint">方向键可切换时段。已约或已完成的时间会同步锁定试听和正式课，换老师也不会撞课。</p>
 </section>
 <section class="panel" aria-labelledby="h-package">
-<h2 id="h-package">3 · 课时包（试听完成后解锁）</h2>
+<h2 id="h-package" tabindex="-1">3 · 课时包（试听完成后解锁）</h2>
 <div id="package-lock"></div>
 <h3>单节时长</h3>
 <div class="chips" id="durations" role="group" aria-label="单节时长"></div>
@@ -148,7 +152,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="hint">单节价以 60 分钟为基准；课时包节数越多折扣越大。未完成试听时只能试算，不能购买。</p>
 </section>
 <section class="panel" aria-labelledby="h-lesson">
-<h2 id="h-lesson">4 · 正式课时段与作业</h2>
+<h2 id="h-lesson" tabindex="-1">4 · 正式课时段与作业</h2>
 <div class="slots" id="lesson-slots" role="group" aria-labelledby="h-lesson"></div>
 <p class="hint">正式课时段与试听时段分开占用；购买课时包后可预约，预约占用 1 节，完成正式课后扣减。</p>
 <h3>本周作业清单</h3>
@@ -205,7 +209,7 @@ const HOMEWORK=["基础练习 20 题","错题订正与复述","限时小测一�
 const TRIAL_STAGES=["待试听","试听中","反馈中","试听完成"];
 const LESSON_STAGES=["待上课","上课中","已完成"];
 let state;
-function initialState(){return{subject:"全部",grade:"全部",priceCap:0,sort:"rating",teacherId:"t1",durationId:"d60",packageId:"pack20",addons:new Set(),trialSlotKey:null,lessonSlotKey:null,othersTaken:new Set(),clockOffsetHours:0,trial:null,pack:null,lesson:null,homework:new Map(),log:[]};}
+function initialState(){return{subject:"全部",grade:"全部",priceCap:0,sort:"rating",teacherId:"t1",durationId:"d60",packageId:"pack20",addons:new Set(),trialSlotKey:null,lessonSlotKey:null,othersTaken:new Set(),completedSlots:new Set(),clockOffsetHours:0,trial:null,pack:null,lesson:null,homework:new Map(),log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -219,7 +223,7 @@ function setSubject(v){state.subject=v;renderAll();}
 function setGrade(v){state.grade=v;renderAll();}
 function setPriceCap(v){state.priceCap=Number(v);renderAll();}
 function setSort(v){state.sort=v;renderAll();}
-function selectTeacher(id){state.teacherId=id;state.trialSlotKey=null;state.lessonSlotKey=null;const t=teacherById(id);announce("已选择老师 "+t.name+"（"+t.subject+"）");renderAll();}
+function selectTeacher(id){if(state.teacherId===id)return;state.teacherId=id;state.trialSlotKey=null;state.lessonSlotKey=null;const t=teacherById(id);announce("已选择老师 "+t.name+"（"+t.subject+"）");renderAll();}
 function selectDuration(id){state.durationId=id;renderAll();}
 function selectPackage(id){state.packageId=id;renderAll();}
 function toggleAddon(id){state.addons.has(id)?state.addons.delete(id):state.addons.add(id);renderAll();}
@@ -235,7 +239,9 @@ function nowSim(){return new Date(Date.now()+state.clockOffsetHours*3600000);}
 function dateLabel(dayOffset,time){const d=slotDate(dayOffset,time);const wk=["周日","周一","周二","周三","周四","周五","周六"][d.getDay()];return (d.getMonth()+1)+"月"+d.getDate()+"日 "+wk+" "+time;}
 function seedTaken(kind,teacherId,dayOffset,time){let h=0;const s=kind+"|"+teacherId+"|"+dayOffset+"|"+time;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;return h%5===0;}
 function slotKeyOf(kind,teacherId,dayOffset,time){return kind+"|"+teacherId+"|"+dayOffset+"|"+time;}
-function slotState(kind,dayOffset,time){const key=slotKeyOf(kind,state.teacherId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(seedTaken(kind,state.teacherId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";const mine=kind==="trial"?state.trial:state.lesson;if(mine&&mine.stage===0&&mine.slotKey===key)return"mine";return"free";}
+function slotState(kind,dayOffset,time){const key=slotKeyOf(kind,state.teacherId,dayOffset,time);if(slotDate(dayOffset,time)<=nowSim())return"past";if(state.completedSlots.has(dayOffset+"|"+time))return"done";
+  if([state.trial,state.lesson].some(o=>o&&o.day===dayOffset&&o.time===time))return"mine";
+  if(seedTaken(kind,state.teacherId,dayOffset,time))return"taken";if(state.othersTaken.has(key))return"taken";return"free";}
 function selectSlot(kind,dayOffset,time){if(slotState(kind,dayOffset,time)!=="free")return;if(kind==="trial")state.trialSlotKey=dayOffset+"|"+time;else state.lessonSlotKey=dayOffset+"|"+time;announce("已选择"+(kind==="trial"?"试听":"正式课")+"时段 "+dateLabel(dayOffset,time));renderAll();}
 function simulateOthers(){
   const counts={trial:0,lesson:0};
@@ -267,10 +273,10 @@ function trialBlocker(){if(state.trial&&state.trial.stage<3)return"已有进行�
 function packageBlocker(){if(state.pack)return"已购买课时包（剩余 "+state.pack.remaining+" 节），演示中不可重复购买。";if(!packageUnlocked())return"课时包尚未解锁：先完成所选老师的试听并查看反馈。";return teacherBlocker();}
 function lessonBlocker(){if(!state.pack)return"尚未购买课时包，购买后可预约正式课。";if(state.pack.teacherId!==state.teacherId)return"课时包属于"+teacherById(state.pack.teacherId).name+"，请切回该老师预约正式课。";if(state.pack.remaining<=0)return"课时包已用完。";if(state.lesson&&state.lesson.stage<2)return"已有进行中的正式课，完成或取消后再预约。";if(!state.lessonSlotKey)return"请先选择正式课时段。";const[day,time]=state.lessonSlotKey.split("|");if(slotState("lesson",Number(day),time)!=="free")return"所选正式课时段已被占用，请重新选择。";return"";}
 function bookTrial(){const blocker=trialBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.trialSlotKey.split("|");state.trial={teacherId:state.teacherId,slotKey:slotKeyOf("trial",state.teacherId,Number(day),time),day:Number(day),time,stage:0};announce("试听预约成功（模拟，免费）");log("已预约 "+teacherById(state.teacherId).name+" 试听 · "+dateLabel(Number(day),time)+"。");renderAll();}
-function advanceTrial(){const o=state.trial;if(!o||o.stage>=3)return;o.stage++;announce("试听进度："+TRIAL_STAGES[o.stage]);log("试听推进到「"+TRIAL_STAGES[o.stage]+"」。");if(o.stage===3)log("试听反馈已生成（脚本模拟），课时包购买已解锁。");renderAll();}
+function advanceTrial(){const o=state.trial;if(!o||o.stage>=3)return;o.stage++;announce("试听进度："+TRIAL_STAGES[o.stage]);log("试听推进到「"+TRIAL_STAGES[o.stage]+"」。");if(o.stage===3){state.completedSlots.add(o.day+"|"+o.time);log("试听反馈已生成（脚本模拟），课时包购买已解锁。");}renderAll();}
 function buyPackage(){const blocker=packageBlocker();if(blocker){announce(blocker);renderAll();return;}const q=computeQuote();const pkg=packageById(state.packageId);state.pack={teacherId:state.teacherId,durationId:state.durationId,packageId:state.packageId,lessons:pkg.lessons,remaining:pkg.lessons,singleCents:q.singleCents,totalCents:q.totalCents};announce("课时包购买成功（模拟），"+pkg.name+"共 "+formatMoney(q.totalCents));log("已购买 "+teacherById(state.teacherId).name+" "+pkg.name+"，共 "+formatMoney(q.totalCents)+"。");renderAll();}
 function bookLesson(){const blocker=lessonBlocker();if(blocker){announce(blocker);renderAll();return;}const[day,time]=state.lessonSlotKey.split("|");state.lesson={teacherId:state.teacherId,slotKey:slotKeyOf("lesson",state.teacherId,Number(day),time),day:Number(day),time,stage:0};announce("正式课预约成功（模拟），占用 1 节");log("已预约正式课 · "+dateLabel(Number(day),time)+"，占用 1 节。");renderAll();}
-function advanceLesson(){const o=state.lesson;if(!o||o.stage>=2)return;o.stage++;if(o.stage===2){state.pack.remaining=Math.max(0,state.pack.remaining-1);log("正式课完成，扣减 1 节，课时包剩余 "+state.pack.remaining+" 节。");}announce("正式课进度："+LESSON_STAGES[o.stage]);log("正式课推进到「"+LESSON_STAGES[o.stage]+"」。");renderAll();}
+function advanceLesson(){const o=state.lesson;if(!o||o.stage>=2)return;o.stage++;if(o.stage===2){state.completedSlots.add(o.day+"|"+o.time);state.pack.remaining=Math.max(0,state.pack.remaining-1);log("正式课完成，扣减 1 节，课时包剩余 "+state.pack.remaining+" 节。");}announce("正式课进度："+LESSON_STAGES[o.stage]);log("正式课推进到「"+LESSON_STAGES[o.stage]+"」。");renderAll();}
 function hoursUntil(day,time){return (slotDate(day,time)-nowSim())/3600000;}
 function cancelFeeCents(kind){const o=kind==="trial"?state.trial:state.lesson;if(!o)return 0;if(o.stage>=1)return -1;if(kind==="trial")return 0;return hoursUntil(o.day,o.time)>PARAMS.cancelFreeHours?0:Math.round(state.pack.singleCents*PARAMS.cancelRate);}
 function cancelTrial(){const o=state.trial;if(!o)return;if(cancelFeeCents("trial")<0){announce("试听已开始，不可取消。");return;}state.trial=null;announce("已免费取消试听预约。");log("取消试听预约（免费）。");renderAll();}
@@ -324,7 +330,7 @@ function renderSlotGrid(elId,kind,chosenKey){
     button.disabled=status!=="free";
     button.classList.toggle("full",button.disabled);
     button.setAttribute("aria-pressed",String(active));
-    const label={past:"已过",taken:"已被约",mine:"我的预约",free:active?"已选":"可约"}[status];
+    const label={past:"已过",taken:"已被约",mine:"我的预约",done:"已上课",free:active?"已选":"可约"}[status];
     if(button.lastChild.textContent!==label)button.lastChild.textContent=label;
     button.tabIndex=-1;
     if(active)selected=button;
@@ -333,6 +339,17 @@ function renderSlotGrid(elId,kind,chosenKey){
   if(!selected)state[kind+"SlotKey"]=null;
   const entry=selected||available;
   if(entry)entry.tabIndex=0;
+  let next=$(kind+"-next");
+  if(!next){
+    next=document.createElement("button");
+    next.type="button";next.className="act primary";next.id=kind+"-next";
+    next.style.marginTop="10px";grid.after(next);
+  }
+  const pending=state[kind]?.stage===0;
+  const action=pending?"reschedule-"+kind:"book-"+kind;
+  next.hidden=!selected||!!(pending?state[kind].teacherId!==state.teacherId:kind==="trial"?trialBlocker():lessonBlocker());
+  next.textContent=pending?"去确认改期":kind==="trial"?"去确认免费试听":"去确认正式课";
+  next.onclick=()=>$(action).focus();
 }
 function renderSlots(){$("clock-hint").textContent="模拟当前时间偏移 +"+state.clockOffsetHours+" 小时；时段为"+teacherById(state.teacherId).name+"未来 "+PARAMS.days+" 天。";renderSlotGrid("trial-slots","trial",state.trialSlotKey);renderSlotGrid("lesson-slots","lesson",state.lessonSlotKey);}
 function renderQuote(){const q=computeQuote();const t=teacherById(state.teacherId);const dur=durationById(state.durationId);const pkg=packageById(state.packageId);let rows="<tr><td>免费试听（30 分钟）</td><td>"+formatMoney(0)+"</td></tr><tr><td>单节价（"+escapeHtml(t.name)+" "+dur.name+"）</td><td>"+formatMoney(q.singleCents)+"</td></tr><tr><td>"+pkg.name+"（"+pkg.lessons+" 节）</td><td>"+formatMoney(q.listCents)+"</td></tr>";if(q.discountCents)rows+="<tr><td>课时包折扣</td><td>-"+formatMoney(q.discountCents)+"</td></tr>";rows+=q.addonRows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+formatMoney(r.cents)+"</td></tr>").join("");rows+='<tr class="total"><td>课时包合计</td><td>'+formatMoney(q.totalCents)+"</td></tr><tr><td>折合每节</td><td>"+formatMoney(q.perLessonCents)+"</td></tr>";$("quote").innerHTML="<table>"+rows+"</table>";const notes=[trialBlocker(),packageBlocker(),lessonBlocker()].filter(Boolean);$("blocker").innerHTML=notes.map(n=>'<p class="warn">'+escapeHtml(n)+"</p>").join("");$("book-trial").disabled=!!trialBlocker();$("buy-package").disabled=!!packageBlocker();$("book-lesson").disabled=!!lessonBlocker();}
@@ -346,7 +363,10 @@ function wireReschedule(kind,order,action){
   const edit=$("reschedule-"+kind);
   if(!edit)return;
   edit.disabled=state.teacherId!==order.teacherId;
-  edit.addEventListener("click",action);
+  if(!edit.disabled&&!state[kind+"SlotKey"]){
+    edit.textContent="选新时段改期";
+    edit.onclick=()=>($(kind+"-slots").querySelector('[tabindex="0"]')||$("simulate")).focus();
+  }else edit.addEventListener("click",action);
   if(edit.disabled){
     const back=document.createElement("button");
     back.type="button";back.className="act";
@@ -358,12 +378,32 @@ function wireReschedule(kind,order,action){
     edit.after(back);
   }
 }
+function goTo(id){
+  const target=$(id);
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start"});
+}
+$("jump-order").addEventListener("click",()=>goTo("h-order"));
+function renderNext(){
+  const button=$("jump-start");
+  const teacher=teacherById(state.teacherId);
+  const trial=state.trial&&state.trial.stage<3;
+  const lesson=state.lesson&&state.lesson.stage<2;
+  const target=state.pack?"h-lesson":trial?"h-order":trialDone()?"h-package":"h-trial";
+  button.textContent=state.pack?(lesson||!state.pack.remaining?"查看本周作业":"选正式课 · 余 "+state.pack.remaining+" 节"):
+    trial?"继续试听 · "+TRIAL_STAGES[state.trial.stage]:trialDone()?"选择课时包":"选试听时段 · "+teacher.name;
+  button.onclick=()=>{
+    if(state.pack&&state.pack.teacherId!==state.teacherId)selectTeacher(state.pack.teacherId);
+    goTo(target);
+  };
+  $("jump-order").hidden=!state.trial||!!trial&&!state.pack;
+}
 function renderAll(){
   const active=document.activeElement;
   const attr=["data-subject","data-teacher","data-duration","data-package","data-addon","data-homework"].find(key=>active?.hasAttribute(key));
   const token=attr&&active.getAttribute(attr);
   $("grade").value=state.grade;$("sort").value=state.sort;$("price-cap").value=state.priceCap;
-  renderTeachers();renderOptions();renderSlots();renderQuote();renderHomework();renderOrder();
+  renderTeachers();renderOptions();renderSlots();renderQuote();renderHomework();renderOrder();renderNext();
   if(!active||active===document.body||active.isConnected&&!active.disabled)return;
   const replacement=attr?document.querySelector('['+attr+'="'+CSS.escape(token)+'"]'):active.id&&document.getElementById(active.id);
   const target=replacement&&!replacement.disabled?replacement:$("h-order");

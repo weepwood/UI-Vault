@@ -391,7 +391,7 @@ const buttons = ITEMS.map((item, i) => {
   btn.style.left = (rect.x / STAGE_W * 100) + '%';
   btn.style.width = (rect.width / STAGE_W * 100) + '%';
   btn.setAttribute('aria-current', i === 0 ? 'true' : 'false');
-  btn.addEventListener('click', () => choose(i, false));
+  btn.addEventListener('click', () => {stopRapid();choose(i, false);});
   nav.appendChild(btn);
   return btn;
 });
@@ -399,6 +399,10 @@ const buttons = ITEMS.map((item, i) => {
 let rafId = null;
 let lastTs = null;
 let rapidTimers = [];
+function stopRapid(){
+  rapidTimers.forEach(clearTimeout);
+  rapidTimers=[];
+}
 
 function announce(text) { liveRegion.textContent = text; }
 
@@ -423,6 +427,7 @@ nav.addEventListener('keydown', (event) => {
   else if (event.key === 'End') next = ITEMS.length - 1;
   if (next === null) return;
   event.preventDefault();
+  stopRapid();
   buttons[next].focus();
   choose(next, true);
 });
@@ -536,8 +541,7 @@ bindSegmented('stiffnessGroup', 'stiffness', (v) => { state.stiffness = v; annou
 bindSegmented('gainGroup', 'gain', (v) => { state.bridgeGain = v; announce('桥接增益 ×' + v + '。'); });
 
 document.getElementById('rapidBtn').addEventListener('click', () => {
-  rapidTimers.forEach(clearTimeout);
-  rapidTimers = [];
+  stopRapid();
   choose(4, false);
   rapidTimers.push(setTimeout(() => choose(1, false), 190));
   rapidTimers.push(setTimeout(() => choose(3, false), 380));
@@ -545,8 +549,7 @@ document.getElementById('rapidBtn').addEventListener('click', () => {
 });
 
 document.getElementById('resetBtn').addEventListener('click', () => {
-  rapidTimers.forEach(clearTimeout);
-  rapidTimers = [];
+  stopRapid();
   resetState(state);
   buttons.forEach((b, i) => b.setAttribute('aria-current', i === 0 ? 'true' : 'false'));
   announce('已重置到「总览」。');
