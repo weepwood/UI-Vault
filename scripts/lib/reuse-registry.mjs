@@ -3,6 +3,7 @@ import { readFile, lstat, realpath, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { componentAssets } from '../lib/component-assets.mjs';
+import { registryFingerprint } from './registry-install.mjs';
 const entries = [
     { id: 'foundation-tokens', title: 'UI Foundation Design Tokens', kind: 'tokens', dependencies: [], files: ['tokens/foundation.json', 'tokens/themes.json', 'dist/theme.css', 'dist/tokens.json', 'dist/tokens.ts', 'dist/tokens.rs', 'LICENSE'] },
     { id: 'foundation-base', title: 'UI Foundation 基础 CSS', kind: 'css', dependencies: ['foundation-tokens'], files: ['styles/base.css'] },
@@ -52,10 +53,32 @@ export async function writeRegistry(root, out) {
     await writeRegistrySnapshot(snapshot, out);
     return snapshot.index;
 }
+// 用于可重复导出的静态目录，拒绝经符号链接或硬链接改写其他文件。
+export async function prepareRegistryOutput(directory, files) {
+    await mkdir(directory, { recursive: true });
+    if (!(await lstat(directory)).isDirectory())
+        throw Error('Registry 输出目录不安全：' + directory);
+    for (const file of files) {
+        const target = resolve(directory, file);
+        if (dirname(target) !== resolve(directory))
+            throw Error('Registry 输出路径不安全：' + file);
+        const stat = await lstat(target).catch(error => {
+            if (error.code !== 'ENOENT')
+                throw error;
+            return null;
+        });
+        if (stat && (!stat.isFile() || stat.nlink !== 1))
+            throw Error('Registry 输出文件不安全：' + target);
+    }
+}
 export async function writeRegistrySnapshot({ index, items }, out) {
-    await mkdir(resolve(out, 'items'), { recursive: true });
-    const write = async (path, value) => { const target = resolve(out, path); await mkdir(dirname(target), { recursive: true }); await writeFile(target, JSON.stringify(value, null, 2) + '\n', 'utf8'); };
-    await write('index.json', index);
-    for (const item of items)
-        await write('items/' + item.id + '.json', item);
+    // 先核对完整快照，再以已验证的模块 ID 生成输出路径。调用方后续修改不影响本次导出。
+    const snapshot = structuredClone({ index, items });
+    registryFingerprint(snapshot);
+    const directory = resolve(out, 'items');
+    await prepareRegistryOutput(resolve(out), ['index.json']);
+    await prepareRegistryOutput(directory, snapshot.items.map(item => item.id + '.json'));
+    for (const item of snapshot.items)
+        await writeFile(resolve(directory, item.id + '.json'), JSON.stringify(item, null, 2) + '\n', 'utf8');
+    await writeFile(resolve(out, 'index.json'), JSON.stringify(snapshot.index, null, 2) + '\n', 'utf8');
 }

@@ -1,19 +1,18 @@
 """FrameSlice fixed-source Vue previews; reuse local compatible dependencies only."""
 import json,os,subprocess,tempfile
 from pathlib import Path
-from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle
+from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle,private_json,preview_snapshot,require_asset_sources
 ROOT=Path(__file__).resolve().parent.parent
 DATA=Path(os.environ["UI_VAULT_DATA"]).resolve()
 if ROOT==DATA or ROOT in DATA.parents or DATA in ROOT.parents or subprocess.run(["git","-C",str(DATA),"rev-parse","--is-inside-work-tree"],capture_output=True).returncode==0:raise RuntimeError("private data must be outside Git")
 P=DATA/"runtime-v2"
-cfg=next(x for x in json.loads((DATA/"config/pilots.json").read_text()) if x["spec"]["id"]=="frameslice")
-v=next(x for x in json.loads((DATA/"workspace/pilot-index.json").read_text()) if x["project"]=="frameslice")["versions"][-1]
+cfg=next(x for x in private_json(DATA,DATA/"config/pilots.json") if x["spec"]["id"]=="frameslice")
+v=next(x for x in private_json(DATA,DATA/"workspace/pilot-index.json") if x["project"]=="frameslice")["versions"][-1]
 repo=cfg["repo"];commit=v["commit"];deps=Path(os.environ["FRAMESLICE_NODE_MODULES"]).resolve()
-snap=json.loads((DATA/"workspace/snapshots/frameslice"/(v["key"]+".json")).read_text())
+snap,version=preview_snapshot(DATA,"frameslice",v)
 rows=[]
 for aid,name in [("pagination","WorkbenchPagination"),("media-timeline","MediaTimeline")]:
     asset=next(a for a in snap["assets"] if a["id"]==aid)
-    version=P/"frameslice"/commit;version.mkdir(parents=True,exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix="component-"+aid+"-",dir=version))
     (folder/"src").mkdir();(folder/"node_modules").symlink_to(deps,target_is_directory=True)
     save(folder/"package.json",'{"private":true,"type":"module"}')
@@ -40,10 +39,11 @@ createApp(App).mount('#app');
     code=code.replace("NAME",name).replace("CONTROL",render).replace("STATE","'当前页 '+(page.value+1)" if aid=="pagination" else "'位置 '+time.value+' · 切点 '+cuts.value.length")
     save(folder/"main.js",code)
     save(folder/"vite.config.mjs","import {defineConfig} from 'vite';import vue from '@vitejs/plugin-vue';export default defineConfig({plugins:[vue()],cacheDir:'.vite-cache',build:{outDir:'dist',assetsInlineLimit:1000000}});")
-    assert all(files.get(f["path"][4:])==f["sha256"] for f in asset["files"]),aid
+    require_asset_sources(asset,files,"src/")
     sealed,sha,scriptHash=build_bundle(folder,version)
-    rows.append({"project":"frameslice","asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":str(sealed.relative_to(DATA)),"sha256":sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-component","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"actualDependencies":{p:json.loads((deps/p/"package.json").read_text())["version"] for p in ["vue","reka-ui","lucide-vue-next"]},"sourceLockSha256":digest(git(repo,"show",commit+":package-lock.json"))}})
+    rows.append({"project":"frameslice","asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":sealed.relative_to(DATA).as_posix(),"sha256":sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-component","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"actualDependencies":{p:json.loads((deps/p/"package.json").read_text())["version"] for p in ["vue","reka-ui","lucide-vue-next"]},"sourceLockSha256":digest(git(repo,"show",commit+":package-lock.json"))}})
 # Preserve MRR and TODO candidates.
-path=P/"component-candidates.json";previous=json.loads(path.read_text())
+path=P/"component-candidates.json"
+previous=private_json(DATA,path) if path.exists() else []
 jsonfile(path,[r for r in previous if r["project"]!="frameslice"]+rows)
 print("FrameSlice candidate bindings",len(rows))

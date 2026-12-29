@@ -73,6 +73,8 @@ npm run check:fast            # 类型检查 + 校验 + 测试 + 设计审计 + 
 npm run check                 # 完整本地检查，额外含构建与发布目录检查
 ```
 
+`npm run dev` 只监听本机回环地址，可用 `localhost` 或 `127.0.0.1` 访问。开发时下载独立 Demo ZIP 会按当前资产登记的文件即时打包，不读取旧的 `dist` 目录。
+
 ## 架构原则
 
 - `catalog/projects/<id>.json` 和 `catalog/assets/<id>.json` 分别维护来源项目与资产，用 `projectId` 关联

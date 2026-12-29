@@ -1,6 +1,7 @@
 """Verify fixed-source media fixtures inside the real private preview sandbox."""
 import os,json,subprocess,socket,time,urllib.request,hashlib
 from pathlib import Path
+from private_preview_build import jsonfile, private_json
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parent.parent
 DATA=Path(os.environ["UI_VAULT_DATA"]).resolve()
@@ -12,10 +13,12 @@ if verify_only:
     assert DATA in OUT.parents
     assert not any(protected==OUT or protected in OUT.parents for protected in (P,DATA/"workspace",DATA/"deliveries",DATA/"reuse-trial",DATA/"evidence"))
     OUT.mkdir(parents=True,exist_ok=True)
-    rows=[r for r in json.loads((P/"verified.json").read_text()) if r["project"]=="frameslice" and r["asset"] in ("caption-timeline","player-controls","caption-workspace")]
+    rows=[r for r in private_json(DATA,P/"verified.json") if r["project"]=="frameslice" and r["asset"] in ("caption-timeline","player-controls","caption-workspace")]
     assert len(rows)==3 and len({r["asset"] for r in rows})==3
 else:
-    rows=json.loads((P/"media-candidates.json").read_text())
+    rows=private_json(DATA,P/"media-candidates.json")
+    if not rows or any(r["project"]!="frameslice" or r["asset"] not in ("caption-timeline","player-controls","caption-workspace") for r in rows):
+        raise RuntimeError("missing or unrecognized media candidate")
 reports=[]
 with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
 base=f"http://127.0.0.1:{port}"
@@ -31,12 +34,16 @@ try:
         engine=os.environ.get("UI_VAULT_BROWSER","chromium");browser=(pw.chromium.launch(channel="msedge",timeout=15000) if engine=="edge" else getattr(pw,engine).launch(timeout=15000))
         for r in rows:
             aid=r["asset"];asset="private-frameslice-"+aid
-            context=browser.new_context(viewport={"width":1440,"height":960},device_scale_factor=1,reduced_motion="reduce",locale="zh-CN")
+            context=browser.new_context(viewport={"width":1440,"height":960},device_scale_factor=1,reduced_motion="reduce",locale="zh-CN",service_workers="block")
             context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())
             page=context.new_page();page.set_default_timeout(10000);errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             page.goto(base+"/?asset="+asset,wait_until="domcontentloaded")
             page.get_by_role("button",name="选择资产预览：历史与源码").click()
-            page.locator("#private-view-listbox").get_by_role("option").filter(has_text=r["commit"][:8]).click()
+            url=base+"/demos/private-registry/"+asset+"/live/"+r["snapshot"]+".html"
+            with page.expect_response(url) as response:
+                page.locator("#private-view-listbox").get_by_role("option").filter(has_text=r["commit"][:8]).click()
+            if not response.value.ok or hashlib.sha256(response.value.body()).hexdigest()!=r["sha256"]:
+                raise RuntimeError(f"{asset}: media does not match snapshot")
             frame=page.frame_locator("iframe.live-frame")
             try:expect(frame.get_by_label("主题",exact=True)).to_be_visible(timeout=8000)
             except Exception:
@@ -108,7 +115,7 @@ try:
                 page.screenshot(path=str(OUT/(aid+"-active.png")),animations="disabled")
                 assert all(e==expected for e in errors) if policy else not errors, errors
                 reports.append({"asset":asset,"browser":browser.version,"checks":checks,"rawPageErrors":errors,"securityPolicy":policy,"status":"passed-with-expected-denials" if errors else "passed"})
-                (OUT/"media-state-results.json").write_text(json.dumps(reports,ensure_ascii=False,indent=2)+"\n")
+                jsonfile(OUT/"media-state-results.json",reports)
                 print(asset,checks,"raw page diagnostics:",errors,flush=True)
                 context.close()
                 continue
@@ -116,20 +123,23 @@ try:
             box=page.locator("iframe.live-frame").bounding_box();png=page.locator("iframe.live-frame").screenshot(animations="disabled");sha=hashlib.sha256(png).hexdigest()
             path=P/"frameslice"/r["commit"]/("historical-"+sha+".png")
             if not path.exists():path.write_bytes(png)
+            if path.read_bytes()!=png:raise RuntimeError("historical image mismatch")
             page.set_viewport_size({"width":390,"height":844})
             # Explicit standalone narrow viewport; keep same opaque CSP.
-            page.goto(base+"/demos/private-registry/"+asset+"/live/"+r["snapshot"]+".html",wait_until="domcontentloaded")
+            page.goto(url,wait_until="domcontentloaded")
             expect(page.get_by_label("主题",exact=True)).to_be_visible()
             narrow=page.evaluate("({viewport:innerWidth,document:document.documentElement.scrollWidth})")
             assert not errors,errors
-            r["validation"]={"status":"passed","browser":browser.version,"viewport":[round(box["width"]),round(box["height"])],"deviceScaleFactor":1,"locale":"zh-CN","checks":checks,"image":str(path.relative_to(DATA)),"sha256":sha,"narrow":narrow}
+            r["validation"]={"status":"passed","browser":browser.version,"viewport":[round(box["width"]),round(box["height"])],"deviceScaleFactor":1,"locale":"zh-CN","checks":checks,"image":path.relative_to(DATA).as_posix(),"sha256":sha,"narrow":narrow}
             print(aid,checks,narrow,flush=True);context.close()
         browser.close()
     if verify_only:
         assert len(reports)==3
         raise SystemExit(0)
-    old=json.loads((P/"verified.json").read_text())
+    old=private_json(DATA,P/"verified.json") if (P/"verified.json").exists() else []
     keys={(r["project"],r["asset"],r["snapshot"]) for r in rows}
-    target=P/"verified.json";tmp=target.with_suffix(".media-tmp");tmp.write_text(json.dumps([r for r in old if (r["project"],r["asset"],r["snapshot"]) not in keys]+rows,ensure_ascii=False,indent=2)+"\n");tmp.replace(target)
+    jsonfile(P/"verified.json",[r for r in old if (r["project"],r["asset"],r["snapshot"]) not in keys]+rows)
 finally:
-    proc.terminate();proc.wait(timeout=5)
+    proc.terminate()
+    try:proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:proc.kill();proc.wait()

@@ -3,13 +3,13 @@ Source remains unmodified; the fixture only supplies public props and synthetic 
 """
 import json,os,re,subprocess,tempfile
 from pathlib import Path
-from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle
+from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle,private_json,preview_snapshot,require_asset_sources
 ROOT=Path(__file__).resolve().parent.parent
 DATA=Path(os.environ["UI_VAULT_DATA"]).resolve()
 if DATA==ROOT or ROOT in DATA.parents or DATA in ROOT.parents or subprocess.run(["git","-C",str(DATA),"rev-parse","--is-inside-work-tree"],capture_output=True).returncode==0:raise RuntimeError("private data must be outside Git")
 P=DATA/"runtime-v2"
-config=json.loads((DATA/"config/pilots.json").read_text())
-index=json.loads((DATA/"workspace/pilot-index.json").read_text())
+config=private_json(DATA,DATA/"config/pilots.json")
+index=private_json(DATA,DATA/"workspace/pilot-index.json")
 TODO={
  "search-field":("Controls","SearchField",'<SearchField aria-label="测试搜索" value={value} onValueChange={setValue} placeholder="搜索资源"/>'),
  "number-control":("Controls","DraftNumberField",'<DraftNumberField label="测试数量" value={value} onValueChange={setValue} min={1} max={10} unit="项" disabled={disabled}/>'),
@@ -51,11 +51,10 @@ for cfg in config:
  project=cfg["spec"]["id"]
  if project not in ("mrr","todo"):continue
  repo=cfg["repo"];v=next(x for x in index if x["project"]==project)["versions"][-1];commit=v["commit"]
- snap=json.loads((DATA/"workspace/snapshots"/project/(v["key"]+".json")).read_text())
+ snap,version_dir=preview_snapshot(DATA,project,v)
  deps=Path(os.environ["MRR_NODE_MODULES" if project=="mrr" else "TODO_NODE_MODULES"]).resolve()
  for aid in (TODO if project=="todo" else MRR):
   asset=next(a for a in snap["assets"] if a["id"]==aid)
-  version_dir=P/project/commit;version_dir.mkdir(parents=True,exist_ok=True)
   folder=Path(tempfile.mkdtemp(prefix="component-"+aid+"-",dir=version_dir))
   src=folder/"src";src.mkdir();(folder/"node_modules").symlink_to(deps,target_is_directory=True)
   save(folder/"package.json",'{"private":true,"type":"module"}')
@@ -113,11 +112,12 @@ const app=createApp(App);app.use(ElementPlus);app.component('FaIcon',FaIcon);
    code=code.replace("TITLE",name).replace("CONTROL",render).replace("EXTRA",extra).replace("BUSY","h('label',[h('input',{type:'checkbox',checked:busy.value,onChange:e=>busy.value=e.target.checked}),'加载'])" if aid in ("pagination","filter-action","filter-bar") else "null").replace("STATE","'当前页 '+page.value+' · 每页 '+size.value" if aid=="pagination" else "query.value||'running'" if aid=="status-tag" else "result.value||'（空）'")
    save(folder/"main.js",code)
    save(folder/"vite.config.mjs","import {defineConfig} from 'vite';import vue from '@vitejs/plugin-vue';import AutoImport from 'unplugin-auto-import/vite';import UnoCSS from 'unocss/vite';import {presetWind3,presetIcons} from 'unocss';import {fileURLToPath} from 'node:url';export default defineConfig({resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},plugins:[vue(),AutoImport({imports:['vue'],dts:false}),UnoCSS({presets:[presetWind3(),presetIcons()],safelist:['i-lucide:eye','i-lucide:pencil','i-lucide:trash-2','i-lucide:ellipsis','i-lucide:search','i-lucide:rotate-ccw','i-lucide:loader-circle','i-lucide:chevron-up','i-lucide:chevron-down']})],cacheDir:'.vite-cache',build:{outDir:'dist',assetsInlineLimit:1000000}});")
-  assert all(files.get(f["path"][len(base):])==f["sha256"] for f in asset["files"]),aid
+  require_asset_sources(asset,files,base)
   sealed,bundle_sha,scriptHash=build_bundle(folder,version_dir)
-  rows.append({"project":project,"asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":str(sealed.relative_to(DATA)),"sha256":bundle_sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-component","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"lockSha256":digest(git(repo,"show",commit+":"+("frontend-fantastic-admin/pnpm-lock.yaml" if project=="mrr" else "package-lock.json")))}})
+  rows.append({"project":project,"asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":sealed.relative_to(DATA).as_posix(),"sha256":bundle_sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-component","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"lockSha256":digest(git(repo,"show",commit+":"+("frontend-fantastic-admin/pnpm-lock.yaml" if project=="mrr" else "package-lock.json")))}})
   print("built",project,aid,flush=True)
 path=P/"component-candidates.json"
-previous=json.loads(path.read_text()) if path.exists() else []
-jsonfile(path,[r for r in previous if r["project"] not in ("mrr","todo")]+rows)
+if not rows:raise RuntimeError("no candidate previews")
+previous=private_json(DATA,path) if path.exists() else []
+jsonfile(path,[r for r in previous if r["project"] not in {row["project"] for row in rows}]+rows)
 print("Built",len(rows),"independent previews")

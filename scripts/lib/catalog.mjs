@@ -5,6 +5,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import {SOURCE_EXTENSIONS,safeSourcePath} from '../../assets/core/source-files.js';
 import {encodeAssetManifest,encodeAssetIndex,DETAIL_FIELDS,DETAIL_SHARD_FORMAT,DETAIL_SHARD_COUNT,detailShardOf,detailShardPath} from '../../assets/core/catalog-manifest.js';
 import {PREVIEW_CAPABILITIES} from '../../assets/core/preview-policy.js';
+import {isCatalogDemoPath,isCatalogHttps,isCatalogPath} from '../../assets/core/catalog-runtime-validation.js';
 import {inspectProjects,canonicalGitHubRepository} from './projects.mjs';
 import {normalizeEol} from './text.mjs';
 import {unknownTags} from './tag-taxonomy.mjs';
@@ -117,8 +118,7 @@ export function checkEntry(entry, categories, fileName='') {
         if(!safeRelativePath(version.designGuidePath,'demos/')||!version.designGuidePath.endsWith('.md'))
           errors.push(where+': 版本必须登记本地 Markdown');
         for(const key of ['originRepo','sourceUrl']){
-          try{const u=new URL(version[key]);if(u.protocol!=='https:'||!u.hostname)throw Error();}
-          catch{errors.push(where+': 版本的 '+key+' 必须为有效 HTTPS 链接');}
+          if(!isCatalogHttps(version[key]))errors.push(where+': 版本的 '+key+' 必须为不含凭据的有效 HTTPS 链接');
         }
         if(!isText(version.license)||!SLUG.test(version.projectId??''))errors.push(where+': 版本缺少许可或来源项目 ID');
       }
@@ -148,6 +148,8 @@ export function checkEntry(entry, categories, fileName='') {
     errors.push(where+': externalLinkBridge 应为布尔值');
   if(entry.externalLinkBridge===true && (entry.source!=='external'||!entry.siteUrl))
     errors.push(where+': externalLinkBridge 仅适用于有 siteUrl 的外部站点');
+  if(entry.publish!==undefined&&(entry.source!=='local'||!entry.publish.every(path=>safeRelativePath(path,'demos/'))))
+    errors.push(where+': publish 只允许本地资产登记 demos/ 下的安全相对路径');
   if(entry.bundleFiles!==undefined){
     const paths=entry.bundleFiles;
     const directory=typeof entry.preview==='string'?entry.preview.slice(0,entry.preview.lastIndexOf('/')+1):'';
@@ -181,8 +183,7 @@ export function checkEntry(entry, categories, fileName='') {
   }
   for(const key of ['originRepo','originDemoUrl','sourceUrl','siteUrl']){
     if(entry[key]===undefined)continue;
-    try{const parsed=new URL(entry[key]);if(parsed.protocol!=='https:'||!parsed.hostname)throw Error();}
-    catch{errors.push(where+': '+key+' 必须为有效 HTTPS 地址');}
+    if(!isCatalogHttps(entry[key]))errors.push(where+': '+key+' 必须为不含凭据的有效 HTTPS 地址');
   }
   if(entry.originName!==undefined && (!isText(entry.originName) || entry.originName.length>100))
     errors.push(where+': originName 必须为 1–100 字的来源项目名称');
@@ -204,13 +205,14 @@ export function checkEntry(entry, categories, fileName='') {
     if(!safeRelativePath(entry.code,'demos/')) errors.push(where+': code 必须指向 demos/ 下的文件');
     if(entry.url!==undefined) errors.push(where+': 本地资产不应包含外部来源 url');
   } else if(entry.source==='external') {
-    try { const u=new URL(entry.url); if(u.protocol!=='https:' || !u.hostname) throw new Error(); }
-    catch { errors.push(where+': 外部项目必须有 HTTPS url'); }
+    if(!isCatalogHttps(entry.url))errors.push(where+': 外部项目必须有不含凭据的 HTTPS url');
     if(entry.preview!==undefined || entry.code!==undefined || entry.copyable===true) errors.push(where+': 外部条目不能被标为本地 Demo 或可复制源码');
   } else errors.push(where+': source 必须是 local 或 external');
   return errors;
 }
 export function safeRelativePath(value,prefix) {
+  if(prefix==='demos/')return isCatalogDemoPath(value);
+  if(prefix==='media/')return isCatalogPath(value,prefix);
   if(typeof value !== 'string' || value.toLowerCase().startsWith('demos/private-registry/') || !value.startsWith(prefix) || value.includes('\\') || value.includes('?') || value.includes('#')) return false;
   const parts=value.split('/');
   return parts.every(x=>x!=='' && !x.startsWith('.') && x!=='.' && x!=='..' && /^[a-zA-Z0-9_\-./]+$/.test(x));
@@ -220,7 +222,7 @@ async function safeExistingFile(rel) {
   if(!target.startsWith(ROOT+sep)) return false;
   try {
     const [base,real,info]=await Promise.all([realpath(ROOT),realpath(target),stat(target)]);
-    return (real.startsWith(base+sep) || real===base) && info.isFile();
+    return real===resolve(base,rel) && info.isFile();
   } catch { return false; }
 }
 export async function loadSource() {
@@ -235,7 +237,7 @@ export async function inspectCatalog({checkGenerated=true}={}) {
   const [source,projectsResult]=await Promise.all([loadSource(),inspectProjects({checkGenerated})]);
   const errors=[...source.errors,...projectsResult.errors];
   const projectsById=new Map(projectsResult.projects.map(p=>[p.id,p]));
-  const ids=new Set(),items=[],publishedVariantPaths=new Set(),localPreviewPaths=new Map();
+  const ids=new Set(),items=[],localPreviewPaths=new Map();
   for(const {fileName,entry,path} of source.entries) {
     const problems=checkEntry(entry,source.categories,fileName);
     if(problems.length){errors.push(...problems);continue;}
@@ -261,8 +263,8 @@ export async function inspectCatalog({checkGenerated=true}={}) {
           errors.push(location+'/originRepo 版本来源仓库和 projectId 不一致');
         if(v?.preview&&safeRelativePath(v.preview,'demos/')){
           if(!(await safeExistingFile(v.preview)))errors.push(path+': 缺少版本 HTML '+v.preview);
-          if(publishedVariantPaths.has(v.preview))errors.push(path+': 版本 HTML 被重复引用 '+v.preview);
-          publishedVariantPaths.add(v.preview);
+          if(localPreviewPaths.has(v.preview))errors.push(location+': 版本 HTML 被重复引用 '+v.preview+' ('+localPreviewPaths.get(v.preview)+')');
+          localPreviewPaths.set(v.preview,entry.id+'/'+v.id);
         }
         if(v?.designGuidePath&&safeRelativePath(v.designGuidePath,'demos/')&&!(await safeExistingFile(v.designGuidePath)))
           errors.push(path+': 缺少版本设计指南 '+v.designGuidePath);
@@ -273,6 +275,9 @@ export async function inspectCatalog({checkGenerated=true}={}) {
       if(entry.designGuidePath&&safeRelativePath(entry.designGuidePath,'demos/')&&!(await safeExistingFile(entry.designGuidePath)))errors.push(path+': 缺少设计指南 '+entry.designGuidePath);
       for(const file of entry.sourceFiles||[]){
         if(safeSourceFilePath(file?.path,entry.id)&&!(await safeExistingFile(file.path)))errors.push(path+': 缺少源码文件 '+file.path);
+      }
+      for(const file of entry.publish||[]){
+        if(!(await safeExistingFile(file)))errors.push(path+': publish 缺少可发布的普通文件 '+file);
       }
       for(const file of entry.bundleFiles||[]){
         if(safeRelativePath(file,'demos/')&&!(await safeExistingFile(file)))errors.push(path+': 独立演示包缺少文件 '+file);

@@ -30,10 +30,10 @@ function readEvidence(root){
   return {...row,data:bytes.toString('base64')};
  });
 }
-export function readPrivateCatalog(dataRoot,publicAssets,publicProjects){
+export function readPrivateCatalog(dataRoot,publicAssets,publicProjects,proposedIndex){
  const root=realpathSync(dataRoot), store=join(root,'workspace');
  if(!lstatSync(store).isDirectory()||realpathSync(store)!==store)throw Error('不安全的快照目录');
- const config=readJSON(fileAt(root,'config/pilots.json')), index=readJSON(fileAt(root,'workspace/pilot-index.json'));
+ const config=readJSON(fileAt(root,'config/pilots.json')), index=proposedIndex??readJSON(fileAt(root,'workspace/pilot-index.json'));
  if(!Array.isArray(config)||!Array.isArray(index))throw Error('试点索引格式错误');
  const evidence=readEvidence(root);
  const assets=[...publicAssets], projects=[...publicProjects], records=new Map();
@@ -82,10 +82,11 @@ export function renderPrivateRecord(record){
  const history=versions.map((s,i)=>{
   const a=s.assets.find(a=>a.id===assetId), prev=versions[i-1];
   const diff=prev?diffSnapshots(prev,s).find(x=>x.id===assetId):null;
-  const tokenData=assetId==='tokens'&&a?extractDeclarations(blobText(store,a.files.find(f=>f.path===declared.tokenPath).sha256),declared.mapping):null;
+  const tokenFile=assetId==='tokens'&&a?.files.find(f=>f.path===declared.tokenPath);
+  const tokenData=tokenFile&&declared.mapping?extractDeclarations(blobText(store,tokenFile.sha256),declared.mapping):null;
   const patch=record.revisionChanges?.find(c=>c.to===s.key);
-  const before=prev?.assets.find(a=>a.id===assetId);
-  const tokenDiff=tokenData&&before?compareTokens(extractDeclarations(blobText(store,before.files.find(f=>f.path===declared.tokenPath).sha256),declared.mapping),tokenData):null;
+  const before=prev?.assets.find(a=>a.id===assetId)?.files.find(f=>f.path===declared.tokenPath);
+  const tokenDiff=tokenData&&before?compareTokens(extractDeclarations(blobText(store,before.sha256),declared.mapping),tokenData):null;
   return '<section id="revision-'+escape(s.key)+'"><header><h2>'+escape(s.commit.slice(0,12))+'</h2><span>'+escape(diff?.status||(a?'基线':'未登记'))+'</span></header><p class="mono">'+escape(s.commit)+'</p><p>快照 '+escape(s.key)+'</p>'+(a?'<p>资产修订 '+escape(a.revision)+'</p>':'<p>此版本不存在此资产。</p>')+
     (diff?.files.length?'<ul>'+diff.files.map(f=>'<li>'+escape(f.path)+' · '+(f.before&&f.after?'修改':f.before?'删除':'新增')+'</li>').join('')+'</ul>':'')+
     (patch?.patch?'<details><summary>实际源码差异 · Git diff</summary><pre>'+escape(patch.patch)+'</pre></details>':patch?.patch===null?'<p>源码差异超过预算或来源不可用；文件哈希变化仍保留。</p>':'')+

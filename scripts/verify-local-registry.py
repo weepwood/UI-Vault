@@ -56,7 +56,7 @@ for path in DIST.rglob("*"):
         assert hashlib.sha256(path.read_bytes()).hexdigest() not in hashes, f"private blob in dist: {path}"
 assert not any(a.get("privateSnapshot") or a["id"].startswith("private-") for a in public)
 assert not (DIST / "demos/private-registry").exists()
-proc = subprocess.Popen(["node", "scripts/serve-local.mjs"], cwd=ROOT, env={**os.environ, "PORT": str(port)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+proc = subprocess.Popen(["node", "scripts/serve-local.mjs"], cwd=ROOT, env={**os.environ, "PORT": str(port), "UI_VAULT_TEST_CANDIDATES": "0"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 try:
     for _ in range(50):
         try:
@@ -83,7 +83,7 @@ try:
         print("Launching browser:",engine,flush=True)
         browser = (pw.chromium.launch(channel="msedge",timeout=15000) if engine=="edge" else getattr(pw,engine).launch(timeout=15000))
         print("Browser ready:",browser.version,flush=True)
-        page = browser.new_page(viewport={"width": 1440, "height": 960},reduced_motion="reduce")
+        page = browser.new_page(viewport={"width": 1440, "height": 960},reduced_motion="reduce",service_workers="block")
         page.set_default_timeout(10000)
         page.set_default_navigation_timeout(15000)
         page.context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())

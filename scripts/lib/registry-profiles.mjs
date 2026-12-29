@@ -1,5 +1,6 @@
 import {planRegistryInstall} from './registry-install.mjs';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {prepareRegistryOutput} from './reuse-registry.mjs';
+import {writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {REGISTRY_PROFILES as profiles} from '../../assets/core/registry-profiles.js';
 export function buildRegistryProfiles(registry){
@@ -12,5 +13,8 @@ export function buildRegistryProfiles(registry){
  })};
 }
 export async function writeRegistryProfiles(registry,out){
- const result=buildRegistryProfiles(registry);await mkdir(out,{recursive:true});await writeFile(resolve(out,'profiles.json'),JSON.stringify(result,null,2)+'\n');return result;
+ const result=buildRegistryProfiles(registry);
+ await prepareRegistryOutput(resolve(out),['profiles.json']);
+ await writeFile(resolve(out,'profiles.json'),JSON.stringify(result,null,2)+'\n');
+ return result;
 }

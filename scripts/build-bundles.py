@@ -2,6 +2,7 @@
 """基于显式元数据打包独立静态 Demo，绝不扫描仓库、下载外站或读取私有文件。"""
 from __future__ import annotations
 import json
+import io
 import os
 import hashlib
 import sys
@@ -22,8 +23,9 @@ MAX_FILE_SIZE = 15 * 1024 * 1024
 MAX_TOTAL_SIZE = 30 * 1024 * 1024
 
 
-def plans():
-    items = decode_asset_manifest(json.loads(MANIFEST.read_text(encoding="utf-8")))
+def plans(items=None):
+    if items is None:
+        items = decode_asset_manifest(json.loads(MANIFEST.read_text(encoding="utf-8")))
     for asset in items:
         if "bundleFiles" not in asset:
             continue
@@ -48,10 +50,10 @@ def plans():
         yield asset, entries
 
 
-def read_output(path):
-    target = DIST / path
+def read_output(path, base=DIST):
+    target = base / path
     real = target.resolve(strict=True)
-    if not real.is_relative_to(DIST.resolve()) or target.is_symlink() or not target.is_file():
+    if not real.is_relative_to(base.resolve()) or real != base.resolve() / path or not target.is_file():
         raise ValueError(f"不允许打包符号链接或仓库外文件：{path}")
     if target.stat().st_size > MAX_FILE_SIZE:
         raise ValueError(f"单个文件过大：{path}")
@@ -119,11 +121,11 @@ def verify_static_deps(asset, files):
                 raise ValueError(f"{asset['id']}: {name} 缺少打包资源：{ref} → {target}")
 
 
-def contents(asset, entries):
+def contents(asset, entries, base=DIST):
     result = []
     total = 0
     for path, name in entries:
-        data = read_output(path)
+        data = read_output(path, base)
         total += len(data)
         if total > MAX_TOTAL_SIZE:
             raise ValueError(f"{asset['id']}: 打包总大小超过限制")
@@ -131,7 +133,7 @@ def contents(asset, entries):
     verify_static_deps(asset, result)
     result.append(("README.txt", readme(asset)))
     if asset.get("copyable") is True and asset.get("projectId") == "ui-vault" and asset.get("license") == "原创示例":
-        result.append(("LICENSE.txt", (ROOT / "LICENSE").read_bytes()))
+        result.append(("LICENSE.txt", read_output("LICENSE", ROOT)))
     # 发布文件闭包和 README 的真实内容哈希；不将本清单自身纳入递归哈希。
     manifest = {"format": "ui-vault-standalone-bundle", "version": 1,
                 "assetId": asset["id"], "entry": PurePosixPath(asset["preview"]).name,
@@ -156,6 +158,27 @@ def verify_parameter_demo_sources():
         print(f"单文件 Demo 静态资源校验通过：{identifier}")
 
 
+def write_archive(target, data):
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as archive:
+        for name, payload in data:
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=8)
+
+
+def dev_zip():
+    # 输入由本机开发服务从已登记的资产文件读取，不接受请求方传入文件列表。
+    asset, entries = next(plans([json.load(sys.stdin.buffer)]))
+    published = set(asset.get("publish", [])) | {asset["preview"]}
+    for name, _ in entries:
+        if not re.fullmatch(r"demos/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", name) or name.lower().startswith("demos/private-registry/") or name not in published:
+            raise ValueError("未登记的独立包文件")
+    archive = io.BytesIO()
+    write_archive(archive, contents(asset, entries, ROOT))
+    sys.stdout.buffer.write(archive.getvalue())
+
+
 def build():
     verify_parameter_demo_sources()
     directory = DIST / "downloads"
@@ -163,12 +186,7 @@ def build():
     for asset, entries in plans():
         target = directory / f"{asset['id']}.zip"
         data = contents(asset, entries)
-        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as archive:
-            for name, payload in data:
-                info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                archive.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=8)
+        write_archive(target, data)
         print(f"独立演示包：{target.relative_to(DIST)}（{len(entries)} 个文件）")
 
 
@@ -190,6 +208,9 @@ def verify():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--dev-zip"]:
+        dev_zip()
+        raise SystemExit(0)
     if len(sys.argv) != 2 or sys.argv[1] not in ("--build", "--verify"):
         raise SystemExit("用法：python3 scripts/build-bundles.py --build|--verify")
     (build if sys.argv[1] == "--build" else verify)()

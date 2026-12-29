@@ -1,4 +1,4 @@
-import {readFile,readdir} from 'node:fs/promises';
+import {readFile,readdir,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 
 // Keep the repository-relative path even when JSON has no usable ID.
@@ -12,7 +12,12 @@ export async function readMetadataJson(root,file){
 
 export async function readMetadataDirectory(root,directory){
   let files;
-  try{files=await readdir(join(root,directory),{withFileTypes:true});}
+  try{
+    const target=join(root,directory);
+    if(await realpath(target)!==join(await realpath(root),directory))
+      return {entries:[],errors:[directory+': 元数据目录路径不能包含符号链接']};
+    files=await readdir(target,{withFileTypes:true});
+  }
   catch(error){return {entries:[],errors:[directory+': 无法读取目录（'+(error.code||error.message)+'）']};}
   const results=await Promise.all(files.filter(file=>file.name.endsWith('.json'))
     .sort((a,b)=>a.name.localeCompare(b.name,'en')).map(async file=>{

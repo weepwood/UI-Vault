@@ -3,12 +3,12 @@ import {mkdir,writeFile,rm,realpath,lstat,readFile,readdir} from 'node:fs/promis
 import {resolve,dirname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {validRegistryRuntimeName,validRegistryFilePath,readRegistryIndex,assertRegistryModuleMatchesIndex} from '../../src/typed/core/registry-browser.js';
+import {validRegistryRuntimeName,validRegistryFilePath,readRegistryIndex,assertRegistryModuleMatchesIndex,registryDirectoryConflicts} from '../../src/typed/core/registry-browser.js';
 const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
 const safePath=(value:unknown):value is string=>validRegistryFilePath(value);
 export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly string[]):InstallPlan{
   if(registry?.index?.format!=='ui-vault-foundation-registry'||registry.index.protocolVersion!==1||typeof registry.index.version!=='string'||!registry.index.version.trim()||!Array.isArray(registry.items)||!Array.isArray(requested)||!requested.length||requested.some(id=>typeof id!=='string'||!/^[-a-z0-9]+$/.test(id)))throw Error('Registry 协议错误');
-  const items=new Map<string,RegistryModule>(),files=new Map<string,RegistryFile>(),directoryNames=new Map<string,string>(),visiting=new Set<string>(),visited=new Set<string>(),modules:InstallPlan["modules"]=[],runtime=new Map<string,string>();
+  const items=new Map<string,RegistryModule>(),files=new Map<string,RegistryFile>(),visiting=new Set<string>(),visited=new Set<string>(),modules:InstallPlan["modules"]=[],runtime=new Map<string,string>();
   for(const item of registry.items){if(!item||typeof item.id!=='string'||!/^[-a-z0-9]+$/.test(item.id))throw Error('模块 ID 无效');if(items.has(item.id))throw Error('重复模块');items.set(item.id,item);}
   function visit(id:string){
     if(visited.has(id))return;
@@ -17,16 +17,13 @@ export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly
     if(!item||item.version!==registry.index.version||item.format!==registry.index.format||item.protocolVersion!==1||item.license!=='MIT'||!Array.isArray(item.dependencies)||!Array.isArray(item.files))throw Error('缺失或不兼容的模块：'+id);
     visiting.add(id);for(const dependency of item.dependencies)visit(dependency);
     for(const file of item.files){
-      if(!file||!safePath(file.path)||file.path.split('/')[0]?.toLowerCase()==='registry-lock.json'||typeof file.content!=='string'||hash(file.content)!==file.sha256)throw Error('文件路径或哈希不合法');
-      const segments=file.path.split('/');
-      for(let i=1;i<segments.length;i++){
-        const directory=segments.slice(0,i).join('/'),key=directory.toLowerCase();
-        if(directoryNames.has(key)&&directoryNames.get(key)!==directory)throw Error('目录大小写冲突：'+directory);
-        directoryNames.set(key,directory);
-      }
-      const key=file.path.toLowerCase(),previous=files.get(key);
-      if(previous&&(previous.path!==file.path||previous.sha256!==file.sha256))throw Error('文件冲突：'+file.path);
-      files.set(key,file);
+      // 固定已验过的值。异步写入和复验不能再引用调用方可修改的文件对象。
+      if(!file)throw Error('文件路径或哈希不合法');
+      const {path,content,sha256}=file;
+      if(!safePath(path)||path.split('/')[0]?.toLowerCase()==='registry-lock.json'||typeof content!=='string'||hash(content)!==sha256)throw Error('文件路径或哈希不合法');
+      const key=path.toLowerCase(),previous=files.get(key);
+      if(previous&&(previous.path!==path||previous.sha256!==sha256))throw Error('文件冲突：'+path);
+      files.set(key,{path,sha256,content});
     }
     if(item.runtime!==undefined&&(!item.runtime||typeof item.runtime!=='object'||Array.isArray(item.runtime)))throw Error('运行时依赖无效：'+id);
     for(const [name,range] of Object.entries(item.runtime||{})){
@@ -38,8 +35,8 @@ export function planRegistryInstall(registry:RegistrySnapshot,requested:readonly
   }
   for(const id of requested)visit(id);
   if(!files.has('license'))throw Error('缺少许可文件');
-  // 文件与目录同名会在不同文件系统产生不可移植的交付结果。
-  for(const key of files.keys()){const parts=key.split('/');for(let i=1;i<parts.length;i++)if(files.has(parts.slice(0,i).join('/')))throw Error('文件与目录冲突：'+key);}
+  const [conflict]=registryDirectoryConflicts(files.values());
+  if(conflict)throw Error(conflict);
   return {registryVersion:registry.index.version,modules,runtime:Object.fromEntries(runtime),files:[...files.values()]};
 }
 export function resolveRegistryFiles(registry:RegistrySnapshot,requested:readonly string[]):RegistryFile[]{return planRegistryInstall(registry,requested).files;}
@@ -72,7 +69,8 @@ export async function verifyRegistrySnapshot(registry:RegistrySnapshot,requested
     }
     return {reason:'unsafe'};
   }
-  const lock=await inspect('REGISTRY-LOCK.json',1024*1024);
+  const expectedBytes=Buffer.byteLength(JSON.stringify(expected,null,2)+'\n');
+  const lock=await inspect('REGISTRY-LOCK.json',Math.max(1024*1024,expectedBytes));
   if(lock.reason)issues.push({path:'REGISTRY-LOCK.json',reason:lock.reason});
   else{
     try{if(!isDeepStrictEqual(JSON.parse(lock.content.toString('utf8')),expected))issues.push({path:'REGISTRY-LOCK.json',reason:'lock-mismatch'});}
@@ -88,7 +86,7 @@ export async function verifyRegistrySnapshot(registry:RegistrySnapshot,requested
 }
 export async function installRegistrySnapshot(registry:RegistrySnapshot,requested:readonly string[],parent:string,name='ui-foundation'):Promise<InstallResult>{
   if(typeof name!=='string'||!/^[a-zA-Z0-9_-]+$/.test(name)||!safePath(name))throw Error('目标目录名不合法');
-  const plan=planRegistryInstall(registry,requested),{files}=plan;
+  const plan=planRegistryInstall(registry,requested),{files}=plan,lock=registryLock(plan,requested);
   const root=await realpath(parent),target=resolve(root,name);
   // 排他创建：不覆盖既有目录或符号链接；失败仅移除本次新建目录。
   if((await readdir(root)).some(entry=>entry!==name&&entry.toLowerCase()===name.toLowerCase()))throw Error('目标目录大小写冲突');
@@ -100,7 +98,7 @@ export async function installRegistrySnapshot(registry:RegistrySnapshot,requeste
       await mkdir(dirname(path),{recursive:true});
       await writeFile(path,file.content,{encoding:'utf8',flag:'wx'});
     }
-    await writeFile(resolve(target,'REGISTRY-LOCK.json'),JSON.stringify(registryLock(plan,requested),null,2)+'\n',{flag:'wx'});
+    await writeFile(resolve(target,'REGISTRY-LOCK.json'),JSON.stringify(lock,null,2)+'\n',{flag:'wx'});
   }catch(error){await rm(target,{recursive:true,force:true});throw error;}
   return {target,modules:plan.modules,runtime:plan.runtime,files:files.map(({path,sha256})=>({path,sha256}))};
 }
@@ -120,27 +118,39 @@ export async function preflightRegistryUpdate(previous:RegistrySnapshot,next:Reg
   const runtimeChanges:RuntimeChange[]=[...new Set([...Object.keys(before.runtime),...Object.keys(after.runtime)])].sort()
     .filter(name=>runtimeValue(before.runtime,name)!==runtimeValue(after.runtime,name))
     .map(name=>({package:name,before:runtimeValue(before.runtime,name),after:runtimeValue(after.runtime,name)}));
-  const unexpected:string[]=[];
+  const unexpected:string[]=[],issues=[...verification.issues];
   const allowed=new Set(['REGISTRY-LOCK.json',...oldFiles.keys()]);
   const directories=new Set();
   for(const path of allowed){const parts=path.split('/');for(let i=1;i<parts.length;i++)directories.add(parts.slice(0,i).join('/'));}
-  // Do not descend unknown directories or symlinks. Missing or unsafe root was
-  // already reported by verification; avoid following an unsafe root here.
-  if(verification.verified){
+  // Changed files and unexpected paths can coexist. Only descend real, known directories.
+  const root=await lstat(verification.target).catch(error=>{
+    if(!verification.verified&&['ENOENT','EPERM','EACCES'].includes((error as NodeJS.ErrnoException).code??''))return null;
+    throw error;
+  });
+  if(root?.isDirectory()){
     async function walk(dir:string,prefix=''){
-      for(const entry of await readdir(dir,{withFileTypes:true})){
+      const entries=await readdir(dir,{withFileTypes:true}).catch(error=>{
+        if(!['EPERM','EACCES'].includes((error as NodeJS.ErrnoException).code??''))throw error;
+        issues.push({path:prefix||'.',reason:'unreadable'});
+        return [];
+      });
+      for(const entry of entries){
         const path=prefix+entry.name;
         if(directories.has(path)&&entry.isDirectory()&&!entry.isSymbolicLink())await walk(resolve(dir,entry.name),path+'/');
         else if(!allowed.has(path))unexpected.push(path);
       }
     }
     await walk(verification.target);
-  }
+  }else if(verification.verified)issues.push({path:'.',reason:'unsafe'});
   unexpected.sort();
-  return {from:before.registryVersion,to:after.registryVersion,changes,runtimeChanges,issues:verification.issues,unexpected,readyForReview:verification.verified&&unexpected.length===0,writePerformed:false};
+  return {from:before.registryVersion,to:after.registryVersion,changes,runtimeChanges,issues,unexpected,readyForReview:issues.length===0&&unexpected.length===0,writePerformed:false};
 }
 export async function prepareRegistryUpdate(previous:RegistrySnapshot,next:RegistrySnapshot,requested:readonly string[],parent:string,name:string):Promise<UpdateResult>{
   if(typeof name!=='string'||!/^[a-zA-Z0-9_-]+$/.test(name)||!safePath(name)||name.toLowerCase()==='ui-foundation')throw Error('候选目录名不合法');
+  // 安装和两次复验须使用预检时的同一对快照和请求。
+  previous=structuredClone(previous);
+  next=structuredClone(next);
+  requested=[...requested];
   const plan=await preflightRegistryUpdate(previous,next,requested,parent);
   if(!plan.readyForReview)throw Error('旧安装存在冲突，拒绝生成候选');
   const root=await realpath(parent);

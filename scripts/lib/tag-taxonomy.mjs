@@ -19,24 +19,29 @@ const TECH = /^@tech(?::(.+))?$/;
 
 // 返回未知（词表外且无映射）的标签列表。
 export function unknownTags(tags) {
-  return (tags || []).filter(tag => !vocabulary.has(tag) && !(tag in TAG_MIGRATIONS));
+  return (tags || []).filter(tag => !vocabulary.has(tag) && !Object.hasOwn(TAG_MIGRATIONS, tag));
 }
 
 // 应用历史映射：重命名、删除（__DROP__）、迁入 technologies（@tech[名称]）。
 // 未映射标签原样保留（由 unknownTags / catalog 校验负责拦截）。
 export function migrateEntryTags(tags, technologies = []) {
   const nextTags = [];
-  const nextTechs = new Set(technologies);
+  const nextTechs = new Map();
+  const addTech = value => {
+    const key = value.trim().toLowerCase();
+    if (!nextTechs.has(key)) nextTechs.set(key, value);
+  };
+  technologies.forEach(addTech);
   for (const tag of tags || []) {
-    if (tag in TAG_MIGRATIONS) {
+    if (Object.hasOwn(TAG_MIGRATIONS, tag)) {
       const target = TAG_MIGRATIONS[tag];
       if (target === DROP) continue;
       const tech = TECH.exec(target);
-      if (tech) nextTechs.add(tech[1] || tag);
+      if (tech) addTech(tech[1] || tag);
       else if (!nextTags.includes(target)) nextTags.push(target);
     } else if (!nextTags.includes(tag)) {
       nextTags.push(tag);
     }
   }
-  return { tags: nextTags, technologies: [...nextTechs] };
+  return { tags: nextTags, technologies: [...nextTechs.values()] };
 }

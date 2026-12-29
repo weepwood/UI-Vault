@@ -1,10 +1,15 @@
 """Validate independent fixtures in the real UI-Vault sandbox; retain existing evidence."""
 import hashlib,json,os,socket,subprocess,time,urllib.request,datetime,re
 from pathlib import Path
+from private_preview_build import jsonfile, private_json
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parent.parent
 DATA=Path(os.environ["UI_VAULT_DATA"]).resolve()
-P=DATA/"runtime-v2"; rows=json.loads((P/"component-candidates.json").read_text())
+if DATA==ROOT or ROOT in DATA.parents or DATA in ROOT.parents:
+    raise RuntimeError("private data must be outside repository")
+P=DATA/"runtime-v2"; rows=private_json(DATA,P/"component-candidates.json")
+if not rows:
+    raise RuntimeError("no component candidates")
 with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
 base=f"http://127.0.0.1:{port}"
 proc=subprocess.Popen(["node","scripts/serve-local.mjs"],cwd=ROOT,env={**os.environ,"PORT":str(port),"UI_VAULT_TEST_CANDIDATES":"1"},stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
@@ -19,13 +24,17 @@ try:
         browser=pw.chromium.launch()
         for r in rows:
             aid=r["asset"];asset="private-"+r["project"]+"-"+aid
-            context=browser.new_context(viewport={"width":1440,"height":960},device_scale_factor=1,locale="zh-CN",timezone_id="Asia/Tokyo",color_scheme="light",reduced_motion="reduce")
+            context=browser.new_context(viewport={"width":1440,"height":960},device_scale_factor=1,locale="zh-CN",timezone_id="Asia/Tokyo",color_scheme="light",reduced_motion="reduce",service_workers="block")
             context.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())
             page=context.new_page();page.set_default_timeout(8000);page.clock.set_fixed_time(datetime.datetime(2026,11,26,9,0,tzinfo=datetime.timezone.utc))
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             page.goto(base+"/?asset="+asset,wait_until="domcontentloaded")
             page.get_by_role("button",name="选择资产预览：历史与源码").click()
-            page.locator("#private-view-listbox").get_by_role("option").filter(has_text=r["commit"][:8]).click()
+            url=base+"/demos/private-registry/"+asset+"/live/"+r["snapshot"]+".html"
+            with page.expect_response(url) as response:
+                page.locator("#private-view-listbox").get_by_role("option").filter(has_text=r["commit"][:8]).click()
+            if not response.value.ok or hashlib.sha256(response.value.body()).hexdigest()!=r["sha256"]:
+                raise RuntimeError(f"{asset}: fixture does not match candidate")
             frame=page.frame_locator("iframe.live-frame")
             expect(frame.locator(".fixture-stage")).to_be_visible(timeout=15000)
             frame.get_by_label("主题",exact=True).select_option("dark")
@@ -105,26 +114,31 @@ try:
             elif aid=="filter-action":
                 control=frame.get_by_role("button",name="查询",exact=True);control.click();expect(frame.locator("#state")).to_have_text("1")
                 frame.get_by_label("加载",exact=True).check();expect(control).to_have_attribute("aria-busy","true");checks+=["查询回调","加载反馈"]
+            else:
+                raise RuntimeError(f"{asset}: missing component interaction check")
             assert not errors,errors
             # Same viewport for evidence; independent fixture is not compared with old gallery.
             page.set_viewport_size({"width":1100,"height":900})
-            page.goto(base+"/demos/private-registry/"+asset+"/live/"+r["snapshot"]+".html",wait_until="networkidle")
+            page.goto(url,wait_until="networkidle")
             expect(page.locator(".fixture-stage")).to_be_visible()
             png=page.screenshot(animations="disabled");image_sha=hashlib.sha256(png).hexdigest();image=P/r["project"]/r["commit"]/("historical-"+image_sha+".png")
             if not image.exists():image.write_bytes(png)
+            if image.read_bytes()!=png:raise RuntimeError("historical image mismatch")
             page.set_viewport_size({"width":390,"height":844});page.get_by_label("主题",exact=True).select_option("dark")
             expect(page.locator(".fixture-stage")).to_be_visible()
             # Some real controls (wide tables/pagination) require a scrollable host; do not claim no overflow.
             narrow=page.evaluate("({viewport:innerWidth,document:document.documentElement.scrollWidth})")
             assert not errors,errors
-            r["validation"]={"status":"passed","browser":browser.version,"viewport":[1100,900],"deviceScaleFactor":1,"locale":"zh-CN","timezone":"Asia/Tokyo","checks":checks,"image":str(image.relative_to(DATA)),"sha256":image_sha,"narrow":narrow}
+            r["validation"]={"status":"passed","browser":browser.version,"viewport":[1100,900],"deviceScaleFactor":1,"locale":"zh-CN","timezone":"Asia/Tokyo","checks":checks,"image":image.relative_to(DATA).as_posix(),"sha256":image_sha,"narrow":narrow}
             print(asset,checks,narrow,flush=True);context.close()
         browser.close()
     # Preserve previous verified gallery rows; replace only the exact new asset/snapshot identities.
-    old=json.loads((P/"verified.json").read_text())
+    old=private_json(DATA,P/"verified.json") if (P/"verified.json").exists() else []
     keys={(r["project"],r["asset"],r["snapshot"]) for r in rows}
     result=[r for r in old if (r["project"],r["asset"],r["snapshot"]) not in keys]+rows
-    tmp=P/"verified-components.tmp";tmp.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n");tmp.replace(P/"verified.json")
+    jsonfile(P/"verified.json",result)
     print("verified",len(rows),"independent",len(result),"total",flush=True)
 finally:
-    proc.terminate();proc.wait(timeout=5)
+    proc.terminate()
+    try:proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:proc.kill();proc.wait()

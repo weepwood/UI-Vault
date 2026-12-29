@@ -3,12 +3,13 @@ import {join} from 'node:path';
 import {ENTRY_DIR,ROOT,SLUG,inspectCatalog,syncCatalogManifests} from './lib/catalog.mjs';
 import {PROJECT_ENTRY_DIR,canonicalGitHubRepository} from './lib/projects.mjs';
 import {withCatalogWriteLock,withNewCatalogFiles} from './lib/catalog-write.mjs';
+import {isCatalogHttps} from '../assets/core/catalog-runtime-validation.js';
 
 const [id,url,...rest]=process.argv.slice(2);
 if(!SLUG.test(id??'')||!rest.join(' ').trim()){
   console.error('用法：node scripts/new-reference.mjs <slug> <https-url> <中文标题>');process.exit(1);
 }
-try{if(new URL(url).protocol!=='https:')throw Error();}catch{console.error('来源网址必须使用 HTTPS');process.exit(1);}
+if(!isCatalogHttps(url)){console.error('来源网址必须使用 HTTPS，且不能包含账号或密码');process.exit(1);}
 try{
   await withCatalogWriteLock(ROOT,async()=>{
     const result=await inspectCatalog();

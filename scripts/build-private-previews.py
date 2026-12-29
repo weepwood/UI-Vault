@@ -11,10 +11,9 @@ if ROOT in DATA.parents or DATA in ROOT.parents or DATA==ROOT:
 if subprocess.run(["git","-C",str(DATA),"rev-parse","--is-inside-work-tree"],capture_output=True).returncode==0:
     raise RuntimeError("private data cannot be a Git worktree")
 P=DATA/"runtime-v2"
-P.mkdir(mode=0o700,exist_ok=True)
-from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle
-config=json.loads((DATA/"config/pilots.json").read_text())
-index=json.loads((DATA/"workspace/pilot-index.json").read_text())
+from private_preview_build import git,digest,save,jsonfile,copy_closure,build_bundle,private_json,preview_snapshot,require_asset_sources
+config=private_json(DATA,DATA/"config/pilots.json")
+index=private_json(DATA,DATA/"workspace/pilot-index.json")
 rows=[]
 for project in ("mrr","todo"):
     cfg=next(x for x in config if x["spec"]["id"]==project)
@@ -23,8 +22,7 @@ for project in ("mrr","todo"):
     snapshots=next(x for x in index if x["project"]==project)["versions"][:2]
     for v in snapshots:
         commit=v["commit"]
-        version_dir=P/project/commit
-        version_dir.mkdir(parents=True,exist_ok=True)
+        snapshot,version_dir=preview_snapshot(DATA,project,v)
         folder=Path(tempfile.mkdtemp(prefix="build-",dir=version_dir))
         src=folder/"src";src.mkdir(exist_ok=True)
         link=folder/"node_modules"
@@ -91,11 +89,11 @@ app.mount('#app');
             save(folder/"vite.config.mjs","import {defineConfig} from 'vite';import vue from '@vitejs/plugin-vue';import AutoImport from 'unplugin-auto-import/vite';import UnoCSS from 'unocss/vite';import {presetWind3,presetIcons} from 'unocss';import {fileURLToPath} from 'node:url';export default defineConfig({resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},plugins:[vue(),AutoImport({imports:['vue'],dts:false}),UnoCSS({presets:[presetWind3(),presetIcons()],safelist:['i-lucide:eye','i-lucide:pencil','i-lucide:trash-2','i-lucide:ellipsis','i-lucide:search','i-lucide:rotate-ccw','i-lucide:loader-circle']})],cacheDir:'.vite-cache',build:{outDir:'dist',assetsInlineLimit:1000000}});")
             covered=["pagination","data-table","filter-bar"]
         sealed,bundle_sha,scriptHash=build_bundle(folder,version_dir)
-        snapshot=json.loads((DATA/"workspace/snapshots"/project/(v["key"]+".json")).read_text())
         # Every associated asset's registered files must actually be the same copied bytes.
         for aid in covered:
             asset=next(a for a in snapshot["assets"] if a["id"]==aid)
-            assert all(files.get(f["path"][len(base):])==f["sha256"] for f in asset["files"]),aid
-            rows.append({"project":project,"asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":str(sealed.relative_to(DATA)),"sha256":bundle_sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-gallery","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"lockSha256":digest(git(repo,"show",commit+":"+("frontend-fantastic-admin/pnpm-lock.yaml" if project=="mrr" else "package-lock.json"))) }})
+            require_asset_sources(asset,files,base)
+            rows.append({"project":project,"asset":aid,"snapshot":v["key"],"commit":commit,"revision":asset["revision"],"path":sealed.relative_to(DATA).as_posix(),"sha256":bundle_sha,"scriptHash":scriptHash,"files":files,"edges":edges,"kind":"isolated-live-gallery","environment":{"node":subprocess.check_output(["node","-v"],text=True).strip(),"vite":json.loads((deps/"vite/package.json").read_text())["version"],"lockSha256":digest(git(repo,"show",commit+":"+("frontend-fantastic-admin/pnpm-lock.yaml" if project=="mrr" else "package-lock.json"))) }})
+if not rows:raise RuntimeError("no candidate previews")
 jsonfile(P/"candidates.json",rows)
 print("Built",len(rows),"candidate asset-version bindings")

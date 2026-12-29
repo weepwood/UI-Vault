@@ -1,18 +1,28 @@
 // Fixed source archive in the private data directory. The preview adapter does
 // not modify the actual component code or grant access to the host's storage.
-import {readFileSync,writeFileSync,mkdirSync,realpathSync,existsSync} from 'node:fs';
-import {join,sep} from 'node:path';
+import {readFileSync,writeFileSync,mkdirSync,realpathSync,existsSync,lstatSync,renameSync,rmSync} from 'node:fs';
+import {join,resolve,relative,sep} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {hash,readCommitted} from './lib/product-registry/core.mjs';
+import {hash,readCommitted,loadSnapshot} from './lib/product-registry/core.mjs';
 import {privateDataRoot} from './product-registry.mjs';
 const root=privateDataRoot(), source=realpathSync(process.env.FRAMESLICE_BUILD||join(root,'frameslice-v5-build'));
 if(!source.startsWith(root+sep))throw Error('仅允许私有隔离源码目录');
-const cfg=JSON.parse(readFileSync(join(root,'config/pilots.json'))).find(p=>p.spec.id==='frameslice');
-const v=JSON.parse(readFileSync(join(root,'workspace/pilot-index.json'))).find(p=>p.project==='frameslice').versions.at(-1);
-const snap=JSON.parse(readFileSync(join(root,'workspace/snapshots/frameslice',v.key+'.json')));
+function metadata(name){
+ const path=join(root,name);
+ if(realpathSync(path)!==path||!lstatSync(path).isFile())throw Error('私有元数据路径无效');
+ return JSON.parse(readFileSync(path,'utf8'));
+}
+const cfg=metadata('config/pilots.json').find(p=>p.spec.id==='frameslice');
+const v=metadata('workspace/pilot-index.json').find(p=>p.project==='frameslice').versions.at(-1);
+const snap=loadSnapshot(join(root,'workspace'),'frameslice',v.key);
+if(snap.commit!==v.commit)throw Error('FrameSlice 来源提交不一致');
 const require=createRequire(join(source,'package.json')), {build}=require('esbuild');
 const cap=join(source,'apps/caption-studio/src'), out=join(root,'runtime-v2/frameslice',v.commit);
-mkdirSync(out,{recursive:true});
+for(const directory of [join(root,'runtime-v2'),join(root,'runtime-v2/frameslice'),out]){
+ if(!existsSync(directory))mkdirSync(directory,{mode:0o700});
+ if(realpathSync(directory)!==directory||!lstatSync(directory).isDirectory())throw Error('预览输出目录无效');
+}
 const styles="import './src/assets/fluent-theme.css';import './apps/caption-studio/src/caption-style-entry';";
 const common="import React,{useState,useMemo} from 'react';import {createRoot} from 'react-dom/client';import './src/fluent-register';"+styles;
 const fixtureStyle='body{margin:0;min-height:100vh;color:var(--fs-text);background:var(--fs-bg);font:14px/1.5 var(--fs-font)}.vault-media-tools{padding:10px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--fs-border);background:var(--fs-surface)}.vault-media-stage{padding:12px;min-width:0;overflow:auto}.vault-media-stage.app-shell{min-height:0}.vault-media-stage .caption-timeline-part{min-height:180px}.vault-media-tools select,.vault-media-tools button{font:inherit;color:inherit;background:var(--fs-input);border:1px solid var(--fs-border);padding:5px 9px;border-radius:6px}';
@@ -38,9 +48,9 @@ for(const [aid,entry] of Object.entries(entries)){
  const result=await build({stdin:{contents:entry,resolveDir:source,sourcefile:'vault-media-fixture.tsx',loader:'tsx'},bundle:true,write:false,outfile:'preview.js',format:'esm',jsx:'automatic',minify:true,target:'es2022',define:{'process.env.NODE_ENV':'"production"','import.meta.env.DEV':'false','import.meta.env.BASE_URL':'"/"'},alias:{react:join(source,'apps/caption-studio/node_modules/react'),'react-dom':join(source,'apps/caption-studio/node_modules/react-dom')},nodePaths:[join(source,'apps/caption-studio/node_modules'),join(source,'node_modules')],plugins:aid==='caption-workspace'?[adapter]:[],legalComments:'inline',metafile:true,loader:{'.wasm':'file'}});
  for(const input of Object.keys(result.metafile.inputs)){
   if(input.includes('node_modules')||input.includes('vault-preview:')||input.includes('vault-media-fixture'))continue;
-  const p=realpathSync(join(process.cwd(),input));
+  const p=realpathSync(resolve(input));
   if(!p.startsWith(source+sep))throw Error('unexpected source '+input);
-  const rel=p.slice(source.length+1),bytes=readCommitted(cfg.repo,v.commit,rel);
+  const rel=relative(source,p).split(sep).join('/'),bytes=readCommitted(cfg.repo,v.commit,rel);
   if(!readFileSync(p).equals(bytes))throw Error('source changed '+rel);
   files[rel]=hash(bytes);
  }
@@ -49,7 +59,12 @@ for(const [aid,entry] of Object.entries(entries)){
  const html='<!doctype html><html lang="zh-CN" data-fs-theme="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><div id="app"></div><script type="module">'+script+'</script></html>';
  const sha256=hash(html),path=join(out,'bundle-'+sha256+'.html');
  if(!existsSync(path))writeFileSync(path,html,{flag:'wx',mode:0o600});
- rows.push({project:'frameslice',asset:aid,snapshot:v.key,commit:v.commit,revision:asset.revision,path:path.slice(root.length+1),sha256,scriptHash:Buffer.from(hash(script),'hex').toString('base64'),files,kind:'isolated-live-component',environment:{node:process.version,rootLock:hash(readCommitted(cfg.repo,v.commit,'package-lock.json')),captionLock:hash(readCommitted(cfg.repo,v.commit,'apps/caption-studio/package-lock.json')),adapter:aid==='caption-workspace'?'session-only storage; no worker or external network':'synthetic fixture'}});
+ else if(!lstatSync(path).isFile()||hash(readFileSync(path))!==sha256)throw Error('已存媒体预览内容不一致');
+ rows.push({project:'frameslice',asset:aid,snapshot:v.key,commit:v.commit,revision:asset.revision,path:relative(root,path).split(sep).join('/'),sha256,scriptHash:Buffer.from(hash(script),'hex').toString('base64'),files,kind:'isolated-live-component',environment:{node:process.version,rootLock:hash(readCommitted(cfg.repo,v.commit,'package-lock.json')),captionLock:hash(readCommitted(cfg.repo,v.commit,'apps/caption-studio/package-lock.json')),adapter:aid==='caption-workspace'?'session-only storage; no worker or external network':'synthetic fixture'}});
  console.log(aid,html.length);
 }
-const target=join(root,'runtime-v2/media-candidates.json');writeFileSync(target,JSON.stringify(rows,null,2)+'\n',{mode:0o600});
+const target=join(root,'runtime-v2/media-candidates.json'),temp=target+'.'+randomUUID()+'.tmp';
+try{
+ writeFileSync(temp,JSON.stringify(rows,null,2)+'\n',{flag:'wx',mode:0o600});
+ renameSync(temp,target);
+}finally{rmSync(temp,{force:true});}

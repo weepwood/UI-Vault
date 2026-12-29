@@ -6,17 +6,21 @@ const sha=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const id=s=>typeof s==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
 export function verifiedLivePreviews(root,records,{candidate=false}={}){
  root=realpathSync(root);
- const manifest=join(root,'runtime-v2',candidate?'candidates.json':'verified.json');
- if(!existsSync(manifest))return new Map();
  const read=relative=>{
    const p=join(root,relative);
    if(!lstatSync(p).isFile()||!realpathSync(p).startsWith(root+sep)||lstatSync(p).size>8*1024*1024)throw Error('运行证据路径不安全');
    return readFileSync(p);
  };
- const rows=JSON.parse(read('runtime-v2/'+(candidate?'candidates.json':'verified.json')));
- if(candidate&&existsSync(join(root,'runtime-v2/component-candidates.json')))rows.push(...JSON.parse(read('runtime-v2/component-candidates.json')));
- if(candidate&&existsSync(join(root,'runtime-v2/media-candidates.json')))rows.push(...JSON.parse(read('runtime-v2/media-candidates.json')));
- if(!Array.isArray(rows)||rows.length>100)throw Error('运行预览清单无效');
+ // 各候选构建可以独立运行，正常模式仍只读取已验收清单。
+ const manifests=candidate?['candidates.json','component-candidates.json','media-candidates.json']:['verified.json'];
+ const rows=[];
+ for(const name of manifests){
+   const path='runtime-v2/'+name;
+   if(!existsSync(join(root,path)))continue;
+   const entries=JSON.parse(read(path));
+   if(!Array.isArray(entries)||rows.length+entries.length>100)throw Error('运行预览清单无效');
+   rows.push(...entries);
+ }
  const result=new Map();
  const readImage=(relative,expected)=>{const bytes=read(relative);if(!sha(expected)||hash(bytes)!==expected||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('历史视觉证据完整性错误');return bytes.toString('base64');};
  for(const r of rows){
@@ -24,7 +28,7 @@ export function verifiedLivePreviews(root,records,{candidate=false}={}){
    if(!candidate&&r.validation?.status!=='passed')throw Error('未通过验收的预览');
    const assetId='private-'+r.project+'-'+r.asset,record=records.get(assetId);
    const snap=record?.versions.find(v=>v.key===r.snapshot);
-   if(!snap||snap.commit!==r.commit||snap.assets.find(a=>a.id===r.asset)?.revision!==r.revision)throw Error('运行预览版本不匹配');
+   if(!snap||snap.project!==r.project||snap.commit!==r.commit||snap.assets.find(a=>a.id===r.asset)?.revision!==r.revision)throw Error('运行预览版本不匹配');
    const bytes=read(r.path), html=bytes.toString('utf8');
    const script=/<script type="module">([\s\S]*?)<\/script>/.exec(html)?.[1];
    if(!script||hash(bytes)!==r.sha256||createHash('sha256').update(script).digest('base64')!==r.scriptHash)throw Error('运行预览完整性错误');

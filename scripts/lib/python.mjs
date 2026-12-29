@@ -6,15 +6,9 @@ import { spawnSync } from 'node:child_process';
 
 const candidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
 
-const quote = value => /[ \t"]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value;
-
 const probePython = exe => {
-  // Windows 上经 shell 解析命令（商店别名与 PATHEXT），POSIX 必须用参数数组：
-  // shell:false 时整串会被当成可执行文件名，导致 Linux/CI 找不到解释器。
-  const probe = process.platform === 'win32'
-    ? spawnSync(`${exe} --version`, { encoding: 'utf8', shell: true })
-    : spawnSync(exe, ['--version'], { encoding: 'utf8' });
-  return probe.status === 0 && /Python \d/.test(`${probe.stdout}${probe.stderr}`);
+  const probe = spawnSync(exe, ['--version'], { encoding: 'utf8' });
+  return probe.status === 0 && /^Python 3\./m.test(`${probe.stdout}\n${probe.stderr}`);
 };
 
 let resolved = undefined;
@@ -28,15 +22,10 @@ export function pythonCandidates() {
   return [...candidates];
 }
 
-// 同步运行 Python 脚本，默认继承 stdio；Windows 经 shell 解析（合并为单个命令字符串），POSIX 直接按参数数组执行。
+// 探测与执行均直接调用解释器，保留空参数及路径中的空格、&、% 等字符。
 export function runPython(args, options = {}) {
   const python = resolvePython();
   if (!python) throw new Error(`未找到可用的 Python 3 解释器（已尝试：${candidates.join('、')}）。请安装 Python 3.12+`);
-  if (process.platform === 'win32') {
-    // shell:true + 单个字符串命令（不是参数数组），不触发 Node DEP0190 警告。
-    const command = [python, ...args.map(quote)].join(' ');
-    return spawnSync(command, { stdio: 'inherit', shell: true, ...options });
-  }
   return spawnSync(python, args, { stdio: 'inherit', ...options });
 }
 

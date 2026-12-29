@@ -58,9 +58,15 @@ export async function withNewCatalogFiles(root,files,finish){
   }
 }
 
-// Stage both manifests before changing either destination; restore the first if
-// installing the second fails. The caller must hold the catalog write lock.
+// 暂存全部清单或待迁移的资产，替换失败时按相反顺序恢复。调用方持有目录写锁。
 export async function replaceCatalogManifests(directory,files){
+  if(!(await lstat(directory)).isDirectory())throw Error('清单目标必须为普通目录：'+directory);
+  const names=new Set();
+  for(const {name} of files){
+    if(typeof name!=='string'||!name||name==='.'||name==='..'||/[\\/]/.test(name)||names.has(name))
+      throw Error('清单文件名无效或重复：'+name);
+    names.add(name);
+  }
   const staged=await mkdtemp(join(directory,'.catalog-next-'));
   const changes=[],applied=[];
   let preserve=false;
