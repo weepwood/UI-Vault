@@ -120,15 +120,15 @@ function render(dir,after){
       b.setAttribute('role','gridcell');
       b.tabIndex=inMonth&&!past&&sameDay(d,focusDate)?0:-1;
       b.setAttribute('aria-selected',String(inMonth&&!!sameDay(d,selected)));
-      if(sameDay(d,today))b.setAttribute('aria-current','date');
+      if(inMonth&&sameDay(d,today))b.setAttribute('aria-current','date');
       if(weekend)b.classList.add('weekend');
       if(!inMonth)b.classList.add('other');
       if(past)b.classList.add('past');
-      if(sameDay(d,today))b.classList.add('today');
-      if(sameDay(d,selected))b.classList.add('selected');
+      if(inMonth&&sameDay(d,today))b.classList.add('today');
+      if(inMonth&&sameDay(d,selected))b.classList.add('selected');
       const label=`${fmt(d)}${sameDay(d,today)?'，今天':''}${past?'，已过去，不可选':''}`;
       b.setAttribute('aria-label',label);
-      if(past||!inMonth){b.setAttribute('aria-disabled','true');}
+      if(past||!inMonth){b.disabled=true;b.setAttribute('aria-disabled','true');}
       else{
         b.addEventListener('click',()=>{select(d,true);});
       }
@@ -142,9 +142,9 @@ function render(dir,after){
   }
 }
 // 切月重绘会整体替换日期格：焦点若在旧格上，重绘后必须落到新网格的焦点格，否则键盘导航中断。
-// 仅当焦点原本在网格内（键盘路径）才恢复；按钮点击路径焦点留在按钮上，不抢。
-function refocusIfInside(wasInside){
-  if(!wasInside)return;
+// 切月按钮仍可用时保留其焦点；回到本月导致上月按钮禁用时，焦点移入网格。
+function restoreGridFocus(restore){
+  if(!restore)return;
   const btn=gridEl.querySelector('.day:not(.other):not(.past)[tabindex="0"]');
   if(btn)btn.focus();
 }
@@ -152,11 +152,7 @@ function select(d,focus){
   selected=new Date(d);focusDate=new Date(d);
   viewY=d.getFullYear();viewM=d.getMonth(); // 视图跟随选中日期（如 Home 从别月回今天），否则选中日不在网格内、无高亮也无焦点格
   readout.innerHTML=`已选 <b>${fmt(d)}</b>${sameDay(d,today)?'（今天）':''}。`;
-  render(0);
-  if(focus){
-    const btn=gridEl.querySelector('.day:not(.other):not(.past)[tabindex="0"]');
-    if(btn)btn.focus();
-  }
+  render(0,()=>restoreGridFocus(focus));
 }
 function moveFocus(delta){
   const wasInside=gridEl.contains(document.activeElement);
@@ -164,8 +160,8 @@ function moveFocus(delta){
   if(d<today){d.setTime(today.getTime());}
   const ny=d.getFullYear(),nm=d.getMonth();
   focusDate=d;
-  if(ny!==viewY||nm!==viewM){viewY=ny;viewM=nm;render(delta>0?1:-1,()=>refocusIfInside(wasInside));}
-  else render(0,()=>refocusIfInside(wasInside));
+  if(ny!==viewY||nm!==viewM){viewY=ny;viewM=nm;render(delta>0?1:-1,()=>restoreGridFocus(wasInside));}
+  else render(0,()=>restoreGridFocus(wasInside));
 }
 function shiftMonth(delta){
   const d=new Date(focusDate);
@@ -174,8 +170,9 @@ function shiftMonth(delta){
   const nd=new Date(target.getFullYear(),target.getMonth(),Math.min(d.getDate(),days));
   if(nd<today)nd.setTime(today.getTime());
   const wasInside=gridEl.contains(document.activeElement);
+  const wasPrev=document.activeElement===prevEl;
   focusDate=nd;viewY=nd.getFullYear();viewM=nd.getMonth();
-  render(delta,()=>refocusIfInside(wasInside));
+  render(delta,()=>restoreGridFocus(wasInside||(wasPrev&&prevEl.disabled)));
 }
 gridEl.addEventListener('keydown',e=>{
   switch(e.key){
@@ -187,7 +184,7 @@ gridEl.addEventListener('keydown',e=>{
     case 'PageUp':e.preventDefault();shiftMonth(-1);break;
     case 'Enter':
     case ' ':e.preventDefault();if(focusDate>=today)select(focusDate,true);break;
-    case 'Home':e.preventDefault();focusDate=new Date(today);viewY=today.getFullYear();viewM=today.getMonth();render(0,()=>refocusIfInside(true));break;
+    case 'Home':e.preventDefault();focusDate=new Date(today);viewY=today.getFullYear();viewM=today.getMonth();render(0,()=>restoreGridFocus(true));break;
   }
 });
 prevEl.addEventListener('click',()=>shiftMonth(-1));

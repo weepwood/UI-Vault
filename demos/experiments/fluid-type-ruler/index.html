@@ -141,7 +141,9 @@ function declaration({hi,lo,slope,base}){
   if(hi===lo)return 'font-size: '+rem(lo)+';';
   return 'font-size: clamp('+rem(lo)+', '+rem(base)+' + '+decimal(100*slope)+'vw, '+rem(hi)+');';
 }
+let copyTurn=0;
 function render(){
+  copyTurn++;
   $('status').textContent='';
   const width=$('width').valueAsNumber;
   $('width-value').textContent=width+' px';
@@ -172,8 +174,13 @@ $('reset').onclick=()=>{
   $('face').selectedIndex=0;render();
 };
 $('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('css').textContent);$('status').textContent='已复制字号声明。';}
+  const turn=++copyTurn;
+  try{
+    await navigator.clipboard.writeText($('css').textContent);
+    if(turn===copyTurn)$('status').textContent='已复制字号声明。';
+  }
   catch{
+    if(turn!==copyTurn)return;
     const sel=getSelection(),range=document.createRange();
     range.selectNodeContents($('css'));sel.removeAllRanges();sel.addRange(range);
     $('status').textContent='已选中声明，请手动复制。';

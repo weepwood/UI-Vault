@@ -76,6 +76,7 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),ctx=$('ctx'),hl=$('hl'),ctxlabel=$('ctxlabel'),result=$('result');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const files=[...stage.querySelectorAll('.file')];
+const pinned=new Set();
 let isOpen=false,active=null,returnFocus=null,targetName='当前文件夹',morphAnim=null;
 let typeBuf='',typeTimer=null,pressTimer=null,pressStart=null;
 
@@ -90,7 +91,9 @@ function setActive(item,{focus=false}={}){active=item;moveHL(item);if(focus&&ite
 function announce(t){result.textContent=t;}
 
 function openMenu(x,y,{keyboard=false,fromEl=null,name='当前文件夹'}={}){
+  clearTimeout(pressTimer);pressStart=null;clearTimeout(typeTimer);typeBuf='';
   targetName=name;ctxlabel.textContent=name;
+  ctx.querySelector('[data-check]').setAttribute('aria-checked',String(pinned.has(name)));
   returnFocus=fromEl||document.activeElement;
   files.forEach(f=>f.classList.toggle('sel',!!fromEl&&f===fromEl));
   isOpen=true;ctx.hidden=false;
@@ -120,6 +123,7 @@ function activate(item){
   if(!item)return;
   if(item.dataset.check!==undefined){
     const now=item.getAttribute('aria-checked')!=='true';
+    if(now)pinned.add(targetName);else pinned.delete(targetName);
     item.setAttribute('aria-checked',String(now));
     announce('已'+(now?'置顶':'取消置顶')+'「'+targetName+'」，菜单保持打开。');return;
   }
@@ -160,6 +164,7 @@ ctx.addEventListener('click',e=>{
   const row=e.target.closest('.mi');if(row)activate(row);
 });
 ctx.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
   const cur=document.activeElement.closest?document.activeElement.closest('.mi'):null;
   const level=items(),idx=cur?level.indexOf(cur):-1;
   const go=i=>{const n=level.length;setActive(level[(i%n+n)%n],{focus:true});};
@@ -176,7 +181,7 @@ ctx.addEventListener('keydown',e=>{
         typeBuf+=e.key.toLowerCase();clearTimeout(typeTimer);typeTimer=setTimeout(()=>typeBuf='',600);
         for(let k=0;k<level.length;k++){
           const it=level[(idx+1+k)%level.length];
-          if(it.textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
+          if(it.querySelector('.lbl').textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
         }
       }
   }

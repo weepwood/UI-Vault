@@ -86,7 +86,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="图片查看器">
   <div class="lbtop">
     <span class="lbcount" id="lbcount">1 / 6</span>
-    <span class="lbcap" id="lbcap"></span>
+    <span class="lbcap" id="lbcap" aria-live="polite"></span>
     <div class="lbbtns">
       <button class="lbbtn" id="zoomout" type="button" aria-label="缩小">−</button>
       <button class="lbbtn" id="zoomin" type="button" aria-label="放大">+</button>
@@ -115,6 +115,13 @@ holder=document.getElementById('holder'),inner=document.getElementById('inner'),
 viewport=document.getElementById('viewport'),lbcount=document.getElementById('lbcount'),
 lbcap=document.getElementById('lbcap'),closeBtn=document.getElementById('lbclose');
 let cur=0,scale=1,tx=0,ty=0,lastThumb=null;
+const page=document.querySelector('main');
+let drag=null;
+function stopDrag(){
+  if(!drag)return;
+  const {id}=drag;drag=null;
+  if(viewport.hasPointerCapture(id))viewport.releasePointerCapture(id);
+}
 SLIDES.forEach((s,i)=>{
   const b=document.createElement('button');b.type='button';b.className='thumb';
   b.setAttribute('aria-label','打开大图：'+s.title);
@@ -130,6 +137,7 @@ function applyTransform(){
   inner.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
 }
 function show(i,dir){
+  stopDrag();
   cur=(i+SLIDES.length)%SLIDES.length;
   scale=1;tx=0;ty=0;applyTransform();
   holder.innerHTML=SLIDES[cur].svg;
@@ -139,15 +147,16 @@ function show(i,dir){
 }
 function open(i,btn){
   lastThumb=btn;lb.classList.add('open');document.body.style.overflow='hidden';
-  show(i,null);closeBtn.focus();
+  show(i,null);closeBtn.focus();page.inert=true;
 }
 function close(){
+  stopDrag();page.inert=false;
   lb.classList.remove('open');document.body.style.overflow='';
   if(lastThumb)lastThumb.focus();
 }
 function setZoom(s){
   scale=Math.min(3,Math.max(1,s));
-  if(scale===1){tx=0;ty=0;}
+  if(scale===1){stopDrag();tx=0;ty=0;}
   applyTransform();
 }
 closeBtn.addEventListener('click',close);
@@ -157,35 +166,45 @@ document.getElementById('zoomin').addEventListener('click',()=>setZoom(scale*1.3
 document.getElementById('zoomout').addEventListener('click',()=>setZoom(scale/1.3));
 document.getElementById('zoomreset').addEventListener('click',()=>setZoom(1));
 viewport.addEventListener('wheel',e=>{
-  if(!lb.classList.contains('open'))return;
+  if(!lb.classList.contains('open')||e.ctrlKey||e.metaKey||!e.deltaY)return;
   e.preventDefault();setZoom(scale*(e.deltaY<0?1.12:0.89));
 },{passive:false});
 viewport.addEventListener('dblclick',e=>{
   if(e.target.closest('button'))return;
   setZoom(scale>1?1:2);
 });
-let drag=null;
 viewport.addEventListener('pointerdown',e=>{
-  if(scale<=1||e.target.closest('button'))return;
-  drag={x:e.clientX-tx,y:e.clientY-ty};
+  if(drag||scale<=1||e.button!==0||!holder.contains(e.target))return;
+  drag={id:e.pointerId,x:e.clientX-tx,y:e.clientY-ty};
   viewport.setPointerCapture(e.pointerId);
 });
 viewport.addEventListener('pointermove',e=>{
-  if(!drag)return;
+  if(drag?.id!==e.pointerId)return;
   tx=e.clientX-drag.x;ty=e.clientY-drag.y;applyTransform();
 });
-['pointerup','pointercancel'].forEach(ev=>viewport.addEventListener(ev,()=>{drag=null;}));
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>viewport.addEventListener(ev,e=>{
+  if(drag?.id===e.pointerId)stopDrag();
+}));
 let downBg=false;
 lb.addEventListener('pointerdown',e=>{downBg=e.target===viewport||e.target===inner;});
 lb.addEventListener('click',e=>{if(downBg&&(e.target===viewport||e.target===inner))close();});
 document.addEventListener('keydown',e=>{
-  if(!lb.classList.contains('open'))return;
+  if(!lb.classList.contains('open')||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Tab'){
+    const first=document.getElementById('zoomout'),last=document.getElementById('next');
+    if(document.activeElement===(e.shiftKey?first:last)){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+    return;
+  }
   if(e.key==='Escape')close();
   else if(e.key==='ArrowRight')show(cur+1,'next');
   else if(e.key==='ArrowLeft')show(cur-1,'prev');
   else if(e.key==='+'||e.key==='=')setZoom(scale*1.3);
   else if(e.key==='-')setZoom(scale/1.3);
   else if(e.key==='0')setZoom(1);
+  else return;
+  e.preventDefault();
 });
 </script>
 </body></html>

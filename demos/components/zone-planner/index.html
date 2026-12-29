@@ -154,6 +154,7 @@ const cities=[
 const active=new Set([0,1,2]);
 const slot=15*60*1000, day=96*slot;
 let date=$('date').value, agenda='', rows=[];
+let copyRequest=0;
 const formatters=cities.map(([,timeZone])=>new Intl.DateTimeFormat('en-GB',{
   timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 }));
@@ -222,6 +223,7 @@ function rebuild(){
 function fits(data,k){return data.slice(k,k+slots()).every(t=>t.kind==='work');}
 function count(k){return rows.filter(row=>fits(row.data,k)).length;}
 function show(){
+  ++copyRequest;
   const k=start(), instant=dayStart()+k*slot, end=instant+slots()*slot;
   const caption=utc(instant);
   $('utc').textContent=caption;
@@ -260,7 +262,7 @@ $('clock').oninput=show;
 $('duration').onchange=show;
 function changeDate(delta){
   const proposed=delta?iso(dayStart()+delta*day).slice(0,10):$('date').value;
-  if(proposed&&proposed>=$('date').min&&proposed<=$('date').max)date=proposed;
+  if(proposed.length===10&&proposed>=$('date').min&&proposed<=$('date').max)date=proposed;
   $('date').value=date;rebuild();
   if(proposed!==date)$('status').textContent='日期应在 2020 到 2035 年之间，已恢复上次日期。';
 }
@@ -277,8 +279,14 @@ $('best').onclick=()=>{
   $('status').textContent=(n===rows.length?'所有城市均可参加。':'没有全员在班时段。')+'已选当天在班城市最多且离原时间最近的 '+utc(dayStart()+k*slot)+' UTC。';
 };
 $('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(agenda);$('status').textContent='已复制含各城市日期的会面安排。';}
-  catch{$('agenda').hidden=false;$('agenda').select();$('status').textContent='请手动复制下方已选中的安排。';}
+  const id=++copyRequest;
+  try{
+    await navigator.clipboard.writeText(agenda);
+    if(id===copyRequest)$('status').textContent='已复制含各城市日期的会面安排。';
+  }catch{
+    if(id!==copyRequest)return;
+    $('agenda').hidden=false;$('agenda').select();$('status').textContent='请手动复制下方已选中的安排。';
+  }
 };
 rebuild();
 </script>

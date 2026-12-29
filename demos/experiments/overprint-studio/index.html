@@ -150,15 +150,19 @@ for(const [i,[name,a,b,paper]] of palettes.entries()){
   button.append(name);button.onclick=()=>{ink=i;render();};
   $('inks').append(button);
 }
+let copyTurn=0;
 $('copy').onclick=async()=>{
+  const turn=++copyTurn;
   const drawing=$('paper').firstElementChild;
   const data=new XMLSerializer().serializeToString(drawing);
   try{
     await navigator.clipboard.writeText(data);
-    if(drawing.isConnected)$('status').textContent='已复制当前画面的完整 SVG。';
+    if(!drawing.isConnected||turn!==copyTurn)return;
+    $('manual').hidden=true;$('manual').value='';
+    $('status').textContent='已复制当前画面的完整 SVG。';
   }catch{
-    if(!drawing.isConnected)return;
-    $('manual').value=data;$('manual').hidden=false;$('manual').select();
+    if(!drawing.isConnected||turn!==copyTurn)return;
+    $('manual').value=data;$('manual').hidden=false;$('manual').focus();$('manual').select();
     $('status').textContent='请手动复制下方已选中的 SVG 源码。';
   }
 };

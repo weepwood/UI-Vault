@@ -410,13 +410,13 @@
   const root = document.documentElement;
   const local = {
     get(k, fallback) { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } },
-    set(k, value) { try { localStorage.setItem(k, value); } catch { /* private browsing */ } }
+    set(k, value) { try { localStorage.setItem(k, value); return true; } catch { return false; } }
   };
   const initialTheme = local.get('uif-theme','light');
   const initialAccent = local.get('uif-accent','indigo');
-  if (['light','dark'].includes(initialTheme)) root.dataset.theme = initialTheme;
-  if (['indigo','slate','teal','clay'].includes(initialAccent)) root.dataset.accent = initialAccent;
-  if (local.get('uif-density','normal')==='compact') root.dataset.density='compact';
+  root.dataset.theme = initialTheme==='dark'?'dark':'light';
+  root.dataset.accent = ['indigo','slate','teal','clay'].includes(initialAccent)?initialAccent:'indigo';
+  root.dataset.density = local.get('uif-density','normal')==='compact'?'compact':'normal';
   const icons = (id) => `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${id}"></use></svg>`;
   // Some SVG symbols are intentionally custom line shapes and rely on the parent presentation.
   const decorateIcons = () => { $$('svg.ui-icon').forEach(svg => { svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.85'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round'); }); };
@@ -438,14 +438,27 @@
     });
     decorateIcons();
   }
-  $('#theme-toggle').addEventListener('click', ()=>{ root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'; local.set('uif-theme',root.dataset.theme); refreshTheme(); });
-  $$('[data-accent-choice]').forEach(btn => btn.addEventListener('click', ()=> { root.dataset.accent=btn.dataset.accentChoice;local.set('uif-accent',root.dataset.accent);refreshTheme(); }));
+  function saveConfiguration() {
+    const theme = local.set('uif-theme',root.dataset.theme);
+    const accent = local.set('uif-accent',root.dataset.accent);
+    const density = local.set('uif-density',root.dataset.density);
+    return theme && accent && density;
+  }
+  function autoSave(key, message) {
+    if ($('#autosave').checked && !local.set('uif-'+key,root.dataset[key])) notify('更改仅在当前页面生效，浏览器存储不可用');
+    else if (message) notify(message);
+  }
+  $('#theme-toggle').addEventListener('click', ()=>{ root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'; autoSave('theme'); refreshTheme(); });
+  $$('[data-accent-choice]').forEach(btn => btn.addEventListener('click', ()=> { root.dataset.accent=btn.dataset.accentChoice;autoSave('accent');refreshTheme(); }));
   $('#density').checked = root.dataset.density==='compact';
-  $('#density').addEventListener('change', (ev)=>{ root.dataset.density=ev.target.checked?'compact':'normal';local.set('uif-density',root.dataset.density);notify(ev.target.checked?'已切换为紧凑布局':'已切换为标准布局'); });
-  $('#autosave').addEventListener('change',(ev)=>notify(ev.target.checked?'自动保存已开启':'自动保存已关闭'));
+  $('#density').addEventListener('change', (ev)=>{ root.dataset.density=ev.target.checked?'compact':'normal';autoSave('density',ev.target.checked?'已切换为紧凑布局':'已切换为标准布局'); });
+  $('#autosave').addEventListener('change',(ev)=>{
+    if (!ev.target.checked) return notify('自动保存已关闭');
+    notify(saveConfiguration()?'自动保存已开启':'当前配置未能完整保存，请检查浏览器存储');
+  });
   $('#primary-action').addEventListener('click', ()=> notify('主要操作已触发'));
   $$('[data-toast]').forEach(el=>el.addEventListener('click',()=> notify(el.dataset.toast)));
-  $('#show-toast').addEventListener('click', ()=>notify('设置已保存，刷新后仍生效'));
+  $('#show-toast').addEventListener('click', ()=>notify('通知已发送，可以继续操作'));
   $('#dismiss-sample').addEventListener('click', ()=> { const parent=$('.notification'); parent.hidden=true; notify('示例通知已关闭'); });
   const tabContent = {overview:'概览：集中显示当前项目的核心信息。',activity:'活动：按照时间查看最近的操作记录。',settings:'设置：在同一个区域管理界面偏好。'};
   const tabs = $$('[data-tab]');
@@ -466,9 +479,18 @@
   $('#open-dialog').addEventListener('click',()=>dialog.showModal());
   $('#dialog-x').addEventListener('click',()=>dialog.close());
   $('#dialog-cancel').addEventListener('click',()=>dialog.close());
-  $('#dialog-confirm').addEventListener('click',()=>{local.set('uif-theme',root.dataset.theme);local.set('uif-accent',root.dataset.accent);dialog.close();notify('当前界面配置已保存');});
+  $('#dialog-confirm').addEventListener('click',()=>{
+    const saved = saveConfiguration();
+    dialog.close();
+    notify(saved?'当前界面配置已保存':'当前配置未能完整保存，请检查浏览器存储');
+  });
   dialog.addEventListener('click',ev=>{if(ev.target===dialog)dialog.close();});
-  function copyFallback(text){const e=document.createElement('textarea');e.value=text;e.style.position='fixed';e.style.opacity='0';document.body.append(e);e.select();const ok=document.execCommand('copy');e.remove();return ok;}
+  function copyFallback(text){
+    const e=document.createElement('textarea');
+    e.value=text;e.style.position='fixed';e.style.opacity='0';document.body.append(e);
+    try { e.select();return document.execCommand('copy'); }
+    finally { e.remove();$('#copy-tokens').focus({preventScroll:true}); }
+  }
   $('#copy-tokens').addEventListener('click',async()=>{
     const css=`:root {\n  --ui-canvas: ${getComputedStyle(root).getPropertyValue('--ui-canvas').trim()};\n  --ui-surface: ${getComputedStyle(root).getPropertyValue('--ui-surface').trim()};\n  --ui-text: ${getComputedStyle(root).getPropertyValue('--ui-text').trim()};\n  --ui-muted: ${getComputedStyle(root).getPropertyValue('--ui-muted').trim()};\n  --ui-border: ${getComputedStyle(root).getPropertyValue('--ui-border').trim()};\n  --ui-accent: ${getComputedStyle(root).getPropertyValue('--ui-accent').trim()};\n  --ui-accent-on: ${getComputedStyle(root).getPropertyValue('--ui-accent-on').trim()};\n}`;
     try { if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(css); else if(!copyFallback(css))throw new Error('copy unavailable');notify('已复制当前主题 CSS'); } catch { notify('复制失败，请从 dist/theme.css 获取变量'); }
@@ -492,9 +514,17 @@
   $('#nav-search').addEventListener('click',openSearch);
   $('#search-exit').addEventListener('click',()=>searchDialog.close());
   searchInput.addEventListener('input',()=>{renderResults(searchInput.value);decorateIcons();});
-  searchInput.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){$('.search-result')?.click();} });
+  searchInput.addEventListener('keydown',ev=>{
+    if(ev.key!=='Enter'||ev.isComposing||ev.keyCode===229||ev.repeat)return;
+    ev.preventDefault();$('.search-result')?.click();
+  });
   searchDialog.addEventListener('click',ev=>{if(ev.target===searchDialog)searchDialog.close();});
-  document.addEventListener('keydown',ev=>{if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();if(searchDialog.open)searchDialog.close();else openSearch();}});
+  document.addEventListener('keydown',ev=>{
+    if(!(ev.metaKey||ev.ctrlKey)||ev.key.toLowerCase()!=='k'||ev.isComposing||ev.keyCode===229||ev.altKey||ev.shiftKey)return;
+    ev.preventDefault();
+    if(ev.repeat||dialog.open)return;
+    if(searchDialog.open)searchDialog.close();else openSearch();
+  });
   const navLinks=$$('#main-nav .nav-link');navLinks.forEach(a=>a.addEventListener('click',()=>{navLinks.forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
   refreshTheme();setTab('overview');
   // BEGIN UI-VAULT PARAMETER CORE (同 assets/core/demo-parameters.js，单文件 Demo 保持独立)

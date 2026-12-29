@@ -70,17 +70,16 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <script>
 const root=document.getElementById('fabRoot'),main=document.getElementById('fabMain'),live=document.getElementById('live');
 let open=false;
-function setOpen(v,focusFirst=false){
+function setOpen(v,message){
   open=v;root.classList.toggle('open',v);
+  root.querySelectorAll('.fab-item').forEach(item=>item.inert=!v);
   main.setAttribute('aria-expanded',String(v));
   main.setAttribute('aria-label',v?'收起快捷动作':'展开快捷动作');
-  live.textContent=v?'快捷动作已展开':'快捷动作已收起';
-  if(v&&focusFirst)root.querySelector('.fab-item .mini').focus();
+  live.textContent=message||(v?'快捷动作已展开':'快捷动作已收起');
 }
 main.addEventListener('click',()=>setOpen(!open));
 root.querySelectorAll('.mini').forEach(b=>b.addEventListener('click',()=>{
-  live.textContent=`已选择：${b.dataset.act}（演示）`;
-  setOpen(false);main.focus();
+  main.focus();setOpen(false,`已选择：${b.dataset.act}（演示）`);
 }));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){setOpen(false);main.focus();}});
 

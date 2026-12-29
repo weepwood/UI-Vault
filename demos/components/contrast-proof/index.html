@@ -149,6 +149,7 @@ const keys = ['ink','paper'];
 const swatches = [...document.querySelectorAll('[data-pair]')];
 const initial = swatches[0].dataset.pair.split(' ');
 let pair = [...initial], last = null, editing = null;
+let copyRequest=0;
 for (let i=0; i<16; i++) {
   const wave = document.createElementNS('http://www.w3.org/2000/svg','path');
   wave.setAttribute('d','M-12 '+(50+i*6)+' C90 '+(12+i*9)+' 135 '+(123+i*6)+' 276 '+(88+i*6)+' S420 '+(140+i*4)+' 496 '+(86+i*5));
@@ -185,6 +186,7 @@ function improve(ink,paper) {
   return candidates.sort((a,b)=>a.distance-b.distance)[0].hex;
 }
 function render(announce=false){
+  ++copyRequest;
   const value=contrast(...pair);
   // 向下截取，避免 4.499… 被显示成已达到 4.50。
   $('ratio').textContent=(Math.floor(value*100)/100).toFixed(2)+'∶1';
@@ -252,6 +254,7 @@ keys.forEach((key,i)=>{
     field.value=pair[i];
   });
   field.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229)return;
     if(e.key==='Escape'){last=priorUndo;change([...before],false);field.select();editing=key;}
     if(e.key==='Enter'&&parse(field.value)){field.value=pair[i];field.select();render(true);begin();}
   });
@@ -265,8 +268,16 @@ $('reset').onclick=()=>change([...initial]);
 $('undo').onclick=()=>{if(last){const previous=last;last=null;change(previous,false);$('ink').focus();}};
 $('repair').onclick=()=>{change([improve(...pair),pair[1]]);$('undo').focus();};
 $('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('css').textContent);$('live').textContent='配色样式已复制。';}
-  catch{const range=document.createRange();range.selectNodeContents($('css'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);$('live').textContent='无法直接写入剪贴板，已选中样式，请手动复制。';}
+  const id=++copyRequest;
+  try{
+    await navigator.clipboard.writeText($('css').textContent);
+    if(id===copyRequest)$('live').textContent='配色样式已复制。';
+  }catch{
+    if(id!==copyRequest)return;
+    const range=document.createRange();range.selectNodeContents($('css'));
+    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+    $('live').textContent='无法直接写入剪贴板，已选中样式，请手动复制。';
+  }
 };
 render();
 </script>

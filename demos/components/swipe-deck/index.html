@@ -185,9 +185,10 @@ function layout(){
 }
 function decide(verdict){
   if(!order.length)return;
+  clearDrag();
   const idx=order[0],el=els.get(idx),dir=verdict==="keep"?1:-1;
   history.push({idx,verdict});order.shift();
-  el.classList.remove("top");el.setAttribute("aria-hidden","true");
+  el.classList.remove("top");el.classList.add("gone");el.setAttribute("aria-hidden","true");
   if(reduced.matches){el.style.display="none";layout();announce(idx,verdict);return;}
   const flight=String(++flightId);el.dataset.flying=flight;el.style.zIndex="110";
   el.style.transform=`translateX(${dir*130}%) rotate(${dir*16}deg)`;el.style.opacity="0";
@@ -202,6 +203,7 @@ function announce(idx,verdict){
 }
 function undo(){
   const last=history.pop();if(!last)return;
+  clearDrag();
   order.unshift(last.idx);
   const el=els.get(last.idx);delete el.dataset.flying;el.style.display="";el.style.transform="";el.style.opacity="1";
   layout();status.textContent=`已撤销，回到《${CARDS[last.idx].title}》`;
@@ -210,32 +212,39 @@ function undo(){
 let drag=null;
 deck.addEventListener("pointerdown",e=>{
   const top=order.length?els.get(order[0]):null;
-  if(!top||!e.target.closest(".scard")||e.target.closest(".scard")!==top)return;
-  drag={x0:e.clientX,y0:e.clientY,el:top};
+  if(drag||e.button!==0||!top||e.target.closest(".scard")!==top)return;
+  drag={id:e.pointerId,x0:e.clientX,y0:e.clientY,el:top};
   top.classList.add("dragging");top.setPointerCapture(e.pointerId);
 });
 deck.addEventListener("pointermove",e=>{
-  if(!drag)return;
+  if(drag?.id!==e.pointerId)return;
   const dx=e.clientX-drag.x0,dy=(e.clientY-drag.y0)*.35;
   drag.el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/16}deg)`;
   drag.el.querySelector(".stamp.keep").style.opacity=String(Math.min(1,Math.max(0,(dx-36)/70)));
   drag.el.querySelector(".stamp.skip").style.opacity=String(Math.min(1,Math.max(0,(-dx-36)/70)));
 });
-function endDrag(e){
+function clearDrag(){
   if(!drag)return;
-  const dx=e.clientX-drag.x0,el=drag.el;drag=null;
+  const {el,id}=drag;drag=null;
   el.classList.remove("dragging");
   el.querySelector(".stamp.keep").style.opacity="0";el.querySelector(".stamp.skip").style.opacity="0";
-  if(e.type!=="pointercancel"&&Math.abs(dx)>88){decide(dx>0?"keep":"skip");}
-  else{el.style.transform="";layout();}
+  if(el.hasPointerCapture(id))el.releasePointerCapture(id);
+}
+function endDrag(e){
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x0;
+  if(e.type==="pointerup"&&Math.abs(dx)>88)decide(dx>0?"keep":"skip");
+  else{clearDrag();layout();}
 }
 deck.addEventListener("pointerup",endDrag);
 deck.addEventListener("pointercancel",endDrag);
+deck.addEventListener("lostpointercapture",endDrag);
 btnSkip.addEventListener("click",()=>decide("skip"));
 btnKeep.addEventListener("click",()=>decide("keep"));
 btnUndo.addEventListener("click",undo);
 restart.addEventListener("click",()=>{order=CARDS.map((_,i)=>i);history=[];els.forEach(el=>{delete el.dataset.flying;el.style.display="";el.style.transform="";el.style.opacity="1"});layout();deck.focus();});
 deck.addEventListener("keydown",e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
   if(e.key==="ArrowRight"){e.preventDefault();decide("keep");}
   else if(e.key==="ArrowLeft"){e.preventDefault();decide("skip");}
 });

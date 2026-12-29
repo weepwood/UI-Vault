@@ -64,7 +64,8 @@ for(let v=0;v<=100;v+=10){
   if(v%50===0){const s=document.createElement('span');s.style.left=v+'%';s.textContent=v;ticksEl.appendChild(s);}
 }
 const W=600,MID=28,AMP=17,SIG=52;
-let value=45,dragging=false,amp=0,targetAmp=0,bobPhase=0,rafId=null,lastX=0,lastT=0;
+let value=45,dragPointer=null,amp=0,targetAmp=0,bobPhase=0,rafId=null,lastX=0,lastT=0,pulseTimer=0;
+const readoutValue=readout.querySelector('b');
 function waveY(x,cx,a){
   const d=(x-cx)/SIG;
   return MID-a*Math.exp(-d*d);
@@ -86,6 +87,7 @@ function draw(){
 function paint(){
   thumb.style.left=value+'%';bubble.style.left=value+'%';
   bubble.textContent=Math.round(value);
+  if(readoutValue.textContent!==bubble.textContent)readoutValue.textContent=bubble.textContent;
   thumb.setAttribute('aria-valuenow',Math.round(value));
   thumb.setAttribute('aria-valuetext',String(Math.round(value)));
   draw();
@@ -93,34 +95,38 @@ function paint(){
 function loop(){
   amp+=(targetAmp-amp)*0.14;
   if(Math.abs(targetAmp-amp)<0.05)amp=targetAmp;
-  if(dragging)bobPhase+=0.16;
+  if(dragPointer!==null)bobPhase+=0.16;
   draw();
-  if(dragging||amp>0.05)rafId=requestAnimationFrame(loop);
+  if(dragPointer!==null||amp>0.05)rafId=requestAnimationFrame(loop);
   else{rafId=null;draw();}
 }
-function kick(){if(rafId===null)rafId=requestAnimationFrame(loop);}
-function readoutUpdate(){readout.innerHTML='当前值 <b>'+Math.round(value)+'</b>';}
+function kick(){if(!reduced&&rafId===null)rafId=requestAnimationFrame(loop);}
 function valueFromEvent(e){
   const r=hit.getBoundingClientRect();
   return Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
 }
 hit.addEventListener('pointerdown',e=>{
-  dragging=true;hit.setPointerCapture(e.pointerId);
+  if(e.button!==0||dragPointer!==null)return;
+  clearTimeout(pulseTimer);
+  hit.setPointerCapture(e.pointerId);dragPointer=e.pointerId;
   lastX=e.clientX;lastT=performance.now();
   value=valueFromEvent(e);targetAmp=reduced?0:AMP*0.55;
-  paint();kick();readoutUpdate();thumb.focus();
+  paint();kick();thumb.focus();
 });
 hit.addEventListener('pointermove',e=>{
-  if(!dragging)return;
+  if(e.pointerId!==dragPointer)return;
   const now=performance.now(),dt=Math.max(1,now-lastT);
   const vel=Math.abs(e.clientX-lastX)/dt;
   value=valueFromEvent(e);
   if(!reduced)targetAmp=AMP*(0.55+Math.min(0.45,vel*0.5));
   lastX=e.clientX;lastT=now;paint();
 });
-function endDrag(){if(!dragging)return;dragging=false;targetAmp=0;kick();}
-hit.addEventListener('pointerup',endDrag);
-hit.addEventListener('pointercancel',endDrag);
+function endDrag(e){
+  if(e.pointerId!==dragPointer)return;
+  if(e.type==='pointerup'){value=valueFromEvent(e);paint();}
+  dragPointer=null;targetAmp=0;kick();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])hit.addEventListener(type,endDrag);
 thumb.addEventListener('keydown',e=>{
   let n=null;
   if(e.key==='ArrowRight'||e.key==='ArrowUp')n=value+1;
@@ -131,10 +137,11 @@ thumb.addEventListener('keydown',e=>{
   else if(e.key==='End')n=100;
   else return;
   e.preventDefault();
+  if(dragPointer!==null)return;
   value=Math.min(100,Math.max(0,n));
-  if(!reduced){targetAmp=AMP*0.4;dragging=false;setTimeout(()=>{targetAmp=0;kick();},130);}
-  paint();kick();readoutUpdate();
+  if(!reduced){targetAmp=AMP*0.4;clearTimeout(pulseTimer);pulseTimer=setTimeout(()=>{targetAmp=0;kick();},130);}
+  paint();kick();
 });
-paint();readoutUpdate();
+paint();
 </script>
 </body></html>

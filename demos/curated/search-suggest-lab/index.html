@@ -107,7 +107,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <div class="searchbox">
 <label for="q">搜索资产</label>
 <div class="inputrow">
-<input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="popup" aria-autocomplete="list" aria-activedescendant="" autocomplete="off" placeholder="试试输入：拖拽 / 表格 公式 / 光标">
+<input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="popup" aria-autocomplete="list" autocomplete="off" placeholder="试试输入：拖拽 / 表格 公式 / 光标">
 <button id="go" class="primary" type="button">搜索</button>
 </div>
 <div id="popup" class="popup" role="listbox" aria-label="搜索建议" hidden></div>
@@ -161,7 +161,14 @@ const CATALOG=[
 const $=id=>document.getElementById(id);
 const input=$('q'),popup=$('popup'),live=$('live');
 const state={query:'',open:false,groups:[],flat:[],active:-1,recent:['拖拽','表格 公式','光标'],composing:false,seq:0,stale:0,pending:false,lastLatency:null};
-let debounceTimer=null;
+let debounceTimer=null,blurTimer=null;
+// 输入变化时立即作废旧请求，序号仍只计入实际发出的请求。
+let activeRequest=null;
+function cancelSearch(){
+  clearTimeout(debounceTimer);
+  activeRequest=null;
+  state.pending=false;
+}
 function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
 function keywords(q){return q.trim().toLowerCase().split(/\s+/).filter(Boolean);}
 function matchItem(item,kws){const hay=(item.name+' '+item.category+' '+item.tags).toLowerCase();return kws.every(k=>hay.includes(k));}
@@ -194,19 +201,22 @@ function buildGroups(query){
   return groups;
 }
 function scheduleSearch(){
-  if(state.composing)return;
-  clearTimeout(debounceTimer);
+  if(state.composing||document.activeElement!==input)return;
+  cancelSearch();
+  state.open=false;state.active=-1;renderPopup();
   const wait=Number($('debounce').value);
   state.pending=true;renderReadout();
   debounceTimer=setTimeout(runSearch,wait);
 }
 function runSearch(){
   const seq=++state.seq,query=input.value;
+  activeRequest=seq;
   const base=Number($('latency').value);
   const delay=base+($('jitter').checked?Math.round(Math.random()*base):0);
   const started=performance.now();
   setTimeout(()=>{
-    if(seq!==state.seq){state.stale++;renderReadout();return;}
+    if(seq!==activeRequest){state.stale++;renderReadout();return;}
+    activeRequest=null;
     state.pending=false;state.lastLatency=Math.round(performance.now()-started);
     state.query=query;state.groups=buildGroups(query);state.active=-1;state.open=true;
     renderPopup();renderReadout();
@@ -214,13 +224,17 @@ function runSearch(){
     announce(n?('共 '+n+' 条建议'):'没有匹配的建议');
   },delay);
 }
-function openPopup(){state.groups=buildGroups(input.value);state.active=-1;state.open=true;renderPopup();renderReadout();}
-function closePopup(){state.open=false;state.active=-1;renderPopup();renderReadout();}
+function openPopup(){
+  cancelSearch();
+  state.query=input.value;state.groups=buildGroups(state.query);
+  state.active=-1;state.open=true;renderPopup();renderReadout();
+}
+function closePopup(){cancelSearch();state.open=false;state.active=-1;renderPopup();renderReadout();}
 function renderPopup(){
   popup.replaceChildren();state.flat=[];
   popup.hidden=!state.open;
   input.setAttribute('aria-expanded',String(state.open));
-  if(!state.open){input.setAttribute('aria-activedescendant','');return;}
+  if(!state.open){input.removeAttribute('aria-activedescendant');return;}
   const kws=keywords(state.query);
   let any=false;
   for(const group of state.groups){
@@ -269,7 +283,8 @@ function renderPopup(){
     btn.addEventListener('click',()=>{input.value='';state.query='';openPopup();input.focus();});
     empty.append(document.createElement('br'),btn);popup.append(empty);
   }
-  input.setAttribute('aria-activedescendant',state.active>=0?'opt-'+state.active:'');
+  if(state.active>=0)input.setAttribute('aria-activedescendant','opt-'+state.active);
+  else input.removeAttribute('aria-activedescendant');
 }
 function setActive(idx){
   state.active=idx;
@@ -325,14 +340,14 @@ function renderReadout(){
   $('limitVal').textContent=$('limit').value+' 条';
 }
 function onInputKeydown(e){
-  if(state.composing||e.isComposing)return;
+  if(state.composing||e.isComposing||e.keyCode===229)return;
   if(e.key==='ArrowDown'){e.preventDefault();moveActive(1);}
   else if(e.key==='ArrowUp'){e.preventDefault();moveActive(-1);}
   else if(e.key==='Home'&&state.open&&state.flat.length){e.preventDefault();setActive(0);}
   else if(e.key==='End'&&state.open&&state.flat.length){e.preventDefault();setActive(state.flat.length-1);}
-  else if(e.key==='Enter'){e.preventDefault();confirmEntry(state.active>=0?state.flat[state.active]:null);}
+  else if(e.key==='Enter'){e.preventDefault();if(!e.repeat)confirmEntry(state.active>=0?state.flat[state.active]:null);}
   else if(e.key==='Escape'){
-    if(state.open){e.preventDefault();closePopup();announce('已关闭建议，输入保留');}
+    if(state.open||state.pending){e.preventDefault();closePopup();announce('已关闭建议，输入保留');}
     else if(input.value){input.value='';state.query='';announce('已清空输入');}
   }
   else if(e.key==='Delete'&&state.active>=0&&state.flat[state.active].kind==='recent'){
@@ -340,11 +355,14 @@ function onInputKeydown(e){
   }
   else if(e.key==='Tab'){closePopup();}
 }
-input.addEventListener('input',()=>{if(!state.composing)scheduleSearch();});
+input.addEventListener('input',e=>{if(!e.isComposing)scheduleSearch();});
 input.addEventListener('keydown',onInputKeydown);
-input.addEventListener('focus',()=>{if(!state.open)openPopup();});
-input.addEventListener('blur',()=>setTimeout(closePopup,120));
-input.addEventListener('compositionstart',()=>{state.composing=true;});
+input.addEventListener('focus',()=>{clearTimeout(blurTimer);if(!state.open&&!state.composing)openPopup();});
+input.addEventListener('blur',()=>{
+  cancelSearch();renderReadout();
+  blurTimer=setTimeout(closePopup,120);
+});
+input.addEventListener('compositionstart',()=>{state.composing=true;closePopup();});
 input.addEventListener('compositionend',()=>{state.composing=false;scheduleSearch();});
 $('go').addEventListener('click',()=>confirmSearch(input.value));
 for(const id of ['debounce','latency','limit','jitter','highlight']){

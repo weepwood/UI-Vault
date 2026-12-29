@@ -172,10 +172,18 @@ else if(e.key==='ArrowUp'){e.preventDefault();if(!open){setOpen(true);activeIdx=
 else if(e.key==='Home'&&open){e.preventDefault();activeIdx=items.length?0:-1;navigateOption();}
 else if(e.key==='End'&&open){e.preventDefault();activeIdx=items.length-1;navigateOption();}
 else if(e.key==='Enter'){e.preventDefault();if(open&&activeIdx>=0&&items[activeIdx])choose(items[activeIdx]);}
-else if(e.key==='Escape'){if(open){e.preventDefault();closeUncommitted();}else{input.value='';value=null;readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);}}
+else if(e.key==='Escape'){
+if(open){e.preventDefault();closeUncommitted();}
+else if(value||input.value){
+e.preventDefault();input.value='';value=null;
+readout.textContent='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);
+status.textContent='已清空选择';
+}
+}
 });
 document.getElementById('chev').addEventListener('pointerdown',e=>e.preventDefault());
 document.getElementById('chev').addEventListener('click',()=>{const was=open;input.focus();if(was)closeUncommitted();else setOpen(true);});
-document.addEventListener('click',e=>{if(!e.target.closest('.box'))closeUncommitted();});
+// 清空输入会在事件冒泡前重绘列表，原按钮已不在 DOM 中。
+document.addEventListener('click',e=>{if(!e.composedPath().includes(field.parentElement))closeUncommitted();});
 </script>
 </body></html>

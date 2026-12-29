@@ -71,6 +71,7 @@ hueEl=document.getElementById('hue'),alphaEl=document.getElementById('alpha'),
 big=document.getElementById('big'),formatsEl=document.getElementById('formats'),
 status=document.getElementById('status'),dropBtn=document.getElementById('drop');
 let H=222,S=72,V=64,A=1;
+let copyRequest=0;
 function hsv2rgb(h,s,v){s/=100;v/=100;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
 if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
 return[Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];}
@@ -82,6 +83,7 @@ if(d){s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-
 return[Math.round(h),Math.round(s*100),Math.round(l*100)];}
 const hex2=v=>v.toString(16).padStart(2,'0').toUpperCase();
 function render(){
+++copyRequest;status.textContent='';
 const[r,g,b]=hsv2rgb(H,S,V);
 const pure=hsv2rgb(H,100,100);
 sv.style.background=`linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),rgb(${pure[0]},${pure[1]},${pure[2]})`;
@@ -101,17 +103,22 @@ btn.querySelector('.v').textContent=v;
 btn.addEventListener('click',()=>copy(v));formatsEl.appendChild(btn);}
 }
 async function copy(text){
-try{await navigator.clipboard.writeText(text);status.textContent=`已复制 ${text}`;}
-catch(e){status.textContent=`复制失败，色值是 ${text}，请手动复制`;}
+const id=++copyRequest;
+try{await navigator.clipboard.writeText(text);if(id===copyRequest)status.textContent=`已复制 ${text}`;}
+catch(e){if(id===copyRequest)status.textContent=`复制失败，色值是 ${text}，请手动复制`;}
 }
 function fromEvent(e){const r=sv.getBoundingClientRect();
 S=Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
 V=Math.min(100,Math.max(0,100-(e.clientY-r.top)/r.height*100));render();}
-let dragging=false;
-sv.addEventListener('pointerdown',e=>{dragging=true;sv.setPointerCapture(e.pointerId);fromEvent(e);thumb.focus();});
-sv.addEventListener('pointermove',e=>{if(dragging)fromEvent(e);});
-sv.addEventListener('pointerup',()=>dragging=false);
-sv.addEventListener('pointercancel',()=>dragging=false);
+let dragPointer=null;
+sv.addEventListener('pointerdown',e=>{
+if(e.button!==0||dragPointer!==null)return;
+sv.setPointerCapture(e.pointerId);dragPointer=e.pointerId;fromEvent(e);thumb.focus();
+});
+sv.addEventListener('pointermove',e=>{if(e.pointerId===dragPointer)fromEvent(e);});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+sv.addEventListener(type,e=>{if(e.pointerId===dragPointer)dragPointer=null;});
+}
 thumb.addEventListener('keydown',e=>{
 const step=e.shiftKey?10:2;let used=true;
 if(e.key==='ArrowRight')S=Math.min(100,S+step);
@@ -125,10 +132,11 @@ alphaEl.addEventListener('input',()=>{A=+alphaEl.value/100;render();});
 if('EyeDropper' in window){
 dropBtn.hidden=false;
 dropBtn.addEventListener('click',async()=>{
+++copyRequest;
 try{const res=await new window.EyeDropper().open();
 const hex=res.sRGBHex.replace('#','');
 const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
-[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);status.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;render();
+[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);render();status.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;
 }catch(e){status.textContent='取色已取消';}});
 }
 render();

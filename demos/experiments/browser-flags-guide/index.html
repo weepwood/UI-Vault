@@ -395,11 +395,15 @@ function detectedBrowser(){
 }
 const detected=detectedBrowser();
 let storedBrowser='';try{storedBrowser=localStorage.getItem('flags-guide-browser')||''}catch(e){}
-const state={browser:(storedBrowser in BROWSERS?storedBrowser:detected)||'chrome',cat:'all',rec:'all',q:''};
-let saved={};try{const obj=JSON.parse(localStorage.getItem('flags-guide-saved')||'{}');if(obj&&typeof obj==='object'&&!Array.isArray(obj))saved=obj}catch(e){}
+const state={browser:(Object.hasOwn(BROWSERS,storedBrowser)?storedBrowser:detected)||'chrome',cat:'all',rec:'all',q:''};
+// 无法读取原清单时保留当前页操作，避免把空清单写回覆盖原数据。
+let saved={},canWriteSaved=false;
+try{
+ const obj=JSON.parse(localStorage.getItem('flags-guide-saved')??'{}');
+ if(obj&&typeof obj==='object'&&!Array.isArray(obj)){saved=obj;canWriteSaved=true}
+}catch(e){}
 for(const [before,after] of Object.entries(LEGACY_ID_ALIASES)){if(saved[before]){saved[after]??=saved[before];delete saved[before];}}
-for(const id of Object.keys(saved))if(!byId[id])delete saved[id];
-try{localStorage.setItem('flags-guide-saved',JSON.stringify(saved))}catch(e){}
+for(const id of Object.keys(saved))if(!Object.hasOwn(byId,id)||!saved[id])delete saved[id];
 // 对来自旧版页面的计划记录保持兼容，不自动导入，避免不同版配置误解。
 let extensionReady=false;let reqNo=0;const waiting=new Map();
 window.addEventListener('message',e=>{
@@ -450,7 +454,9 @@ function itemHTML(f){
  return `<article class="item" id="flag-${esc(f.id)}" data-flag-id="${esc(f.id)}"><div class="itemhead"><div class="itemmain"><div class="name-row"><h2>${esc(f.name)}</h2><span class="chip ${r.tone}">${r.label}</span>${f.kind==='setting'?'<span class="chip type-chip">正式设置</span>':''}${f.reviewStatus==='pending'?'<span class="chip">设置入口待核对</span>':''}</div><p class="en" title="${esc(f.en)}">${esc(f.en)}</p><p class="summary">${esc(summaryFor(f))}</p><div class="itemlinks">${f.kind==='setting'?'':addressHTML('Flag',flagURL(f))}${settings?addressHTML('设置',settingURL(f)):''}</div></div><div class="itemactions"><button type="button" class="btn nav-action ${settings?'link-settings':'link-flag'}" data-internal="${esc(url)}" title="尝试打开；若受浏览器限制，请复制下方地址">${icon('external')}${settings?'前往设置':'定位 Flag'}</button><button type="button" class="btn" data-detail="${esc(f.id)}" aria-haspopup="dialog" aria-label="查看${esc(f.name)}的完整说明">${icon('info')}详情</button><button type="button" class="btn square" aria-label="${isSaved?'从清单移除':'加入清单'}：${esc(f.name)}" aria-pressed="${isSaved}" data-save="${esc(f.id)}" title="${isSaved?'移除清单':'加入清单'}">${icon(isSaved?'check':'list')}</button></div></div></article>`;
 }
 function showDetail(id,updateHash=true){
- const f=byId[id];if(!f)return;
+ if(!Object.hasOwn(byId,id))return;
+ const f=byId[id];
+ copyTurn++;
  const dialog=$('#detail-dialog');
  $('#detail-title').textContent=f.name;
  $('#detail-subtitle').textContent=`${f.en} · ${CATS[f.cat]}`;
@@ -511,10 +517,14 @@ async function openInternal(url){
  toast(copied?'已尝试跳转并复制地址。若没有打开，请按 Ctrl / ⌘ + L，粘贴并回车。':'已尝试跳转。如被拦截，请手动复制地址到浏览器地址栏。');
 }
 function renderSavedCount(){const n=Object.keys(saved).filter(k=>byId[k]).length;const badge=$('#saved-count');badge.textContent=n;badge.hidden=!n}
-function saveState(){try{localStorage.setItem('flags-guide-saved',JSON.stringify(saved));return true}catch(e){return false}}
+function saveState(){
+ if(!canWriteSaved)return false;
+ try{localStorage.setItem('flags-guide-saved',JSON.stringify(saved));return true}catch(e){return false}
+}
 function renderSaved(){const arr=Object.keys(saved).filter(id=>byId[id]);
+ copyTurn++;
  $('#saved-clear').disabled=$('#saved-copy').disabled=arr.length===0;
- $('#saved-body').innerHTML=arr.length?arr.map(id=>{const f=byId[id];return `<div class="saved"><div><h3>${esc(f.name)}</h3><p>${esc(f.en)}</p></div><button class="btn" data-saved-remove="${esc(id)}" type="button">移除</button></div>`}).join(''):'<p class="muted">清单为空。点击功能右侧的清单按钮即可收藏。</p>';renderSavedCount()}
+ $('#saved-body').innerHTML=arr.length?arr.map(id=>{const f=byId[id];return `<div class="saved"><div><h3>${esc(f.name)}</h3><p>${esc(f.en)}</p></div><button class="btn" data-saved-remove="${esc(id)}" aria-label="移除${esc(f.name)}" type="button">移除</button></div>`}).join(''):'<p class="muted">清单为空。点击功能右侧的清单按钮即可收藏。</p>';renderSavedCount()}
 function resetFilters(){
  clearTimeout(searchT);
  state.cat='all';state.rec='all';state.q='';$('#search').value='';render();
@@ -523,7 +533,9 @@ function resetFilters(){
 function findHash(){
  let previousId;
  try{previousId=decodeURIComponent(location.hash.slice(6))}catch{return}
- const id=LEGACY_ID_ALIASES[previousId]||previousId;if(!location.hash.startsWith('#flag-')||!byId[id])return;const f=byId[id];if(!f.browsers.includes(state.browser))state.browser=f.browsers[0];resetFilters();showDetail(id,false);requestAnimationFrame(()=>document.getElementById('flag-'+id)?.scrollIntoView({block:'center',behavior:'instant'}))}
+ const id=Object.hasOwn(LEGACY_ID_ALIASES,previousId)?LEGACY_ID_ALIASES[previousId]:previousId;
+ if(!location.hash.startsWith('#flag-')||!Object.hasOwn(byId,id))return;
+ const f=byId[id];if(!f.browsers.includes(state.browser))state.browser=f.browsers[0];resetFilters();showDetail(id,false);requestAnimationFrame(()=>document.getElementById('flag-'+id)?.scrollIntoView({block:'center',behavior:'instant'}))}
 const recLabels={all:'全部建议',enable:'可考虑开启',disable:'可考虑关闭',optional:'按需使用',caution:'谨慎使用',avoid:'不建议修改'};
 function syncRecommendation(){
  $('#recommendation-value').textContent=recLabels[state.rec]||recLabels.all;
@@ -569,7 +581,8 @@ document.addEventListener('click',async e=>{
  const detail=e.target.closest('[data-detail]');if(detail){showDetail(detail.dataset.detail);return}
  const rm=e.target.closest('[data-saved-remove]');if(rm){
   const slot=$$('[data-saved-remove]').indexOf(rm);
-  delete saved[rm.dataset.savedRemove];saveState();renderSaved();render();
+  delete saved[rm.dataset.savedRemove];const persistent=saveState();renderSaved();render();
+  if(!persistent)toast('已从清单移除（仅当前页面）');
   const rest=$$('[data-saved-remove]');
   (rest[Math.min(slot,rest.length-1)]||$('#saved-close')).focus();return
  }
@@ -578,7 +591,11 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('#saved-open')){renderSaved();$('#saved-dialog').showModal();return}
  if(e.target.closest('#saved-close')){$('#saved-dialog').close();return}
  if(e.target.closest('#detail-close')){closeDetail();return}
- if(e.target.closest('#saved-clear')){saved={};saveState();renderSaved();render();$('#saved-close').focus();return}
+ if(e.target.closest('#saved-clear')){
+  saved={};const persistent=saveState();renderSaved();render();
+  if(!persistent)toast('已清空清单（仅当前页面）');
+  $('#saved-close').focus();return
+ }
  if(e.target.closest('#saved-copy')){const arr=Object.keys(saved).filter(id=>byId[id]);if(!arr.length){toast('清单为空');return}const txt=['浏览器 Flags 配置参考：'+BROWSERS[state.browser].label,...arr.map(id=>byId[id].name+' — '+(byId[id].browsers.includes(state.browser)?navigateURL(byId[id]):(byId[id].browsers[0]+'://'+(byId[id].kind==='setting'?byId[id].settings[byId[id].browsers[0]]:'flags/#'+id))))].join('\n');await copyFrom($('#saved-copy'),txt,'清单');return}
  if(e.target.closest('#theme')){const root=document.documentElement;const next=root.dataset.theme==='dark'?'light':root.dataset.theme==='light'?'auto':'dark';root.dataset.theme=next;try{localStorage.setItem('flags-guide-theme',next)}catch(e){}updateTheme();return}
  if(e.target.closest('#open-flags')){await openInternal(`${BROWSERS[state.browser].scheme}://flags`);return}

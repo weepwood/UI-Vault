@@ -784,11 +784,12 @@ dialog[open]::backdrop{animation:fadeIn .32s ease}
   </aside>
 </div>
 
-<dialog id="dlg">
+<dialog id="dlg" aria-label="导出">
   <div class="mh"><h3>导出</h3><button class="tbtn" id="dlgClose" type="button" aria-label="关闭"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
-  <div class="mb"><pre id="code"></pre><div class="mrow"><button class="tbtn" id="dl" type="button">下载 HTML</button><button class="tbtn pri" id="copy" type="button">复制</button></div></div>
+  <div class="mb"><pre id="code" tabindex="0"></pre><div class="mrow"><button class="tbtn" id="dl" type="button">下载 HTML</button><button class="tbtn pri" id="copy" type="button">复制</button></div></div>
+  <div class="toast" role="status" id="copyStatus"></div>
 </dialog>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 'use strict';
@@ -1383,6 +1384,7 @@ function renderList(){
   const vis=FX.filter(f=>(S.cat==='all'||f.cat===S.cat||S.cat==='engine'&&isEng(f))&&(!q||(f.cn+f.en+CAT[f.cat]+f.use+(f.tech||'')+(isEng(f)?'webgl canvas 渲染':'')).toLowerCase().includes(q)));
   thumbs.forEach(th=>io.unobserve(th.cv));thumbs=[];
   const list=$('#list');list.innerHTML='';
+  $('#prev').disabled=$('#next').disabled=!vis.length;
   if(!vis.length){list.innerHTML='<div class="empty">没有匹配的背景，换个关键词试试</div>';return}
   vis.forEach((f,idx)=>{
     const b=document.createElement('button');b.type='button';b.style.setProperty('--i',Math.min(idx,18));b.className='item';b.dataset.id=f.id;
@@ -1425,7 +1427,7 @@ function update(){
   $('#sName').textContent=f.cn;$('#sName').title=f.en;$('#sDesc').textContent=f.use+(f.gl&&!useGL(f)?' · 兼容渲染':'');$('#sDesc').title=f.desc;
   $$('.sw').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.pal===S.pal)));
   $('#int').value=S.int;$('#intV').textContent=S.int;
-  $('#spd').value=S.spd;$('#spdV').textContent=(S.spd/100).toFixed(1)+'×';
+  $('#spd').value=S.spd;$('#spdV').textContent=(S.spd/100).toFixed(S.spd%10?2:1)+'×';
   $('#blr').value=S.blr;$('#blrV').textContent=S.blr;
   $('#spd').disabled=S.motion==='static';
   $$('input[type=range]').forEach(fill);
@@ -1449,7 +1451,16 @@ function update(){
 }
 function vt(fn){if(document.startViewTransition&&!RM.matches){try{document.startViewTransition(fn);return}catch(e){}}fn()}
 function select(id,keepPal){const f=FX.find(x=>x.id===id);if(!f||id===S.fx&&!keepPal)return;vt(()=>{S.fx=id;if(!keepPal)S.pal=f.pal;update()})}
-function step(d){const vis=$$('.item').map(b=>b.dataset.id);const arr=vis.length?vis:FX.map(f=>f.id);let i=arr.indexOf(S.fx);i=(i+d+arr.length)%arr.length;select(arr[i]);$('.item[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})}
+function step(d){
+  const items=$$('#list .item');
+  if(!items.length)return;
+  const i=items.findIndex(b=>b.dataset.id===S.fx);
+  const next=i<0?(d<0?items.length-1:0):(i+d+items.length)%items.length;
+  const target=items[next];
+  select(target.dataset.id);
+  // 视图过渡会推迟 aria-pressed 更新，直接滚动到目标项。
+  target.scrollIntoView({block:'nearest',inline:'nearest',behavior:RM.matches?'instant':'smooth'});
+}
 function flash(){}
 let tt;function toast(t){const n=$('#toast');n.textContent=t;n.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>n.classList.remove('show'),1600)}
 function shuffle(){vt(shuffleNow)}
@@ -1457,7 +1468,12 @@ function shuffleNow(){const f=FX[Math.floor(Math.random()*FX.length)];S.fx=f.id;
 function setMotion(m){S.motion=m;update();flash(m==='dynamic'?'动态显示':'静态显示（定格画面）')}
 
 /* ---------- events ---------- */
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.cat=b.dataset.cat;renderChips();renderList();save()});
+$('#chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  S.cat=b.dataset.cat;
+  $$('#chips .chip').forEach(chip=>chip.setAttribute('aria-pressed',String(chip===b)));
+  renderList();save();
+});
 $('#q').value=S.q;$('#q').addEventListener('input',e=>{S.q=e.target.value;renderList();save()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.item');if(b)select(b.dataset.id)});
 $('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;S.pal=+b.dataset.pal;update()});
@@ -1473,7 +1489,14 @@ $('#play').addEventListener('click',()=>setMotion(S.motion==='dynamic'?'static':
 $('#prev').addEventListener('click',()=>step(-1));$('#next').addEventListener('click',()=>step(1));
 $$('.tb[data-tpl]').forEach(b=>b.addEventListener('click',()=>{if(S.tpl===b.dataset.tpl)return;vt(()=>{S.tpl=b.dataset.tpl;update()})}));
 $('#device').addEventListener('click',()=>{S.device=S.device==='mobile'?'desktop':'mobile';update()});
-$('#full').addEventListener('click',()=>{const f=$('.stage-wrap');document.fullscreenElement?document.exitFullscreen():f.requestFullscreen?.()});
+$('#full').addEventListener('click',async()=>{
+  const f=$('.stage-wrap');
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else if(f.requestFullscreen)await f.requestFullscreen();
+    else toast('当前浏览器不支持全屏');
+  }catch{toast('无法切换全屏，请检查浏览器权限');}
+});
 function renderSkins(){$('#skinList').innerHTML=SKINS.map(k=>`<button class="sk" type="button" data-k="${k.id}" aria-pressed="${S.skin===k.id}"><span class="sk-prev" style="--p1:${k.c[0]};--p2:${k.c[1]};--p3:${k.c[2]}"><i></i><i></i><i></i></span><b>${k.n}</b></button>`).join('')}
 function setSkin(id){if(id===S.skin)return;vt(()=>{S.skin=id;update()})}
 function cycleSkin(){const i=SKINS.findIndex(k=>k.id===S.skin);setSkin(SKINS[(i+1)%SKINS.length].id)}
@@ -1491,7 +1514,7 @@ frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();m
   $('#toolbar').classList.remove('hide');});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#skinPop').hidden){togglePop(false);$('#skinBtn').focus();return}
-  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.target.matches('input,select,textarea,[contenteditable=true]')||$('#dlg').open)return;
+  if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.keyCode===229||e.target.matches('input,select,textarea,[contenteditable=true]')||$('#dlg').open)return;
   if((e.key===' '||e.key==='Enter')&&e.target.closest('button'))return;
   if(e.target.closest('.skin-pop'))return;
   if(e.key==='t'||e.key==='T'){cycleSkin();return}
@@ -1603,7 +1626,29 @@ function openExport(){EX=buildExport();$('#code').textContent=`<!-- HTML -->\n${
 $('#exportBtn').addEventListener('click',openExport);
 $('#dlgClose').addEventListener('click',()=>$('#dlg').close());
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)$('#dlg').close()});
-$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#code').textContent);const cb=$('#copy');cb.textContent='已复制 ✓';cb.classList.add('ok');setTimeout(()=>{cb.textContent='复制';cb.classList.remove('ok')},1400)}catch(e){const r=document.createRange();r.selectNodeContents($('#code'));getSelection().removeAllRanges();getSelection().addRange(r);toast('已选中，请按 Ctrl/⌘+C')}});
+let copyRequest=0,copyTimer;
+function clearCopyStatus(){
+  ++copyRequest;clearTimeout(copyTimer);
+  $('#copy').textContent='复制';$('#copy').classList.remove('ok');
+  $('#copyStatus').textContent='';$('#copyStatus').classList.remove('show');
+}
+$('#dlg').addEventListener('close',clearCopyStatus);
+$('#copy').addEventListener('click',async()=>{
+  clearCopyStatus();
+  const id=copyRequest;
+  try{
+    await navigator.clipboard.writeText($('#code').textContent);
+    if(id!==copyRequest||!$('#dlg').open)return;
+    $('#copy').textContent='已复制 ✓';$('#copy').classList.add('ok');
+    $('#copyStatus').textContent='已复制';
+  }catch{
+    if(id!==copyRequest||!$('#dlg').open)return;
+    const r=document.createRange();r.selectNodeContents($('#code'));
+    getSelection().removeAllRanges();getSelection().addRange(r);
+    $('#copyStatus').textContent='已选中，请按 Ctrl/⌘+C';$('#copyStatus').classList.add('show');
+  }
+  copyTimer=setTimeout(clearCopyStatus,1600);
+});
 $('#dl').addEventListener('click',()=>{const doc=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Backdrop Studio 背景效果工作台：探索 42 种动态与静态背景并导出代码。"><title>${EX.f.cn}</title><style>html,body{margin:0;height:100%}.bg{height:100%}\n${EX.css}</style></head><body>${EX.html}${EX.js?'<scr'+'ipt>'+EX.js+'</scr'+'ipt>':''}</body></html>`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download=`bg-${EX.f.id}.html`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 

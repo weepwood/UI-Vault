@@ -101,7 +101,7 @@ const $=id=>document.getElementById(id);
 const trigger=$('trigger'),menu=$('menu'),hl=$('hl'),submenu=$('submenu'),subtrigger=$('subtrigger'),result=$('result');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 let isOpen=false,active=null,subIsOpen=false;
-let graceTimer=null,subTimer=null,pendingRow=null;
+let graceTimer=null,subTimer=null;
 let lastPX=null,lastPY=null,lastDX=0;
 let typeBuf='',typeTimer=null;
 
@@ -128,9 +128,11 @@ function setActive(item,{focus=false}={}){
   active=item;moveHL(item);
   if(focus&&item)item.focus({preventScroll:true});
 }
-function clearGrace(){if(graceTimer){clearTimeout(graceTimer);graceTimer=null;}pendingRow=null;}
+function clearGrace(){clearTimeout(graceTimer);graceTimer=null;}
+function cancelSubOpen(){clearTimeout(subTimer);subTimer=null;}
 function openSub(){
-  if(subIsOpen)return;subIsOpen=true;
+  cancelSubOpen();clearGrace();
+  if(!isOpen||subIsOpen)return;subIsOpen=true;
   submenu.hidden=false;subtrigger.setAttribute('aria-expanded','true');
   const wr=subtrigger.closest('.subwrap').getBoundingClientRect();
   submenu.classList.toggle('flip',wr.right+200>innerWidth-12);
@@ -146,11 +148,12 @@ function openSub(){
   if(shift)submenu.style.translate=shift+'px 0px';
 }
 function closeSub(){
-  if(!subIsOpen)return;subIsOpen=false;clearGrace();
-  if(subTimer){clearTimeout(subTimer);subTimer=null;}
+  cancelSubOpen();clearGrace();
+  if(!subIsOpen)return;subIsOpen=false;
+  const restore=isOpen&&submenu.contains(document.activeElement);
   submenu.hidden=true;subtrigger.setAttribute('aria-expanded','false');
   submenu.style.translate='0px 0px';
-  if(active&&inSub(active))setActive(subtrigger);
+  if(restore||active&&inSub(active))setActive(subtrigger,{focus:restore});
 }
 function openMenu(last=false){
   if(isOpen)return;isOpen=true;
@@ -172,6 +175,7 @@ function openMenu(last=false){
 }
 function closeMenu(restore=true){
   if(!isOpen)return;isOpen=false;closeSub();
+  clearTimeout(typeTimer);typeBuf='';lastPX=lastPY=null;lastDX=0;
   menu.hidden=true;trigger.setAttribute('aria-expanded','false');
   menu.style.translate='0px 0px';
   active=null;hl.style.opacity='0';
@@ -202,10 +206,13 @@ menu.addEventListener('pointermove',e=>{
 function headingToSub(){
   if(!subIsOpen)return false;
   const r=submenu.getBoundingClientRect();
-  return lastDX>1&&lastPX!==null&&lastPX<r.left+6&&lastPY>r.top-14&&lastPY<r.bottom+14;
+  const toward=submenu.classList.contains('flip')?lastDX< -1&&lastPX>r.right-6:lastDX>1&&lastPX<r.left+6;
+  return lastPX!==null&&toward&&lastPY>r.top-14&&lastPY<r.bottom+14;
 }
 menu.addEventListener('pointerover',e=>{
-  const row=e.target.closest('.mi');if(!row||row.disabled)return;
+  const row=e.target.closest('.mi');
+  if(row!==subtrigger)cancelSubOpen();
+  if(!row||row.disabled)return;
   if(inSub(row)){clearGrace();setActive(row);return;}
   if(row===subtrigger){
     clearGrace();setActive(row);
@@ -214,8 +221,8 @@ menu.addEventListener('pointerover',e=>{
   }
   if(subIsOpen&&headingToSub()){
     // 斜向移向子菜单：延迟切换，指针进入子菜单或停下后再结算
-    pendingRow=row;clearGrace();
-    graceTimer=setTimeout(()=>{if(pendingRow){closeSub();setActive(pendingRow);}pendingRow=null;},340);
+    clearGrace();
+    graceTimer=setTimeout(()=>{closeSub();setActive(row);},340);
     return;
   }
   clearGrace();
@@ -223,7 +230,7 @@ menu.addEventListener('pointerover',e=>{
   setActive(row);
 });
 submenu.addEventListener('pointerenter',()=>{clearGrace();});
-menu.addEventListener('pointerleave',()=>{hl.style.opacity='0';});
+menu.addEventListener('pointerleave',()=>{cancelSubOpen();clearGrace();hl.style.opacity='0';});
 menu.addEventListener('click',e=>{
   const row=e.target.closest('.mi');if(row)activate(row);
 });
@@ -235,6 +242,8 @@ trigger.addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp'){e.preventDefault();openMenu(true);}
 });
 menu.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  cancelSubOpen();clearGrace();
   const cur=document.activeElement.closest?document.activeElement.closest('.mi'):null;
   const level=(cur&&inSub(cur))?subItems():mainItems();
   const idx=cur?level.indexOf(cur):-1;
@@ -266,7 +275,7 @@ menu.addEventListener('keydown',e=>{
         const start=idx+1;
         for(let k=0;k<level.length;k++){
           const it=level[(start+k)%level.length];
-          if(it.textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
+          if(it.querySelector('.lbl').textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
         }
       }
   }

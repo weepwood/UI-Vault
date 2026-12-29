@@ -89,6 +89,7 @@ const DAY=86400000;
 const ordinal=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY;
 let viewY=today.getFullYear(),viewM=today.getMonth();
 let start=null,end=null,hover=null,focusDate=new Date(today);
+let activePreset=null;
 function key(d){return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function fmt(d){return d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日';}
@@ -96,6 +97,7 @@ function sameDay(a,b){return a&&b&&key(a)===key(b);}
 function effectiveEnd(){return end||(start&&hover&&hover>start?hover:null);}
 function pick(d){
   if(d<today)return;
+  activePreset=null;
   if(!start||(start&&end)){start=d;end=null;}
   else if(d>=start){end=d;}
   else{start=d;}
@@ -124,6 +126,7 @@ function render(){
     head.append(prev,h,next);wrap.appendChild(head);
     const grid=document.createElement('div');grid.className='grid';
     grid.setAttribute('role','grid');grid.setAttribute('aria-label',y+' 年 '+(m+1)+' 月日历');
+    grid.setAttribute('aria-multiselectable','true');
     const header=document.createElement('div');header.className='calendar-row';header.setAttribute('role','row');
     ['一','二','三','四','五','六','日'].forEach(w=>{const s=document.createElement('span');s.className='wday';s.textContent=w;s.setAttribute('role','columnheader');header.appendChild(s);});grid.appendChild(header);
     const lead=(first.getDay()+6)%7;
@@ -137,7 +140,7 @@ function render(){
       const inMonth=d.getMonth()===m, past=d<today;
       if(!inMonth)b.classList.add('other');
       if(past)b.classList.add('past');
-      if(sameDay(d,today))b.classList.add('today');
+      if(inMonth&&sameDay(d,today))b.classList.add('today');
       if(inMonth&&start&&effEnd&&d>start&&d<effEnd)b.classList.add('inrange');
       if(inMonth&&(sameDay(d,start)||sameDay(d,effEnd)))b.classList.add('endpoint');
       b.tabIndex=inMonth&&!past&&sameDay(d,focusDate)?0:-1;
@@ -180,7 +183,10 @@ function refocus(){
   if(el&&dayFocus)el.focus();
 }
 function readoutUpdate(){
-  document.querySelectorAll('.preset').forEach(p=>{p.classList.remove('on');p.setAttribute('aria-pressed','false');});
+  document.querySelectorAll('.preset').forEach(p=>{
+    const active=p.dataset.preset===activePreset;
+    p.classList.toggle('on',active);p.setAttribute('aria-pressed',String(active));
+  });
   if(start&&end){
     const days=ordinal(end)-ordinal(start)+1;
     readout.innerHTML='已选 <b>'+fmt(start)+'</b> — <b>'+fmt(end)+'</b> · 共 <b>'+days+' 天</b>（含起止日）';
@@ -228,8 +234,8 @@ document.querySelectorAll('.preset').forEach(p=>{
     else if(p.dataset.preset==='next30'){start=t;end=addDays(t,29);}
     else if(p.dataset.preset==='month'){start=t;end=new Date(t.getFullYear(),t.getMonth()+1,0);}
     if(start){viewY=start.getFullYear();viewM=start.getMonth();focusDate=start;}
+    activePreset=p.dataset.preset==='clear'?null:p.dataset.preset;
     hover=null;render();
-    p.classList.toggle('on',p.dataset.preset!=='clear');p.setAttribute('aria-pressed',String(p.dataset.preset!=='clear'));
   });
 });
 render();
