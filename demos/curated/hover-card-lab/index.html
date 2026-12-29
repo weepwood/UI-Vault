@@ -122,12 +122,12 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
       <div id="hoverCardStage">
         <svg id="triangleLayer" aria-hidden="true"><polygon id="triangleShape" points="" hidden></polygon></svg>
         <div class="article">
-          <p>本周的界面走查由 <button type="button" class="mention" data-trigger="lin" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">@林小满</button> 主持，她把三处容易误触的悬停入口改成了意图延迟，并记录了划过误触率的变化。</p>
-          <p>与此同时，<button type="button" class="mention" data-trigger="vault" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">纸面工坊</button> 发布了新的组件走查清单，重点检查斜向移动时卡片是否会提前消失。</p>
-          <p>评审结论写在周报末尾，负责整理的是 <button type="button" class="mention" data-trigger="zhou" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">@周既白</button>，他建议把关闭宽限和安全走廊分开调参，不要混成一个延迟。</p>
+          <p>本周的界面走查由 <button type="button" class="mention" data-trigger="lin" aria-expanded="false" aria-controls="hoverCard">@林小满</button> 主持，她把三处容易误触的悬停入口改成了意图延迟，并记录了划过误触率的变化。</p>
+          <p>与此同时，<button type="button" class="mention" data-trigger="vault" aria-expanded="false" aria-controls="hoverCard">纸面工坊</button> 发布了新的组件走查清单，重点检查斜向移动时卡片是否会提前消失。</p>
+          <p>评审结论写在周报末尾，负责整理的是 <button type="button" class="mention" data-trigger="zhou" aria-expanded="false" aria-controls="hoverCard">@周既白</button>，他建议把关闭宽限和安全走廊分开调参，不要混成一个延迟。</p>
         </div>
         <div class="stage-foot">
-          <span>底部提及：<button type="button" class="mention" data-trigger="atlas" aria-haspopup="true" aria-expanded="false" aria-controls="hoverCard">潮汐图鉴</button> 的卡片会向上打开，箭头方向随位置派生。</span>
+          <span>底部提及：<button type="button" class="mention" data-trigger="atlas" aria-expanded="false" aria-controls="hoverCard">潮汐图鉴</button> 的卡片会向上打开，箭头方向随位置派生。</span>
         </div>
         <div class="hover-card" id="hoverCard" role="group" aria-label="悬停卡片" data-visible="false" data-placement="below" hidden>
           <span class="arrow" id="cardArrow" aria-hidden="true"></span>
@@ -569,8 +569,9 @@ function bindStage() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && state.openValue) {
       const trigger = triggerEl(state.openValue);
-      closeCard('esc');
+      // 先归还焦点，避免触发器的 focus 在关闭后重新打开卡片。
       if (trigger) trigger.focus();
+      closeCard('esc');
     }
   });
   document.addEventListener('focusin', event => {

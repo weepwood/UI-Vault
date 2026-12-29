@@ -81,7 +81,7 @@ const navigation = {
   'gooey-nav-lab': ['.nav-item[aria-current="true"]', '.nav-item[aria-current="false"]'],
   'hover-card-lab': ['.hc-link'],
   'link-preview-lab': ['.pv-link'],
-  'navigation-menu-lab': ['.nav-trigger[data-open]', '.nav-trigger:not([data-open])', '.nav-plain', '.panel-link'],
+  'navigation-menu-lab': ['.nav-trigger[data-open="true"][aria-expanded="true"]', '.nav-trigger[data-open="false"][aria-expanded="false"]', '.nav-plain', '.panel-link'],
   'chart-brush-lab': ['.source a'],
   'drop-upload-lab': ['.source a'],
   'flip-grid-lab': ['.source a'],

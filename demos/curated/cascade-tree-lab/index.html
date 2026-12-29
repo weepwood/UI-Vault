@@ -127,6 +127,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
     <button type="button" class="btn" id="clearAllBtn">清空</button>
   </div>
   <div class="tree" id="treeRoot" role="tree" aria-multiselectable="true" aria-label="虚构类目多选树"></div>
+  <p id="treeEmpty" class="tree note" hidden>没有匹配的类目，请更换关键词或清空搜索。</p>
   <div class="summary" role="group" aria-label="已选汇总">
     <p id="summaryLine">已选 <strong>0</strong> 个叶子类目。</p>
     <div class="chips" id="chipBox"><span class="empty">还没有已选项，勾选任意节点试试。</span></div>
@@ -286,6 +287,10 @@ function buildTree(){
   build(DATA,treeRoot);
 }
 function render(source){
+  const visible=visibleIds();
+  treeRoot.hidden=!visible.length;
+  document.getElementById("treeEmpty").hidden=!!visible.length;
+  if(visible.length&&!visible.includes(focusedId))focusedId=visible[0];
   order.forEach(id=>{
     const node=nodes.get(id),row=document.getElementById("node-"+id);
     const st=nodeState(id),vis=isVisible(id);
@@ -341,13 +346,11 @@ function toggleExpand(id){
 }
 function applySearch(value){
   query=value.trim();
+  render("search");
   if(query){
     const hits=order.filter(id=>nodes.get(id).label.includes(query));
-    render("search");
     announce(hits.length?"搜索到 "+hits.length+" 个匹配类目，已保留祖先链。":"没有匹配的类目。");
-    const vis=visibleIds();if(vis.length&&!vis.includes(focusedId))focusedId=vis[0];
-    render("search");
-  }else{render("search");announce("已清除搜索。");}
+  }else{announce("已清除搜索。");}
 }
 function onTreeKeydown(event){
   const row=event.target.closest("[role='treeitem']");if(!row)return;

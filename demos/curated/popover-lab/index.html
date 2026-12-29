@@ -65,7 +65,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 #popoverTrigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #popoverTrigger .grip{opacity:.65;font-size:12px;letter-spacing:2px}
 #popoverPanel{
-  position:absolute;width:264px;background:#fff;border:1.5px solid var(--line);
+  position:absolute;width:264px;max-width:calc(100% - 16px);background:#fff;border:1.5px solid var(--line);
   border-radius:14px;box-shadow:0 18px 44px rgba(30,35,56,.22);padding:16px;z-index:4;
   transition:opacity .16s ease,transform .16s ease;
 }
@@ -121,6 +121,7 @@ footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}#popoverStage{height:420px}}
+@media (max-width:480px){#popoverStage{height:500px}}
 @media (prefers-reduced-motion:reduce){#popoverPanel{transition:none}}
 body.reduce-motion #popoverPanel{transition:none}
 
@@ -405,6 +406,9 @@ let lastAnnounced = "";
 
 function render() {
   const stageSize = { w: stage.clientWidth, h: stage.clientHeight };
+  // 初始位置、拖动和窗口缩窄共用舞台边界，留出键盘焦点环。
+  state.triggerX = clamp(state.triggerX, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.w - STAGE_PADDING - trigger.offsetWidth));
+  state.triggerY = clamp(state.triggerY, STAGE_PADDING, Math.max(STAGE_PADDING, stageSize.h - STAGE_PADDING - trigger.offsetHeight));
   const triggerRect = {
     x: state.triggerX, y: state.triggerY,
     w: trigger.offsetWidth, h: trigger.offsetHeight,
