@@ -76,6 +76,15 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 51 批。当前值机步骤的序号有独立衬底，棋谱按当前手取色。
+  'flight-checkin-lab': ['.steps button[aria-current="step"]', '.steps button[aria-current="step"] span.no'],
+  'gomoku-lab': ['.moves button[aria-current="true"]'],
+  // 第 50 批。只测真实页码的当前态，不把选中样式套到上/下一页按钮上。
+  'pagination-lab': ['button.pg[aria-current="page"]'],
+  // 第 49 批。折叠菜单的序号、当前路径和版本日期都有独立的文字或衬底。
+  'animated-breadcrumb': ['.cmenu a.active span.ord', 'span.ccur[aria-current="page"]'],
+  'breadcrumb-lab': ['span.current'],
+  'changelog-page': ['nav.rail a[aria-current="true"] small'],
   'logo-loop-lab': [['.logo[aria-pressed="true"] span.mark', 8], '.logo[aria-pressed="true"] b'],
   // 第 40 批。可接诊和忙碌的医生均可选中，步骤序号、分支和合并次数有独立配色。
   'telehealth-lab': ['.chip[aria-pressed="true"]', ['.doctor[aria-pressed="true"] span.badge', 2]],
@@ -172,8 +181,8 @@ const required = {
   'appliance-repair-lab': ['#warrantyBtn[aria-pressed="true"]'],
   'fitness-live-lab': ['button[data-reserve][aria-pressed="true"]'],
   'florist-lab': ['#expressBtn[aria-pressed="true"]', '.chip[aria-pressed="true"] span.tag', '.stages li.now span.dot'],
-  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]'],
-  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]', '.slot.picked small'],
+  'guitar-practice-lab': ['#sound[aria-pressed="true"]', '#target-hint[aria-pressed="true"]', '.stage.now'],
+  'housekeeping-lab': ['button[data-addon][aria-pressed="true"]', '.slot.picked small', '.steps li.now'],
   'moving-service-lab': ['button[data-addon][aria-pressed="true"]', '#followRecommendation[aria-pressed="true"]',
     '.slot.picked small', '.vehicle[aria-pressed="true"] span.tag'],
   'piano-practice-lab': ['#sound[aria-pressed="true"]', '#metro[aria-pressed="true"]'],

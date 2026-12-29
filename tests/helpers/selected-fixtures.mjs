@@ -53,12 +53,18 @@ const fixtures = {
   'activity-rings': {...fieldFixtures['activity-rings-lab'], '#days': '<button class="day" aria-pressed="true">周一<b>1</b></button>', '#metric-tabs': '<button aria-pressed="true">活动</button>', '#trend': '<div class="goalline"><span>目标 500 千卡</span></div><button class="col" aria-pressed="true"><span class="num">1</span><span class="fill"></span><span class="lab">一</span></button>'},
   'angle-slider': {'#snapChips': '<button class="chip" data-snap-step="1" aria-pressed="true">1° 精确</button>',
     '#directionChips': '<button class="chip" data-direction-index="1" aria-pressed="false">东北</button>'},
-  'anchor-nav': {'#navlist': '<li><button class="navitem current" data-sec="0" aria-current="true"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>'},
+  'anchor-nav': {'#navlist': '<li><button class="navitem current" data-sec="0" aria-current="true"><span class="no">1</span><span>章节</span><span class="done">已读</span></button></li>' +
+    '<li><button class="navitem" data-sec="1"><span class="no">2</span><span>下一章</span><span class="done"></span></button></li>'},
   'alert-dialog': {'#action-list': '<div class="action-row done"><div class="meta"><b>确认动作 <span class="tag warn">已执行</span></b></div>' +
     '<button class="act" aria-pressed="true">确认动作</button></div>'},
   'audio-waveform': {'#chapters': '<button class="chapter" aria-pressed="false">章节</button>', '#ruler': '<span>0:00.0</span>'},
   'avatar-group': {'#stage': '<div class="avatar"><i class="dot"></i></div><div class="chip"><i class="dot"></i></div>'},
   'appliance-repair': {'#applianceChips': filterChip, '#faultOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': orderStages},
+  'breadcrumb': {'#stage': '<nav class="crumb-bar"><ol class="crumbs">' +
+    '<li class="crumb"><a class="crumb-link" href="#crumb-home" data-kind="crumb">首页</a></li>' +
+    '<li class="crumb"><span class="ellipsis-wrap"><button class="ellipsis-btn" aria-expanded="true">…</button>' +
+    '<span class="crumb-menu" role="menu"><button class="menu-item" role="menuitem"><span>目录</span><span class="lv">第 2 级</span></button></span></span></li>' +
+    '<li class="crumb"><span class="current" data-kind="current" aria-current="page">当前页</span></li></ol></nav>'},
   'calligraphy': {...lesson, '#chars-area': practice},
   'car-maintenance': {'#vehicleChips': filterChip, '#slotTable': slotRow,
     ...fieldFixtures['car-maintenance-lab'], '#shopGrid': '<button class="shop">' + priced + '</button>'},
@@ -163,7 +169,11 @@ const fixtures = {
   },
   'feed': {'#feed': '<button class="act" aria-pressed="true">当前条目</button>',
     '#item-table': '<tr><td>1</td><td>条目</td><td><span class="tag live">正在读</span></td><td class="num">1 / 3</td></tr>'},
-  'flight-checkin': {'#steps': '<button><span class="no">1</span>步骤</button>',
+  // 第 51 批。值机步骤和复盘棋谱各保留一个真实当前项，避免把选中标记套在整组按钮上。
+  'flight-checkin': {'#steps': '<li><button type="button" data-step="0" class="done"><span class="no">✓</span>确认行程</button></li>' +
+    '<li><button type="button" data-step="1" aria-current="step"><span class="no">2</span>选座</button></li>' +
+    '<li><button type="button" data-step="2" disabled><span class="no">3</span>行李额度</button></li>' +
+    '<li><button type="button" data-step="3" disabled><span class="no">4</span>确认与登机牌</button></li>',
     '#panel': fieldFixtures['flight-checkin-lab']['#panel'] + '<button class="seat">1A</button>'},
   'flip-grid': {'#filters': filterChip},
   'go-game': {
@@ -203,15 +213,20 @@ const fixtures = {
     '#coords': '<span>A</span>', '#row-nums': '<span>15</span>',
     '#board': '<button role="gridcell" class="point"><span class="ghost"></span></button>' +
       '<button role="gridcell" class="point occupied black win"><span class="ghost"></span><span class="stone">5</span></button>',
-    '#moves': '<li><button data-index="1" aria-current="true">黑 1</button></li>'
+    '#moves': '<ol><li><button type="button" data-index="1" aria-current="true">黑 H8</button></li>' +
+      '<li><button type="button" data-index="2" aria-current="false">白 H9</button></li></ol>'
   },
-  'gooey-nav': {'#gooeyNav': '<button class="nav-item">导航</button>'},
+  'gooey-nav': {'#gooeyNav': '<button class="nav-item" aria-current="true">首页</button>' +
+    '<button class="nav-item" aria-current="false">航线</button>'},
   'guitar-practice': {...lesson, '#sections-area': practice,
+    '#order': '<div class="stages"><span class="stage now" aria-current="step">待上课</span></div>',
     '#fretboard': '<button class="marker">○<span class="tfinger">目标○</span></button>' +
       '<button class="fret target"><span class="dot"></span><span class="tfinger">1指</span></button>',
     '#progression': '<span class="step now">C</span>'},
   'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
-  'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow},
+  'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow,
+    '#orderBody': '<ol class="steps"><li class="done">已下单</li><li class="now" aria-current="step">派单中</li>' +
+      '<li>已接单</li><li>已完成</li></ol>'},
   'hover-preview-list': {'#projectList': '<li class="project"><button class="project-row"><span class="index">1</span><span class="project-name">项目</span><span class="project-desc">说明</span></button></li>'},
   'image-crop': {'#ratios': '<button class="ratio" aria-pressed="true">1:1</button>'},
   'inline-edit': {
@@ -269,8 +284,12 @@ const fixtures = {
   },
   'multi-step-form': {'#progress': step, '.panel': choice},
   'music-practice': {...lesson, '#piece-area': '<button class="section">' + option + '</button>'},
-  'navigation-menu': {'#viewport': '<div class="nav-panel"></div>',
-    '#topbar': '<button class="nav-trigger" aria-expanded="false">产品<span class="caret" aria-hidden="true">▾</span></button>'},
+  'navigation-menu': {
+    '#topbar': '<button class="nav-trigger" aria-expanded="true" data-open="true">参观<span class="caret" aria-hidden="true">▾</span></button>' +
+      '<button class="nav-trigger" aria-expanded="false">展览<span class="caret" aria-hidden="true">▾</span></button><a class="nav-plain" href="#tickets">票务</a>',
+    '#viewport': '<div class="nav-panel is-active"><div class="panel-inner"><div class="panel-grid">' +
+      '<a class="panel-link" href="#visit/map"><strong>导览</strong><span>路线说明</span></a></div></div></div>'
+  },
   'notification-center': {
     ...fieldFixtures['notification-center-lab'],
     '#cntAll': '12', '#cntUnread': '5', '#cntRead': '7'
@@ -279,7 +298,12 @@ const fixtures = {
   'online-course': {...fieldFixtures['online-course-lab'], '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
   'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><button class="node-btn"><span class="name">运输中</span><span class="chip">当前</span></button></li>'},
   'packet-journey': {'#nodes': '<g class="node"><text class="node-name">站点</text><text class="node-role">职责</text></g>', '#stations': '<button class="station-btn" aria-current="true">站点</button>'},
-  'pagination': {'#pager-stage': '<button class="pg">1</button>'},
+  // 第 50 批。与 renderPager 的首屏一致，保留原生上/下一页按钮，只有当前页带指示线。
+  'pagination': {'#page-window': '<button type="button" class="pg" data-kind="page" data-page="1" aria-current="page" aria-label="第 1 页">1' +
+    '<span class="page-marker" aria-hidden="true"></span></button>' +
+    '<button type="button" class="pg" data-kind="page" data-page="2" aria-label="第 2 页">2</button>' +
+    '<span class="gap" aria-hidden="true">…</span>' +
+    '<button type="button" class="pg" data-kind="page" data-page="24" aria-label="第 24 页">24</button>'},
   'palette-context': {'#paletteRow': '<button class="act" aria-pressed="true">配色</button>', '#roleList': '<button class="role-row">正文</button>'},
   'painting': {...lesson, '#steps-area': practice},
   'personal-training': {'#coaches': filterChip, '#schedule': '<tr><td><button class="slot free">10:00<small>可约</small></button></td></tr>',
@@ -443,8 +467,12 @@ const fixtures = {
     '#palette': '<button class="swatch" role="radio" aria-checked="true"></button>',
     '#formats': '<button class="fmt"><span class="k">HEX</span><span class="v">色值</span><span class="cp">复制</span></button>'
   },
-  'animated-breadcrumb': {'#crumbs': '<button class="cfold" aria-expanded="false">…</button>' +
-    '<span class="ccur" aria-current="page">当前页</span><div class="cmenu"><a>目录</a></div>'},
+  'animated-breadcrumb': {'#crumbs': '<li class="hl" aria-hidden="true"></li><li class="crumb"><a class="clink" href="#">首页</a></li>' +
+    '<li class="crumb fold"><button class="cfold" aria-expanded="true">…</button><div class="cmenu" role="menu">' +
+    '<a class="active" href="#" role="menuitem" tabindex="-1"><span class="ord">2</span>项目</a>' +
+    '<a href="#" role="menuitem" tabindex="-1"><span class="ord">3</span>设计资产</a></div></li>' +
+    '<li class="crumb"><span class="ccur" aria-current="page" tabindex="-1">当前页</span></li>'},
+  'form-error-summary': {'#errors': '<li><a href="#name">请填写资产名称</a></li><li><a href="#contact">请填写联系邮箱</a></li>'},
   'color-picker-pro': {'#formats': ['HEX', 'RGB', 'HSL', 'RGBA'].map(format =>
     '<button class="fmt"><span class="k">' + format + '</span><span class="v">色值</span><span class="cp">复制</span></button>').join('')},
   'animated-pagination': {'#pager': '<button class="page-btn">1</button>'},
@@ -518,6 +546,7 @@ const fixtures = {
 // 这些透明控件的选中底色来自独立的定位层。按演示中已有样式取色。
 const indicators = {
   'command-palette': {'.item': '.hl'},
+  'animated-breadcrumb': {'.ccur': '#crumbs .hl'},
   'animated-pagination': {'.page-btn': '#pill'},
   'pricing-toggle': {'.seg button': '#thumb'},
   'segmented-control-lab': {'.seg': '.seg-indicator'},
@@ -674,6 +703,9 @@ export function prepare(name, document, targets, source) {
     }
   }
   if (name === 'file-selection-queue') document.querySelector('#queue').hidden = false;
+  if (name === 'housekeeping-lab') document.querySelector('#orderPanel').hidden = false;
+  if (name === 'form-error-summary') document.querySelector('#summary').hidden = false;
+  if (name === 'changelog-page') document.querySelector('[data-rail]').setAttribute('aria-current', 'true');
   if (name === 'combobox-search' || name === 'multi-select-tags') document.querySelector('#list').hidden = false;
   if (name === 'sticky-card-stack-lab') {
     // 右下角的圆形色块在页脚下方。保留左侧纯底，也测右侧最深叠色。
@@ -690,7 +722,7 @@ export function prepare(name, document, targets, source) {
     // 落定时头部胶囊覆盖选中标签，轨道的半透明填充与胶囊不同。
     const fill = source.match(/ctx\.fillStyle = '(#[\da-f]+)'/)?.[1];
     document.querySelector('#gooeyCanvas').style.background = fill;
-    document.querySelector('.nav-item').dataset.auditLayer = '#gooeyCanvas';
+    for (const item of document.querySelectorAll('.nav-item')) item.dataset.auditLayer = '#gooeyCanvas';
   }
   if (name === 'packet-journey-lab') {
     // 名称与职责都在圆环外，实际底色来自 .stage。
