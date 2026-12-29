@@ -1,15 +1,21 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>落地页主视觉区块 · UI Vault</title>
 <style>
+/* TUNING · 800px 起样例与文案并排。标题两行错开 120ms，重播不重设样例。
+   磁吸仅移动图形，位移限制在 6px，summary 的点击范围保持不动。 */
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f8f4,#191f1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(880px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.03em}
+main{width:min(1040px,94%);margin:auto;padding:clamp(12px,3vh,36px) 0}
+header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:clamp(18px,2.6vw,22px);line-height:1.4;margin:0}
+.showcase{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,46px);align-items:start;padding-top:clamp(22px,4vw,44px)}
+.intro{padding:6px 0 0;min-width:0}
+@media(max-width:799px){.showcase{grid-template-columns:100%;gap:18px;padding-top:20px}.intro{padding:0}}
 .muted{color:var(--muted);font-size:13px}
-.panel{margin-top:20px}
+.panel{margin-top:12px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hero{border:1px solid var(--rule);border-radius:12px;padding:clamp(18px,4vw,34px);overflow:hidden;background:linear-gradient(170deg,light-dark(#fdfcf6,#262c29),light-dark(#e7efe8,#1f2a24))}
+.hero{border:1px solid var(--rule);border-radius:12px;padding:clamp(14px,3.5vw,32px);overflow:hidden;background:linear-gradient(170deg,light-dark(#fdfcf6,#262c29),light-dark(#e7efe8,#1f2a24))}
 .hnav{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .logo{font-weight:800;letter-spacing:-.03em;font-size:17px}
 .logo i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--accent);color:var(--on);font-style:normal;margin-right:7px;font-size:13px}
@@ -20,8 +26,8 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 }
 .hnav nav a:active{color:var(--accent);box-shadow:inset 0 0 0 2px currentColor}
 .cta{border:0;background:var(--accent);color:var(--on);font:inherit;font-size:13.5px;font-weight:600;padding:8px 16px;border-radius:999px;cursor:pointer}
-.badge{display:inline-block;margin-top:34px;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 11px}
-.hero h2{font-size:clamp(30px,6vw,46px);line-height:1.14;letter-spacing:-.03em;margin:14px 0 0;max-width:16em}
+.badge{display:inline-block;font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 11px}
+.hero h2{font-size:clamp(31px,4.5vw,47px);line-height:1.14;letter-spacing:-.03em;margin:14px 0 0;max-width:16em}
 .hero h2 .line{display:block;overflow:hidden}
 .hero h2 .line span{display:inline-block;transform:translateY(110%);animation:rise .7s cubic-bezier(.2,.8,.25,1) forwards}
 .hero h2 .line:nth-child(2) span{animation-delay:.12s}
@@ -33,26 +39,46 @@ h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:4px 0;letter-spacing:-.
 .cta.big{font-size:14.5px;padding:11px 22px}
 .ghost{border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-size:14.5px;padding:11px 22px;border-radius:999px;cursor:pointer}
 .fine{color:var(--muted);font-size:12.5px;margin-top:12px;opacity:0;animation:fade .6s ease .55s forwards}
-.mock{margin-top:30px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);overflow:hidden;opacity:0;transform:translateY(22px);animation:mockin .7s cubic-bezier(.2,.8,.25,1) .5s forwards;will-change:transform}
+.mock{min-width:0;border:1px solid var(--rule);border-radius:12px;background:var(--surface);overflow:hidden;opacity:0;transform:translateY(22px);animation:mockin .7s cubic-bezier(.2,.8,.25,1) .5s forwards;will-change:transform}
 @keyframes mockin{to{opacity:1;transform:none}}
-.mock .bar{display:flex;gap:6px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--rule)}
-.mock .bar i{width:10px;height:10px;border-radius:50%;background:var(--rule)}
-.mock .bar .murl{margin-left:8px;overflow-wrap:anywhere;font:12px ui-monospace,monospace;color:var(--muted)}
-.mock .body{padding:12px 16px 14px}
-.msearch{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12.5px;padding:2px 0 6px}
+.mock .body{padding:6px clamp(12px,2vw,22px)}
+.msearch{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0}
+.msearch strong{font-size:16px}
+#total{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 details{border-top:1px solid var(--rule);font-size:14px}
-summary{padding:12px 0;min-height:44px;font-weight:650;cursor:pointer}
-summary:hover{color:var(--accent);text-decoration:underline}
-details p,#prompt{margin:0 0 12px;color:var(--muted);font-size:14px}
+summary{display:flex;align-items:center;gap:14px;list-style:none;padding:14px 0;min-height:44px;font-weight:650;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 4px 3px auto;flex:none}
+details[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
+summary:hover{color:var(--accent)}
+summary:hover .sample-name{text-decoration:underline;text-underline-offset:4px}
+summary small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.preview{width:clamp(82px,11vw,112px);height:62px;border-radius:7px;overflow:hidden;display:grid;place-items:center;flex:none}
+.preview svg{display:block;width:100%;height:auto}
+.magnet{background:#163c37}
+.magnet svg{width:94%;transition:transform .2s ease-out}
+.magnet.tracking svg{transition:none}
+.palette{background:linear-gradient(122deg,#f2b691,#f9d9a9 40%,#e5eabb 68%,#81c1a4)}
+.steps{background:#dcebe3}
+details p,#prompt{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.65}
+#prompt{background:var(--surface);padding:14px;border-left:3px solid var(--accent);user-select:all}
+@media(max-width:415px){
+  summary{gap:10px;padding:11px 0}
+  .hero .cta.big,.hero .ghost{padding:10px 12px;font-size:13px}
+  .actions{gap:6px}
+  .mock .preview{width:70px;height:50px}
+  .hnav .cta{margin-left:auto;padding-inline:11px}
+  .hnav nav{justify-content:space-between;width:100%}
+}
 [hidden]{display:none!important}
 [id]{scroll-margin-top:16px}
 .logos{margin-top:26px;border-top:1px solid var(--rule);padding-top:16px}
 .logos .lcap{font-size:12px;color:var(--muted);margin:0 0 10px}
-.logos .track{display:flex;gap:10px 40px;flex-wrap:wrap}
+.logos .track{display:flex;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
 .logos span{font-weight:700;color:var(--muted);letter-spacing:.02em;font-size:14px}
-.replay{margin-top:16px;border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.replay{border:1px solid var(--rule);background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:7px 14px;border-radius:999px;cursor:pointer}
 @media (max-width:560px){.hero h2{font-size:clamp(23px,7.6vw,30px)}.hnav nav{margin-left:0}.hnav{gap:8px}.hnav nav{order:3}}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.hero h2 .line span{transform:none}.sub,.actions,.fine{opacity:1}.mock{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.magnet svg{transition:none!important;transform:none!important}.hero h2 .line span{transform:none}.sub,.actions,.fine{opacity:1}.mock{opacity:1;transform:none}}
 
 button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
@@ -78,7 +104,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 }
 </style></head>
 <body><main>
-<header><h1>落地页主视觉区块</h1><p class="muted">点击「重播入场动画」，查看标题、按钮和产品预览依次出现。</p></header>
+<header><h1>落地页主视觉区块</h1><button type="button" class="replay" id="replay">重播入场动画</button></header>
 <section class="panel">
   <div class="hero" id="hero">
     <div class="hnav">
@@ -88,28 +114,64 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
       </nav>
       <button type="button" class="cta" data-act="examples">浏览样例</button>
     </div>
-    <span class="badge">2.0 新增：语义搜索与提示词交付</span>
+    <div class="showcase">
+    <div class="intro">
+    <span class="badge">团队设计库 2.0</span>
     <h2 id="product" tabindex="-1"><span class="line"><span>把好设计，</span></span><span class="line"><span>变成可复用的资产。</span></span></h2>
-    <p class="sub">在苇航，把按钮、配色和流程收进同一份团队资产库。选中一个样例，就能查看它的复用说明。</p>
+    <p class="sub">把按钮、配色和流程收进苇航。展开样例，查看设计细节和复用方法。</p>
     <div class="actions">
       <button type="button" class="cta big" data-act="components" aria-pressed="false" aria-controls="examples">只看组件</button>
       <button type="button" class="ghost" data-act="prompt" aria-expanded="false" aria-controls="prompt">查看复用提示词</button>
     </div>
-    <p class="fine" id="readout" role="status">3 个本地样例 · 选择下方标题查看复用说明</p>
+    <p class="fine" id="readout" role="status">本地演示 · 提示词对应磁吸按钮</p>
     <p id="prompt" hidden>为现有主按钮添加轻微磁吸反馈。只在精细指针靠近时偏移，离开时回到原位。键盘操作和减少动态效果时保持静止。</p>
-    <div class="mock" id="examples" tabindex="-1">
-      <div class="bar"><i></i><i></i><i></i><span class="murl">vault.weihe.example/assets</span></div>
+    </div>
+    <div class="mock" id="examples" tabindex="-1" role="region" aria-label="资产样例">
       <div class="body">
-        <div class="msearch"><span>资产样例</span><span id="total">全部 3 项</span></div>
-        <details><summary>磁吸按钮 Magnet Button</summary><p>组件 · 触摸与键盘保留原生点击区域，光标靠近时只移动视觉层。</p></details>
-        <details><summary>柔和渐变 Soft Gradient</summary><p>风格 · 以两种相近色铺底，正文区域保留足够的明暗对比。</p></details>
-        <details><summary>分步向导 Wizard</summary><p>流程 · 已完成的步骤可返回编辑，当前步骤校验通过后再前进。</p></details>
+        <div class="msearch"><strong>资产样例</strong><span id="total">全部 3 项</span></div>
+        <details>
+          <summary id="magnetExample">
+            <span class="preview magnet" aria-hidden="true">
+              <svg viewBox="0 0 112 62">
+                <circle cx="52" cy="31" r="28" fill="none" stroke="#9ad2af" stroke-dasharray="2 5"/>
+                <rect x="24" y="16" width="56" height="30" rx="15" fill="#c4f3be"/>
+                <path fill="none" stroke="#163c37" stroke-width="2.3" d="M44 31h16m-7-7 7 7-7 7"/>
+                <path fill="#fff" stroke="#163c37" stroke-width="1.4" d="m71 30 17 8-8 2 4 8-5 2-4-8-6 6Z"/>
+              </svg>
+            </span>
+            <span><span class="sample-name">磁吸按钮</span><small>Magnet Button</small></span>
+          </summary>
+          <p>用鼠标在这一行移动，观察图案跟随指针。移动范围限制在 6 像素内，触摸和键盘操作时保持静止。</p>
+        </details>
+        <details>
+          <summary>
+            <span class="preview palette" aria-hidden="true"></span>
+            <span><span class="sample-name">柔和渐变</span><small>Soft Gradient</small></span>
+          </summary>
+          <p>从杏色 #F2B691 过渡到薄荷绿 #81C1A4。中间加入浅黄色，深色正文放在亮部。</p>
+        </details>
+        <details>
+          <summary>
+            <span class="preview steps" aria-hidden="true">
+              <svg viewBox="0 0 112 62">
+                <path fill="none" stroke="#598a79" stroke-width="2" d="M20 30h35"/>
+                <path fill="none" stroke="#91ab9f" stroke-width="2" d="M55 30h37"/>
+                <circle fill="#20534a" cx="20" cy="30" r="10"/>
+                <path d="m15 30 4 4 6-8" stroke="white" stroke-width="2.2" fill="none"/>
+                <circle fill="#fff" stroke="#20534a" stroke-width="2.4" cx="56" cy="30" r="10"/>
+                <circle fill="#20534a" cx="56" cy="30" r="4"/>
+                <circle fill="#dcebe3" stroke="#91ab9f" stroke-width="2" cx="92" cy="30" r="9"/>
+              </svg>
+            </span>
+            <span><span class="sample-name">分步向导</span><small>Wizard</small></span>
+          </summary>
+          <p>对勾标记已完成的步骤，实心圆标记当前步。完成后可返回编辑，当前步骤校验通过后再前进。</p>
+        </details>
       </div>
+    </div>
     </div>
     <div class="logos" id="teams" tabindex="-1" role="group" aria-label="示例客户名单（虚构）"><p class="lcap">已接入的设计与前端团队（示例）</p><div class="track" id="track"></div></div>
   </div>
-  <button type="button" class="replay" id="replay">重播入场动画</button>
-
 </section>
 </main>
 <script>
@@ -121,6 +183,28 @@ const examples=document.getElementById('examples');
 const filter=document.querySelector('[data-act="components"]');
 const promptButton=document.querySelector('[data-act="prompt"]');
 const promptText=document.getElementById('prompt');
+const sample=document.getElementById('magnetExample');
+const tile=sample.querySelector('.magnet');
+const icon=tile.querySelector('svg');
+const fine=matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+function resetMagnet(){
+  tile.classList.remove('tracking');
+  icon.style.transform='';
+}
+sample.addEventListener('pointermove',e=>{
+  if(!fine.matches||e.pointerType!=='mouse')return;
+  const bounds=sample.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  const x=(e.clientX-bounds.left)/bounds.width-.5;
+  const y=(e.clientY-bounds.top)/bounds.height-.5;
+  const scale=6/Math.max(.5,Math.hypot(x,y));
+  tile.classList.add('tracking');
+  icon.style.transform='translate('+x*scale+'px,'+y*scale+'px)';
+});
+sample.addEventListener('pointerleave',resetMagnet);
+sample.addEventListener('pointercancel',resetMagnet);
+sample.addEventListener('keydown',resetMagnet);
+fine.addEventListener('change',resetMagnet);
 document.querySelector('[data-act="examples"]').addEventListener('click',()=>{
   examples.focus();
   examples.scrollIntoView({block:'nearest'});
@@ -139,7 +223,7 @@ promptButton.addEventListener('click',()=>{
 });
 document.getElementById('replay').addEventListener('click',()=>{
   const hero=document.getElementById('hero');
-  hero.scrollIntoView({block:'start'});
+  hero.scrollIntoView({block:'nearest'});
   const entry=(hero.getAnimations?.({subtree:true})||[]).filter(animation=>['rise','fade','mockin'].includes(animation.animationName));
   for(const animation of entry){animation.cancel();animation.play();}
   readout.textContent=entry.length?'重新播放入场动画，保留当前筛选。':'已减少动态效果，直接显示内容。';

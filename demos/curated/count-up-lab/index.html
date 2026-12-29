@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 滚动强调（蓝）、--ok 已到达（绿）、--warn 拦截提示（橙红）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为 2 列计数器卡网格（<560px 单列），大数字 tabular-nums 等宽数字避免滚动时宽度抖动。
+   布局阈值：>=900px 双栏（左舞台，右曲线/控制），<900px 单栏；舞台为 2 列计数器卡网格（<560px 单列），大数字 tabular-nums 等宽数字避免滚动时宽度抖动。
    滚动口径：唯一状态 state（durationMs 滚动时长 / easing 缓动曲线名 / reduced 减少动效 + 每计数器 from/to/elapsed/running/arrived）。一切滚动只经单入口 setTarget 登记目标（bad-id/unknown-id/bad-value 三类拦截分别计数、超界钳制计 clamps 并注明）；stepFrame 以逻辑时钟统一推进全部进行中计数器（单步 dt 钳制 DT_CLAMP=100ms），显示值由 progressOf 与 easeValue 纯函数派生（displayValueOf），不单独存「当前值」。
    retarget 口径：滚动中再次 setTarget，以当前显示值为新起点（from=displayValueOf）、elapsed 归零重算时长，显示不跳变，retargets 计数；已到达或待启动时设定新目标为普通起滚（sets 计数）。目标与当前显示值相等且未在滚动时不启动、只回读数。
    连续改目标：观测记录依次设为 24,000 → 6,000 → 18,000。前两段各过半时改向，只有最后一段完成。手动设定该指标、全部刷新或复位会取消余下步骤。
@@ -18,18 +18,35 @@
    减少动效口径：prefers-reduced-motion 时 setTarget 直接落位（from=to=目标、arrived 置位、arrivals 照常计数与播报），不产生滚动过程；页面加载若处于减少动效，初始目标同样直接落位。数字读数与到达播报完整保留，只去掉滚动过程本身。
    与 press-charge-lab 的区别：对方是持续按压时长驱动的单值充能—阈值—过充状态机（输入是按住时长）；本实验是目标值驱动的多计数器补间（输入是目标数值），无阈值、无过充。与 activity-rings-lab 的区别：对方以 SVG 环呈现完成比例（呈现层），本实验呈现的是数值本身的补间过程与到达口径。与 avatar-group-lab 徽章计数的区别：对方数字是名单派生的静态计数、无时间维度。
    数据边界：指标与数值均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#152842;--muted:#50617a;--accent:#1c58c8;--ok:#176645;--warn:#aa371d;--line:#d9e1ec;--card:#fff;--bg:#eff3f8;--soft:#edf1f8;--hl:#e7efff}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+body{margin:0;font:14px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1230px;margin:auto;padding:clamp(10px,2vw,25px)}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 20px;margin:0 2px 14px}
+h1{font-size:19px;margin:0;display:flex;gap:9px;align-items:center}
+h1 svg{color:var(--accent)}h2{font-size:14px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 288px}}
+.card{min-width:0}
+.parameters{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0}
+.row.curves{display:grid;grid-template-columns:1fr 1fr 1.3fr}
+.curves .act{padding-inline:4px;font-size:13px}
+.parameters .muted{font-size:12px;margin:8px 0}
+.parameters .rval{color:var(--accent);font-size:13px}
+.curve{margin:12px 0 16px;border-block:1px solid var(--line);padding:14px 0}
+.curve figcaption{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.curve svg{width:100%;height:auto;display:block;max-height:144px;margin:8px auto}
+.curve strong{font-family:ui-monospace,monospace;color:var(--accent)}
+.curve .plot{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px}
+#curve-values{margin-top:4px;color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
+#curve-track{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-linejoin:round}
+#curve-dot{fill:var(--accent);stroke:white;stroke-width:2}
+#advance-time,#reset-all{flex:auto}
+#roll-all{width:100%}
+#roll-all,#advance-time,#reset-all{font-size:13px}
 button.act{
-  border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
+  border:1px solid var(--line);background:#fff;border-radius:7px;min-height:38px;padding:7px 11px;cursor:pointer;font-size:13px;color:var(--ink);
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:#eff5ff;--press-fill:#dfeaff;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),opacity var(--motion-slow);
@@ -61,30 +78,41 @@ input[type="number"][aria-invalid="true"]{border-color:var(--warn)}
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type="number"]:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
+.stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
+details{padding:8px 16px 14px;margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+summary{cursor:pointer;min-height:44px;font-weight:650;padding-block:10px}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.data{overflow:auto}
 table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
 table.items td.num{text-align:right;font-weight:600}
 .tag{display:inline-block;font-size:12px;border-radius:99px;padding:0 8px;background:var(--soft);color:var(--muted)}
 .tag.live{background:var(--hl);color:var(--accent)}
 .tag.armed{background:#e6f4ea;color:var(--ok)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:8px;padding:10px 14px;margin-top:10px;font-size:13px;background:#e3eaf5;color:var(--ink)}
 .feedback.ok{background:#e6f4ea;color:#137333}
 .feedback.warn{background:#fce8e6;color:#a50e0e}
 .muted{color:var(--muted);font-size:13px}
-.stage{display:grid;grid-template-columns:1fr;gap:14px}
-@media(min-width:560px){.stage{grid-template-columns:1fr 1fr}}
-.sequence{margin:0 0 14px;padding:10px 12px;background:var(--hl);border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
-.sequence .row{margin:0 0 4px}
-.sequence .act{color:#094dbd;border-color:var(--accent);font-weight:600}
-.sequence p{margin:0}
-.counter{min-width:0;container-type:inline-size;border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}
-.counter .cname{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;border-radius:0 0 12px 12px;background:var(--line);border:1px solid var(--line);border-top:none;overflow:hidden}
+@media(min-width:560px){.stage{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sequence{background:#172f51;color:#fff;padding:15px 18px;border-radius:12px 12px 0 0;font-variant-numeric:tabular-nums}
+.sequence .row{gap:9px 16px;margin:0}
+.sequence .act{background:white;color:#154baf;border-color:white;font-weight:650}
+.sequence p{margin:6px 0 0;color:#d2def2;font-size:13px}
+#retarget-path{font-weight:500}
+#retarget-path span{padding:2px 3px;border-bottom:2px solid transparent}
+#retarget-path span.active{color:#ffdd84;border-bottom-color:currentColor}
+.counter{min-width:0;container-type:inline-size;padding:clamp(14px,2vw,24px);background:var(--card)}
+.counter .cname{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.counter .tag{font-weight:500;font-size:12px}
+.counter .ctl input{min-width:0;flex:1}
+.counter .ctl button{color:var(--accent);font-weight:600}
+@media(max-width:559px){.sequence{padding:12px}.sequence .row{gap:6px;flex-direction:column;align-items:flex-start}.sequence strong{font-size:13px}.stats{grid-template-columns:1fr 1fr}details{padding-inline:10px}.counter .ctl input{width:88px}.counter .big{margin-top:3px}}
 .counter .big{font-size:34px;font-size:clamp(22px,12.5cqi,34px);font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0 2px;white-space:nowrap;overflow:hidden}
 .counter .tgt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.bar{height:8px;border-radius:99px;background:var(--soft);margin:10px 0 4px;overflow:hidden}
+.bar{height:4px;border-radius:99px;background:var(--soft);margin:10px 0 4px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
 .bar i.done{background:var(--ok)}
 .counter .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -99,47 +127,55 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-<h1>在线数字滚动 · 目标计数、缓动曲线与到达口径</h1>
-<p class="sub">试试「连续改目标」，观察总数在半途转向。这里先计算整项读数，再显示千分位和单位。逐位翻牌则单独处理每一个变化的数位。</p>
+<header><h1><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M4 15l5-7 5 4 6-9M16 3h4v4"/></svg>云岭观测站</h1><span class="muted">模拟数据　/　点击连续改目标，观察读数如何中途转向。</span></header>
 <div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>缓动曲线</h2>
-<div class="row" role="group" aria-label="缓动曲线">
-<button class="act" type="button" id="ease-linear" aria-pressed="false">线性 linear</button>
-<button class="act" type="button" id="ease-easeOut" aria-pressed="true">缓出 easeOut</button>
-<button class="act" type="button" id="ease-easeInOut" aria-pressed="false">缓入缓出 easeInOut</button>
+<section class="card" aria-label="数字看板">
+<div class="sequence">
+<div class="row">
+<button type="button" class="act" id="retarget-demo" aria-describedby="retarget-path retarget-state">连续改目标</button>
+<strong id="retarget-path">观测记录　<span>24,000</span> → <span>6,000</span> → <span>18,000</span> 条</strong>
 </div>
-<p class="muted">缓出先快后慢，缓入缓出两头慢、中间快。切换曲线时按已用时间重算读数。</p>
-<h2 style="margin-top:14px">滚动时长</h2>
+<p id="retarget-state">前两段各走一半就改目标，观察最后的到达次数。</p>
+</div>
+<div class="stage" id="stage" role="group" aria-label="数字看板：四个计数器，可逐个设定目标值观察滚动"></div>
+<div class="feedback" id="feedback">正在初始化看板…</div>
+<p class="muted">输入新目标后按 Enter。手动修改观测记录会接管自动演示，其他指标仍可单独调整。</p>
+</section>
+<section class="card parameters" aria-label="控制与读数">
+<h2>缓动曲线</h2>
+<div class="row curves" role="group" aria-label="缓动曲线">
+<button class="act" type="button" id="ease-linear" aria-pressed="false" title="linear">线性</button>
+<button class="act" type="button" id="ease-easeOut" aria-pressed="true" title="easeOut">缓出</button>
+<button class="act" type="button" id="ease-easeInOut" aria-pressed="false" title="easeInOut">缓入缓出</button>
+</div>
+<figure class="curve">
+<figcaption>观测记录的过渡进度<strong id="curve-name"></strong></figcaption>
+<svg viewBox="0 0 254 128" aria-hidden="true">
+  <path d="M7 8H247M7 36H247M7 64H247M7 92H247M7 120H247M7 8V120M67 8V120M127 8V120M187 8V120M247 8V120" stroke="var(--line)" stroke-width="1" fill="none"/>
+  <path d="M7 120L247 8" fill="none" stroke="var(--muted)" stroke-dasharray="3 4"/>
+  <path id="curve-track"/><circle id="curve-dot" r="5"/>
+</svg>
+<div class="plot"><span>0 ms</span><span>用时</span><span id="curve-end"></span></div>
+<div id="curve-values"></div>
+</figure>
+<h2>滚动时长</h2>
 <div class="row">
 <input type="range" id="duration-slider" min="600" max="3000" step="100" value="1600" aria-label="滚动时长（毫秒）">
 <span class="rval" id="duration-val">1600ms</span>
 </div>
-<p class="muted">每次改目标从当下读数重新计时。中途调整时长或曲线，所有滚动中的读数都会重算，数值可能跳变。</p>
+<p class="muted">中途切换曲线或时长，按已用时间重新计算当前读数。</p>
 <div class="row">
 <button class="act" type="button" id="roll-all">全部刷新到初始目标</button>
 <button class="act" type="button" id="advance-time">推进 250ms</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<p class="muted">手动推进会在自动滚动的基础上多走 250 毫秒。复位清空读数和统计，保留曲线与时长。</p>
-<h2 style="margin-top:18px">状态读数</h2>
+<p class="muted">推进会额外走 250 毫秒。复位会清空读数与统计，保留曲线和时长。</p>
+</section>
+</div>
+<details><summary>各项滚动读数与到达统计</summary>
 <div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各计数器滚动读数"></table>
-<div class="feedback" id="feedback">正在初始化看板…</div>
-</section>
-<section class="card" aria-label="数字看板">
-<h2 id="stage-title">看板 · 云岭观测站四个虚构指标</h2>
-<div class="sequence">
-<div class="row">
-<button type="button" class="act" id="retarget-demo" aria-describedby="retarget-path retarget-state">连续改目标</button>
-<strong id="retarget-path">观测记录　24,000 → 6,000 → 18,000 条</strong>
-</div>
-<p id="retarget-state">前两段各走一半就改目标，观察最后的到达次数。</p>
-</div>
-<div class="stage" id="stage" role="group" aria-label="数字看板：四个计数器，可逐个设定目标值观察滚动"></div>
-<p class="muted">想自己接管？在观测记录中输入新目标，按 Enter 或点「设定目标」即可取消后续步骤。其余三项可独立调整。系统开启减少动效时直接显示最终值。</p>
-</section>
-</div>
+<div class="data"><table class="items" id="item-table" aria-label="各计数器滚动读数"></table></div>
+</details>
 <footer>数值补间参考 <a href="https://motion.dev/docs/animate">Motion · animate()</a> 和 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT）。UI-Vault 独立实现，未复制上游源码或引入依赖。缓动采用三次多项式近似，中途改向与到达规则由本例定义。数据虚构，仅存于页面内存。</footer>
 <p class="sr" aria-live="polite" aria-atomic="true" id="live"></p>
 </main>
@@ -299,9 +335,28 @@ function announce(msg){
   queueMicrotask(function(){live.textContent=messages.splice(0).join(' ');});
 }
 hooks.announce=announce;
+const pathSteps=document.querySelectorAll('#retarget-path span');
+const track=document.getElementById('curve-track'),dot=document.getElementById('curve-dot');
+function renderCurve(){
+  if(track.dataset.easing!==state.easing){
+    track.dataset.easing=state.easing;
+    const path=[];
+    for(let i=0;i<=80;i++){
+      const t=i/80;
+      path.push((i?'L':'M')+(7+t*240)+' '+(120-easeValue(state.easing,t)*112));
+    }
+    track.setAttribute('d',path.join(' '));
+    document.getElementById('curve-name').textContent=state.easing;
+  }
+  const p=progressOf(counterOf('records')),eased=easeValue(state.easing,p);
+  dot.setAttribute('cx',7+p*240);dot.setAttribute('cy',120-eased*112);
+  document.getElementById('curve-end').textContent=state.durationMs+' ms';
+  document.getElementById('curve-values').textContent='本段用时 '+Math.round(p*100)+'%　·　完成变化量 '+Math.round(eased*100)+'%';
+}
 function renderDemo(){
   const note=document.getElementById('retarget-state');
   const demo=state.demo,c=counterOf('records'),def=metricOf('records');
+  pathSteps.forEach((step,index)=>step.classList.toggle('active',index===demo?.index));
   let message;
   if(!demo){
     delete note.dataset.stage;
@@ -318,7 +373,7 @@ function renderDemo(){
   if(note.textContent!==message)note.textContent=message;
 }
 function renderAll(){const s=summary();const r=counterReadout();
-renderDemo();
+renderDemo();renderCurve();
 METRICS.forEach(function(d){const o=r.find(function(x){return x.id===d.id;});const els=counterEls[d.id];
 els.big.textContent=o.text;els.tgt.textContent='目标 '+o.targetText+' · 进度 '+o.progress+'% · 到达 '+o.arrivals+' 次';
 els.fill.style.width=o.progress+'%';els.fill.setAttribute('aria-valuenow',String(o.progress));
@@ -366,12 +421,12 @@ function resetInputs(){
 document.getElementById('retarget-demo').addEventListener('click',function(){startRetargetDemo();kick();});
 document.getElementById('roll-all').addEventListener('click',function(){resetInputs();rollToInitial();kick();});
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
-if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：进行中的计数器按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
+if(state.feedback===before)setFeedback(state.counters.some(c=>c.running)?'本轮已额外推进 '+STEP_MS+' 毫秒。':'当前没有滚动中的指标。先设定目标再推进。','',false);renderAll();});
 document.getElementById('reset-all').addEventListener('click',function(){resetInputs();resetAll();});
 motionPreference?.addEventListener?.('change',function(event){setReduced(event.matches);});
 if(reducedMotion){setReduced(true);
 rollToInitial();
-setFeedback('检测到减少动效偏好：已切换为直接落位口径——设定目标立即到达、不产生滚动过程，四个计数器已落在初始目标上。','',false);}
+setFeedback('已按系统设置减少动效，所有指标直接显示目标值。','',false);}
 else{rollToInitial();kick();
 setFeedback('四项读数正在更新。点「连续改目标」可以中途改变观测记录的目标。','',false);}
 renderAll();

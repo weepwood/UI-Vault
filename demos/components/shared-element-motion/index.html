@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>共享元素 · 连续卡片展开</title>
 <style>
-:root{color-scheme:light;--canvas:#f0f2f4;--surface:#fff;--ink:#27323b;--muted:#63707a;--line:#d9e0e5;--accent:#456e86;--soft:#e7eef2;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+:root{color-scheme:light;--canvas:#f5f5f1;--surface:#fff;--ink:#24272d;--muted:#59616d;--line:#dcdedb;--accent:#344e9d;--soft:#e8ecf8;font:14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#181e23;--surface:#232b32;--ink:#e7eef3;--muted:#abb9c4;--line:#3f4a54;--accent:#a4c7dd;--soft:#30424e}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);padding:clamp(16px,5vw,48px)}
-main{max-width:620px;margin:auto}h1{font-size:22px;letter-spacing:-.025em;margin:0 0 5px}p{margin:0;color:var(--muted);font-size:13px}
-.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;flex-wrap:wrap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);padding:clamp(14px,5vw,58px) clamp(12px,4vw,32px)}
+main{max-width:760px;margin:auto}
+h1{font-size:clamp(22px,4vw,30px);letter-spacing:-.025em;margin:0 0 6px}
+p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 14px;flex-wrap:wrap}
+.toolbar label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 button,select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px}
 select{font-size:16px;max-width:100%}
 select:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
@@ -20,16 +24,34 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 .stage[data-active]:not([data-active=""]){grid-template-columns:minmax(0,1fr)}
 .card{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden;transform-origin:top left}
 .card[data-active=true]{grid-column:1/-1;z-index:1;border-color:var(--accent)}
-.card-toggle:focus-visible{outline-offset:-3px;outline-width:2px;border-radius:10px}.card-toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;min-height:76px;border:0;border-radius:0;background:transparent}
-.mark{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:17px;font-weight:650}
-.card-title{flex:1;min-width:0}.card-title strong{display:block;font-size:15px;letter-spacing:-.015em}.card-title small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.arrow{display:grid;place-items:center;width:20px;height:20px;color:var(--muted);flex:none}.arrow svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.card-toggle:focus-visible{outline-offset:-4px;outline-width:2px;border-radius:11px}
+.card-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;width:100%;text-align:left;padding:0;border:0;border-radius:0;background:transparent}
+.cover{display:block;grid-column:1/-1;overflow:hidden;background:var(--cover)}
+.cover svg{width:100%;height:clamp(102px,17vw,150px);display:block}
+.card[data-id=design]{--cover:#f3d7c4}
+.card[data-id=motion]{--cover:#dce5f3}
+.card-title{min-width:0;padding:16px 0 16px 18px}
+.card-title strong{display:block;font-size:18px;letter-spacing:.01em}
+.card-title small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
+.arrow{display:grid;place-items:center;width:32px;height:32px;margin-right:16px;border-radius:50%;background:var(--soft);color:var(--accent)}
+.arrow svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .arrow{transition:transform 180ms ease}.card[data-active=true] .arrow{transform:rotate(90deg)}
 @media(prefers-reduced-motion:reduce){.arrow{transition:none}}
-.detail{border-top:1px solid var(--line);padding:14px 16px 18px}
+.detail{border-top:1px solid var(--line);padding:16px 18px 18px}
 .detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
 .detail dt{font-size:12px;line-height:1.5;color:var(--muted)}.detail dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
-[hidden]{display:none!important}.note{margin-top:16px}
-@media(max-width:420px){.stage{grid-template-columns:minmax(0,1fr)}.detail dl{gap:8px}.card-toggle{padding:12px}}
+[hidden]{display:none!important}
+.note{display:flex;gap:4px 16px;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:16px}
+#status{color:var(--accent);font-weight:600}
+.stage[data-quick] .arrow{transition:none}
+@media(max-width:560px){
+ .stage{grid-template-columns:minmax(0,1fr)}
+ .detail dl{gap:8px}
+ .card-title{padding:12px 0 12px 14px}
+ .card-title strong{font-size:16px}
+ .cover svg{height:92px}
+}
+
 
 /* 共享元素按卡片边界计算位移，标题按钮不参与缩放。 */
 #reset{
@@ -38,18 +60,18 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 }
 .card-toggle{transition:box-shadow 120ms,opacity 220ms}
 @media (hover: hover){
-  #reset:not(:disabled):hover{
+  #reset:not([aria-disabled=true]):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
   }
   .card-toggle:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--accent)}
 }
-#reset:not(:disabled):active{
+#reset:not([aria-disabled=true]):active{
   background-color:var(--press-fill);border-color:var(--accent);
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
 .card-toggle:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--accent)}
-#reset:disabled,.card-toggle:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
+#reset[aria-disabled=true],.card-toggle:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
   #reset{min-width:44px;min-height:44px;--press-scale:1}
 }
@@ -61,14 +83,66 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-off
 </head>
 <body>
 <main>
-<h1>连续卡片展开</h1>
-<p>同一个卡片从列表进入详情，再回到列表。可以在动画中再次点击。</p>
-<div class="toolbar"><button id="reset" type="button">全部收起</button><label>时长 <select id="duration"><option value="260">260ms</option><option value="500">500ms</option><option value="0">即时</option></select></label></div>
-<div class="stage" id="stage" data-active="">
-<article class="card" data-id="design"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-design"><span class="mark" aria-hidden="true">D</span><span class="card-title"><strong>设计研究</strong><small>布局、颜色与交互</small></span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></button><div class="detail" id="detail-design" hidden><p>在同一个卡片内展开详情，不另建一份重复标题或图标。</p><dl><div><dt>状态</dt><dd>待复核</dd></div><div><dt>重点</dt><dd>视觉层级</dd></div></dl></div></article>
-<article class="card" data-id="motion"><button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-motion"><span class="mark" aria-hidden="true">M</span><span class="card-title"><strong>交互动效</strong><small>连续性与反馈</small></span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></button><div class="detail" id="detail-motion" hidden><p>中途切换目标时从正在显示的位置开始，而不是从旧终点重新播放。</p><dl><div><dt>状态</dt><dd>可预览</dd></div><div><dt>重点</dt><dd>中断与反向</dd></div></dl></div></article>
+<h1>设计笔记</h1>
+<p>点卡片展开笔记。切换到另一篇，或在过渡中再次点击收起。</p>
+<div class="toolbar">
+  <button id="reset" type="button" aria-disabled="true">全部收起</button>
+  <label>过渡时长 <select id="duration"><option value="260">260ms</option><option value="500">500ms</option><option value="0">即时</option></select></label>
 </div>
-<p class="note" id="status" role="status">当前：列表</p>
+<div class="stage" id="stage" data-active="">
+  <article class="card" data-id="design">
+    <button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-design">
+      <span class="cover" aria-hidden="true">
+        <svg viewBox="0 0 360 150">
+          <g transform="rotate(-8 138 78)">
+            <rect x="63" y="8" width="107" height="147" rx="3" fill="#b95938"/>
+            <circle cx="117" cy="68" r="41" fill="#efb778"/>
+            <path fill="#913f27" d="M76 84h80v65H76z"/>
+          </g>
+          <g transform="rotate(9 214 72)">
+            <path d="M151-14h129v158H151z" fill="#fff6dc"/>
+            <path d="M165 126V68a50 50 0 0 1 100 0v58Z" fill="#243e41"/>
+            <path d="M165 126V68h50a58 58 0 0 1-50 58" fill="#598782"/>
+            <path d="M215 68h50v58h-50z" fill="#e89263"/>
+            <path d="M179 68a36 36 0 0 1 72 0m-60 0a24 24 0 0 1 48 0m-36 0a12 12 0 0 1 24 0" fill="none" stroke="#fff6dc" stroke-width="2"/>
+          </g>
+        </svg>
+      </span>
+      <span class="card-title"><strong>设计研究</strong><small>01　构图与色彩</small></span>
+      <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+    </button>
+    <div class="detail" id="detail-design" hidden>
+      <p>两张纸样向相反的方向旋转。前景的拱形和背后的圆共享一条视线，深绿色块压住暖色背景，留出清晰的阅读起点。</p>
+      <dl><div><dt>构图</dt><dd>错位叠放</dd></div><div><dt>配色</dt><dd>陶红、松绿、米白</dd></div></dl>
+    </div>
+  </article>
+  <article class="card" data-id="motion">
+    <button class="card-toggle" type="button" aria-expanded="false" aria-controls="detail-motion">
+      <span class="cover" aria-hidden="true">
+        <svg viewBox="0 0 360 150">
+          <g fill="none" stroke="#7a92bc" stroke-dasharray="3 4"><path d="M34 115h293M34 35h293"/></g>
+          <path d="M35 115C102 115 121 35 202 35H326" fill="none" stroke="#385899" stroke-width="2.5"/>
+          <g fill="#4367be">
+            <circle cx="35" cy="115" r="8" opacity=".25"/>
+            <circle cx="83" cy="101" r="11" opacity=".37"/>
+            <circle cx="129" cy="66" r="15" opacity=".6"/>
+            <circle cx="178" cy="37" r="19" opacity=".8"/>
+            <circle cx="238" cy="35" r="25"/>
+          </g>
+          <circle cx="238" cy="35" r="36" stroke="#27488c" fill="none"/>
+          <path d="M316 25l10 10-10 10" fill="none" stroke="#385899" stroke-width="2.5"/>
+        </svg>
+      </span>
+      <span class="card-title"><strong>交互动效</strong><small>02　移动与反向</small></span>
+      <span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+    </button>
+    <div class="detail" id="detail-motion" hidden>
+      <p>把时长切到 500ms，交替点击两篇笔记。留意标题和插图从当下位置转向新目标的瞬间，下方的阅读状态也会跟着移动。</p>
+      <dl><div><dt>过渡对象</dt><dd>卡片、详情与列表高度</dd></div><div><dt>键盘操作</dt><dd>卡片聚焦后按 Esc 收起</dd></div></dl>
+    </div>
+  </article>
+</div>
+<div class="note"><span id="status" role="status">当前：列表</span><span id="motion-mode"></span></div>
 </main>
 <script>
 const stage=document.querySelector('#stage'),cards=[...stage.querySelectorAll('.card')],duration=document.querySelector('#duration');
@@ -88,6 +162,7 @@ function change(next){
  const opacity=new Map(cards.map(card=>{const detail=card.querySelector(".detail");return [card,detail.hidden?0:Number(getComputedStyle(detail).opacity)];}));
  const focus=document.activeElement;
  cancel();active=next;stage.dataset.active=active;
+ document.querySelector('#reset').setAttribute('aria-disabled',String(!active));
  for(const card of cards){
   const open=card.dataset.id===active;
   card.dataset.active=String(open);
@@ -117,8 +192,15 @@ function change(next){
 }
 for(const card of cards)card.querySelector('.card-toggle').addEventListener('click',()=>change(active===card.dataset.id?'':card.dataset.id));
 document.querySelector('#reset').addEventListener('click',()=>change(''));
-duration.addEventListener('change',()=>{if(Number(duration.value)===0)cancel();});
-reduced.addEventListener('change',()=>{if(reduced.matches)cancel();});
+function syncMotionMode(){
+ const instant=reduced.matches||!Number(duration.value)||typeof stage.animate!=='function';
+ stage.toggleAttribute('data-quick',instant);
+ document.querySelector('#motion-mode').textContent=reduced.matches?'系统已开启减少动效':instant?'即时切换':'卡片展开 · '+duration.value+' ms';
+ if(instant)cancel();
+}
+duration.addEventListener('change',syncMotionMode);
+reduced.addEventListener('change',syncMotionMode);
+syncMotionMode();
 // Viewport changes settle to the new layout instead of animating stale coordinates.
 window.addEventListener('resize',cancel);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&event.keyCode!==229&&active&&stage.contains(document.activeElement)){event.preventDefault();change('');}});

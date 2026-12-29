@@ -6,12 +6,13 @@
 
 - 布局方向参考 [Carbon Design System · 2x Grid](https://carbondesignsystem.com/guidelines/2x-grid/overview/) 布局指南：断点内列数固定、流式网格按列分配、动态内容要先想清楚用户目标是「看到更多条目」还是「每条看到更多内容」；状态反馈方向参考 [Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/)（Notifications 是与用户沟通并提供反馈的重要方式）。实施前实际打开官方 2x Grid 指南与模式总览页核实（断点表 Small 320 / Medium 672 / Large 1056 等）。
 - 上游 carbon-design-system/carbon（IBM），许可证 Apache-2.0；复用已注册参考项目 `ref-carbon-design-system`。
-- 独立重实现，未复制 Carbon 源码或图标，未引入依赖；页面页脚保留显著署名与原链接。卡片主题与文案均为自写虚构占位，不使用任何商业素材。
+- 独立重实现，未复制 Carbon 源码或图标，未引入依赖。页面页脚保留显著署名与原链接。旅行图集的 16 个虚构场景以原创内嵌 SVG 绘制。
 
 ## 状态模型
 
 - 唯一状态 `state`：种子与随机源 `rng`（`mulberry32`，带 snapshot/restore）、卡片数组与索引 `byId`、列分配 `columns`（列 → 卡片 id 数组）、列数与自动/手动模式、焦点模式（visual/reading）与焦点卡片、上次重排换列数、批次数与删除数。
-- 卡片生成：`makeCard` 由随机源依次抽主题（16 个虚构主题）、高度单位（3–8，高度 = 单位 ×24px）与骨架行数（2–5）；`generateCards(seed, count)` 同种子同数量必然同批卡片，页面内追加批次沿用同一随机源继续抽取，序号由 `nextIndex` 取现存最大序号 +1，删除后追加也不重号。
+- `makeCard` 依次抽取主题、高度单位（3–8，每单位 24px）和画面变化参数 `lines`（2–5）。`travelPreview` 按主题和参数绘制场景，不追加随机抽样。同一种子和数量仍得到同一批卡片。追加时沿用随机源，`nextIndex` 取现存最大序号加一。
+- 72px 和 96px 矮卡将插画置于左侧，较高卡片将插画置于上方。图像由卡片内部裁切，不参与列高计算。追加后画布滚至该批首张图，删除后焦点按列转到邻近卡片。
 - 分配：`assignColumns` 按生成顺序逐张放入当前最矮列（`shortestColumn`，同高取最左列），列高 = 卡片高度和 + 列内间距（每多一张 +`GAP_PX` 12px）。贪心不变量：任意时刻列高差不超过「最大卡片高度 + 间距」（本实验口径 ≤204px），逻辑验证已核对。
 - 两种更新口径的对比是本实验的核心：`addBatch` 走 `placeAppend`，只把新卡片按当前列高放进最矮列，已有卡片列归属一张不动（位置稳定，适合无限滚动追加）；`rebalance` 与 `setColumns` 走全量 `assignColumns`，并用 `countMoved` 统计有多少张卡片换了列。`removeCard` 只把卡片从列中摘除、不回填，于是列高差会随删除扩大，「重置重排」再把它收回——两种口径的差异因此可直接观察。
 - 断点：`columnsForWidth` 按画布容器宽度给 1/2/3/4 列（<560 / <860 / <1180 / 否则），自动模式下由 ResizeObserver 防抖 150ms 后调用 `setColumns(n, true)`；手动点列数按钮即切手动模式。断点阈值是演示取值，参考 2x Grid「断点内列数固定」的口径自设，不与 Carbon 官方断点表等同。

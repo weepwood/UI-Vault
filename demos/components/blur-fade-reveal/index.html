@@ -4,9 +4,14 @@
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f6ef,#1e221f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+main{width:min(760px,100% - 28px);margin:auto;padding:clamp(14px,3vw,28px) 0}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;background:var(--bg);position:sticky;top:0;z-index:2;padding:10px 0}
+header button{padding-inline:10px}
+header h1{font-size:clamp(19px,3vw,24px)}
+.intro{margin:6px 0 18px;color:var(--muted);font-size:14px}
+#progress{font-weight:650;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+h1{margin:0;font-weight:650;line-height:1.35}
 .muted{color:var(--muted);font-size:13px}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
@@ -28,10 +33,21 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .reveal{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .7s ease,transform .7s ease,filter .7s ease}
 .reveal.reset{transition:none}
 .reveal.in{opacity:1;transform:none;filter:blur(0)}
-.block{background:var(--surface);border-radius:10px;padding:clamp(18px,4vw,26px);margin-top:16px}
-.block h2{margin:0 0 6px;font-size:19px}
-.block p{margin:0;color:var(--muted);font-size:14px}
-.spacer{height:34vh;display:grid;place-items:center;color:var(--muted);font-size:13px}
+.block{scroll-margin-top:84px;display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(18px,3vw,28px);align-items:center;background:var(--surface);border-radius:12px;overflow:hidden}
+.block svg{display:block;width:100%;height:100%;min-height:192px}
+.block .story{padding:20px 22px 20px 0}
+.block h2{margin:4px 0 10px;font-size:clamp(21px,3vw,26px);font-weight:650}
+.block p{margin:0;color:var(--muted);font-size:15px;line-height:1.8}
+.block time{font-variant-numeric:tabular-nums;font-weight:650;color:var(--accent);font-size:14px}
+.spacer{min-height:clamp(100px,25vh,230px);display:grid;grid-template-columns:1fr;justify-items:center;grid-template-rows:1fr auto 1fr;gap:8px;padding-block:10px}
+.spacer::before,.spacer::after{content:"";height:100%;border-left:2px dotted var(--rule)}
+.spacer button{min-height:44px;color:var(--accent);background:transparent;border-radius:24px}
+@media(max-width:570px){
+ .block{grid-template-columns:1fr;gap:0}
+ .block svg{height:clamp(155px,55vw,228px);min-height:0}
+ .block .story{padding:14px 18px 20px}
+ .block h2{margin:4px 0}
+}
 @media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;filter:none;transition:none}}
 @media (any-pointer: coarse){
   button{--press-scale:1;min-width:44px;min-height:44px}
@@ -40,28 +56,110 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>模糊淡入揭示</h1>
-  <p class="muted">向下滚动，观察每段文字从模糊到清晰的过程。</p>
+  <button type="button" id="replay">回到顶部重播</button>
 </header>
-<div style="margin-top:16px"><button type="button" id="replay">回到顶部重播</button></div>
-<section class="block reveal in"><h2>第一段 · 先被看见</h2><p>首屏内容直接以揭示态出现，不等滚动，避免空白开场。</p></section>
-<div class="spacer" aria-hidden="true">↓ 继续滚动</div>
-<section class="block reveal"><h2>第二段 · 进入即揭示</h2><p>IntersectionObserver 在元素进入视口约 20% 时触发，模糊、上移与透明度同时收尾。</p></section>
-<div class="spacer" aria-hidden="true">↓ 还有一段</div>
-<section class="block reveal"><h2>第三段 · 只播一次</h2><p>揭示后解除观察，滚回去再回来不会重复播放，避免阅读干扰。需要重播时用顶部按钮统一重置。</p></section>
-<div class="spacer" aria-hidden="true">— 结束 —</div>
+<p class="intro">沿山海线向下滚动，每一站从模糊到清晰，只播放一次。<span id="progress"></span></p>
+<section class="block reveal in" id="dawn" tabindex="-1">
+  <svg viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="morning" x2="0%" y2="100%"><stop stop-color="#dd8c75"/><stop offset=".6" stop-color="#fed897"/></linearGradient>
+    </defs>
+    <rect width="360" height="220" fill="url(#morning)"/>
+    <circle cx="245" cy="82" r="44" fill="#fff3c0"/>
+    <path fill="#c77760" d="M0 85L66 58L91 73L142 54L166 70L213 89L256 114L360 78V220H0Z"/>
+    <path fill="#815d62" d="M0 103L54 76L123 117L193 124L294 74L308 81L360 58V220H0Z"/>
+    <path fill="#445458" d="M0 86L115 140L176 148L254 138L360 97V220H0Z"/>
+    <path fill="#fdf4e1" opacity=".55" d="M0 111L164 137H88L330 157H0ZM360 117L212 137H360Z"/>
+    <path fill="none" stroke="#233f3e" stroke-width="2" stroke-linecap="round" d="M85 38q9 0 14 6q5-9 15-9M118 27q6 0 9 4q3-6 10-6"/>
+    <path fill="#1c373b" d="M0 145L84 160L161 194L241 220H0ZM360 133L310 147L256 185L124 220H360Z"/>
+    <path fill="none" stroke="#1c373b" stroke-width="4" d="M0 177H360M46 177V98M26 100H66M293 177V103M273 105H313"/>
+    <path fill="none" stroke="#1c373b" stroke-width="1.4" d="M0 96L46 100Q173 123 293 105L360 97"/>
+    <path fill="#f9f0d3" d="M0 148H166Q188 148 212 166Q220 174 204 174H0Z"/>
+    <path fill="#283c42" d="M0 153H55V163H0ZM65 153H149V163H65ZM166 153H178L198 164H166Z"/>
+    <path stroke="#db6542" stroke-width="4" d="M0 169H210"/>
+  </svg>
+  <div class="story">
+    <time datetime="06:15">06:15</time>
+    <h2>雾谷站</h2>
+    <p>第一班列车从薄雾里驶来。车窗依次亮起，山那边的太阳刚越过树梢。</p>
+  </div>
+</section>
+<div class="spacer"><button type="button" data-next="noon">下一站 · 过桥 ↓</button></div>
+<section class="block reveal" id="noon" tabindex="-1">
+  <svg viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="360" height="220" fill="#a5d5d2"/>
+    <path fill="#fff7df" d="M-5 48H37C42 18 78 20 86 43Q115 39 123 53H-5ZM217 65Q223 50 245 53C251 26 287 27 297 56L360 64Z"/>
+    <path fill="#749e7c" d="M0 96L78 61L127 96L150 78L208 76L273 52L360 86V165H0Z"/>
+    <path fill="#416f56" d="M0 83L102 105L159 147L272 98L315 105L360 65V175H0Z"/>
+    <path fill="#449399" d="M0 152H360V220H0Z"/>
+    <path stroke="#a2d4bc" stroke-width="2" d="M60 169H166M140 177H243M83 184H219M167 191H313M145 198H180"/>
+    <path fill="#745840" d="M0 104H360V189H327V156A25 25 0 0 0 277 156V190H262V147A34 34 0 0 0 194 147V188H181V147A34 34 0 0 0 113 147V190H98V156A25 25 0 0 0 48 156V188H0Z"/>
+    <path stroke="#ebc996" stroke-width="5" d="M0 104H360"/>
+    <path fill="#f9f0d3" d="M91 82H248Q260 82 272 101H85Z"/>
+    <path stroke="#243d39" stroke-width="7" stroke-dasharray="15 4" d="M101 90H257"/>
+    <path stroke="#db6542" stroke-width="3" d="M85 98H268"/>
+    <path fill="#183e37" d="M0 128L64 146L136 220H0ZM360 122L303 143L245 220H360Z"/>
+  </svg>
+  <div class="story">
+    <time datetime="12:40">12:40</time>
+    <h2>青峡桥</h2>
+    <p>列车钻出隧道，车轮敲过桥面。往下看，碧绿的水面上掠过一列倒影。</p>
+  </div>
+</section>
+<div class="spacer"><button type="button" data-next="night">下一站 · 看海 ↓</button></div>
+<section class="block reveal" id="night" tabindex="-1">
+  <svg viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="evening" x2="0%" y2="100%"><stop stop-color="#19253e"/><stop offset="1" stop-color="#7479a3"/></linearGradient>
+    </defs>
+    <rect width="360" height="220" fill="url(#evening)"/>
+    <circle cx="231" cy="70" r="28" fill="#fff1bc"/>
+    <path stroke="#fcf1e3" stroke-width="2" d="M42 57h2M85 43h2M128 61h2M154 29h2M268 42h2M317 72h2M174 86h2"/>
+    <path fill="#283958" d="M0 84L93 127L142 144L360 89V220H0Z"/>
+    <path fill="#334f79" d="M0 129H360V220H0Z"/>
+    <path stroke="#aab7cb" stroke-width="2" d="M109 151H173M50 162H137M171 170H269M128 190H219"/>
+    <path fill="#f0d89c" d="M198 135L254 133L225 140L247 143L223 148L271 154L203 157L238 152L205 145L224 139Z"/>
+    <path fill="#161f32" d="M0 133L49 143V178H71V147H138V179L223 188L291 220H0Z"/>
+    <path fill="#212c41" d="M59 151L105 116L148 151Z"/>
+    <path fill="#ffbf7d" d="M86 152H96V166H86ZM111 152H121V166H111Z"/>
+    <path fill="#1c2535" d="M258 136L308 119L360 113V153L299 146Z"/>
+    <path fill="#d7d7d4" d="M305 122L310 74H319L324 122Z"/>
+    <path fill="#ec815a" d="M310 85H320V94H308ZM303 76L315 61L327 76Z"/>
+    <path fill="#ffdd87" d="M306 77H323V83H306Z"/>
+  </svg>
+  <div class="story">
+    <time datetime="19:20">19:20</time>
+    <h2>月湾站</h2>
+    <p>出站时，海岸的灯塔已经亮了。沿着防波堤慢慢走，身后的车轮声渐渐消失。</p>
+  </div>
+</section>
 </main>
 <script>
 const blocks=[...document.querySelectorAll('.reveal')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let io=null;
+function updateProgress(){
+  const count=blocks.filter(block=>block.classList.contains('in')).length;
+  document.getElementById('progress').textContent='已显示 '+count+' / '+blocks.length+' 站';
+}
+document.querySelectorAll('[data-next]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const next=document.getElementById(button.dataset.next);
+    next.focus({preventScroll:true});
+    next.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});
+  });
+});
 function arm(){
   if(io){io.disconnect();io=null;}
-  if(reduced.matches||!('IntersectionObserver' in window)){blocks.forEach(b=>b.classList.add('in'));return;}
+  if(reduced.matches||!('IntersectionObserver' in window)){
+    blocks.forEach(b=>b.classList.add('in'));updateProgress();return;
+  }
+  updateProgress();
   io=new IntersectionObserver((es,observer)=>es.forEach(e=>{
     if(observer!==io)return;
-    if(e.isIntersecting&&e.intersectionRatio>=.2){e.target.classList.add('in');io.unobserve(e.target);}
+    if(e.isIntersecting&&e.intersectionRatio>=.2){e.target.classList.add('in');io.unobserve(e.target);updateProgress();}
   }),{threshold:0.2});
-  blocks.forEach(b=>io.observe(b));
+  blocks.forEach(b=>{if(!b.classList.contains('in'))io.observe(b);});
 }
 document.getElementById('replay').addEventListener('click',()=>{
   blocks.forEach(b=>{b.classList.add('reset');b.classList.remove('in');});

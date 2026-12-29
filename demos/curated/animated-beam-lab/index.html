@@ -8,15 +8,15 @@
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底；
    舞台 Token：--beam-a 光束渐变起色（蓝）、--beam-b 光束渐变止色（紫），节点底色与舞台底在 .stage 内定义。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台 16:10、最小高 340px，
-   左侧 1 个源节点、右侧 3 个目标节点，节点为绝对定位的圆角方块，位置百分比写在 HTML 数据里、改版式只动百分比。
-   路径口径：每条连线是一条三次贝塞尔路径，起点/终点取节点边缘中心，控制点横向偏移由 curvature 派生
+   布局阈值：>=900px 左侧舞台与读数、右侧参数，窄屏先看连线再调参数；舞台 16:10、最小高 300px，
+   左侧 1 个源节点、右侧 3 个目标节点，节点中心的百分比与 SVG 锚点同步。
+   路径口径：每条连线是一条三次贝塞尔路径，起点/终点取节点中心，控制点横向偏移由 curvature 派生
    （cx = 起终点中点横坐标 ± curvature），路径字符串由 buildPath() 纯函数生成，DOM 只负责呈现。
    光脉冲口径：光不是整条线发光，而是 pathLength 归一化后的一段亮段（dash 长度 = pulseLen）沿路径行进；
    相位 phase 是唯一推进状态（0–1 循环），每条线的相位 = (phase + 该线 index × phaseGap) mod 1，
    dashoffset 由相位纯函数派生——改速度只改 phase 推进速率，不跳位。
    时序口径：stepFrame 逻辑时钟推进（单步 dt 钳制 DT_CLAMP=100ms），phase += dt × speed / cycleMs；
-   暂停（手动/悬停舞台）只冻结 phase。读数 phaseNow / pulseCount（phase 跨过 1 的累计圈数）可核对。
+   暂停（手动/聚焦舞台）只冻结 phase。读数 phaseNow / pulseCount（phase 跨过 1 的累计圈数）可核对。
    参数口径：speed 0.2–3（倍率）、curvature 0–160、pulseLen 4–30（pathLength 单位）、线宽 1–5，
    全部只经 setter 写入并钳制；改曲率当场重派生路径，改脉冲长度当场重派生 dash，两者都不动 phase。
    减少动效口径：prefers-reduced-motion 时 phase 不推进，亮段停在每条线相位 0.15 处呈静态分布；
@@ -25,20 +25,25 @@
    本实验的光沿「节点到节点」的路径行进，路径与相位都是可调可读数的状态。
    与 flow-graph-lab 的区别：对方是可编辑的流程图画布（拖拽/连线编辑），本实验只研究光脉冲在既定连线上的行进口径，不做编辑。
    数据边界：节点文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe;--beam-a:#38bdf8;--beam-b:#a78bfa}
+:root{color-scheme:light;--ink:#1a2940;--muted:#546279;--accent:#285bba;--line:#d5dfeb;--card:#fff;--bg:#f1f4f9;--soft:#edf2fa;--hl:#dceafd;--beam-a:#64edff;--beam-b:#c9a2ff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e4ebfa;--muted:#b3bfd6;--accent:#a6c7ff;--line:#343f56;--card:#172133;--bg:#0c1422;--soft:#212f47;--hl:#213f65}}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{
-  border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
+body{margin:0;font:14px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1160px;margin:auto;padding:clamp(16px,3.5vw,40px) clamp(12px,2.7vw,32px)}
+header,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{justify-content:space-between;margin:0 0 16px}
+h1{font-size:clamp(21px,3vw,26px);letter-spacing:-.025em;margin:0}
+h2{font-size:16px;margin:0 0 12px}
+header .row{gap:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 270px;gap:18px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.adjust{display:grid;gap:10px 20px}
+.adjust .row{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+.adjust input{grid-column:1/-1;grid-row:2;min-width:0;width:100%;margin:0}
+button.act{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#eff5ff;--press-fill:#dfeaff;
+  --hover-fill:var(--soft);--press-fill:var(--hl);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),opacity var(--motion-slow);
 }
 @media (hover: hover){
@@ -55,25 +60,47 @@ button.act:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--moti
   button.act:disabled,button.act{transition:none}
   button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
 }
-button.act[aria-pressed="true"]{--hover-fill:#dbe9ff;--press-fill:#cbdefd;background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
-@media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a;--hover-fill:#213f65;--press-fill:#284971}}
+button.act[aria-pressed=true]{background:var(--hl);border-color:var(--accent);color:var(--accent);font-weight:650}
+#pauseBtn::before{content:"";width:4px;height:12px;border-inline:3px solid}
+#pauseBtn[aria-pressed=true]::before{width:0;height:0;border-left:10px solid;border-right:0;border-block:7px solid transparent}
+button svg{width:17px;height:17px}
 button:focus-visible,.stage:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
 input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);min-height:44px}
 input[type="range"]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type="range"]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
-.rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.stage{position:relative;width:100%;border-radius:12px;background:#0b0d12;aspect-ratio:16/10;min-height:340px;overflow:hidden}
-.stage svg{position:absolute;inset:0;width:100%;height:100%}
-.node{position:absolute;transform:translate(-50%,-50%);background:#171b23;border:1px solid #2c3342;color:#e6ebf2;
-  border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;text-align:center;min-width:92px;z-index:2}
-.node small{display:block;font-weight:400;color:#8b94a3;font-size:12px;margin-top:2px}
-.node.src{border-color:#38bdf8}
+.rval{font:600 15px/1.45 ui-monospace,monospace;color:var(--accent)}
+.display{min-width:0}
+.stage{position:relative;isolation:isolate;width:100%;aspect-ratio:16/10;min-height:300px;overflow:hidden;border-radius:14px 14px 0 0;
+  background:radial-gradient(circle,#35456080 .8px,transparent 1px) 0 0/20px 20px,linear-gradient(120deg,#0b1b31,#141731)}
+#beamSvg{position:absolute;inset:0;width:100%;height:100%}
+.trace{filter:drop-shadow(0 0 4px #92d7ff)}
+.node{position:absolute;transform:translate(-50%,-50%);width:clamp(74px,19%,116px);height:clamp(70px,21%,96px);
+  border-radius:11px;background:#1e2543;color:#eeeaff;box-shadow:inset 0 0 0 1px #4f5377,0 5px 16px #0003;
+  text-align:center;z-index:2;font-size:14px;font-weight:600;display:grid;justify-items:center;align-content:center;gap:5px}
+.node svg{width:24px;height:24px;fill:none;stroke:var(--beam-b);stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+.node::before{content:"";position:absolute;top:50%;left:0;width:7px;height:7px;background:var(--beam-b);border:2px solid #111831;border-radius:50%;transform:translate(-50%,-50%)}
+.node.src{box-shadow:inset 0 0 0 1px #357599,0 5px 16px #0003;background:#13364b;color:#daf9ff}
+.src svg{stroke:var(--beam-a)}
+.src::before{left:100%;background:var(--beam-a)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#161e34;color:#eef2ff;padding:16px clamp(12px,2vw,22px) 18px;border-radius:0 0 14px 14px;border-top:1px solid #35405f}
+.stats div{display:flex;flex-direction:column-reverse;gap:3px}
+.stats b{font:600 clamp(16px,2vw,20px)/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:#afbcd4}
+#statPhase{color:var(--beam-a)}
+#statRun{color:#d0c4ff}
+.feedback{font-size:13px;border-top:1px solid var(--line);color:var(--muted);padding-top:14px;margin-top:10px;line-height:1.7}
+.muted{color:var(--muted);font-size:13px;margin:10px 0 0}
+@media(min-width:520px) and (max-width:899px){.adjust{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:510px){
+  header .row{width:100%}
+  header button{flex:1}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;padding:12px 18px}
+  .stats div{flex-direction:row-reverse;align-items:center;justify-content:space-between}
+  .stats b{font-size:14px}
+  .node{font-size:13px}
+  .node svg{width:21px;height:21px}
+}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -83,22 +110,45 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .node{transition:none}
 }
-@media(max-width:420px){.node{min-width:72px;padding:8px 6px;font-size:13px}}
-.row:has(> label + input[type="range"]){display:grid;grid-template-columns:1fr auto;gap:0 10px}
-.row>label+input[type="range"]{grid-area:2/1/auto/-1;min-width:0;width:100%;margin-inline:0}
 </style>
 </head>
 <body>
 <main>
-  <h1>连线光束 · 节点间光脉冲、曲线派生与相位口径</h1>
-  <p class="sub">参考 Magic UI 的 Animated Beam 交互方向独立重实现：一个源节点向三个目标节点发出连线，一段亮光沿贝塞尔路径循环行进。曲率、脉冲长度、速度与线宽可调，相位是唯一推进状态，读数可核对圈数。</p>
+  <header>
+    <h1>数据分发 · 连线光束</h1>
+    <div class="row">
+      <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
+      <button class="act" type="button" id="reverseBtn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14l-4-4M17 14H3l4 4"/></svg>反向行进</button>
+    </div>
+  </header>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
-        <button class="act" type="button" id="pauseBtn" aria-pressed="false">暂停</button>
-        <button class="act" type="button" id="reverseBtn" aria-pressed="false">反向行进</button>
+    <section class="display" aria-label="舞台与读数">
+      <div class="stage" id="beamStage" tabindex="0" role="group" aria-label="连线光束舞台，聚焦时暂停行进">
+        <svg id="beamSvg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="beamGrad" gradientUnits="userSpaceOnUse" x1="128" y1="250" x2="672" y2="250">
+              <stop offset="0%" stop-color="var(--beam-a)"/>
+              <stop offset="100%" stop-color="var(--beam-b)"/>
+            </linearGradient>
+          </defs>
+          <g id="beamGroup"></g>
+        </svg>
+        <div class="node src" style="left:16%;top:50%"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>数据源</div>
+        <div class="node" style="left:84%;top:18%"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 16v-3m4 3V8m4 8v-6"/></svg>仪表盘</div>
+        <div class="node" style="left:84%;top:50%"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H5V2Zm8 0v6h5m-10 4h6m-6 5h5"/></svg>周报</div>
+        <div class="node" style="left:84%;top:82%"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3ZM10 20q2 3 4 0M12 1v2"/></svg>告警</div>
       </div>
+      <div class="stats" role="group" aria-label="读数">
+        <div><b id="statPhase">0.00</b><span>当前相位</span></div>
+        <div><b id="statLoops">0</b><span>累计圈数</span></div>
+        <div><b id="statDir">正向</b><span>行进方向</span></div>
+        <div><b id="statRun">运行中</b><span>推进状态</span></div>
+      </div>
+      <p class="muted">聚焦画布可暂时定格。系统减少动效时，三条亮段固定在相位 0.15。</p>
+    </section>
+    <section class="card" aria-label="控制与读数">
+      <h2>光束参数</h2>
+      <div class="adjust">
       <div class="row">
         <label for="speed">速度倍率</label>
         <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
@@ -119,33 +169,8 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <input id="strokeW" type="range" min="1" max="5" step="0.5" value="2">
         <span class="rval" id="strokeWVal">2</span>
       </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPhase">0.00</b><span>当前相位 phase</span></div>
-        <div><b id="statLoops">0</b><span>累计圈数 pulseCount</span></div>
-        <div><b id="statDir">正向</b><span>行进方向</span></div>
-        <div><b id="statRun">运行中</b><span>推进状态</span></div>
       </div>
-      <div class="feedback" id="feedback">三条线的亮段错开 1/3 相位依次行进；改弯度或脉冲长度只重派生呈现，相位不跳。</div>
-      <p class="muted">相位口径：每条线的相位 =（全局相位 + 序号 × 1/3）取模 1，亮段位置由相位对 pathLength 的偏移纯函数派生，改速度只改相位推进速率。</p>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage" id="beamStage" tabindex="0" role="group" aria-label="连线光束舞台，聚焦时暂停行进">
-        <svg id="beamSvg" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="beamGrad" gradientUnits="userSpaceOnUse" x1="128" y1="250" x2="672" y2="250">
-              <stop offset="0%" stop-color="var(--beam-a)"/>
-              <stop offset="100%" stop-color="var(--beam-b)"/>
-            </linearGradient>
-          </defs>
-          <g id="beamGroup"></g>
-        </svg>
-        <div class="node src" style="left:16%;top:50%">数据源<small>source</small></div>
-        <div class="node" style="left:84%;top:18%">仪表盘<small>dashboard</small></div>
-        <div class="node" style="left:84%;top:50%">周报<small>report</small></div>
-        <div class="node" style="left:84%;top:82%">告警<small>alerts</small></div>
-      </div>
-      <p class="muted" style="margin-top:10px">键盘：舞台区聚焦即暂停行进方便观察；全部控件为原生元素。减少动效时亮段静态停在相位 0.15 处。</p>
+      <div class="feedback" id="feedback">三条亮段依次相差 1/3 周期。调整弯度或长度，观察它们怎样保持当前相位。</div>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -168,10 +193,11 @@ const group=el('beamGroup');
 const NS='http://www.w3.org/2000/svg';
 const lines=ANCHORS.targets.map((t,i)=>{
   const base=document.createElementNS(NS,'path');
-  base.setAttribute('fill','none');base.setAttribute('stroke','#2c3342');base.setAttribute('stroke-width','1.5');
+  base.setAttribute('fill','none');base.setAttribute('stroke','#4c6080');base.setAttribute('stroke-width','1.5');
   const pulse=document.createElementNS(NS,'path');
   pulse.setAttribute('fill','none');pulse.setAttribute('stroke','url(#beamGrad)');pulse.setAttribute('stroke-linecap','round');
   pulse.setAttribute('pathLength','100');
+  pulse.setAttribute('class','trace');
   group.appendChild(base);group.appendChild(pulse);
   return {base,pulse};
 });
@@ -183,19 +209,27 @@ function linePhase(i){const p=(state.phase+i/3)%1;return p<0?p+1:p;}
 function render(){
   lines.forEach((ln,i)=>{
     const d=buildPath(ANCHORS.src,ANCHORS.targets[i],state.curvature);
-    ln.base.setAttribute('d',d);
-    ln.pulse.setAttribute('d',d);
-    ln.pulse.setAttribute('stroke-width',String(state.strokeW));
+    if(ln.base.getAttribute('d')!==d){
+      ln.base.setAttribute('d',d);
+      ln.pulse.setAttribute('d',d);
+    }
+    if(ln.pulse.getAttribute('stroke-width')!==String(state.strokeW))ln.pulse.setAttribute('stroke-width',String(state.strokeW));
     const ph=state.reduced?0.15:linePhase(i);
-    ln.pulse.setAttribute('stroke-dasharray',state.pulseLen+' '+(100-state.pulseLen));
+    const dash=state.pulseLen+' '+(100-state.pulseLen);
+    if(ln.pulse.getAttribute('stroke-dasharray')!==dash)ln.pulse.setAttribute('stroke-dasharray',dash);
     ln.pulse.setAttribute('stroke-dashoffset',String(-ph*100));
   });
-  el('statPhase').textContent=(state.reduced?0.15:state.phase).toFixed(2);
-  el('statLoops').textContent=String(state.pulseCount);
-  el('statDir').textContent=state.direction===1?'正向':'反向';
-  el('statRun').textContent=state.reduced?'减少动态':state.focusHold?'聚焦暂停':state.paused?'已暂停':'运行中';
+  readout('statPhase',(state.reduced?0.15:state.phase).toFixed(2));
+  readout('statLoops',String(state.pulseCount));
+  readout('statDir',state.direction===1?'正向':'反向');
+  readout('statRun',state.reduced?'减少动态':state.focusHold?'聚焦暂停':state.paused?'已暂停':'运行中');
+  readout('feedback',state.reduced?'减少动效已开启。仍可调整弯度、脉冲长度和线宽。':
+    state.focusHold?'画布已定格。移出焦点后恢复之前的播放状态。':
+    state.paused?'已暂停。调整弯度或长度，可对照同一相位下的光路。':
+    state.direction===1?'数据源向三处发送脉冲，依次相差 1/3 周期。调整弯度不会重置相位。':'三路脉冲反向汇入数据源，仍保持 1/3 周期的间隔。');
   syncLoop();
 }
+function readout(id,text){const node=el(id);if(node.textContent!==text)node.textContent=text;}
 function isRunning(){return !state.paused&&!state.focusHold&&!state.reduced;}
 function stepFrame(dt){
   const step=Math.min(dt,DT_CLAMP);

@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央一行大字（可编辑），
+   布局阈值：>=900px 双栏（左舞台与读数，右控制），<900px 单栏；舞台中央一行大字（可编辑），
    指针靠近哪个字、哪个字就变粗变宽——「压力」是距离的函数，不是悬停的开关。
    映射口径：每字一个状态 weightCur（当前字重），目标字重 weightTarget 由该字中心距指针的距离派生：
    target = minW + (maxW − minW) × max(0, 1 − d / radius)（线性衰减，radius 60–260px 可调）；
@@ -17,26 +17,34 @@
    无可变字体时浏览器按 font-weight 台阶近似，仍有粗细变化但不连续。本实验另叠一层与字重同源派生的
    scaleX（1 + (w−minW)/(maxW−minW) × widthGain），让「变宽」在任何字体下都成立——原组件纯靠可变字体的
    wdth 轴，本实验以 transform 补足并把这条差异写明，不假装字体轴存在。
-   参数口径：radius、minW 300–500、maxW 700–900、widthGain 0–0.35 全部经 setter 钳制（minW<maxW 由钳制保证，
-   滑杆交叉时自动推挤）；文案可编辑（2–16 字，拒绝并计数）；暂停分手动与聚焦舞台两路。
+   参数口径：radius、minW 固定 400、maxW 700–900、widthGain 0–0.35 全部经 setter 钳制（minW<maxW 由钳制保证）；文案可编辑（2–16 字，拒绝并计数）；冻结保留当前读数，解冻恢复映射。
    读数口径：最粗字的字重、平均字重、当前「受压」字数（weightCur 高于 minW+40 的字数）在读数区呈现，均可核对。
-   键盘口径：舞台可聚焦，聚焦时压力中心取文本中心（整行均匀中压示意），不依赖指针；
+   键盘口径：舞台可聚焦，聚焦时压力中心取文本中心，可用左右键选择字位，不依赖指针；
    逐字 span 全部 aria-hidden，原文另置隐藏段落供读屏——逐字拆分对读屏是灾难，这条处理写明。
    减少动效口径：prefers-reduced-motion 时逼近停用，字重直达目标（仍响应指针位置，但无过渡波浪），
-   聚焦不施压；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（逐字无 CSS 过渡，该块作结构兜底）。
+   键盘可移位；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉舞台内过渡（逐字无 CSS 过渡，该块作结构兜底）。
    与 true-focus-lab 的区别：对方是离散焦点框（二值：聚焦/模糊）；本实验是连续压力场（每字一个连续字重），
    一个是聚光灯、一个是手的按压。与 fuzzy-text-lab 的区别：对方是画布切片错位，本实验是字形本身变形。
    数据边界：舞台文案为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#142036;--muted:#546170;--accent:#274cc9;--line:#d2d9e4;--card:#fff;--bg:#f3f6fa;--soft:#e7edf4;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+main{max-width:1140px;margin:0 auto;padding:22px clamp(12px,3vw,32px) 36px}
+h1{font-size:24px;line-height:1.35;margin:0 0 5px}
+h2{font-size:15px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:18px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 296px}}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.slider{display:grid;grid-template-columns:1fr auto;gap:0;margin:8px 0 0}
+.slider input{grid-column:1/-1;grid-row:2;width:100%;margin:0}
+.apply{justify-content:space-between;margin:10px 0 16px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.head h2{margin:0}
+button.act#applyTextBtn{background:var(--accent);color:#fff;border-color:transparent}
+button.act#applyTextBtn:hover{background:#203c9a}
+#feedback{font-size:13px;color:var(--muted);margin-top:14px}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -68,14 +76,22 @@ input[type="text"]:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type="text"]:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.stage{background:linear-gradient(170deg,#fdfdfa,#eef0e9);border:1px solid var(--line);border-radius:12px;min-height:300px;display:flex;align-items:center;justify-content:center;padding:30px 18px;overflow:hidden}
-.pressure-line{font-size:clamp(38px,6.2vw,64px);line-height:1.25;text-align:center;color:#20242a;max-width:100%;min-width:0;overflow-wrap:anywhere}
-.pressure-char{display:inline-block;will-change:transform}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px;border-top:1px solid var(--line);padding-top:12px}
+.stats b{display:block;font-size:21px;line-height:1.4;font-variant-numeric:tabular-nums}
+#statPeak{color:var(--accent)}
+.stats span,.muted{font-size:12px;color:var(--muted)}
+.stage{display:grid;place-items:center;background:linear-gradient(transparent calc(50% - .5px),#d9e1ed 50%,transparent calc(50% + .5px)),radial-gradient(#cdd7e4 .9px,transparent 1px) center/18px 18px,#f6f9fe;border:1px solid var(--line);border-radius:8px;min-height:clamp(148px,23vw,225px);padding:24px 12px;overflow:hidden;touch-action:pan-y;cursor:ew-resize}
+.pressure-line{font-size:clamp(34px,6.2vw,64px);line-height:1.4;text-align:center;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.pressure-char{display:inline-block;margin-inline:.07em;will-change:transform}
+.profile{display:flex;gap:3px;margin:16px 0 12px}
+.profile span{flex:1;min-width:0;text-align:center;overflow:hidden;white-space:pre;color:var(--muted);font-size:12px}
+.profile i{display:block;position:relative;height:30px;border-radius:3px;background:var(--soft);overflow:hidden;margin-bottom:4px}
+.profile i::before{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleY(var(--level,.06));transform-origin:bottom}
+@media(max-width:490px){
+ .card{padding:12px}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .profile{margin-block:10px}
+}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -89,52 +105,48 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>文字压力 · 距离映射字重、逐字状态与字体边界</h1>
-  <p class="sub">参考 React Bits 的 Text Pressure 交互方向独立重实现：每个字有自己的当前字重，目标字重由它距指针的距离线性派生，当前值逐帧逼近——指针划过，字像被手指按过一样起伏。本页对字体边界如实交代：字重连续性依赖可变字体，宽度变化由 transform 补足。</p>
+  <h1>文字压力</h1>
+  <p class="sub">在文字上横向滑动，观察每个字的粗细和宽度。按 ← → 逐字移动，空格冻结当前效果。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
-        <label for="lineText">大字文案</label>
-        <input id="lineText" type="text" value="字有千斤重" maxlength="16">
+    <section class="card" aria-label="压力预览">
+      <div class="stage" id="pressureStage" role="group" tabindex="0" aria-label="文字压力舞台，左右方向键移动压力中心，空格冻结或解冻" aria-describedby="lineTextSr">
+        <div class="pressure-line" id="pressureLine"></div>
       </div>
-      <div class="row">
-        <button class="act" type="button" id="applyTextBtn">应用文案</button>
+      <p class="sr-only" id="lineTextSr"></p>
+      <div class="profile" id="profile" aria-hidden="true"></div>
+      <div class="stats" role="group" aria-label="读数">
+        <div><b id="statPeak">400</b><span>当前最粗字重</span></div>
+        <div><b id="statAvg">400</b><span>平均字重</span></div>
+        <div><b id="statPressed">0</b><span>受压字数</span></div>
+        <div><b id="statReject">0</b><span>无效输入次数</span></div>
+      </div>
+    </section>
+    <section class="card" aria-label="文字与压力设置">
+      <div class="row"><label for="lineText">预览文字</label><input id="lineText" type="text" value="字有千斤重" maxlength="16"></div>
+      <div class="row apply">
         <span class="muted">2–16 个字</span>
+        <button class="act" type="button" id="applyTextBtn">应用文案</button>
       </div>
-      <div class="row">
+      <div class="head">
+        <h2>压力设置</h2>
+        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结字重</button>
+      </div>
+      <div class="row slider">
         <label for="radius">压力半径</label>
         <input id="radius" type="range" min="60" max="260" step="10" value="150">
         <span class="rval" id="radiusVal">150px</span>
       </div>
-      <div class="row">
+      <div class="row slider">
         <label for="maxW">最粗字重</label>
         <input id="maxW" type="range" min="700" max="900" step="25" value="850">
         <span class="rval" id="maxWVal">850</span>
       </div>
-      <div class="row">
+      <div class="row slider">
         <label for="gain">变宽增益</label>
         <input id="gain" type="range" min="0" max="0.35" step="0.05" value="0.2">
         <span class="rval" id="gainVal">0.20</span>
       </div>
-      <div class="row">
-        <button class="act" type="button" id="pauseBtn" aria-pressed="false">冻结字重</button>
-      </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPeak">400</b><span>最粗字重（当前）</span></div>
-        <div><b id="statAvg">400</b><span>平均字重</span></div>
-        <div><b id="statPressed">0</b><span>受压字数</span></div>
-        <div><b id="statReject">0</b><span>文案拒绝次数</span></div>
-      </div>
-      <div class="feedback" id="feedback">把指针贴着某个字慢慢横移：最粗字重读数应始终出现在指针正下方那个字上，邻字依次递减。把压力半径拉到 260，整行会一起隆起；压到 60，只有指尖下的一两个字有反应。</div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage" id="pressureStage" role="group" tabindex="0" aria-label="文字压力舞台，聚焦时整行均匀中压">
-        <div class="pressure-line" id="pressureLine"></div>
-      </div>
-      <p class="sr-only" id="lineTextSr"></p>
-      <p class="muted" style="margin-top:10px">键盘：舞台可聚焦，聚焦时压力中心取文本中心；逐字元素对读屏隐藏，原文另置隐藏段落。</p>
+      <div id="feedback">柱越高，字重越大。增大压力半径，可让更多邻字一起变粗。粗细的连续变化取决于系统字体。</div>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -145,30 +157,29 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <script>
 'use strict';
 /* 状态：chars[] {el, cur 当前字重} / pointer {x,y,in} / radius / minW 固定 400 / maxW / widthGain /
-   paused 两路 / rejectCount。每字 target = minW + (maxW−minW) × max(0, 1 − d/radius)，cur 向 target 逼近。 */
+   pauseManual 冻结 / rejectCount。每字 target = minW + (maxW−minW) × max(0, 1 − d/radius)，cur 向 target 逼近。 */
 const MIN_W=400,EASE=0.18;
 const state={text:'字有千斤重',chars:[],pointer:{x:0,y:0,in:false},radius:150,maxW:850,widthGain:0.2,pauseManual:false,focusHold:false,rejectCount:0,reduced:false};
 const el=id=>document.getElementById(id);
 const stage=el('pressureStage'),line=el('pressureLine');
 function buildLine(){
-  line.innerHTML='';state.chars=[];
+  line.innerHTML='';state.chars=[];state.keyIndex=null;
+  const profile=el('profile');
+  profile.replaceChildren();
   Array.from(state.text).forEach(ch=>{
     const s=document.createElement('span');
     s.className='pressure-char';s.textContent=ch;s.setAttribute('aria-hidden','true');
     line.appendChild(s);
-    state.chars.push({el:s,cur:MIN_W});
+    const label=document.createElement('span'),bar=document.createElement('i');
+    label.append(bar,ch);profile.appendChild(label);
+    state.chars.push({el:s,bar,cur:MIN_W});
   });
   el('lineTextSr').textContent='大字文案：'+state.text;
-  render();
+  render();updatePressure();
 }
-function targetFor(cx){
-  if(state.focusHold&&!state.pointer.in){
-    const r=line.getBoundingClientRect();
-    const d=Math.abs(cx-(r.left+r.width/2));
-    return MIN_W+(state.maxW-MIN_W)*Math.max(0,1-d/state.radius);
-  }
-  if(!state.pointer.in)return MIN_W;
-  const d=Math.abs(cx-state.pointer.x);
+function targetFor(cx,center){
+  if(center==null)return MIN_W;
+  const d=Math.abs(cx-center);
   return MIN_W+(state.maxW-MIN_W)*Math.max(0,1-d/state.radius);
 }
 function render(){
@@ -177,6 +188,7 @@ function render(){
     peak=Math.max(peak,c.cur);sum+=c.cur;
     if(c.cur>MIN_W+40)pressed++;
     const t=(c.cur-MIN_W)/Math.max(1,(state.maxW-MIN_W));
+    c.bar.style.setProperty('--level',Math.min(1,.06+.94*t).toFixed(3));
     c.el.style.fontVariationSettings="'wght' "+Math.round(c.cur);
     c.el.style.fontWeight=String(Math.round(c.cur/25)*25);
     c.el.style.transform='scaleX('+(1+t*state.widthGain).toFixed(3)+')';
@@ -186,16 +198,27 @@ function render(){
   el('statPressed').textContent=String(pressed);
   el('statReject').textContent=String(state.rejectCount);
 }
+function centerOf(node){
+  const rect=node.getBoundingClientRect();
+  return rect.left+rect.width/2;
+}
+let pending=false;
+function updatePressure(){
+  if(!pending){pending=true;requestAnimationFrame(stepFrame);}
+}
 function stepFrame(){
-  if(!state.pauseManual){
-    state.chars.forEach(c=>{
-      const r=c.el.getBoundingClientRect();
-      const target=targetFor(r.left+r.width/2);
-      c.cur=state.reduced?target:c.cur+(target-c.cur)*EASE;
-    });
-  }
+  pending=false;
+  if(state.pauseManual)return;
+  const center=state.pointer.in?state.pointer.x:
+    state.focusHold?centerOf(state.chars[state.keyIndex]?.el||line):null;
+  let moving=false;
+  state.chars.forEach(c=>{
+    const target=targetFor(centerOf(c.el),center);
+    if(state.reduced||Math.abs(target-c.cur)<.1)c.cur=target;
+    else{c.cur+=(target-c.cur)*EASE;moving=true;}
+  });
   render();
-  requestAnimationFrame(stepFrame);
+  if(moving)updatePressure();
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setRadius(v){state.radius=clampNum(Math.round(v),60,260);el('radiusVal').textContent=state.radius+'px';}
@@ -208,24 +231,44 @@ function applyText(){
   if(n<2||n>16){state.rejectCount++;render();announce('文案需 2–16 个字，已拒绝（累计 '+state.rejectCount+' 次）');return;}
   state.text=raw;buildLine();announce('文案已应用');
 }
-function setReduced(on){state.reduced=!!on;}
-stage.addEventListener('pointermove',e=>{state.pointer={x:e.clientX,y:e.clientY,in:true};});
-stage.addEventListener('pointerleave',()=>{state.pointer.in=false;});
-stage.addEventListener('pointercancel',()=>{state.pointer.in=false;});
-el('radius').addEventListener('input',e=>setRadius(e.target.value));
-el('maxW').addEventListener('input',e=>setMaxW(e.target.value));
-el('gain').addEventListener('input',e=>setGain(e.target.value));
+function setReduced(on){state.reduced=!!on;updatePressure();}
+function point(e){
+  if(!e.isPrimary)return;
+  state.keyIndex=null;
+  state.pointer={x:e.clientX,y:e.clientY,in:true};
+  updatePressure();
+}
+function leave(){state.pointer.in=false;updatePressure();}
+stage.addEventListener('pointerdown',point);
+stage.addEventListener('pointermove',point);
+stage.addEventListener('pointerleave',leave);
+stage.addEventListener('pointercancel',leave);
+el('radius').addEventListener('input',e=>{setRadius(e.target.value);updatePressure();});
+el('maxW').addEventListener('input',e=>{setMaxW(e.target.value);render();updatePressure();});
+el('gain').addEventListener('input',e=>{setGain(e.target.value);render();});
 el('applyTextBtn').addEventListener('click',applyText);
 el('lineText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();applyText();}});
-el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻字重':'冻结字重';announce(state.pauseManual?'字重已冻结':'字重继续');});
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
+el('pauseBtn').addEventListener('click',()=>{state.pauseManual=!state.pauseManual;el('pauseBtn').setAttribute('aria-pressed',String(state.pauseManual));el('pauseBtn').textContent=state.pauseManual?'解冻字重':'冻结字重';announce(state.pauseManual?'字重已冻结':'字重继续');updatePressure();});
+stage.addEventListener('focus',()=>{state.focusHold=true;updatePressure();});
+stage.addEventListener('blur',()=>{state.focusHold=false;state.keyIndex=null;updatePressure();});
+stage.addEventListener('keydown',e=>{
+  if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key===' '){e.preventDefault();if(!e.repeat)el('pauseBtn').click();return;}
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();
+  if(state.pauseManual){announce('先解冻字重，再移动压力中心。');return;}
+  state.pointer.in=false;
+  const current=state.keyIndex??(state.chars.length-1)/2;
+  state.keyIndex=clampNum(e.key==='ArrowRight'?Math.floor(current)+1:Math.ceil(current)-1,0,state.chars.length-1);
+  updatePressure();
+  el('live').textContent='压力中心为第 '+(state.keyIndex+1)+' 个字，'+state.chars[state.keyIndex].el.textContent;
+});
+window.addEventListener('resize',updatePressure);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 buildLine();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
-render();
-requestAnimationFrame(stepFrame);
+updatePressure();
 </script>
 </body>
 </html>

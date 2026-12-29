@@ -1,28 +1,59 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>便当网格 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--soft:light-dark(#e8f0e8,#33443b);--bar:light-dark(#7fb08f,#a6d8bd)}
+/* TUNING · 620px 以下改为双列。数据区保留 18% 基础用量，每次清理 10 个百分点。 */
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2f5,#141c24);--surface:light-dark(#ffffff,#222e39);--ink:light-dark(#162c39,#eef4f8);--muted:light-dark(#506574,#bbccd9);--rule:light-dark(#cbd8de,#486074);--accent:light-dark(#145b58,#a6dfd5);--soft:light-dark(#edf2f4,#364652);--cache:light-dark(#85bdb7,#5f9c98)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(760px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
-header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
+main{width:min(912px,94%);margin:auto;padding:clamp(16px,5vh,52px) 0}
+header{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px}
+h1{margin:0;font-size:clamp(22px,4vw,29px);font-weight:650;line-height:1.35}
+header .muted{margin:0;font-size:14px}
 .muted{color:var(--muted);font-size:13px}
-.bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(104px,auto);gap:12px;margin-top:20px}
-.cell{background:var(--surface);border-radius:10px;padding:16px;overflow:hidden}
-.cell h2{margin:0 0 4px;font-size:15px}
-.cell p{margin:0;color:var(--muted);font-size:12.5px}
-.big{grid-column:span 2;grid-row:span 2}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);gap:12px;margin-top:18px;font-variant-numeric:tabular-nums}
+.cell{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;background:var(--surface);border-radius:14px;padding:clamp(14px,2vw,20px)}
+.cell h2{margin:0;font-size:15px;font-weight:650}
+.cell p{margin:0;color:var(--muted);font-size:13px}
+.big{grid-column:span 2;grid-row:span 2;background:light-dark(#163948,#243f4e);color:#fff}
+.big h2{font-size:18px}
+.big p{color:#c6dde6}
 .wide{grid-column:span 2}
-.bars{display:flex;align-items:flex-end;gap:6px;height:96px;margin-top:12px}
-.bars i{flex:1;background:var(--bar);border-radius:4px 4px 0 0;min-height:12%}
-.cell .num{font:800 30px/1.1 ui-monospace,monospace}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:38px;padding:4px 12px;font-size:13px;font-weight:650;margin-top:10px}
+.bars{display:flex;gap:clamp(5px,1vw,10px);height:clamp(180px,22vw,212px);width:100%}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;flex:1;gap:6px;font-size:12px;color:#d1e3eb}
+.bars b{font-weight:500;color:white}
+.bars i{display:block;width:100%;max-width:42px;height:calc(var(--value) * .7);border-radius:5px 5px 1px 1px;background:#83bfc0}
+.bars div:last-child i{background:#ffce8e}
+.bars div:last-child b{color:#ffce8e}
+.cell .num{font:650 clamp(28px,4vw,42px)/1.1 system-ui,sans-serif;letter-spacing:-.04em;color:var(--ink)}
+.cell .growth{color:var(--accent);font-weight:600}
+.line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;width:100%;gap:6px 10px}
+.line strong{font-size:18px;font-weight:600}
+#focusBtn{display:flex;align-items:center;justify-content:center;gap:8px}
+#focusBtn svg{flex:none}
+.recent{justify-content:flex-start}
+.activity-list{display:flex;align-items:center;gap:8px;font-size:13px}
+.activity-list svg{width:36px;height:36px;flex:none}
+[hidden]{display:none!important}
+.health{display:flex;align-items:center;gap:8px}
+.health::before{content:"";display:block;width:9px;height:9px;background:var(--accent);border-radius:50%}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;min-height:42px;padding:6px 12px;font-size:13px;font-weight:650}
 button[aria-pressed="true"]{background:var(--accent);color:light-dark(#fff,#12291d);border-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.prog{height:8px;border-radius:99px;background:var(--soft);margin-top:12px;overflow:hidden}
-.prog i{display:block;height:100%;width:100%;transform:scaleX(.68);transform-origin:left center;background:var(--accent);border-radius:99px;transition:transform .5s ease}
-@media (max-width:620px){.bento{grid-template-columns:repeat(2,1fr)}.big{grid-column:span 2}.wide{grid-column:span 2}}
+.prog{position:relative;height:12px;width:100%;border-radius:4px;background:var(--soft);overflow:hidden}
+.prog i{display:block;height:100%;width:100%;transform:scaleX(.68);transform-origin:left center;background:var(--cache);transition:transform .4s ease}
+.prog::after{content:"";position:absolute;inset:0 auto 0 0;width:18%;background:var(--accent)}
+@media (max-width:720px){
+  .bento{gap:8px}
+  .cell{padding:12px}
+  #focusBtn{padding-inline:6px}
+}
+@media (max-width:620px){
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .big{grid-row:span 1}
+  .bars{height:180px}
+  .cell{gap:8px}
+  .cell .num{font-size:30px}
+}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition-duration:.01ms!important}}
 
 button{
@@ -51,15 +82,57 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <body><main>
 <header>
   <h1>便当网格</h1>
-  <p class="muted">试着开启专注模式，或清理存储空间，查看对应格子的变化。</p>
+  <p class="muted">团队素材库 · 本周概览</p>
 </header>
-<section class="bento" aria-label="便当网格布局演示">
-  <article class="cell big"><h2>本周活跃趋势</h2><p>周一至周日，周日达到峰值。</p><div class="bars" role="img" aria-label="周一至周日活跃度相对峰值依次为 35%、55%、42%、70%、62%、88%、100%"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:88%"></i><i style="height:100%"></i></div></article>
-  <article class="cell"><h2>访客</h2><p class="num" id="visits">1,284</p><p>较上周 +12%</p></article>
-  <article class="cell"><h2>专注模式</h2><p>控制动态提醒。</p><button type="button" id="focusBtn" aria-pressed="false">开启专注</button></article>
-  <article class="cell wide"><h2>存储用量</h2><p id="usage" role="status">已用 68% · 可清理缓存 50%</p><div class="prog"><i id="progBar"></i></div><button type="button" id="cleanBtn">释放 10% 总容量</button></article>
-  <article class="cell"><h2>最近动态</h2><p id="activity" role="status">设计组新增了 3 份样例。</p></article>
-  <article class="cell"><h2>状态</h2><p>示例服务运行正常</p></article>
+<section class="bento" aria-label="团队素材库概览">
+  <article class="cell big">
+    <div><h2>本周活跃趋势</h2><p>以周日峰值为 100%。</p></div>
+    <div class="bars" role="img" aria-label="周一至周日活跃度相对峰值依次为 35%、55%、42%、70%、62%、88%、100%">
+      <div><b>35%</b><i style="--value:35%"></i>周一</div>
+      <div><b>55%</b><i style="--value:55%"></i>周二</div>
+      <div><b>42%</b><i style="--value:42%"></i>周三</div>
+      <div><b>70%</b><i style="--value:70%"></i>周四</div>
+      <div><b>62%</b><i style="--value:62%"></i>周五</div>
+      <div><b>88%</b><i style="--value:88%"></i>周六</div>
+      <div><b>100%</b><i style="--value:100%"></i>周日</div>
+    </div>
+  </article>
+  <article class="cell">
+    <h2>本周访客</h2>
+    <p class="num" id="visits">1,284</p>
+    <p class="growth">较上周 +12%</p>
+  </article>
+  <article class="cell">
+    <h2>专注模式</h2>
+    <p id="focusHint">动态提醒已开启</p>
+    <button type="button" id="focusBtn" aria-pressed="false" aria-controls="recent">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M17 13A8 8 0 0 1 7 3a7.5 7.5 0 1 0 10 10Z"/></svg>
+      <span>开启专注</span>
+    </button>
+  </article>
+  <article class="cell wide">
+    <div class="line"><h2>存储用量</h2><strong id="available">剩余 32%</strong></div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+    <div class="line">
+      <p id="usage" role="status">已用 68% · 可清理缓存 50%</p>
+      <button type="button" id="cleanBtn">释放 10% 总容量</button>
+    </div>
+  </article>
+  <article class="cell wide recent" id="recent">
+    <h2>最近动态</h2>
+    <p id="activity" role="status">设计组新增了 3 份样例。</p>
+    <div class="activity-list" id="activityItems">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="6" fill="#cfdee9"/><path fill="#395e85" d="M7 7h9v9H7zm13 0h9v9h-9zM7 20h9v9H7zm13 0h9v9h-9z"/></svg>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="6" fill="#f2dfc9"/><circle cx="13" cy="18" r="8" fill="#bb6434"/><circle cx="23" cy="18" r="8" fill="#f2b562"/></svg>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="6" fill="#d7e9e1"/><path stroke="#2f7765" stroke-width="3" d="M8 10h20M8 18h20M8 26h13"/></svg>
+      图标、配色与排版
+    </div>
+  </article>
+  <article class="cell wide">
+    <h2 class="health">服务运行正常</h2>
+    <p>素材占用 18%，清理缓存不会移除素材。</p>
+    <p id="spaceStatus">尚未清理缓存。</p>
+  </article>
 </section>
 <p class="muted" style="margin-top:14px">数据仅供演示。清理操作只改变当前页的示例用量。</p>
 </main>
@@ -67,12 +140,16 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 const focusBtn=document.getElementById('focusBtn'),progBar=document.getElementById('progBar');
 focusBtn.addEventListener('click',()=>{
   const on=focusBtn.getAttribute('aria-pressed')!=='true';
-  focusBtn.setAttribute('aria-pressed',String(on));focusBtn.textContent=on?'关闭专注':'开启专注';
+  focusBtn.setAttribute('aria-pressed',String(on));focusBtn.querySelector('span').textContent=on?'关闭专注':'开启专注';
+  document.getElementById('activityItems').hidden=on;
+  document.getElementById('focusHint').textContent=on?'动态提醒已暂停':'动态提醒已开启';
   document.getElementById('activity').textContent=on?'专注中，暂时隐藏动态。':'设计组新增了 3 份样例。';
 });
 let used=68;
 document.getElementById('cleanBtn').addEventListener('click',e=>{
   used=used===18?68:used-10;progBar.style.transform=`scaleX(${used/100})`;
+  document.getElementById('available').textContent='剩余 '+(100-used)+'%';
+  document.getElementById('spaceStatus').textContent=used===68?'已恢复示例用量。':'累计释放总容量的 '+(68-used)+'%。';
   document.getElementById('usage').textContent='已用 '+used+'% · '+(used===18?'缓存已清空':'可清理缓存 '+(used-18)+'%');
   e.currentTarget.textContent=used===18?'恢复示例用量':'释放 10% 总容量';
 });

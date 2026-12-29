@@ -4,44 +4,63 @@
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f5f2e9,#201f1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--soft:light-dark(#e8f0e8,#33443b)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
-h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:650;line-height:1.35}
+main{width:min(736px,100% - 28px);margin:auto;padding:clamp(20px,5vw,42px) 0}
+h1{margin:0;font-size:clamp(21px,4vw,25px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.panel{margin-top:18px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.reader{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
-.bar{position:absolute;top:0;left:0;right:0;height:4px;background:transparent;z-index:2}
+.reader{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:10px;overflow:hidden;box-shadow:0 4px 14px #1c2e2010}
+.bar{position:absolute;top:0;left:0;right:0;height:4px;background:var(--rule);z-index:2}
 .bar i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center}
-.scroller{height:300px;overflow-y:auto;padding:20px 22px;overscroll-behavior:contain}
-.scroller h2{margin:0 0 10px;font-size:19px}
-.scroller p{margin:0 0 12px;font-size:14.5px;line-height:1.85;color:var(--ink)}
-.scroller p.dim{color:var(--muted)}
-.ring-wrap{display:flex;align-items:center;gap:14px;margin-top:16px}
+.scroller{height:clamp(270px,53vh,390px);overflow-y:auto;padding:clamp(18px,4vw,36px);scrollbar-color:var(--accent) var(--soft);overscroll-behavior:contain}
+.scroller:focus-visible{outline-offset:-4px}
+.scroller h2{font-family:ui-serif,"Songti SC","STSong",serif;margin:0 0 16px;font-size:clamp(21px,4vw,26px);line-height:1.45}
+.scroller h3{display:flex;align-items:baseline;gap:10px;font-size:17px;margin:22px 0 8px}
+.scroller h3 span{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+.scroller p{margin:0 0 14px;font-size:15px;line-height:1.95;color:var(--ink)}
+.scroller .formula{color:var(--accent);padding:10px 14px;background:var(--soft);border-left:3px solid var(--accent);font-size:14px}
+.scroller .end{border-top:1px solid var(--rule);margin:20px 0 0;padding-top:14px;text-align:center;color:var(--muted);font-size:13px}
+.ring-wrap{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:14px;margin-top:16px}
+.ring,.pct{grid-column:1;grid-row:1;justify-self:center}
 .ring{transform:rotate(-90deg)}
-.ring .track{stroke:var(--soft)}
+.ring .track{stroke:var(--rule)}
 .ring .prog{stroke:var(--accent);stroke-linecap:round}
-.pct{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+.pct{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+#status{margin:0}
+.paging{display:flex;gap:8px}
+button{border:1px solid var(--rule);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer}
+button:not(:disabled):hover{box-shadow:0 0 0 1px var(--accent)}
+button:not(:disabled):active{filter:brightness(.92)}
+button:disabled{opacity:.55;cursor:not-allowed}
+#next{background:var(--accent);border-color:var(--accent);color:var(--on);min-width:92px}
+@media(max-width:540px){
+  .ring-wrap{grid-template-columns:64px 1fr;gap:10px}
+  .paging{grid-column:1/-1}.paging button{flex:1}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head>
 <body><main>
 <header>
   <h1>滚动进度指示</h1>
-  <p class="muted">在文章内滚动，查看进度条与圆环如何同步变化。</p>
+  <p class="muted">滚动正文或按「下一屏」，观察顶部进度条和下方圆环。</p>
 </header>
 <section class="panel">
   <div class="reader">
-    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="bar" role="progressbar" aria-label="阅读进度" aria-valuenow="0"><i id="barFill"></i></div>
     <div class="scroller" id="scroller" tabindex="0" role="region" aria-label="演示文章，可滚动">
-      <h2>为什么长文章需要进度感</h2>
-      <p>读者打开一篇长文时，心里会先估算成本：还要滑多久、读到哪了、值不值得读完。进度指示把这份不确定感变成一个随时可查的数字，让人愿意开始，也更容易坚持到底。</p>
-      <p>实现上只需要监听滚动容器：进度 = 已滚距离 ÷ 可滚总距离。关键不在公式，而在节流——滚动事件每秒可触发上百次，必须用 requestAnimationFrame 合并到每帧最多写一次样式，并且用 transform 控制条形长度，用 stroke-dashoffset 控制圆环缺口。</p>
-      <p class="dim">把反馈放在离内容最近的地方：进度条贴着阅读区顶部，圆环放在区外，两者读同一个进度值，避免各算各的出现不一致。</p>
-      <p>圆环用 SVG 的 stroke-dasharray 表达：周长固定，把 dashoffset 从全长减到 0 就是从 0% 到 100%。数字用 tabular-nums 等宽数字，避免百分比跳动时宽度抖动。</p>
-      <p class="dim">进度到 100% 时不要急着庆祝：给出「已读完」的状态即可，额外的弹窗和动效只会打断刚刚读完的人。</p>
-      <p>最后提醒：进度指示只对「线性阅读」的内容有意义。文档站、设置页这类跳读型页面，强行加进度条反而会误导。</p>
-      <p>—— 演示文章结束 ——</p>
+      <h2>一篇长文，怎样让读者知道还剩多少？</h2>
+      <p>坐地铁时点开一篇文章，下一站就要下车。抬眼看见进度条还没走到一半，你就知道可以先存下来，等有空再读。</p>
+      <h3><span>01</span>从读者正在滚动的区域取值</h3>
+      <p>这篇文章有自己的滚动条。拖动外层页面，整块阅读区都会移动，文章里的阅读位置却没有变化。要测量阅读进度，就要看正文在阅读区里向上移了多少。</p>
+      <p class="formula">阅读进度 = 已滚动距离 ÷（正文总高度 − 阅读区高度）</p>
+      <p>假设正文高 900 像素，阅读区高 300 像素。向下滚动 300 像素时，读者已经走过一半的滚动行程。再滚动 300 像素，最后一行就会进入视野。</p>
+      <h3><span>02</span>让条形和圆环指向同一位置</h3>
+      <p>顶端的细线适合快速扫一眼。需要具体数字时，再看阅读区下方的圆环。两者共用一个比例，50% 时横线走到中点，圆环也恰好画出半圈。</p>
+      <p>改变窗口宽度，文字会重新换行，滚动总距离也会变化。此时需要重新计算比例，才能让提示继续对应当前可见的内容。</p>
+      <h3><span>03</span>在终点给出安静的确认</h3>
+      <p>当最后一行出现时，进度走满，读者可以停下来，也可以随时回到开头。往上回看时，读数跟着位置退回。</p>
+      <p class="end">全文完</p>
     </div>
   </div>
   <div class="ring-wrap">
@@ -49,22 +68,47 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
       <circle class="track" cx="32" cy="32" r="26" fill="none" stroke-width="6"/>
       <circle class="prog" id="ringProg" cx="32" cy="32" r="26" fill="none" stroke-width="6" stroke-dasharray="163.4" stroke-dashoffset="163.4"/>
     </svg>
-    <div><div class="pct" id="pct">0%</div><p class="muted" role="status" id="status" style="margin:0">滚动上方文章区试试；聚焦文章区后可用方向键 / PageDown 滚动。</p></div>
+    <div class="pct" id="pct" aria-hidden="true">0%</div>
+    <p class="muted" role="status" id="status">聚焦正文后可用方向键或 PageDown 翻阅。</p>
+    <div class="paging">
+      <button type="button" id="prev" aria-controls="scroller" disabled>上一屏</button>
+      <button type="button" id="next" aria-controls="scroller">下一屏</button>
+    </div>
   </div>
 </section>
 </main>
 <script>
 const scroller=document.getElementById('scroller'),barFill=document.getElementById('barFill'),ringProg=document.getElementById('ringProg'),pct=document.getElementById('pct'),status=document.getElementById('status');
+const prev=document.getElementById('prev'),next=document.getElementById('next');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const CIRC=163.4,hint=status.textContent;let ticking=false,lastPct=-1;
 function update(){
   ticking=false;
   const max=scroller.scrollHeight-scroller.clientHeight;
-  const p=max>0?Math.max(0,Math.min(1,scroller.scrollTop/max)):1;
+  const atEnd=max<=1||max-scroller.scrollTop<=1;
+  const p=atEnd?1:Math.max(0,Math.min(1,scroller.scrollTop/max));
   barFill.style.transform=`scaleX(${p.toFixed(4)})`;
   ringProg.style.strokeDashoffset=(CIRC*(1-p)).toFixed(1);
-  const v=max-scroller.scrollTop<=1?100:Math.min(99,Math.round(p*100));
-  if(v!==lastPct){lastPct=v;pct.textContent=v+'%';const message=v===100?'已读完这篇演示文章。':hint;if(status.textContent!==message)status.textContent=message;}
+  const v=atEnd?100:Math.min(99,Math.round(p*100));
+  if(v!==lastPct){
+    lastPct=v;
+    pct.textContent=v+'%';
+    barFill.parentElement.setAttribute('aria-valuenow',String(v));
+  }
+  const message=atEnd?'已读完这篇演示文章。':hint;
+  if(status.textContent!==message)status.textContent=message;
+  prev.disabled=scroller.scrollTop<=0;
+  next.disabled=max<=1;
+  const label=atEnd?'回到开头':'下一屏';
+  if(next.textContent!==label)next.textContent=label;
 }
+function turnPage(direction){
+  const distance=Math.round(scroller.clientHeight*.85);
+  const restart=direction>0&&lastPct===100;
+  scroller.scrollTo({top:restart?0:scroller.scrollTop+direction*distance,behavior:reduced.matches?'auto':'smooth'});
+}
+prev.addEventListener('click',()=>turnPage(-1));
+next.addEventListener('click',()=>turnPage(1));
 scroller.addEventListener('scroll',()=>{
   if(!ticking){ticking=true;requestAnimationFrame(update);}
 },{passive:true});

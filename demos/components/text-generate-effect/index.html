@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字生成揭示 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f7f6ef,#1e221f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f3f9,#181724);--surface:light-dark(#ffffff,#222231);--ink:light-dark(#252435,#f5f3ff);--muted:light-dark(#625f73,#c0bcd3);--rule:light-dark(#dfddea,#49465d);--accent:light-dark(#5543b4,#c5bcff);--on:light-dark(#fff,#20183e)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+main{width:min(800px,100% - 28px);margin:auto;padding:clamp(20px,4vw,38px) 0}
 h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
@@ -16,7 +16,7 @@ button{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
 }
-button.primary{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);background:var(--accent);color:var(--on);border-color:transparent}
+button.primary{--hover-fill:light-dark(#443398,#ded6ff);--press-fill:light-dark(#382782,#eae5ff);background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:3px}
 @media (hover: hover){
   button:not(:disabled):hover{background-color:var(--hover-fill);transform:translateY(-1px)}
@@ -27,13 +27,23 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.controls label{font-size:13px;font-weight:650;display:flex;gap:8px;align-items:center}
-input[type=range]{height:44px;margin:0;accent-color:var(--accent);cursor:pointer}
+.controls{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;padding-top:18px}
+.controls label{font-size:14px;font-weight:600;display:flex;flex:1;gap:14px;align-items:center;white-space:nowrap}
+input[type=range]{height:44px;margin:0;min-width:92px;flex:1;accent-color:var(--accent);cursor:pointer}
+.timing{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px}
+#duration,#gapVal{font-variant-numeric:tabular-nums}
+#gapVal{min-width:54px;font-size:14px;color:var(--ink);font-weight:650}
+#status{margin:0}
+#sequence{display:flex;gap:4px;margin:16px 0 0}
+#sequence i{height:8px;border-radius:2px;background:var(--rule);flex:1;position:relative;overflow:hidden}
+#sequence i::before{position:absolute;content:"";inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left}
+#sequence.active i::before{transform:scaleX(1);transition:transform var(--fade) linear var(--delay)}
+@media(max-width:510px){#replay{width:100%}.controls label{gap:8px}.controls{column-gap:10px}}
+@media(prefers-reduced-motion:reduce){#sequence.active i::before{transition:none}}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.gen{font-size:clamp(19px,3.6vw,25px);line-height:1.65;font-weight:600;margin:22px 0 6px;min-height:3.3em}
-.gen .w{display:inline-block;opacity:0;filter:blur(7px);transform:translateY(5px);transition:opacity .45s ease,filter .45s ease,transform .45s ease}
+.gen{font-size:clamp(21px,3.5vw,32px);line-height:1.75;font-weight:620;margin:4px 0 28px;letter-spacing:.005em}
+.gen .w{display:inline-block;opacity:0;filter:blur(7px);transform:translateY(5px);transition:opacity var(--fade) ease,filter var(--fade) ease,transform var(--fade) ease}
 .gen.play .w{opacity:1;filter:blur(0);transform:none}
 .gen.reset .w{transition:none}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -45,17 +55,21 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 <body><main>
 <header>
   <h1>文字生成揭示</h1>
-  <p class="muted">调整词与词之间的间隔，再点「重新生成」。</p>
+  <p class="muted">调节词间隔后重新生成。下方每格对应一个词，填满时这个词完全清晰。</p>
 </header>
 <section class="panel">
+  <p class="gen" id="gen" aria-hidden="true"></p>
+  <p class="sr-only" id="fullText">好的界面动效不是装饰，而是把注意力按顺序递到读者眼前：先给结论，再给理由，最后给行动。</p>
+  <div class="timing muted">
+    <p role="status" id="status"></p>
+    <span id="duration"></span>
+  </div>
+  <div id="sequence" aria-hidden="true"></div>
   <div class="controls">
     <button type="button" class="primary" id="replay">重新生成</button>
     <label>词间隔 <input type="range" id="gap" min="40" max="220" step="10" value="110" aria-label="逐词间隔毫秒"></label>
     <span class="muted" id="gapVal">110ms</span>
   </div>
-  <p class="gen" id="gen" aria-hidden="true"></p>
-  <p class="sr-only" id="fullText">好的界面动效不是装饰，而是把注意力按顺序递到读者眼前：先给结论，再给理由，最后给行动。</p>
-  <p class="muted" role="status" id="status">与逐字遮罩（文字分段揭示）、乱码锁定（文字解码）的区别：本组件以「词」为单位做模糊→清晰的渐进生成。</p>
 </section>
 </main>
 <script>
@@ -66,20 +80,41 @@ const spans=WORDS.map(w=>{
   const s=document.createElement('span');s.className='w';s.textContent=w;s.setAttribute('aria-hidden','true');
   gen.append(s);gen.append(document.createTextNode(' '));return s;
 });
+const sequence=document.getElementById('sequence'),duration=document.getElementById('duration');
+const FADE_MS=450;
+document.documentElement.style.setProperty('--fade',FADE_MS+'ms');
+const ticks=spans.map(()=>{
+  const tick=document.createElement('i');
+  sequence.append(tick);
+  return tick;
+});
+function updateTiming(){
+  gapVal.textContent=gap.value+' ms';
+  const seconds=((WORDS.length-1)*Number(gap.value)+FADE_MS)/1000;
+  duration.textContent=reduce.matches?'减少动效 · 全文显示':WORDS.length+' 词 · 预计 '+seconds.toFixed(2)+' 秒';
+}
 function play(){
+  updateTiming();
+  sequence.classList.remove('active');
   gen.classList.remove('play');
   gen.classList.add('reset');
   spans.forEach(s=>s.style.transitionDelay='0ms');
   void gen.offsetWidth;
   gen.classList.remove('reset');
   const step=reduce.matches?0:Number(gap.value);
-  spans.forEach((s,i)=>s.style.transitionDelay=(i*step)+'ms');
+  spans.forEach((s,i)=>{
+    s.style.transitionDelay=(i*step)+'ms';
+    ticks[i].style.setProperty('--delay',(i*step)+'ms');
+  });
   gen.classList.add('play');
-  status.textContent='正在逐词生成文案…';
+  sequence.classList.add('active');
   clearTimeout(play._t);
-  play._t=setTimeout(()=>{status.textContent='生成完成，整段文案已可读。';},reduce.matches?60:spans.length*step+480);
+  if(reduce.matches){status.textContent='整段文案已显示。';return;}
+  status.textContent='正在逐词生成…';
+  play._t=setTimeout(()=>{status.textContent='生成完成';},(spans.length-1)*step+FADE_MS);
 }
-gap.addEventListener('input',()=>{gapVal.textContent=gap.value+'ms';});
+gap.addEventListener('input',updateTiming);
+reduce.addEventListener('change',play);
 document.getElementById('replay').addEventListener('click',play);
 play();
 ;(()=>{

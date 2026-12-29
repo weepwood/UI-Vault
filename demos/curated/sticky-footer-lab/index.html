@@ -7,22 +7,36 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 模式与临界标记（蓝）、--warn 推离模式提示（橙）、--line 分隔线、--soft 弱底、--foot 页脚底。
-   布局阈值：>=900px 双栏（左控制/读数，右页面骨架舞台），<900px 单栏；视口容器高 VIEWPORT_H=420、页眉 HEADER_H=56、页脚 FOOTER_H=48，临界内容高度 = 420−56−48 = 316px，由三者同源派生（criticalHeight），不单独写死第二份数字。
+   布局阈值：>=800px 双栏（左控制/读数，右页面骨架舞台），<800px 单栏；视口容器高 VIEWPORT_H=420、页眉 HEADER_H=56、页脚 FOOTER_H=48，临界内容高度 = 420−56−48 = 316px，由三者同源派生（criticalHeight），不单独写死第二份数字。
    骨架实现：按 MDN Sticky footers 食谱的 grid 口径——外层 wrapper min-height:100%、grid-template-rows 为 页眉 auto / 正文 1fr / 页脚 auto，正文不足时 1fr 行撑开把页脚推到视口底（贴底 stuck），正文超出时 wrapper 被内容撑高、容器滚动（推离 pushed）。段落高度由 PARA_HEIGHTS 数据固定（渲染按同一数据定高），逻辑与渲染共用同一几何。
    可调交互：正文段落数 0–10（增删单入口 setCount），档位预设 空/短/临界/长/满（临界档 5 段恰为 316px，与临界高度相等仍算贴底）；滚动单入口 setScrollTop（原生滚动、滑杆、步进按钮、键盘共用），推离时才有滚动范围；模式切换点以虚线临界线标记在文档 372px 处（页眉 56 + 临界 316）。
    与 anchor-nav-lab 的区别：对方是长文档章节 scrollspy（当前章节判定），本实验是整页骨架的页脚定位模式派生，无章节语义；与 frozen-panes-lab 的区别：对方是容器内表格粘性冻结，本实验冻结的是文档流中的页脚位置模式，不是滚动中的钉住元素。
    数据边界：页面文案为本地虚构访客须知占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--warn:#8a4809;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--foot:#eceef1}
+:root{--ink:#192b42;--muted:#526377;--accent:#205db5;--warn:#914812;--line:#d3dde8;--card:#fff;--bg:#f8fafc;--soft:#edf4fc;--foot:#1a3151}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
+main{max-width:1140px;margin:0 auto;padding:clamp(14px,2.5vw,28px) clamp(12px,2.5vw,26px) 30px}
+h1{font-size:23px;line-height:1.4;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 26px;align-items:start}
+@media(min-width:800px){
+  .grid{grid-template-columns:302px minmax(0,1fr);grid-template-rows:auto 1fr}
+  .example{grid-column:2;grid-row:1/3}
+}
+.controls{border-bottom:1px solid var(--line);padding-bottom:16px}
+.controls h2{display:flex;justify-content:space-between;align-items:baseline}
+#section-count{font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums}
+.example{min-width:0}
+.example-title{display:flex;gap:4px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.example-title>*{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row button{flex:1;white-space:nowrap}
+#presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:10px}
+#presets button{padding:5px 0;font-weight:600;min-height:50px}
+#presets span{display:block;font-weight:400;font-size:12px;margin-top:2px}
+.controls .row:last-child{margin-bottom:0}
+.scroll-row button.act{padding-inline:6px}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -31,7 +45,7 @@ button.act{
 }
 button.act.primary{background:var(--accent);border-color:var(--accent);color:#fff;--hover-fill:#094fc9;--press-fill:#083e9e}
 button.act[aria-pressed="true"]{
-  text-decoration:underline 2px;text-underline-offset:3px;
+  text-decoration:none;
   background:var(--ink);color:#fff;border-color:var(--ink);--hover-fill:#35393e;--press-fill:#090a0c;
 }
 @media (hover: hover){
@@ -53,12 +67,14 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity var(--moti
   button.act:not(:disabled):active{transform:none}
 }
 button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px;margin:14px 0 18px}
+.stats b{display:block;font-size:17px;line-height:1.4;font-variant-numeric:tabular-nums}
+.stats .en{font-size:12px;color:var(--muted);font-weight:450}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{padding:11px 0 0;color:var(--accent);font-size:14px}
+.example.pushed .feedback{color:var(--warn)}
 .muted{color:var(--muted);font-size:13px}
-.gauge{height:14px;border:1px solid var(--line);border-radius:7px;position:relative;background:#fff;margin:23px 0 8px;overflow:visible}
+.gauge{height:10px;border-radius:5px;position:relative;background:#dce5ef;margin:28px 0 10px;overflow:visible}
 .gauge-fill{height:100%;border-radius:7px;background:var(--accent);width:0}
 .gauge.over .gauge-fill{background:var(--warn)}
 .gauge-mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
@@ -66,20 +82,24 @@ button:focus-visible,.viewport:focus-visible,input[type="range"]:focus-visible{o
 input[type="range"]{width:100%;height:44px;margin:0;cursor:pointer;accent-color:var(--accent)}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
-.viewport{height:var(--viewport-h);overflow-y:auto;box-shadow:0 0 0 1px var(--line);border-radius:8px;background:#fff;position:relative}
+.viewport{height:var(--viewport-h);overflow-y:auto;box-shadow:0 0 0 1px var(--line),0 5px 18px #3349690d;border-radius:10px;background:var(--card);position:relative;overflow-anchor:none}
 .doc{display:grid;grid-template-rows:var(--header-h) 1fr var(--footer-h);min-height:100%;position:relative}
-.doc-head{height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfbf9;font-weight:600}
-.doc-head .badge{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);font-weight:400}
-.doc-main{padding:0 8px}
-.para{display:flex;flex-direction:column;justify-content:center;border-bottom:1px dashed var(--line);padding:1px 4px;margin:0;line-height:1.24;background:#fff}
+.doc-head{height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 16px;background:#223857;color:white;font-weight:600}
+.doc-head svg{color:#aacdfd;flex:none}
+.doc-head .badge{margin-left:auto;font-size:12px;color:#d6e4f9;font-weight:450}
+.doc-main{padding:0 14px}
+.para{display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid #e7ecf3;padding:0 2px;line-height:1.3;background:var(--card)}
 .para:last-child{border-bottom:0}
-.para h3{margin:0 0 2px;font-size:13.5px}
-.para p{margin:0;font-size:12.5px;color:var(--muted)}
-.empty-note{color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:6px;padding:10px}
-.doc-foot{height:var(--footer-h);margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:var(--foot);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.doc-foot .mode{flex:none;font-weight:600;color:var(--accent)}
-.doc-foot .mode.pushed{color:var(--warn)}
-.crit-line{position:absolute;left:0;right:0;top:calc(var(--viewport-h) - var(--footer-h));border-top:2px dashed var(--warn);pointer-events:none}
+.para h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 3px;font-size:14px}
+.para h3 span{font:12px/1.4 ui-monospace,monospace;color:var(--muted)}
+.para p{margin:0;font-size:13px;color:var(--muted)}
+.free-area{position:absolute;inset-inline:0;bottom:var(--footer-h);background:repeating-linear-gradient(135deg,#e5edfa 0 1px,transparent 1px 9px),#f6faff;display:grid;place-items:center;overflow:hidden;pointer-events:none;color:var(--accent);font-size:13px;font-variant-numeric:tabular-nums}
+.free-area::before{content:"";position:absolute;inset:10px auto 10px 17px;width:6px;border:1px solid currentColor;border-right:0}
+.free-area span{padding:3px 9px;background:#f6faff;text-align:center}
+.doc-foot{height:var(--footer-h);margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:var(--foot);font-size:13px;color:#e0e8f7}
+.doc-foot .mode{flex:none;font-weight:600;color:white}
+.doc-foot:has(.mode.pushed){background:#703d1c}
+.crit-line{position:absolute;left:0;right:0;top:calc(var(--viewport-h) - var(--footer-h));border-top:2px dashed #c9742e;pointer-events:none}
 .crit-key{display:flex;gap:6px;align-items:center;color:var(--warn);font-size:12px}
 .crit-key::before{content:'';width:26px;flex:none;border-top:2px dashed currentColor}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
@@ -91,49 +111,58 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:480px){
   .doc-head,.doc-foot{padding-inline:9px;gap:6px}
-  .para h3{font-size:13px}
-  .para p{font-size:12px}
-  .stats{grid-template-columns:repeat(2,1fr)}
+  .doc-main{padding-inline:8px}
+  .para h3{font-size:13px;margin-bottom:1px}
+  .para p{font-size:12px;line-height:1.2}
+  .stats b{font-size:15px}.doc-foot{font-size:12px}
 }
 </style>
 </head>
 <body>
 <main>
-<h1>在线粘性页脚 · 短内容贴底、长内容推离与临界高度派生</h1>
-<p class="sub">虚构演示（布局实验）：右侧是一个固定视口（420px）里的页面骨架——页眉 56px、正文、页脚 48px。正文段落可增删：正文高度不超过临界高度 316px（420−56−48）时，页脚被 1fr 行撑到视口底部（贴底）；超过临界后骨架被内容撑高、出现滚动，页脚被推到文档末尾（推离）。模式、空隙、最大滚动与页脚位置全部由同一组几何同源派生。状态只在页面内存，不联网。</p>
+<h1>粘性页脚</h1>
+<p class="sub">先选「临界」，再加一段。正文超过可用高度，页脚会跟着正文移到屏幕下方。</p>
 <div class="grid">
-<div class="card side">
-<h2>正文内容控制</h2>
+<section class="controls">
+<h2>正文长度 <span id="section-count"></span></h2>
 <div class="row" role="group" aria-label="内容档位" id="presets"></div>
 <div class="row">
 <button class="act" type="button" id="para-dec">− 减一段</button>
 <button class="act primary" type="button" id="para-inc">+ 加一段</button>
 </div>
-<h2 style="margin-top:18px">滚动控制（推离后可用）</h2>
-<div class="row">
+</section>
+<section class="example" id="example" aria-label="页面骨架舞台">
+<div class="example-title">
+  <h2 id="example-title">访客须知</h2>
+  <p class="crit-key" id="critical-key"></p>
+</div>
+<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="页面骨架视口，可滚动">
+<div class="doc" id="doc">
+<header class="doc-head">
+  <svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-width="1.6"><path d="M1 25 11 10l5 7 4-5 10 13Z M6 18l5-1 3 2 2-2M18 4h6m-3-3v6"/><circle cx="6" cy="6" r="1" fill="currentColor"/></svg>
+  云岭观测站<span class="badge" id="head-size"></span>
+</header>
+<div class="doc-main" id="doc-main"></div>
+<div class="free-area" id="free-area" aria-hidden="true"><span id="free-label"></span></div>
+<div class="crit-line" aria-hidden="true"></div>
+<footer class="doc-foot"><span>© 云岭观测站（虚构）</span><span class="mode" id="foot-mode">页脚 · 贴底</span></footer>
+</div>
+</div>
+<div class="feedback" id="feedback"></div>
+</section>
+<section class="readouts">
+<h2>高度对照</h2>
+<div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-mark" id="gauge-mark"><span></span></div></div>
+<div class="stats" id="stats"></div>
+<h2>滚动位置</h2>
+<div class="row scroll-row">
 <button class="act" type="button" id="scroll-up">↑ 滚 60</button>
 <button class="act" type="button" id="scroll-down">↓ 滚 60</button>
 <button class="act" type="button" id="scroll-end">滚到底</button>
 </div>
-<label class="muted" for="scroll-slider">滚动位置</label>
+<label class="muted" for="scroll-slider" id="position"></label>
 <input type="range" id="scroll-slider" min="0" max="0" step="1" value="0">
-<h2 style="margin-top:18px">高度读数</h2>
-<div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-mark" id="gauge-mark"><span>临界 316</span></div></div>
-<div class="stats" id="stats"></div>
-<p class="muted">键盘（聚焦右侧视口）：↑/↓ 滚动 40px，PageUp/PageDown 滚动 200px，Home/End 到顶/底，+/− 增删一段。临界档（5 段）正文恰为 316px、与临界高度相等，仍是贴底、空隙为 0；再加一段（400px）立即转为推离并出现 84px 滚动范围。</p>
-</div>
-<section class="card" aria-label="页面骨架舞台">
-<h2>云岭观测站 · 访客须知（虚构页面骨架）</h2>
-<p class="crit-key">临界线 · 正文 316px 终点（文档 372px）</p>
-<div class="viewport" id="viewport" tabindex="0" role="region" aria-label="页面骨架视口，可滚动">
-<div class="doc" id="doc">
-<header class="doc-head">云岭观测站<span class="badge">页眉 · 56px</span></header>
-<div class="doc-main" id="doc-main"></div>
-<div class="crit-line" aria-hidden="true"></div>
-<footer class="doc-foot"><span>© 云岭观测站 · 访客须知（虚构）</span><span class="mode" id="foot-mode">页脚 · 贴底</span></footer>
-</div>
-</div>
-<div class="feedback" id="feedback">正在载入页面骨架…</div>
+<p class="muted">聚焦预览后，用 + / − 增减段落，用方向键或翻页键滚动，Home / End 到顶或到底。</p>
 </section>
 </div>
 <footer>粘性页脚布局方向参考 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Layout_cookbook/Sticky_footers">MDN Web Docs · CSS Layout Cookbook — Sticky footers</a>（内容短时页脚贴视口底、内容超长时页脚被推到内容之后；grid wrapper min-height 与 auto/1fr/auto 行口径，MDN contributors，CC-BY-SA 2.5），未复制 MDN 示例代码。页面文案均为自写虚构。</footer>
@@ -252,18 +281,26 @@ function modeLabel(m){return m==='stuck'?'贴底 stuck':'推离 pushed';}
 viewport.style.setProperty('--viewport-h',VIEWPORT_H+'px');
 viewport.style.setProperty('--header-h',HEADER_H+'px');
 viewport.style.setProperty('--footer-h',FOOTER_H+'px');
+$('example-title').textContent='访客须知 · '+VIEWPORT_H+'px 视口';
+$('critical-key').textContent='临界线 · 正文 '+criticalHeight()+'px';
+$('head-size').textContent='页眉 · '+HEADER_H+'px';
+gaugeMark.querySelector('span').textContent='临界 '+criticalHeight();
 function renderDoc(){
   if(state.count===0){
-    docMain.innerHTML='<div class="empty-note">正文为空（0 段）：骨架只剩页眉与页脚，页脚仍贴在视口底部。</div>';
+    docMain.innerHTML='';
   }else{
     let html='';
     for(let i=0;i<state.count;i++){
-      html+='<div class="para" style="height:'+PARA_HEIGHTS[i]+'px"><h3>'+(i+1)+'. '+escapeHtml(PARA_TITLES[i])+'<span style="color:var(--muted);font-weight:400"> · '+PARA_HEIGHTS[i]+'px</span></h3><p>'+escapeHtml(PARA_TEXTS[i])+'</p></div>';
+      html+='<div class="para" style="height:'+PARA_HEIGHTS[i]+'px"><h3>'+(i+1)+'. '+escapeHtml(PARA_TITLES[i])+'<span>'+PARA_HEIGHTS[i]+'px</span></h3><p>'+escapeHtml(PARA_TEXTS[i])+'</p></div>';
     }
     docMain.innerHTML=html;
   }
   const s=summary();
-  footMode.textContent='页脚 · '+(s.mode==='stuck'?'贴底':'推离');
+  $('free-area').style.height=s.gap+'px';
+  $('free-label').textContent=s.gap?(s.count?'剩余空间 ':'正文为空 · 剩余空间 ')+s.gap+'px':'';
+  $('section-count').textContent=s.count+' 段 · '+s.contentH+'px';
+  $('example').classList.toggle('pushed',s.mode==='pushed');
+  footMode.textContent='页脚 '+FOOTER_H+'px · '+(s.mode==='stuck'?'贴底':'推离');
   footMode.classList.toggle('pushed',s.mode==='pushed');
 }
 function renderChrome(){
@@ -274,10 +311,11 @@ function renderChrome(){
   stats.innerHTML=
     '<div><b>'+s.contentH+'px</b><span>正文高度</span></div>'+
     '<div><b>'+s.critical+'px</b><span>临界高度</span></div>'+
-    '<div><b>'+modeLabel(s.mode)+'</b><span>页脚模式</span></div>'+
+    '<div><b>'+(s.mode==='stuck'?'贴底':'推离')+' <small class="en">'+s.mode+'</small></b><span>页脚模式</span></div>'+
     '<div><b>'+(s.mode==='stuck'?s.gap+'px':s.maxScroll+'px')+'</b><span>'+(s.mode==='stuck'?'贴底空隙':'最大滚动')+'</span></div>'+
     '<div><b>'+s.footerTop+'px</b><span>页脚距视口顶</span></div>'+
     '<div><b>'+s.modeChanges+'</b><span>模式切换次数</span></div>';
+  $('position').textContent=s.maxScroll?'已滚动 '+s.scrollTop+' / '+s.maxScroll+'px · '+s.progress+'%':'正文未超出视口，无需滚动';
   slider.max=String(s.maxScroll);
   slider.value=String(s.scrollTop);
   slider.disabled=s.maxScroll<=0;
@@ -298,18 +336,18 @@ function syncScrollFromState(){
 }
 function describeMode(s){
   return s.mode==='stuck'
-    ? '正文 '+s.contentH+'px 未超过临界 '+s.critical+'px：页脚贴底，正文与页脚之间留有 '+s.gap+'px 空隙，视口不可滚动。'
-    : '正文 '+s.contentH+'px 超过临界 '+s.critical+'px：页脚被推到文档末尾，最大滚动 '+s.maxScroll+'px，滚到底时页脚距视口顶 '+footerTopFor(s.contentH,s.maxScroll)+'px。';
+    ? (s.gap?'空余 '+s.gap+'px 由正文区域填充，页脚贴底。':'正文正好填满 '+s.critical+'px，页脚仍贴底。')
+    : s.scrollTop===s.maxScroll?'已滚到底部，页脚完整可见。':'页脚已推离，再滚动 '+(s.maxScroll-s.scrollTop)+'px 可看到完整页脚。';
 }
 function afterContentChange(action){
   renderAll();syncScrollFromState();
   const s=summary();
-  setFeedback(action+'：现在 '+s.count+' 段。'+describeMode(s));
+  setFeedback(describeMode(s));
   if(s.mode!==lastMode){announce('页脚模式已切换为'+modeLabel(s.mode));lastMode=s.mode;}
 }
 function doSetCount(n,action){
   if(setCount(n))afterContentChange(action);
-  else setFeedback('段落数不变：'+action+'未生效（已在边界或取值无效）。');
+  else setFeedback(describeMode(summary()));
 }
 function doStepScroll(delta){
   if(stepScroll(delta)){renderChrome();syncScrollFromState();setFeedback('已滚动到 '+state.scrollTop+'px / 最大 '+summary().maxScroll+'px，页脚距视口顶 '+summary().footerTop+'px。');}
@@ -317,10 +355,10 @@ function doStepScroll(delta){
 }
 function onViewportScroll(){
   if(syncing)return;
-  if(setScrollTop(viewport.scrollTop))renderChrome();
+  if(setScrollTop(viewport.scrollTop)){renderChrome();setFeedback(describeMode(summary()));}
 }
 function onSliderInput(){
-  if(setScrollTop(Number(slider.value))){renderChrome();syncScrollFromState();}
+  if(setScrollTop(Number(slider.value))){renderChrome();syncScrollFromState();setFeedback(describeMode(summary()));}
 }
 function onViewportKeydown(e){
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
@@ -340,7 +378,7 @@ const presetsBox=$('presets');
 for(const p of PRESETS){
   const b=document.createElement('button');
   b.className='act';b.type='button';b.dataset.preset=p.id;
-  b.textContent=p.label+' · '+p.count+' 段';
+  b.innerHTML=p.label+'<span>'+p.count+' 段</span>';
   b.setAttribute('aria-pressed','false');
   b.addEventListener('click',()=>doSetCount(p.count,'切换到「'+p.label+'」档'));
   presetsBox.appendChild(b);
@@ -354,7 +392,7 @@ slider.addEventListener('input',onSliderInput);
 viewport.addEventListener('scroll',onViewportScroll);
 viewport.addEventListener('keydown',onViewportKeydown);
 renderAll();
-setFeedback('骨架已载入：「短」档 2 段，正文 136px。'+describeMode(summary()));
+setFeedback(describeMode(summary()));
 </script>
 </body>
 </html>

@@ -1,35 +1,44 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>共享布局背景 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--pill:light-dark(#dcebe2,#33503f);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f8f7f1,#191d1b);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--pill:light-dark(#d4e9dc,#315141);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(680px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
-header,.panel{padding-inline:clamp(16px,4vw,28px)}
+main{width:min(614px,100% - 24px);margin:auto;padding:clamp(18px,5vw,48px) 0}
 h1{margin:0;font-size:clamp(21px,3.6vw,26px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
-.panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
+.panel{padding-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.glabel{font-size:12px;font-weight:600;color:var(--muted);margin:18px 0 8px;letter-spacing:.04em}
+.glabel{font-size:13px;font-weight:600;color:var(--muted);margin:22px 0 8px;letter-spacing:.02em}
 .glabel:first-child{margin-top:0}
-.seg{position:relative;display:flex;flex-wrap:wrap;gap:2px;background:light-dark(#e9e7dc,#1a1f1c);border:1px solid var(--rule);border-radius:999px;padding:4px;width:fit-content;max-width:100%}
-.pill{position:absolute;top:0;left:0;height:1px;width:1px;border-radius:999px;background:var(--pill);transform-origin:left top;transition:transform .38s cubic-bezier(.3,1.4,.4,1);pointer-events:none}
-.seg button{position:relative;z-index:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;padding:7px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.seg{position:relative;display:flex;overflow:hidden;gap:2px;background:light-dark(#e9e7dc,#1a1f1c);border:1px solid var(--rule);border-radius:999px;padding:4px;width:100%}
+.pill{position:absolute;top:0;left:0;height:1px;width:1px;border-radius:var(--rx,50%) / 50%;background:light-dark(#b4d9c5,#395f4d);transform-origin:left top;transition:transform .38s cubic-bezier(.3,1.4,.4,1);pointer-events:none}
+.seg button{position:relative;z-index:1;flex:1 1 auto;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;padding:7px clamp(3px,2vw,14px);border-radius:999px;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed="true"]{color:var(--ink);font-weight:600}
 .menu{position:relative;background:var(--surface);display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
 .rowpill{position:absolute;left:0;top:0;width:100%;height:1px;background:var(--pill);transform-origin:center top;transition:transform .34s cubic-bezier(.3,1.3,.4,1);pointer-events:none}
-.menu button{position:relative;z-index:1;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;text-align:left;padding:12px 16px;cursor:pointer}
+.menu button{position:relative;z-index:1;display:grid;grid-template-columns:22px minmax(0,1fr) 20px;gap:14px;padding:13px 16px;align-items:center;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .menu button+button{border-top:1px solid var(--rule)}
-.menu button .dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.45;flex:0 0 auto}
-.menu button[aria-pressed="true"]{color:var(--ink);font-weight:600}
-.menu button[aria-pressed="true"] .dot{opacity:1;color:var(--accent)}
-.readout{margin-top:16px;font-size:14px;min-height:1.6em;text-align:center}
+.menu button svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.menu button .copy{display:grid;gap:2px}
+.menu button b{color:var(--ink);font-weight:550}
+.menu button small{font-size:13px;color:var(--muted)}
+.menu button[aria-pressed="true"]{color:var(--accent)}
+.menu button[aria-pressed="true"] b{font-weight:700}
+.menu button[aria-pressed="true"]::after{content:"";width:12px;height:6px;border-left:2px solid;border-bottom:2px solid;transform:rotate(-45deg) translateY(-2px)}
+.readout{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:14px 2px 0;font-size:13px;color:var(--muted)}
+.readout b{color:var(--accent);font-weight:600;margin-left:6px}
+@media(max-width:400px){
+ .seg button{font-size:13px;padding-inline:3px}
+ .menu button{padding-inline:12px;gap:10px}
+}
+@media(max-width:278px){.seg{flex-wrap:wrap;border-radius:12px}}
 @media (prefers-reduced-motion: reduce){.pill,.rowpill{transition:none}}
 
 /* 选中底色由滑块提供，按钮保持透明和原位，避免改变滑块的测量结果。 */
 button{transition:box-shadow 120ms,opacity 220ms}
-.menu button:focus-visible{outline-offset:-4px}
+.seg button:focus-visible,.menu button:focus-visible{outline-offset:-4px}
 @media (hover: hover){
   button:not(:disabled):hover{box-shadow:inset 0 0 0 1px currentColor}
 }
@@ -44,16 +53,16 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 </style></head>
 <body><main>
 <header>
-  <h1>共享布局背景</h1>
-  <p class="muted">分别切换视图和设置分组，观察高亮如何横向和纵向移动。</p>
+  <h1>工作区偏好</h1>
+  <p class="muted">点击或用方向键切换，高亮跟随选择。偏好仅在本页生效。</p>
 </header>
 <section class="panel">
-  <p class="glabel">视图切换</p>
+  <p class="glabel">默认视图</p>
   <div class="seg" id="seg" role="group" aria-label="视图切换">
     <span class="pill" id="segPill" aria-hidden="true"></span>
   </div>
-  <p class="glabel">设置分组</p>
-  <div class="menu" id="menu">
+  <p class="glabel">常用设置</p>
+  <div class="menu" id="menu" role="group" aria-label="设置分组">
     <span class="rowpill" id="rowPill" aria-hidden="true"></span>
   </div>
   <p class="readout" role="status" id="readout"></p>
@@ -81,50 +90,72 @@ function makeButtons(container,data,labelOf){
 }
 const segBtns=makeButtons(seg,segData,d=>`视图：${d}`);
 segBtns.forEach((b,i)=>{b.textContent=segData[i];b.addEventListener('click',()=>pickSeg(i,true));});
+const icons=[
+  'M3 6h7m4 0h7M3 18h3m4 0h11M3 12h12m4 0h2M10 4v4m7 2v4M8 16v4',
+  'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3ZM10 20q2 3 4 0M12 1v2',
+  'M2 20v-1a7 5 0 0 1 14 0v1M9 4a4 4 0 1 0 .1 0Zm7 0a4 4 0 0 1 0 8m2 3q4 1 4 5',
+  'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 9h20M6 15h4'
+];
 const menuBtns=menuData.map((d,i)=>{
   const b=document.createElement('button');
   b.type='button';b.setAttribute('aria-pressed','false');
   b.setAttribute('aria-label',`设置分组：${d.name}`);
-  const dot=document.createElement('span');dot.className='dot';dot.setAttribute('aria-hidden','true');
-  const t=document.createElement('span');t.textContent=`${d.name} · ${d.desc}`;
-  b.append(dot,t);menu.appendChild(b);
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(icon.namespaceURI,'path');
+  path.setAttribute('d',icons[i]);icon.append(path);
+  const copy=document.createElement('span');copy.className='copy';
+  const title=document.createElement('b');title.textContent=d.name;
+  const desc=document.createElement('small');desc.textContent=d.desc;
+  desc.id='description-'+i;b.setAttribute('aria-describedby',desc.id);
+  copy.append(title,desc);b.append(icon,copy);menu.appendChild(b);
   b.addEventListener('click',()=>pickMenu(i,true));
   return b;
 });
 function place(pill,el,horizontal){
-  const p=pill.parentElement.getBoundingClientRect(),r=el.getBoundingClientRect();
+  const r=el.getBoundingClientRect();
   if(horizontal){
+    if(r.width>0)pill.style.setProperty('--rx',Math.min(50,r.height*50/r.width)+'%');
     pill.style.transform=`translate(${el.offsetLeft}px, ${el.offsetTop}px) scaleX(${r.width}) scaleY(${r.height})`;
   }else{
     pill.style.transform=`translateY(${el.offsetTop}px) scaleY(${r.height})`;
   }
 }
 let segCur=0,menuCur=0;
+function report(){
+  readout.replaceChildren();
+  for(const [name,value] of [['默认视图',segData[segCur]],['常用设置',menuData[menuCur].name]]){
+    const item=document.createElement('span'),choice=document.createElement('b');
+    choice.textContent=value;
+    item.append(name+' ',choice);readout.append(item);
+  }
+}
 function pickSeg(i,focus){
   segCur=(i+segData.length)%segData.length;
-  segBtns.forEach((b,k)=>b.setAttribute('aria-pressed',k===segCur?'true':'false'));
+  segBtns.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===segCur)));
   place(segPill,segBtns[segCur],true);
   if(focus)segBtns[segCur].focus();
-  readout.innerHTML=`当前视图：<b>${segData[segCur]}</b> · 设置分组：<b>${menuData[menuCur].name}</b>`;
+  report();
 }
 function pickMenu(i,focus){
   menuCur=(i+menuData.length)%menuData.length;
-  menuBtns.forEach((b,k)=>b.setAttribute('aria-pressed',k===menuCur?'true':'false'));
+  menuBtns.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===menuCur)));
   place(rowPill,menuBtns[menuCur],false);
   if(focus)menuBtns[menuCur].focus();
-  readout.innerHTML=`当前视图：<b>${segData[segCur]}</b> · 设置分组：<b>${menuData[menuCur].name}</b>`;
+  report();
 }
-function keys(getCur,pick){
+function keys(getCur,pick,length){
   return e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
     const cur=getCur();
-    if(e.key==='ArrowRight'||e.key==='ArrowDown'){e.preventDefault();pick(cur+1,true);}
-    if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();pick(cur-1,true);}
-    if(e.key==='Home'){e.preventDefault();pick(0,true);}
-    if(e.key==='End'){e.preventDefault();pick(1e9,true);}
+    const next={ArrowRight:cur+1,ArrowDown:cur+1,ArrowLeft:cur-1,ArrowUp:cur-1,Home:0,End:length-1};
+    if(!Object.hasOwn(next,e.key))return;
+    e.preventDefault();pick(next[e.key],true);
   };
 }
-seg.addEventListener('keydown',keys(()=>segCur,(i,f)=>pickSeg(i===1e9?segData.length-1:i,f)));
-menu.addEventListener('keydown',keys(()=>menuCur,(i,f)=>pickMenu(i===1e9?menuData.length-1:i,f)));
+seg.addEventListener('keydown',keys(()=>segCur,pickSeg,segData.length));
+menu.addEventListener('keydown',keys(()=>menuCur,pickMenu,menuData.length));
 addEventListener('resize',()=>{place(segPill,segBtns[segCur],true);place(rowPill,menuBtns[menuCur],false);});
 pickSeg(0,false);pickMenu(1,false);
 requestAnimationFrame(()=>{place(segPill,segBtns[segCur],true);place(rowPill,menuBtns[menuCur],false);});

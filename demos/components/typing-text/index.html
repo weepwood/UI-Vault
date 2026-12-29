@@ -4,7 +4,7 @@
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
-main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
+main{width:min(780px,100% - 28px);margin:auto;padding:clamp(20px,4vw,38px) 0}
 h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
 header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
@@ -27,14 +27,27 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.dots{display:flex;gap:6px;margin-left:auto;align-items:center}
-.dots button{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:grid;place-items:center}
-.dots button i{width:8px;height:8px;border-radius:50%;background:var(--rule);display:block}
-.dots button[aria-current="true"]{border-color:var(--accent)}
-.dots button[aria-current="true"] i{background:var(--accent);width:16px;border-radius:4px}
-.typebox{font-size:clamp(19px,3.6vw,25px);line-height:1.65;font-weight:600;margin:22px 0 6px;min-height:3.3em}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:16px}
+#status{margin:0 auto 0 0}
+.dots{margin-top:18px;display:grid;gap:5px}
+.dots button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 14px;font-size:14px;font-weight:500;border-color:transparent;background:transparent}
+.dots button i{font-style:normal;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.dots button[aria-current="true"]{background:var(--surface);border-color:var(--rule);box-shadow:inset 3px 0 var(--accent);font-weight:650}
+.dots button[aria-current="true"] i{color:var(--accent)}
+.typebox{font-size:clamp(21px,4vw,34px);line-height:1.6;font-weight:620;margin:18px 0 24px;min-height:3.2em;overflow-wrap:anywhere}
+.indicators{display:flex;align-items:center;gap:15px;color:var(--muted);font-size:13px}
+#count{font-variant-numeric:tabular-nums;margin-left:auto}
+#phase{color:var(--accent);font-weight:650}
+#progress{display:flex;gap:4px}
+#progress i{height:5px;border-radius:2px;flex:1;background:var(--rule)}
+#progress .filled{background:var(--accent)}
+@media(max-width:540px){
+ .typebox{min-height:4.8em}
+ #status{width:100%;margin-bottom:4px}
+ .dots button{padding:10px 9px;gap:8px}
+}
 .cursor{display:inline-block;width:2.5px;height:1.02em;background:var(--accent);margin-left:2px;vertical-align:-0.14em;animation:blink 1.06s steps(1) infinite}
+.panel:has(#pause[aria-pressed="true"]) .cursor{animation:none}
 @keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion: reduce){.cursor{animation:none}}
@@ -45,18 +58,20 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>打字机文本</h1>
-  <p class="muted">文字逐字输入，停顿后删去，再换到下一句。</p>
+  <p class="muted">点选下方句子，观察输入、标点停顿与回删的节奏。</p>
 </header>
-<section class="panel">
-  <div class="controls">
-    <button type="button" class="primary" id="pause" aria-pressed="false">暂停</button>
-    <button type="button" id="restart">重新开始</button>
-    <div class="dots" id="dots" role="group" aria-label="短语切换"></div>
-  </div>
+<section class="panel" aria-label="文字预览">
+  <div class="indicators" aria-hidden="true"><span id="phase">输入中</span><span id="speed"></span><span id="count"></span></div>
   <p class="typebox"><span id="typed" aria-hidden="true"></span><span class="cursor" id="cursor" aria-hidden="true"></span></p>
   <p class="sr-only" id="fullText"></p>
-  <p class="muted" role="status" id="status">正在逐字打出第 1 句。</p>
+  <div id="progress" aria-hidden="true"></div>
+  <div class="controls">
+    <p class="muted" role="status" id="status"></p>
+    <button type="button" class="primary" id="pause" aria-pressed="false">暂停</button>
+    <button type="button" id="restart">重新开始</button>
+  </div>
 </section>
+<div class="dots" id="dots" role="group" aria-label="短语切换"></div>
 </main>
 <script>
 const PHRASES=['把想法一字一句打出来，节奏由你定。','写错了？删掉重来，也是一种前进。','先给结论，再补理由，最后给行动。'];
@@ -66,20 +81,37 @@ const typed=document.getElementById('typed'),fullText=document.getElementById('f
 const pauseBtn=document.getElementById('pause'),dotsEl=document.getElementById('dots');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let pi=0,ci=0,mode='typing',timer=null,manualPause=false,autoPaused=false;
-const dots=PHRASES.map((_,i)=>{
-  const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`跳到第 ${i+1} 句`);
+const progress=document.getElementById('progress');
+const phase=document.getElementById('phase'),speed=document.getElementById('speed'),count=document.getElementById('count');
+const dots=PHRASES.map((phrase,i)=>{
+  const b=document.createElement('button');b.type='button';
   b.setAttribute('aria-current',i===0?'true':'false');b.innerHTML='<i></i>';
+  b.querySelector('i').textContent=String(i+1).padStart(2,'0');
+  b.append(phrase);
+  b.setAttribute('aria-label','跳到第 '+(i+1)+' 句，'+phrase);
   b.addEventListener('click',()=>jump(i));
   dotsEl.append(b);return b;
 });
-function render(){typed.textContent=PHRASES[pi].slice(0,ci);}
+function render(){
+  const text=PHRASES[pi];
+  typed.textContent=text.slice(0,ci);
+  count.textContent=ci+' / '+text.length+' 字';
+  Array.from(progress.children).forEach((item,i)=>item.classList.toggle('filled',i<ci));
+  const atPunctuation=mode==='typing'&&PUNCT.includes(text[ci-1]);
+  const labels={typing:atPunctuation?'标点停顿':'输入中',holding:'整句停留',deleting:'回删中',gap:'换句间隔'};
+  phase.textContent=reduce.matches?'静态全文':manualPause?'已暂停':labels[mode];
+  speed.textContent=reduce.matches||manualPause?'':delay()+' ms'+
+    (mode==='deleting'||(mode==='typing'&&!atPunctuation)?' / 字':'');
+}
 function announce(){
-  if(manualPause&&!reduce.matches){status.textContent='已暂停，当前为第 '+(pi+1)+' 句。';return;}
-  status.textContent=reduce.matches?`减少动效模式：直接显示第 ${pi+1} 句全文。`:`正在逐字打出第 ${pi+1} 句（共 ${PHRASES.length} 句）。`;}
+  status.textContent=(reduce.matches?'减少动效 · ':manualPause?'已暂停 · ':'循环播放 · ')+
+    '第 '+(pi+1)+' 句，共 '+PHRASES.length+' 句';
+}
 function setPhrase(i){
   pi=i;ci=0;mode='typing';
   dots.forEach((d,k)=>d.setAttribute('aria-current',k===pi?'true':'false'));
   fullText.textContent=PHRASES[pi];
+  progress.replaceChildren(...Array.from(PHRASES[pi],()=>document.createElement('i')));
   if(reduce.matches||manualPause){ci=PHRASES[pi].length;mode='holding';}
   render();announce();
 }
@@ -96,17 +128,16 @@ function step(){
   const text=PHRASES[pi];
   if(mode==='typing'){
     ci++;
-    render();
     if(ci>=text.length)mode='holding';
   }else if(mode==='holding'){
     mode='deleting';
   }else if(mode==='deleting'){
     ci--;
-    render();
     if(ci<=0)mode='gap';
   }else{ // gap → 下一句
     setPhrase((pi+1)%PHRASES.length);
   }
+  render();
   timer=setTimeout(step,delay());
 }
 function start(){
@@ -121,8 +152,8 @@ pauseBtn.addEventListener('click',()=>{
   manualPause=!manualPause;
   pauseBtn.setAttribute('aria-pressed',String(manualPause));
   pauseBtn.textContent=manualPause?'继续':'暂停';
-  if(manualPause){stop();status.textContent='已暂停。';}
-  else{announce();start();}
+  if(manualPause)stop();else start();
+  render();announce();
 });
 document.getElementById('restart').addEventListener('click',()=>{setPhrase(0);if(!manualPause&&!reduce.matches)start();});
 document.addEventListener('visibilitychange',()=>{
@@ -132,6 +163,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 function syncPreference(){
   pauseBtn.disabled=reduce.matches;
+  pauseBtn.textContent=reduce.matches?'静态显示':manualPause?'继续':'暂停';
+  pauseBtn.setAttribute('aria-pressed',String(manualPause&&!reduce.matches));
   setPhrase(pi);start();
 }
 reduce.addEventListener('change',syncPreference);

@@ -6,8 +6,8 @@
 <title>焦点框 · 逐词聚焦、框体量测与虚实口径</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一句大字句子（clamp(26px,4.4vw,42px)），
+   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（深绿）、--line 分隔线、--hl 聚焦高亮底。
+   布局阈值：>=720px 三组参数平铺，<720px 单列；舞台是一句大字句子（clamp(26px,4.4vw,42px)），
    每个词是一个 span，焦点框是绝对定位的四角括号（corners），框住当前词。
    索引口径：focusIndex 是唯一位置状态，移动只经 moveFocus(step 或绝对索引）单入口：自动轮播、
    点击词语、方向键都走它，switchCount 在入口统一累计——与 word-rotate-lab 的索引口径同源。
@@ -27,20 +27,23 @@
    与 word-rotate-lab 的区别：对方是词本身在换（内容变）；本实验词不动、焦点在走（注意力变），
    一个换内容，一个换注视点。与 lens-lab 的区别：对方是连续坐标取景；本实验是离散索引量测。
    数据边界：句子为本地虚构占位，状态只在页面内存，不联网、不保存。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
+:root{--ink:#11241e;--muted:#52645e;--accent:#106146;--line:#cbd8d3;--card:#fff;--bg:#f2f6f4;--soft:#e3f0e9;--hl:#e0f1e9}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
-main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+main{max-width:1020px;margin:0 auto;padding:22px clamp(12px,3vw,28px) 36px}
+h1{font-size:24px;line-height:1.35;margin:0 0 4px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;padding:18px 2px 0}
+.slider{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;gap:0 10px}
+.slider input{grid-column:1/-1;grid-row:2;width:100%;margin:0}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:16px}
+#feedback{font-size:13px;color:var(--muted)}
+#hueVal::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;background:var(--frame-color);border-radius:50%;outline:1px solid #0002}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
-  --hover-fill:#eff5ff;--press-fill:#dfeaff;
+  --hover-fill:#e9f5ef;--press-fill:#dbeee2;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),opacity var(--motion-slow);
 }
 @media (hover: hover){
@@ -57,7 +60,7 @@ button.act:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--moti
   button.act:disabled,button.act{transition:none}
   button.act:not(:disabled):hover,button.act:not(:disabled):active{transform:none}
 }
-button.act[aria-pressed="true"]{--hover-fill:#dbe9ff;--press-fill:#cbdefd;background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
+button.act[aria-pressed="true"]{--hover-fill:#d5ecde;--press-fill:#c2e2cf;background:var(--hl);border-color:var(--accent);--selected-ink:#11553e;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
 @media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a;--hover-fill:#213f65;--press-fill:#284971}}
 button:focus-visible,.stage:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
 input[type="range"]{flex:1;min-width:120px;accent-color:var(--accent);min-height:44px}
@@ -65,17 +68,29 @@ input[type="range"]:where(:enabled:not(:focus-visible)):hover{outline:1px solid 
 input[type="range"]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.stage{border:1px solid var(--line);border-radius:12px;background:#0d1117;padding:52px 30px;position:relative}
-.sentence{position:relative;font-size:clamp(26px,4.4vw,42px);font-weight:800;line-height:1.5;color:#e6edf3;margin:0}
+.preview{background:#101819;border-radius:14px;overflow:hidden;color:#f1fcf8;padding:20px clamp(15px,3vw,30px)}
+.stage{display:grid;align-items:center;min-height:clamp(165px,23vw,218px);padding:28px 10px;position:relative}
+.stage:focus-visible{outline-color:#aeecd2}
+.sentence{position:relative;font-size:clamp(26px,4.4vw,42px);font-weight:800;line-height:1.7;color:#f1fbf8;text-align:center;margin:0}
+.stats{display:grid;grid-template-columns:1fr .8fr 1.55fr .8fr;align-items:baseline;gap:10px;font-size:13px}
+.stats b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{display:block;font-size:12px;color:#afc5bf}
+.steps{display:flex;gap:6px;margin-bottom:16px}
+.steps i{flex:1;height:4px;background:#435450;border-radius:1px}
+.steps .current{background:var(--frame-color)}
+@media(max-width:719px){
+ .stats{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+ .stats b{font-size:15px}
+ .settings{grid-template-columns:minmax(0,1fr)}
+ .controls{gap:6px}
+}
+@media(max-width:390px){
+ .controls button.act{padding-inline:8px;font-size:13px}
+}
 .sentence .w{display:inline-block;white-space:nowrap;cursor:pointer;transition:filter 200ms ease,opacity 200ms ease;border-radius:6px}
 .sentence .w.dim{opacity:.55}
 .focus-frame{position:absolute;pointer-events:none;transition:left 220ms ease,top 220ms ease,width 220ms ease,height 220ms ease}
-.focus-frame i{position:absolute;width:14px;height:14px;border:0 solid}
+.focus-frame i{position:absolute;width:14px;height:14px;border:0 solid var(--frame-color)}
 .focus-frame .tl{left:0;top:0;border-left-width:3px;border-top-width:3px;border-top-left-radius:6px}
 .focus-frame .tr{right:0;top:0;border-right-width:3px;border-top-width:3px;border-top-right-radius:6px}
 .focus-frame .bl{left:0;bottom:0;border-left-width:3px;border-bottom-width:3px;border-bottom-left-radius:6px}
@@ -94,49 +109,47 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </head>
 <body>
 <main>
-  <h1>焦点框 · 逐词聚焦、框体量测与虚实口径</h1>
-  <p class="sub">参考 React Bits 的 True Focus 交互方向独立重实现：一句句子里焦点框逐词移动，被框住的词清晰、其余虚化。索引是唯一位置状态，框的位置不存状态、每次由当前词的量测矩形派生——词在哪，框就在哪。</p>
-  <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
+  <h1>逐词聚焦</h1>
+  <p class="sub">点选句中的词，或聚焦画面后按 ← → 移动焦点。下方可调节周围文字的虚化程度。</p>
+  <div class="preview">
+    <div class="stage" id="focusStage" tabindex="0" role="group" aria-label="焦点框舞台，左右方向键移动焦点">
+      <p class="sentence" id="focusSentence">
+        <span class="focus-frame" id="focusFrame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></span>
+      </p>
+    </div>
+    <div class="steps" id="steps" aria-hidden="true"></div>
+    <div class="stats" role="group" aria-label="读数">
+      <div><span>当前词</span><b id="statWord">设计</b></div>
+      <div><span>词序</span><b id="statIndex">1 / 8</b></div>
+      <div><span>框位置与尺寸（px）</span><b id="statRect">—</b></div>
+      <div><span>已切换</span><b id="statSwitch">0</b></div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="controls">
+      <button class="act" type="button" id="autoBtn" aria-pressed="true">自动轮播开</button>
+      <button class="act" type="button" id="prevBtn">上一个词</button>
+      <button class="act" type="button" id="nextBtn">下一个词</button>
+    </div>
+    <span id="feedback"></span>
+  </div>
+  <section class="settings" aria-label="聚焦设置">
+      <div class="slider">
         <label for="interval">聚焦间隔</label>
         <input id="interval" type="range" min="900" max="4000" step="100" value="1800">
         <span class="rval" id="intervalVal">1800ms</span>
       </div>
-      <div class="row">
+      <div class="slider">
         <label for="blur">虚化程度</label>
         <input id="blur" type="range" min="0" max="6" step="0.5" value="2.5">
         <span class="rval" id="blurVal">2.5px</span>
       </div>
-      <div class="row">
+      <div class="slider">
         <label for="hue">框体色相</label>
         <input id="hue" type="range" min="0" max="360" step="5" value="145">
         <span class="rval" id="hueVal">145</span>
       </div>
-      <div class="row">
-        <button class="act" type="button" id="autoBtn" aria-pressed="true">自动轮播开</button>
-        <button class="act" type="button" id="prevBtn">上一个词</button>
-        <button class="act" type="button" id="nextBtn">下一个词</button>
-      </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statWord">设计</b><span>当前词 currentWord</span></div>
-        <div><b id="statIndex">1 / 8</b><span>索引 focusIndex</span></div>
-        <div><b id="statRect">—</b><span>框体矩形（量测）</span></div>
-        <div><b id="statSwitch">0</b><span>移动次数 switchCount</span></div>
-      </div>
-      <div class="feedback" id="feedback">直接点舞台上的任意词，框会跳过去；框的读数矩形就是那个词的量测位置，改浏览器宽度后它会自动重新量测。</div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage" id="focusStage" tabindex="0" role="group" aria-label="焦点框舞台，左右方向键移动焦点">
-        <p class="sentence" id="focusSentence">
-          <span class="focus-frame" id="focusFrame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></span>
-        </p>
-      </div>
-      <p class="muted" style="margin-top:10px">键盘：舞台聚焦后 ←/→ 逐词移动；点击词语直接聚焦。悬停不抢焦点，避免与自动轮播打架。</p>
-    </section>
-  </div>
+  </section>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
     来源与授权：交互方向参考 <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noreferrer">React Bits（DavidHDev）</a> 的 True Focus 组件（上游为 MIT 许可证，复用已注册参考项目 ref-davidhdev-react-bits；组件页 reactbits.dev/components/true-focus）；本页为独立重实现，未复制其源码、未引入依赖，索引单入口、框体量测派生与虚实口径为本实验自定。句子为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
@@ -152,6 +165,10 @@ const WORDS=['设计','是','把','注意力','放','在','对的','地方'];
 const state={focusIndex:0,switchCount:0,intervalMs:1800,blurPx:2.5,hue:145,autoOn:true,sinceLast:0,timeMs:0,reduced:false};
 const el=id=>document.getElementById(id);
 const sentence=el('focusSentence'),frame=el('focusFrame');
+const steps=WORDS.map(()=>{
+  const step=document.createElement('i');
+  el('steps').appendChild(step);return step;
+});
 const wordEls=WORDS.map((w,i)=>{
   const s=document.createElement('span');
   s.className='w';s.textContent=w;s.dataset.index=String(i);
@@ -172,7 +189,8 @@ function render(){
   frame.style.top=rect.y+'px';
   frame.style.width=rect.w+'px';
   frame.style.height=rect.h+'px';
-  frame.querySelectorAll('i').forEach(c=>{c.style.borderColor='hsl('+state.hue+' 90% 55%)';});
+  document.documentElement.style.setProperty('--frame-color','hsl('+state.hue+' 90% 55%)');
+  steps.forEach((step,i)=>step.classList.toggle('current',i===state.focusIndex));
   wordEls.forEach((s,i)=>{
     const on=i===state.focusIndex;
     s.style.filter=on?'blur(0)':'blur('+state.blurPx+'px)';
@@ -204,15 +222,25 @@ function stepFrame(dt){
 let lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
-function setIntervalMs(v){state.intervalMs=clampNum(Math.round(v),900,4000);el('intervalVal').textContent=state.intervalMs+'ms';}
+function setIntervalMs(v){state.intervalMs=clampNum(Math.round(v),900,4000);el('intervalVal').textContent=state.intervalMs+'ms';syncPlayback();}
 function setBlur(v){state.blurPx=clampNum(v,0,6);el('blurVal').textContent=state.blurPx.toFixed(1)+'px';render();}
 function setHue(v){state.hue=clampNum(Math.round(v),0,360);el('hueVal').textContent=String(state.hue);render();}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;render();}
+function syncPlayback(){
+  const active=state.autoOn&&!state.reduced;
+  el('autoBtn').disabled=state.reduced;
+  el('autoBtn').setAttribute('aria-pressed',String(active));
+  el('autoBtn').textContent=active?'自动轮播开':'自动轮播关';
+  el('feedback').textContent=state.reduced?'已启用减少动效，请手动切换词语。':
+    active?'每 '+(state.intervalMs/1000).toFixed(1)+' 秒切换一个词。':'已暂停，点选词语可查看框的位置与尺寸。';
+}
+function setReduced(on){state.reduced=!!on;syncPlayback();render();}
 el('interval').addEventListener('input',e=>setIntervalMs(e.target.value));
 el('blur').addEventListener('input',e=>setBlur(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
-el('autoBtn').addEventListener('click',()=>{state.autoOn=!state.autoOn;el('autoBtn').setAttribute('aria-pressed',String(state.autoOn));el('autoBtn').textContent=state.autoOn?'自动轮播开':'自动轮播关';state.sinceLast=0;});
+el('autoBtn').addEventListener('click',()=>{
+  state.autoOn=!state.autoOn;state.sinceLast=0;syncPlayback();
+});
 el('prevBtn').addEventListener('click',()=>moveFocus(-1,false));
 el('nextBtn').addEventListener('click',()=>moveFocus(1,false));
 el('focusStage').addEventListener('keydown',e=>{
