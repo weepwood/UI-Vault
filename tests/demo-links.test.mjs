@@ -39,6 +39,27 @@ const thirdGroup = footerLabs(`
   gomoku guitar-practice hex-minesweeper housekeeping hover-preview-list hyperspeed icon-cloud image-crop
   image-trail import-mapping inertia-throw
 `);
+const fourthGroup = footerLabs(`
+  infinite-menu inline-edit interactive-grid isometric-icon kanban-drag lamp-glow lanyard legal-consult
+  lens link-match listbox logo-loop logo-wall magic-bento magnet-button magnet-lines magnetic-hover
+  map-cluster marquee masonry memory-match mental-math mention-completion menu-button merge-conflict
+  meta-balls meter minesweeper month-calendar moving-service
+`);
+const fifthGroup = footerLabs(`
+  multi-cursor multi-step-form music-practice neon-gradient-card nonogram nonogram-race notification-center
+  number-input number-merge one-stroke online-course online-meeting order-timeline otp-input packet-journey
+  paddle-ball painting palette-context parallax particle-burst password-input permission-matrix personal-training
+  pet-adoption pet-boarding pet-grooming pet-medical photography piano-practice pinned-horizontal-scroll
+`);
+const sixthGroup = {
+  ...footerLabs(`
+    pivot-table pixel-trail podcast-queue popover pose-reference prescription-refill presence press-charge
+    price-range prize-wheel progress-bar radio-group rainbow-button rating renovation rental-viewing retro-grid
+    rhythm-tap ribbons rich-text-toolbar ripple scramble-text scroll-area scroll-reveal scroll-snap scroll-velocity
+    search-suggest seat-map secondhand-inspection
+  `),
+  'screenshot-beautify-lab': ['.foot a']
+};
 const navigation = {
   'anchor-nav-lab': ['.navitem.current', '.navitem:not(.current)'],
   'breadcrumb-lab': ['.crumb-link', '.ellipsis-btn', '.menu-item'],
@@ -50,6 +71,8 @@ const navigation = {
   'drop-upload-lab': ['.source a'],
   'flip-grid-lab': ['.source a'],
   'inertia-throw-lab': ['.source a'],
+  'inline-edit-lab': ['.source a'],
+  'rich-text-toolbar-lab': ['.editor a[data-placeholder]'],
   'modal-dialog-lab': ['.filler a[href="#pageWrap"]'],
   'pagination-lab': ['#page-window .pg[aria-current="page"]', '#page-window .pg:not([aria-current])', '.pager .step:not([disabled])']
 };
@@ -72,7 +95,28 @@ function feedback(css) {
   return [css.color, css.backgroundColor, css.boxShadow, css.textDecoration, css.textDecorationThickness, css.textUnderlineOffset].join('|');
 }
 
-// 第二、三组的链接都在纯色底上。顶栏来源和「回到顶部」各有自己的表面，不能统一用 body 取色。
+test('第 54 批当前章节和姿势卡片在悬停、按下时仍能与普通项区分', async () => {
+  for (const [name, selector] of [['podcast-queue-lab', '.chapters button'], ['pose-reference-lab', 'button.card']]) {
+    const window = createWindow('light');
+    try {
+      const document = mount(window, 'curated', name, 'light');
+      const current = document.querySelector(selector + '[aria-current="true"]');
+      const other = document.querySelector(selector + '[aria-current="false"]');
+      assert.ok(current && other, name);
+      for (const state of ['rest', 'hover', 'active']) {
+        if (state !== 'rest') {
+          current.dataset[state] = '';
+          other.dataset[state] = '';
+        }
+        assert.notEqual(feedback(window.getComputedStyle(current)), feedback(window.getComputedStyle(other)), name + ' ' + state);
+      }
+    } finally {
+      await window.happyDOM.close();
+    }
+  }
+});
+
+// 第二组起的参考链接都在纯色底上。顶栏来源和「回到顶部」各有自己的表面，不能统一用 body 取色。
 function linkBackground(window, link) {
   for (let node = link; node; node = node.parentElement) {
     const {backgroundColor, backgroundImage} = window.getComputedStyle(node);
@@ -96,7 +140,7 @@ function testLinks(batch, sections, theme) {
             if (!items.length) failures.push(label + ' 缺少样本');
             for (const item of items) {
               if (item.localName === 'a' && !item.getAttribute('href')) failures.push(label + ' 缺少链接目标');
-              const reference = (name in secondGroup || name in thirdGroup) && item.localName === 'a';
+              const reference = item.localName === 'a' && [secondGroup, thirdGroup, fourthGroup, fifthGroup, sixthGroup].some(group => name in group);
               if (reference && item.hasAttribute('aria-current')) failures.push(label + ' 来源或页内链接误标当前页');
               const css = window.getComputedStyle(item);
               const sample = state => {
@@ -121,6 +165,9 @@ function testLinks(batch, sections, theme) {
               sample('键盘聚焦');
               if (document.activeElement !== item || css.outlineStyle !== 'solid' || !(parseFloat(css.outlineWidth) >= 2)) {
                 failures.push(label + ' 焦点环不可见');
+              } else if (reference) {
+                const ratio = contrastRatio(css.outlineColor, linkBackground(window, item));
+                if (ratio < 3) failures.push(label + ' 焦点环对比度 ' + ratio.toFixed(3));
               }
               item.blur();
             }
@@ -138,4 +185,7 @@ for (const theme of ['light', 'dark']) {
   testLinks(49, {components, curated}, theme);
   testLinks(50, {curated: secondGroup}, theme);
   testLinks(51, {curated: thirdGroup}, theme);
+  testLinks(52, {curated: fourthGroup}, theme);
+  testLinks(53, {curated: fifthGroup}, theme);
+  testLinks(54, {curated: sixthGroup}, theme);
 }

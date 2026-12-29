@@ -5,7 +5,6 @@ import fieldFixtures from './field-fixtures.json' with {type: 'json'};
 const option = '<b>选项</b><span>说明</span>';
 const priced = option + '<span class="price">价格</span>';
 const choice = '<label class="choice"><input type="radio">选择</label>';
-const step = '<li><button type="button" class="step-btn"><span class="step-dot">1</span><span class="step-label">步骤</span></button></li>';
 // 第 29 批。静态与脚本生成的分段键使用同一套按钮和选中态检查。
 export const segmentedButtonLabs = `
   ballpit card-swap click-spark decay-card dock-magnify floating-panel flowing-menu gooey-nav hyperspeed
@@ -25,6 +24,13 @@ const clueGrid = '<div role="row"><div class="clue col" role="columnheader"><spa
 const digitKey = '<button data-digit="1">1<small>剩 5</small></button>';
 const orderStages = '<ol class="stages"><li class="done"><span class="dot">✓</span><span>已下单</span></li>' +
   '<li class="now"><span class="dot">2</span><span>处理中</span></li></ol>';
+// 每条进度各有一个当前步骤。法律咨询进入文书阶段后仍显示已结束的咨询进度。
+function orderSteps(labels, current) {
+  return '<ol class="steps">' + labels.map((label, i) => {
+    const state = i === current ? ' class="now" aria-current="step"' : i < current ? ' class="done"' : '';
+    return '<li' + state + '>' + label + '</li>';
+  }).join('') + '</ol>';
+}
 // 这两个订单把标题和说明包在同一层内，圆标是它们的兄弟节点。
 function detailedStages(wrapper) {
   return '<ol class="stages">' + ['done', 'now'].map((state, i) =>
@@ -39,6 +45,12 @@ const slotRow = '<tr><td><button class="slot free">10:00<small>可约</small></b
 const senior = '<span><b>姓名<span class="tag">资深</span></b><span>说明</span><span class="price">价格</span></span>';
 const addon = '<div class="addon on"><div>' + option + '</div><button class="act" data-addon aria-pressed="true">移除</button></div>';
 const lesson = {'#packages': serviceOption, '#addons': filterChip, '#slots': availableSlot};
+// 第 53 批。首个阶段是下单后的当前项，后续阶段不带当前标记。
+function bookedStages(labels) {
+  return '<div class="stages">' + labels.map((label, i) =>
+    (i ? '<span class="stage">' : '<span class="stage now" aria-current="step">') + label + '</span>').join('') + '</div>';
+}
+const practiceStages = bookedStages(['待上课', '陪练中', '反馈中', '已完成']);
 const practice = '<button class="task" aria-pressed="true">' + option + '</button>';
 function calendarEntries() {
   return ['产品', '设计', '工程', '个人'].flatMap(owner => ['', ' conflict'].map(variant =>
@@ -225,8 +237,7 @@ const fixtures = {
     '#progression': '<span class="step now">C</span>'},
   'hex-minesweeper': {'#levels': levelChip, '#board': '<button class="hex"><span class="face"></span></button><button class="hex open"><span class="face">1</span></button>'},
   'housekeeping': {'#layoutChips': filterChip, '#svcGrid': '<button class="svc">' + priced + '</button>', '#addonGrid': addon, '#slotTable': slotRow,
-    '#orderBody': '<ol class="steps"><li class="done">已下单</li><li class="now" aria-current="step">派单中</li>' +
-      '<li>已接单</li><li>已完成</li></ol>'},
+    '#orderBody': orderSteps(['已下单', '派单中', '已接单', '已完成'], 1)},
   'hover-preview-list': {'#projectList': '<li class="project"><button class="project-row"><span class="index">1</span><span class="project-name">项目</span><span class="project-desc">说明</span></button></li>'},
   'image-crop': {'#ratios': '<button class="ratio" aria-pressed="true">1:1</button>'},
   'inline-edit': {
@@ -239,7 +250,10 @@ const fixtures = {
     '#sizeChips': '<button class="chip" aria-pressed="false">尺寸</button>',
     '#themeSwatches': '<button class="swatch" aria-pressed="true" aria-label="主题"></button>'
   },
-  'legal-consult': {...fieldFixtures['legal-consult-lab'], '#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow, '#lawyerGrid': '<button class="lawyer" aria-pressed="true">' + senior + '</button>'},
+  'legal-consult': {'#fieldChips': filterChip, '#modeGrid': serviceOption, '#slotTable': slotRow,
+    '#lawyerGrid': '<button class="lawyer" aria-pressed="true">' + senior + '</button>',
+    '#orderBody': orderSteps(['待咨询', '咨询中', '咨询结束'], 2) +
+      orderSteps(['材料收集中', '初稿', '修订', '定稿'], 0) + fieldFixtures['legal-consult-lab']['#orderBody']},
   'link-match': {'#board': '<button class="tile"><span class="face">图案</span></button>'},
   'listbox': {'#listbox': '<li class="opt"><span>名称</span><span class="shift">班次</span></li>'},
   'logo-loop': {'#loopTrack': '<div class="set set-a"></div>'},
@@ -264,6 +278,7 @@ const fixtures = {
     ['work', 'meet', 'deadline', 'leave'].map(c => '<button class="event-bar cat-' + c + '">事件</button>').join('')},
   'moving-service': {'#addonGrid': addon, '#slotTable': slotRow,
     '#itemGrid': '<label class="item">' + option + '</label>',
+    '#orderBody': orderSteps(['打包', '装车', '运输', '卸货', '验收'], 2),
     '#vehicleGrid': '<button class="vehicle" aria-pressed="true"><b>车型<span class="tag">推荐</span></b><span>说明</span><span class="price">价格</span></button>'},
   'multi-cursor': {'#editor': '<div class="line"><span class="no">1</span>文本</div>'},
   'online-meeting': {
@@ -282,8 +297,13 @@ const fixtures = {
     ...fieldFixtures['permission-matrix-lab'],
     '#change-list': '<li><span class="tag add">新增</span><span>编辑者 · 发布内容</span></li>'
   },
-  'multi-step-form': {'#progress': step, '.panel': choice},
-  'music-practice': {...lesson, '#piece-area': '<button class="section">' + option + '</button>'},
+  // 已到达偏好页再返回资料页。当前步禁用，偏好仍可跳转，确认尚未解锁。
+  'multi-step-form': {'#progress':
+    '<li class="is-current"><button type="button" class="step-btn" disabled aria-current="step"><span class="step-dot">1</span><span class="step-label">资料</span></button></li>' +
+    '<li><button type="button" class="step-btn"><span class="step-dot">2</span><span class="step-label">偏好</span></button></li>' +
+    '<li><button type="button" class="step-btn" disabled><span class="step-dot">3</span><span class="step-label">确认</span></button></li>',
+    '.panel': choice},
+  'music-practice': {...lesson, '#order': practiceStages, '#piece-area': '<button class="section">' + option + '</button>'},
   'navigation-menu': {
     '#topbar': '<button class="nav-trigger" aria-expanded="true" data-open="true">参观<span class="caret" aria-hidden="true">▾</span></button>' +
       '<button class="nav-trigger" aria-expanded="false">展览<span class="caret" aria-hidden="true">▾</span></button><a class="nav-plain" href="#tickets">票务</a>',
@@ -295,8 +315,14 @@ const fixtures = {
     '#cntAll': '12', '#cntUnread': '5', '#cntRead': '7'
   },
   'one-stroke': {'#level-row': level, '#board': '<button class="node">A</button>'},
-  'online-course': {...fieldFixtures['online-course-lab'], '#catalog': '<button class="lesson"><span class="st">1</span>课程<span class="kind">类型</span></button>'},
-  'order-timeline': {'#timeline': '<li class="node"><i class="dot"></i><button class="node-btn"><span class="name">运输中</span><span class="chip">当前</span></button></li>'},
+  'online-course': {...fieldFixtures['online-course-lab'], '#catalog': '<ul class="lessons">' +
+    '<li><button type="button" class="lesson" aria-current="true"><span class="st" aria-hidden="true">○</span>' +
+    '<span class="tt">为什么界面需要动效</span><span class="kind">▶ 演示 · 8 分钟</span></button></li>' +
+    '<li><button type="button" class="lesson" aria-current="false"><span class="st" aria-hidden="true">○</span>' +
+    '<span class="tt">时长与缓动曲线</span><span class="kind">▤ 图文 · 6 分钟</span></button></li></ul>'},
+  'order-timeline': {'#timeline': '<li class="node current"><span class="dot" aria-hidden="true">●</span>' +
+    '<button type="button" class="node-btn" aria-current="step"><span class="name">干线运输</span>' +
+    '<span class="chip current">进行中</span><span class="when">预计 12月8日 02:00</span></button></li>'},
   'packet-journey': {'#nodes': '<g class="node"><text class="node-name">站点</text><text class="node-role">职责</text></g>', '#stations': '<button class="station-btn" aria-current="true">站点</button>'},
   // 第 50 批。与 renderPager 的首屏一致，保留原生上/下一页按钮，只有当前页带指示线。
   'pagination': {'#page-window': '<button type="button" class="pg" data-kind="page" data-page="1" aria-current="page" aria-label="第 1 页">1' +
@@ -305,21 +331,24 @@ const fixtures = {
     '<span class="gap" aria-hidden="true">…</span>' +
     '<button type="button" class="pg" data-kind="page" data-page="24" aria-label="第 24 页">24</button>'},
   'palette-context': {'#paletteRow': '<button class="act" aria-pressed="true">配色</button>', '#roleList': '<button class="role-row">正文</button>'},
-  'painting': {...lesson, '#steps-area': practice},
+  'painting': {...lesson, '#order': bookedStages(['待点评', '点评中', '已反馈']), '#steps-area': practice},
   'personal-training': {'#coaches': filterChip, '#schedule': '<tr><td><button class="slot free">10:00<small>可约</small></button></td></tr>',
     '#bookings': '<div class="booking"><div class="info"><span class="tag">已约 · 距开课 24 小时 · 取消返还</span></div></div>'},
-  'pet-adoption': {'#speciesChips': filterChip, '#reviewList': '<li>审核<i class="dot"></i></li>',
+  'pet-adoption': {'#speciesChips': filterChip,
+    '#stepBar': '<li class="done">1. 选择宠物</li><li aria-current="step">2. 基本信息</li><li>3. 居住条件</li><li>4. 确认承诺</li>',
+    '#reviewList': '<li class="done"><span class="dot">✓</span>已提交</li><li class="current" aria-current="step"><span class="dot">2</span>资料审核</li>',
     '#petGrid': '<article class="card"><h3>小满<span class="badge">猫 · 母</span></h3><div class="row"><button class="act favorite" aria-pressed="true">已收藏</button>' +
       '<button class="act compare" aria-pressed="false">加入对比</button><button class="act jump">查看</button></div></article>'},
   'pet-boarding': {'#transport': filterChip, '#rooms': '<button class="card">' + option + '<span class="price-line">价格</span></button>',
     '#order': '<ol class="steps"><li class="now">已预订</li><li>入住中</li><li>待接回</li><li>已离店</li></ol>',
     ...fieldFixtures['pet-boarding-lab'],
     '#availability': '<button class="night within" aria-pressed="true"><span>12月1</span><b>2</b></button>'},
-  'pet-grooming': {...lesson, '#care-area': practice},
+  'pet-grooming': {...lesson, '#order': bookedStages(['待接宠', '洗护中', '造型中', '待接回', '已完成']), '#care-area': practice},
   'pet-medical': {'#deptChips': filterChip, '#petOptions': serviceOption, '#slotGrid': availableSlot, '#orderBox': detailedStages('div')},
   'progress-bar': {'#stage': '<div class="task"><div class="thead"><span class="tname">上传</span><span class="tag live">进行中 · 确定型</span></div></div>'},
-  'photography': {...lesson, '#proofs-area': '<button class="proof"><span class="tag">入选</span></button>'},
-  'piano-practice': {...lesson, '#sections-area': practice, '#beats': '<span class="beat">1</span>',
+  'photography': {...lesson, '#order': bookedStages(['待拍摄', '拍摄中', '选片中', '精修中', '已交付']),
+    '#proofs-area': '<button class="proof"><span class="tag">入选</span></button>'},
+  'piano-practice': {...lesson, '#order': practiceStages, '#sections-area': practice, '#beats': '<span class="beat">1</span>',
     '#keyboard': '<div class="octave"><button class="key target"><span class="note">C4</span></button><button class="key black"><span class="note">C#4</span></button></div>'},
   'pinned-horizontal-scroll': {'#track': '<article class="exhibit"><div class="exhibit-body"><p class="exhibit-index">1</p><h2 class="exhibit-name">标题</h2><p class="exhibit-desc">说明</p><p class="exhibit-meta">类别</p></div></article>', '#dots': '<button class="dot" aria-current="true">01</button>'},
   'pivot-table': {'#zones': ['维度', '数值'].map((kind, i) =>
@@ -327,11 +356,16 @@ const fixtures = {
     kind + '</span></button><button class="x" data-remove>×</button></span>').join('') +
     fieldFixtures['pivot-table-lab']['#zones']},
   'podcast-queue': {
-    '#chapters': '<li><button data-at="0" aria-current="true"><span class="at">1</span><span>章节</span></button></li>',
-    '#queue': '<div class="row">节目<span class="show">标题</span><span class="meta">时长</span>' +
-      ['play', 'pin', 'later', 'download', 'remove'].map(op => '<button data-op="' + op + '">操作</button>').join('') + '</div>'
+    '#chapters': '<li><button data-at="0" aria-current="false"><span class="at">00:00</span><span>开场</span></button></li>' +
+      '<li><button data-at="420" aria-current="true"><span class="at">07:00</span><span>补给怎么带</span></button></li>',
+    '#queue': '<li class="row current" tabindex="0"><span><span class="show">深夜电台</span><br>' +
+      '<span class="title">城市夜跑者的补给站</span><br><span class="chip playing">当前集（已暂停）</span>' +
+      '<span class="chip done">已下载</span><span class="meta">10:12 / 31:00</span></span><span class="ops">' +
+      ['play', 'pin', 'later', 'remove'].map(op => '<button data-op="' + op + '">操作</button>').join('') + '</span></li>' +
+      '<li class="row" tabindex="0"><span class="ops"><button data-op="download">下载</button></span></li>'
   },
-  'pose-reference': {'#cards': '<button class="card" aria-current="true">名称</button>',
+  'pose-reference': {'#cards': '<button class="card" aria-current="true"><span class="card-name">自然站立</span><span class="card-meta">站姿 · 入门</span></button>' +
+    '<button class="card" aria-current="false"><span class="card-name">叉腰站立</span><span class="card-meta">站姿 · 入门</span></button>',
     '#category-chips': filterChip, '#difficulty-chips': filterChip},
   'prescription-refill': {'#insuranceChips': filterChip, '#prescriptionGrid': '<button class="card">' + option + '</button>',
     '#reviewBody': '<ol class="steps"><li class="done">已提交</li><li class="now">药师审核中</li><li>审核结果</li></ol>',
@@ -355,6 +389,7 @@ const fixtures = {
     '#toastHost': '<div class="toast-item" role="status"><div><b>操作完成</b><p>演示状态已更新。</p></div></div>'
   },
   'rich-text-toolbar': {
+    '#editor': '<p><a href="#" data-placeholder="true">占位链接</a></p>',
     '#toolbar': '<div class="tool-group" role="group" aria-label="行内格式">' +
       '<button class="tbtn" data-cmd="bold" aria-pressed="true"><span class="glyph">B</span><span class="kbd">Ctrl+B</span></button></div>' +
       '<div class="tool-group" role="group" aria-label="段落与清除格式">' +
@@ -372,15 +407,20 @@ const fixtures = {
   },
   'scroll-area': {'#modeChips': '<button class="chip" aria-pressed="true">常显</button>',
     '#lengthChips': '<button class="chip" aria-pressed="true">中篇 · 10 章</button>'},
-  'scroll-snap': {'#dots': '<i></i>'},
-  'search-suggest': {'#popup': '<div class="group-head"><button>清空</button></div><div class="option">建议<button class="del">删除</button></div><div class="empty"><button>清空输入看热门词</button></div>'},
+  'scroll-snap': {'#dots': '<i class="on"></i><i></i>'},
+  'search-suggest': {'#popup': '<div class="group-head"><button>清空</button></div>' +
+    '<div class="option" role="option" aria-selected="false"><span class="kind">最近</span><span class="main">拖拽</span><button class="del">删除</button></div>' +
+    '<div class="option active" role="option" aria-selected="true"><span class="kind">组件</span><span class="main">甘特图</span>' +
+    '<span class="meta">任务 依赖 <mark>拖拽</mark> 排期</span></div><div class="empty"><button>清空输入看热门词</button></div>'},
   'select': {'#selectListbox': '<li class="select-option" aria-selected="true"><span class="opt-name">名称</span><span class="opt-key">ID</span><span class="opt-group">组</span></li>'},
   'seat-map': {
-    '#seatMap': '<button class="seat zone-front">1A</button><button class="seat recommended">1B</button>' +
-      '<button class="seat sold" aria-disabled="true">1C</button>',
-    '#chips': '<span class="chip">1A<button aria-label="移除座位">×</button></span>'
+    '#seatMap': '<div class="srow" role="row"><button class="seat zone-front selected" aria-pressed="true">1</button>' +
+      '<button class="seat recommended">2</button><button class="seat sold" aria-disabled="true">3</button></div>',
+    '#chips': '<span class="chip">A1<button aria-label="移除座位">×</button></span>'
   },
-  'secondhand-inspection': {'#escrowSteps': '<li>步骤<span class="dot"></span></li>',
+  'secondhand-inspection': {'#escrowSteps': '<li class="done"><span class="dot">✓</span><div><div class="t">买家付款托管</div></div></li>' +
+    '<li class="current" aria-current="step"><span class="dot">2</span><div><div class="t">卖家发货</div><div class="d">卖家寄出并上传运单号</div></div></li>' +
+    '<li><span class="dot">3</span><div><div class="t">买家验货确认</div></div></li>',
     '#phoneSvg': '<g class="marker"><circle r="11"></circle><text>1</text></g>',
     '#reportBody': '<tr><td>屏幕</td><td><span class="badge flaw">瑕疵</span></td></tr>'},
   'segmented-control': {'#seg-track': '<i class="seg-indicator"></i><button class="seg">选项</button>'},
@@ -703,7 +743,14 @@ export function prepare(name, document, targets, source) {
     }
   }
   if (name === 'file-selection-queue') document.querySelector('#queue').hidden = false;
-  if (name === 'housekeeping-lab') document.querySelector('#orderPanel').hidden = false;
+  // 分别取申请与提交后审核两种状态的文字样本。
+  if (name === 'pet-adoption-lab') document.querySelector('#reviewBody').hidden = false;
+  if (name === 'search-suggest-lab') document.querySelector('#popup').hidden = false;
+  if (name === 'secondhand-inspection-lab') document.querySelector('#escrowPanel').hidden = false;
+  if (name === 'otp-input-lab') document.querySelector('#otpInputStage .filled').setAttribute('aria-current', 'true');
+  if (['housekeeping-lab', 'legal-consult-lab', 'moving-service-lab'].includes(name)) {
+    document.querySelector('#orderPanel').hidden = false;
+  }
   if (name === 'form-error-summary') document.querySelector('#summary').hidden = false;
   if (name === 'changelog-page') document.querySelector('[data-rail]').setAttribute('aria-current', 'true');
   if (name === 'combobox-search' || name === 'multi-select-tags') document.querySelector('#list').hidden = false;
