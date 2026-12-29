@@ -3,27 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>计数翻牌 · 逐位翻动、进位传播与两段翻口径</title>
+<title>六位计数翻牌 · 进位与借位</title>
 <style>
 /* TUNING
-   主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台中央一排 6 张数字翻牌（000000 起），
-   下方是步进与自动走字控制——翻牌的本体是「位」：数值是派生显示，位才是状态载体。
-   位口径：每位独立状态 {digit 当前数， flipping 翻动中， phase 段}；数值变化时逐位比对，只翻变化的位——
-   999→1000 时四位齐翻（进位传播看得见），100→101 时只翻个位。哪位翻、哪位不翻由新旧值逐位 diff 决定，
-   不整排重翻；这是翻牌与「整块数字动画」的分界。
-   翻动口径：两段翻——第一段整卡 rotateX 0→−88°（旧数转走，140ms），到顶换数，第二段 88°→0（新数落下，160ms），
-   总时长约 300ms；多位同时翻时按位从右到左错开 40ms（进位像波一样传过去，方向与进位方向一致）；
-   翻动中的位再次变化时排队（pendingDigit），不打断当前翻——排队深度 1，后到覆盖先到，写明。
-   参数口径：步长 1–999 可调、±步进按钮、自动走字（每 900ms +步长，可暂停）、归零；
-   数值域 0–999999 钳制（越界拒绝并计数，不回绕——回绕会让进位语义崩坏）；
-   暂停分手动（停自动走字）与聚焦舞台（停自动走字）两路，手动 ± 不受影响。
-   读数口径：当前值、翻动中的位数、累计翻动次数（逐位计）、越界拒绝次数在读数区呈现，均可核对。
-   减少动效口径：prefers-reduced-motion 时变化位直接换数（无翻动），自动走字默认关；
-   CSS 侧 @media (prefers-reduced-motion: reduce) 关掉翻牌的阴影过渡。
-   与 count-up-lab 的区别：对方是数字连续滚动逼近（值在变）；本实验是离散跳变加机械翻动（位在翻），
-   一个像电子秤、一个像机场翻牌屏。与 flip 时钟的区别：时钟被时间驱动，本实验被数值事件驱动，结构同源、驱动不同。
-   数据边界：计数为本地虚构演示，状态只在页面内存，不联网、不保存。 */
+   主题沿用 --ink、--muted、--accent、--line 和 --hl。900px 起左侧控制、右侧舞台，
+   较窄时先显示舞台，480px 以下收窄边距。翻牌的暗底在两种主题下保持一致。
+   数值固定六位。先提交整数，再从个位向左比较。每个变化位错开 STAGGER 40ms。
+   每位整卡沿 X 轴转走（PHASE1 140ms），换数后落下（PHASE2 160ms）。
+   在途翻牌只排一个 pending，保留最新要求。回到本轮目标时丢弃多余请求。
+   演示进位从其他值跳至 009999 时，留出 LEAD 毫秒看清起点，再依次翻五位。
+   步长 1–999，自动走字每 900ms 一次，聚焦舞台暂停。越界拒绝并计数。
+   减少动态时停止自动走字并立即落到已提交的值。只累计实际完成的逐位翻动。
+   本地虚构计数，无网络与持久化。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -64,13 +55,40 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.muted{color:var(--muted);font-size:13px}
-.stage{background:radial-gradient(circle at 50% 34%,#22262d,#101216);border:1px solid var(--line);border-radius:12px;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:30px 16px}
+.board{min-width:0}
+.board-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.board-header h2{margin:0}
+.board-header .act{font-variant-numeric:tabular-nums;border-color:var(--accent);color:#094dbd;background:var(--hl);font-weight:600}
+.feedback{font-size:14px;color:#e1e7ef;text-align:center;max-width:100%;margin:0;min-height:3.1em}
+.status{font-size:13px;color:var(--muted);margin:8px 0 0}
+.queue{font-size:13px;line-height:1.7;margin:12px 0 0;font-variant-numeric:tabular-nums}
+.queue b{font-weight:700;color:var(--ink)}
+@media(min-width:900px){.board{grid-column:2;grid-row:1}}
+.stage{background:radial-gradient(circle at 50% 34%,#22262d,#101216);border:1px solid var(--line);border-radius:12px;min-height:288px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 14px}
 .flip-row{display:flex;width:min(352px,100%);justify-content:center;gap:clamp(3px,1vw,8px);perspective:600px}
 .flip-cell{flex:0 1 52px;min-width:0;aspect-ratio:52/76;border-radius:9px;background:linear-gradient(180deg,#33373f 49.5%,#26292f 50.5%);color:#f2f4f7;font-size:clamp(24px,7.5vw,46px);font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px #454a53;will-change:transform;transition:box-shadow 200ms ease;font-variant-numeric:tabular-nums}
 .flip-cell .d{display:block}
-.stage .cap{color:#98a2b3;font-size:13px}
+.stage .cap{color:#d5deee;font-size:16px;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin:0;text-align:center}
+.places{display:flex;width:min(352px,100%);gap:clamp(3px,1vw,8px);margin-top:-8px;justify-content:center;font-size:12px;color:#b7bfcc;text-align:center}
+.places span{flex:0 1 52px;min-width:0;padding-top:4px;border-top:2px solid transparent}
+.places .changed{border-top-color:#9ac5ff;color:#c6dfff;font-weight:700}
+@media(max-width:480px){
+  main{padding:14px 10px 24px}
+  h1{font-size:20px}
+  .card{padding:12px}
+  .stage{min-height:230px;padding:18px 10px;gap:14px}
+  .stage .cap{font-size:14px}
+  .row .act{flex:1 0 auto}
+}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--bg:#12151a;--card:#1d2128;--ink:#eef2f6;--muted:#b4becb;--line:#4a535f;--accent:#9ac5ff;--hl:#1b365a}
+  button.act{background:#252a33;color:var(--ink);--hover-fill:#263e60;--press-fill:#253754}
+  .board-header .act{color:#c6dfff}
+}
+@media(forced-colors:active){
+  .flip-cell{border:1px solid CanvasText}
+  .places .changed{border-top-color:Highlight;text-decoration:underline}
+}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -83,9 +101,24 @@ footer a{color:var(--accent)}
 </head>
 <body>
 <main>
-  <h1>计数翻牌 · 逐位翻动、进位传播与两段翻口径</h1>
-  <p class="sub">机场翻牌屏式计数器的独立实验：数值变化先逐位 diff，只翻真正变化的位，进位时多位从右向左错峰齐翻——翻的是位，不是整块数字。999 加 1 那一下，四张牌一起动的场面就是进位传播本身。</p>
+  <h1>六位计数翻牌</h1>
+  <p class="sub">点一次演示进位，再点一次反向借位。看右侧五位依次翻动，最左侧的 0 保持不变。</p>
   <div class="grid">
+    <section class="card board" aria-label="舞台">
+      <div class="board-header">
+        <h2>进位与借位</h2>
+        <button class="act" type="button" id="carryBtn">演示进位 +1</button>
+      </div>
+      <div class="stage" id="flipStage" tabindex="0" role="group" aria-label="计数翻牌舞台，聚焦时暂停自动走字" aria-describedby="flipSr">
+        <p class="cap" id="transition">演示 009999 → 010000</p>
+        <div class="flip-row" id="flipRow" aria-hidden="true"></div>
+        <div class="places" id="places" aria-hidden="true"></div>
+        <p class="feedback" id="feedback">演示从 009999 开始，固定加减 1。</p>
+      </div>
+      <p class="sr-only" id="flipSr"></p>
+      <p class="queue">等待翻动 <b id="statPending">0</b> 位 · 累计排队 <b id="statQueued">0</b> 次 · 合并 <b id="statMerged">0</b> 次</p>
+      <p class="status">试试快速连按。每张牌翻完后，只保留最后一次指定的目标。</p>
+    </section>
     <section class="card" aria-label="控制与读数">
       <h2>控制</h2>
       <div class="row">
@@ -97,10 +130,11 @@ footer a{color:var(--accent)}
         <button class="act" type="button" id="minusBtn">− 步长</button>
         <button class="act" type="button" id="plusBtn">+ 步长</button>
         <button class="act" type="button" id="toNineBtn">跳到 999</button>
+        <button class="act" type="button" id="maxBtn">跳到上限</button>
         <button class="act" type="button" id="zeroBtn">归零</button>
       </div>
       <div class="row">
-        <button class="act" type="button" id="autoBtn" aria-pressed="false">自动走字开</button>
+        <button class="act" type="button" id="autoBtn" aria-pressed="false">自动走字</button>
       </div>
       <div class="stats" role="group" aria-label="读数">
         <div><b id="statValue">0</b><span>当前值</span></div>
@@ -108,113 +142,195 @@ footer a{color:var(--accent)}
         <div><b id="statFlips">0</b><span>累计翻动次数（逐位）</span></div>
         <div><b id="statReject">0</b><span>越界拒绝次数</span></div>
       </div>
-      <div class="feedback" id="feedback">先点「跳到 999」，再点一次「+ 步长」：个、十、百、千四位会从右到左错峰齐翻成 1000——那 40ms 的错峰就是进位传播的样子。再试试从 1000 减 1，借位同样四位齐翻。</div>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage" id="flipStage" tabindex="0" role="group" aria-label="计数翻牌舞台，聚焦时暂停自动走字">
-        <div class="flip-row" id="flipRow" aria-hidden="true"></div>
-        <p class="cap">当前值见左侧读数；翻牌为呈现层</p>
-      </div>
-      <p class="sr-only" id="flipSr"></p>
-      <p class="muted" style="margin-top:10px">键盘：全部控制为原生按钮；舞台聚焦暂停自动走字。</p>
+      <p class="status" id="autoStatus"></p>
+      <p class="status">范围 000000–999999。跳到上限后再加一步，观察拒绝次数。</p>
     </section>
   </div>
-  <div class="sr-only" aria-live="polite" id="live"></div>
+  <div class="sr-only" aria-live="polite" aria-atomic="true" id="live"></div>
   <footer>
-    来源与授权：翻牌计数（split-flap）为机场、车站信息屏的经典显示形式与前端社区通用技法，无单一上游组件；本实验由 UI-Vault 独立实现（逐位 diff、两段翻与进位错峰口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。计数为本地虚构演示，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    翻牌计数（split-flap）源于机场、车站信息屏的通用显示形式，无单一上游组件。UI-Vault 独立实现逐位比较、两段翻转与进位错峰，代码原创，无第三方素材。计数为虚构数据，仅保留在页面内存，不联网、不保存。手工精选草稿（draft），待人工评审。
   </footer>
 </main>
 <script>
 'use strict';
-/* 状态：value 当前值 / step 步长 / cells[6] {digit, flipping, pending} / flipCount / rejectCount /
-   auto 自动走字 / paused 两路。每位独立：setValue 时逐位 diff，变化位入翻队列（从右到左错峰 40ms）。 */
-const DIGITS=6,MAXV=999999,PHASE1=140,PHASE2=160,STAGGER=40;
-const state={value:0,step:1,cells:[],flipCount:0,rejectCount:0,auto:false,focusHold:false,reduced:false,autoAcc:0};
+const DIGITS=6,MAXV=999999,PHASE1=140,PHASE2=160,STAGGER=40,LEAD=360;
+const PLACES=['十万','万','千','百','十','个'];
+const state={value:0,step:1,cells:[],flipCount:0,rejectCount:0,queued:0,merged:0,
+  auto:false,focusHold:false,reduced:false,autoAcc:0};
 const el=id=>document.getElementById(id);
 const row=el('flipRow');
+const padded=value=>String(value).padStart(DIGITS,'0');
+function digitsOf(v){return padded(v).split('').map(Number);}
+function announce(text){el('live').textContent=text;}
 function buildCells(){
-  row.innerHTML='';state.cells=[];
   for(let i=0;i<DIGITS;i++){
-    const c=document.createElement('div');
-    c.className='flip-cell';
-    const d=document.createElement('span');d.className='d';d.textContent='0';
+    const c=document.createElement('div'),d=document.createElement('span'),label=document.createElement('span');
+    c.className='flip-cell';d.className='d';d.textContent='0';
     c.appendChild(d);row.appendChild(c);
-    state.cells.push({el:c,num:d,digit:0,flipping:false,pending:null,timer:0});
+    label.textContent=PLACES[i];el('places').appendChild(label);
+    state.cells.push({el:c,num:d,label,digit:0,target:0,flipping:false,pending:null,elapsed:0});
   }
 }
-function digitsOf(v){return String(v).padStart(DIGITS,'0').split('').map(Number);}
+function showDigit(cell,digit){
+  cell.digit=digit;
+  cell.num.textContent=String(digit);
+}
+function settleCells(value){
+  const digits=digitsOf(value);
+  state.cells.forEach((cell,i)=>{
+    cell.flipping=false;cell.pending=null;cell.elapsed=0;cell.target=digits[i];
+    cell.el.style.transform='';
+    showDigit(cell,digits[i]);
+  });
+}
 function flipCell(cell,toDigit,delay){
-  if(state.reduced){cell.digit=toDigit;cell.num.textContent=String(toDigit);render();return;}
-  if(cell.flipping){cell.pending=toDigit;return;}
-  cell.flipping=true;
-  window.setTimeout(()=>{
-    cell.el.style.transform='rotateX(-88deg)';
-    window.setTimeout(()=>{
-      cell.digit=toDigit;cell.num.textContent=String(toDigit);
-      cell.el.style.transform='rotateX(88deg)';
-      requestAnimationFrame(()=>{requestAnimationFrame(()=>{
-        cell.el.style.transition='transform '+PHASE2+'ms ease-out';
-        cell.el.style.transform='rotateX(0deg)';
-        window.setTimeout(()=>{
-          cell.el.style.transition='';
-          cell.flipping=false;state.flipCount++;
-          if(cell.pending!==null&&cell.pending!==cell.digit){const p=cell.pending;cell.pending=null;flipCell(cell,p,0);}
-          else cell.pending=null;
-          render();
-        },PHASE2+20);
-      });});
-    },PHASE1);
-  },delay);
-  cell.el.style.transition='transform '+PHASE1+'ms ease-in';
-  render();
-}
-function setValue(next,why){
-  if(next<0||next>MAXV){state.rejectCount++;render();announce('越界，已拒绝（'+why+'）');return;}
-  const old=digitsOf(state.value),neu=digitsOf(next);
-  state.value=next;
-  /* 从右到左错峰：最低位先翻，进位波向左传 */
-  let staggerIdx=0;
-  for(let i=DIGITS-1;i>=0;i--){
-    if(old[i]!==neu[i]){flipCell(state.cells[i],neu[i],staggerIdx*STAGGER);staggerIdx++;}
+  if(cell.flipping){
+    if(cell.pending!==null)state.merged++;
+    cell.pending=toDigit===cell.target?null:toDigit;
+    if(cell.pending!==null)state.queued++;
+    return;
   }
-  el('flipSr').textContent='当前计数 '+next;
-  render();
+  cell.target=toDigit;
+  cell.flipping=true;
+  cell.elapsed=-delay;
 }
-function render(){
+function advanceCell(cell,dt){
+  cell.elapsed+=dt;
+  if(cell.elapsed<0)return;
+  if(cell.elapsed<PHASE1){
+    cell.el.style.transform='rotateX('+(-88*(cell.elapsed/PHASE1)**2)+'deg)';
+    return;
+  }
+  if(cell.digit!==cell.target)showDigit(cell,cell.target);
+  const progress=(cell.elapsed-PHASE1)/PHASE2;
+  if(progress<1){
+    cell.el.style.transform='rotateX('+(88*(1-progress)**2)+'deg)';
+    return;
+  }
+  cell.el.style.transform='';cell.flipping=false;state.flipCount++;
+  const next=cell.pending;
+  cell.pending=null;
+  if(next!==null)flipCell(cell,next,0);
+  renderStats();
+}
+function renderStats(){
   el('statValue').textContent=String(state.value);
   el('statFlipping').textContent=String(state.cells.filter(c=>c.flipping).length);
   el('statFlips').textContent=String(state.flipCount);
   el('statReject').textContent=String(state.rejectCount);
+  el('statPending').textContent=String(state.cells.filter(c=>c.pending!==null).length);
+  el('statQueued').textContent=String(state.queued);
+  el('statMerged').textContent=String(state.merged);
 }
-function stepFrame(dt){
-  if(state.auto&&!state.focusHold&&!state.reduced){
-    state.autoAcc+=Math.min(dt,100);
-    while(state.autoAcc>=900){state.autoAcc-=900;setValue(state.value+state.step,'自动走字');}
+function setValue(next,why,lead=0){
+  const previous=state.value;
+  if(!Number.isInteger(next)||next<0||next>MAXV){
+    const stopped=why==='自动走字';
+    if(stopped)setAuto(false);
+    state.rejectCount++;
+    const message='超出六位整数范围，保留 '+padded(previous)+'。'+(stopped?'自动走字已停止。':'');
+    el('feedback').textContent=message;
+    announce(message+'已拒绝 '+state.rejectCount+' 次。');
+    renderStats();
+    return;
   }
-  requestAnimationFrame(stepFrameTs);
+  const old=digitsOf(previous),neu=digitsOf(next),changed=[];
+  state.value=next;
+  for(let i=DIGITS-1;i>=0;i--){
+    const different=old[i]!==neu[i],cell=state.cells[i];
+    cell.label.classList.toggle('changed',different);
+    if(!different)continue;
+    if(!state.reduced)flipCell(cell,neu[i],lead+changed.length*STAGGER);
+    changed.push(PLACES[i]);
+  }
+  if(state.reduced)settleCells(next);
+  const places=changed.length?changed.join('、')+'位变化。':'数字保持不变。';
+  const message=why+' · '+places+(changed.length===5&&old[0]===neu[0]?'十万位保持 '+neu[0]+'。':'');
+  el('carryBtn').textContent=next===10000?'反向借位 −1':'演示进位 +1';
+  el('transition').textContent=padded(previous)+' → '+padded(next);
+  el('feedback').textContent=message;
+  el('flipSr').textContent='当前计数 '+next;
+  if(why!=='自动走字')announce('当前计数 '+next+'。'+message);
+  renderStats();
+  requestFrame();
 }
-let lastTs=0;
-function stepFrameTs(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);}
-function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
-function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on&&state.auto){state.auto=false;el('autoBtn').setAttribute('aria-pressed','false');el('autoBtn').textContent='自动走字开';}}
-el('step').addEventListener('input',e=>{state.step=clampNum(Math.round(e.target.value),1,999);el('stepVal').textContent=String(state.step);});
+// 数值和排队由操作事件提交。所有动画只从同一帧循环取数，无逐位延迟回调。
+let frameId=null,lastTs=null;
+function requestFrame(){
+  if(frameId!==null||state.reduced||(!state.cells.some(c=>c.flipping)&&(!state.auto||state.focusHold)))return;
+  frameId=requestAnimationFrame(stepFrameTs);
+}
+function stepFrameTs(ts){
+  frameId=null;
+  const dt=lastTs===null?0:Math.max(0,Math.min(ts-lastTs,100));
+  lastTs=ts;
+  for(const cell of state.cells)if(cell.flipping)advanceCell(cell,dt);
+  if(state.auto&&!state.focusHold){
+    state.autoAcc+=dt;
+    if(state.autoAcc>=900){state.autoAcc-=900;setValue(state.value+state.step,'自动走字');}
+  }
+  requestFrame();
+  if(frameId===null)lastTs=null;
+}
+function autoStatus(){
+  if(state.reduced)return '已减少动态，直接换数，自动走字关闭。';
+  if(!state.auto)return '自动走字每 900 毫秒加一步。聚焦舞台可暂停。';
+  return state.focusHold?'舞台已暂停走字，移开焦点后继续。':'自动走字中，聚焦舞台可暂停。';
+}
+function setAuto(on){
+  state.auto=on&&!state.reduced;
+  state.autoAcc=0;
+  el('autoBtn').setAttribute('aria-pressed',String(state.auto));
+  el('autoBtn').disabled=state.reduced;
+  el('autoStatus').textContent=autoStatus();
+  requestFrame();
+}
+function setReduced(on){
+  state.reduced=!!on;
+  if(on){
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=lastTs=null;
+    settleCells(state.value);
+    renderStats();
+  }
+  setAuto(false);
+}
+el('step').addEventListener('input',e=>{
+  const n=Math.round(Number(e.target.value));
+  state.step=Number.isFinite(n)?Math.min(999,Math.max(1,n)):1;
+  el('stepVal').textContent=String(state.step);
+});
+el('carryBtn').addEventListener('click',()=>{
+  setAuto(false);
+  const reverse=state.value===10000;
+  const prepare=!reverse&&state.value!==9999;
+  if(prepare){state.value=9999;settleCells(state.value);}
+  setValue(reverse?9999:10000,reverse?'借位':'进位',prepare?LEAD:0);
+});
 el('plusBtn').addEventListener('click',()=>setValue(state.value+state.step,'加步长'));
 el('minusBtn').addEventListener('click',()=>setValue(state.value-state.step,'减步长'));
 el('toNineBtn').addEventListener('click',()=>setValue(999,'跳到 999'));
+el('maxBtn').addEventListener('click',()=>{setAuto(false);setValue(MAXV,'跳到上限');});
 el('zeroBtn').addEventListener('click',()=>setValue(0,'归零'));
-el('autoBtn').addEventListener('click',()=>{state.auto=!state.auto;el('autoBtn').setAttribute('aria-pressed',String(state.auto));el('autoBtn').textContent=state.auto?'自动走字关':'自动走字开';announce(state.auto?'自动走字已开':'自动走字已关');});
+el('autoBtn').addEventListener('click',()=>{
+  setAuto(!state.auto);
+  announce(state.auto?'自动走字已开启':'自动走字已关闭。当前计数 '+state.value);
+});
 const stage=el('flipStage');
-stage.addEventListener('focus',()=>{state.focusHold=true;});
-stage.addEventListener('blur',()=>{state.focusHold=false;});
+function setFocusHold(hold){
+  state.focusHold=hold;
+  el('autoStatus').textContent=autoStatus();
+  if(state.auto)announce(hold?'自动走字暂停。当前计数 '+state.value:'自动走字已继续');
+  requestFrame();
+}
+stage.addEventListener('focus',()=>setFocusHold(true));
+stage.addEventListener('blur',()=>setFocusHold(false));
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 buildCells();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 el('flipSr').textContent='当前计数 0';
-render();
-requestAnimationFrame(stepFrameTs);
+renderStats();
 </script>
 </body>
 </html>

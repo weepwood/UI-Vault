@@ -27,8 +27,9 @@ VALIDATED = {
     'form-controls': '#date,#time,#minutes', 'form-error-summary': '#name,#contact',
     'mega-footer-section': '#email', 'otp-input': '.otp input',
     'timeline-range-selector': '#from,#to', 'field-lab': '.field-input',
+    'color-picker-pro': 'input#hex[type=text]',
 }
-FIRST_GROUP = tuple(name for name in VALIDATED if name != 'field-lab')
+FIRST_GROUP = tuple(name for name in VALIDATED if name not in {'field-lab', 'color-picker-pro'})
 # Multiple controls may share a selector. Losing one must not turn into a pass.
 VALIDATED_COUNTS = {
     'date-input-lab': 3, 'time-input-lab': 3, 'eyewear-lab': 7, 'inline-edit-lab': 4,
@@ -95,7 +96,7 @@ FIFTH_GROUP = {
 # Remaining checkboxes, radios and file pickers at 3c8c42c, plus related sliders.
 # field-lab still validates its three text inputs alongside the nine settings.
 SIXTH_GROUP = {
-    'anchored-overlays': 3, 'file-selection-queue': 1, 'magnetic-view-switcher': 3,
+    'anchored-overlays': 3, 'file-selection-queue': 1, 'job-recovery-panel': 1, 'magnetic-view-switcher': 3,
     'visual-comparison-slider': 1, 'activity-rings-lab': 3, 'car-maintenance-lab': 2,
     'count-badge-lab': 5, 'coupon-promo-lab': 4, 'diff-viewer-lab': 4,
     'drop-upload-lab': 4, 'email-thread-lab': 1, 'field-lab': 12,
@@ -109,7 +110,7 @@ SIXTH_GROUP = {
 
 # All remaining component sliders at 7a8a057 and the first 17 curated slider demos.
 SEVENTH_GROUP = {
-    'animated-breadcrumb': 1, 'circular-text': 1, 'color-picker-pro': 2,
+    'animated-breadcrumb': 1, 'circular-text': 1, 'color-picker-pro': 3,
     'directional-material-swatch': 6, 'dither-background': 2, 'glass-panel': 3,
     'heatwave-background': 2, 'meteors-background': 1, 'refractive-glass-panel': 5,
     'scroll-velocity-marquee': 2, 'text-generate-effect': 1,
@@ -131,6 +132,10 @@ EIGHTH_GROUP = {
     'typewriter-lab': 5, 'video-dialog-lab': 1, 'vortex-lab': 5,
 }
 CONTROL_COUNTS = {**SECOND_GROUP, **THIRD_GROUP, **FOURTH_GROUP, **FIFTH_GROUP, **SIXTH_GROUP, **SEVENTH_GROUP, **EIGHTH_GROUP}
+CONTROL_TYPES = {
+    'color-picker-pro': {'#hue': 'range', '#alpha': 'range', '#hex': 'text'},
+    'job-recovery-panel': {'#simulate-denied': 'checkbox'},
+}
 
 PROBE = r"""({source, fixtures, validation, name, dark}) => {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
@@ -322,8 +327,13 @@ def check_group(results):
             found = sum(row['validated'] for row in group)
             if found != expected:
                 problems.append(f'{name} {viewport}: expected {expected} validated fields, found {found}')
+            types = CONTROL_TYPES.get(name)
+            if types is not None:
+                actual = sorted((row['target'], row['kind']) for row in group)
+                if actual != sorted(types.items()):
+                    problems.append(f'{name} {viewport}: expected {sorted(types.items())}, found {actual}')
             for row in group:
-                if (name in SEVENTH_GROUP or name in EIGHTH_GROUP) and row['kind'] != 'range':
+                if types is None and (name in SEVENTH_GROUP or name in EIGHTH_GROUP) and row['kind'] != 'range':
                     problems.append(f'{name} {viewport} {row["target"]}: expected range, found {row["kind"]}')
                 if row['miss']:
                     problems.append(f'{name} {viewport} {row["target"]}: {", ".join(row["miss"])}')

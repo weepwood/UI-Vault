@@ -167,7 +167,9 @@ Firefox 阻断外部请求，在 320、390、768、1280px 各测浅深两种环�
 
 ## 复查
 
-在装有项目 Playwright 和 Firefox 的环境中，从仓库根目录运行。可用 `--executable` 指定已有浏览器，使用 `--demos` 对照基线导出的同名目录。全库模式报告余量。各组专项遇到缺项均返回非零状态，第一组另检查校验字段数量，第二至第八组另检查每个入口的控件样本数量，第六组也核对对照页的校验字段数量，第七、八组要求所有样本均为滑杆。
+在装有项目 Playwright 和 Firefox 的环境中，从仓库根目录运行。可用 `--executable` 指定已有浏览器，使用 `--demos` 对照基线导出的同名目录。全库模式报告余量。各组专项遇到缺项均返回非零状态。第一组核对校验字段数量，第二至第八组核对每个入口的控件样本数量。
+
+第 48 批后的新增控件尚未复测，上文保留当时的测量结果。当前第六组继续核对 `field-lab` 的校验字段，另要求 `job-recovery-panel` 有且仅有一个 `#simulate-denied` 复选框。第七组要求 `color-picker-pro` 保留 `#hue`、`#alpha` 两条滑杆，并检查 `#hex` 文本框的错误和成功反馈。第七组其他入口和第八组仍只接受滑杆。
 
 ```bash
 python3 scripts/audit-demo-fields.py --json /tmp/ui-vault-fields.json

@@ -1,38 +1,55 @@
 # 在线警告对话框 · 破坏性确认、焦点落点与撤销口径
 
-链式内嵌第 145 轮手工精选实验，状态 `draft`，待人工评审。仓库已有 modal-dialog-lab（通用模态对话框），但 Alert Dialog 在 APG 里是独立模式：它打断流程只为一件破坏性决策，关键不在焦点陷阱本身，而在确认口径——打开时焦点落在哪里、Esc 能不能绕过确认、确认与取消的后果与焦点落点为何不对称。
+第 145 轮手工精选实验，状态 `draft`，待人工评审。
+
+## 什么时候用
+
+**一次决定会让哪些数据永久消失？** 云岭观测站删除夜班记录 R-1042 前，值班员需要知道具体时段、记录内容和月度统计会留下的缺口。只有看清这些后果，才适合执行删除。清空 37 条运行日志和重置望远镜终端也沿用这一结构。
+
+**反例**　只要通知用户「草稿已保存」，就用[吐司通知](https://weepwood.github.io/UI-Vault/?asset=toast-lab)。频繁拦截常规保存会打断键盘操作，还容易让用户习惯性按下确认。能轻松撤销的操作，优先在操作后提供撤销入口。
+
+| 任务 | 推荐示例 | 选择依据 |
+| --- | --- | --- |
+| 最后一次确认不可撤销的删除 | [警告对话框](https://weepwood.github.io/UI-Vault/?asset=alert-dialog-lab) | 先聚焦取消，提交失败仍能看到风险、对象及下一步，成功后按按钮是否保留分配焦点 |
+| 填表、阅读长说明或打开嵌套确认 | [模态对话框](https://weepwood.github.io/UI-Vault/?asset=modal-dialog-lab) | 观察多层模态如何保存和归还焦点，适合处理表单内容 |
+| 删除一项后接着阅读 | [信息流](https://weepwood.github.io/UI-Vault/?asset=feed-lab) | 关注列表删项后的阅读位置和相邻条目 |
+
+可用「警告对话框 / Alert Dialog」或「删除确认 / Destructive confirmation」检索。优先按用户要做的决定选型。
+
+## 四条可操作路径
+
+| 路径 | 操作与可见结果 | 焦点与记录 |
+| --- | --- | --- |
+| 正常完成 | 保持默认，打开「清空运行日志」，确认目标为 37 条日志，按 Tab 选择「清空（不可撤销）」 | 打开时焦点在「取消」。成功后回到「清空…」，记录增加一条 |
+| 失败后重试 | 开启「模拟首次提交失败」，打开「删除观测记录」并确认。等待 900 毫秒后，在原框看到繁忙提示、R-1042 与删除后果。点「重试删除（不可撤销）」 | 失败时保留原按钮和原记录数。重试等待 900 毫秒后只登记一次，删除入口消失，焦点落到「后果记录区」标题 |
+| 取消并重新打开 | 选「全部复位」，再开启失败模拟。提交「重置控制终端」后立即按 Esc，再次打开同一个动作，等过上一次的提交时间 | 焦点先回「重置…」，重开时回到「取消」。旧提交不能向新对话框写入错误或结果。失败后按 Esc 也能直接退出 |
+| 比较关闭策略 | 切到「Esc / 点遮罩被拦截」，打开任一操作，按 Esc 或点遮罩，随后点「取消」 | 每次拦截增加一次 `dismiss-blocked`，对话框保持打开。取消后焦点回原按钮，记录不增加 |
+
+模拟开启期间，每次打开对话框都从首次尝试开始。等待时反复点确认不会发起第二次提交。重试等待期间也允许取消。对照拦截档只拦截 Esc 和遮罩，等待中的模拟操作仍会继续。
+
+## 实现与复用
+
+- `setDialog` 管理开合。打开后以 `openAction` 锁定对象，`lastTrigger` 记录入口。目标、警告与按钮动词来自同一项 `ACTIONS`。默认确认立即成功。开启 `failFirst` 后，`confirmAction` 将 `phase` 从 `idle` 置为 `pending`，首次失败转为 `error`，重试回到 `pending`。
+- `pendingSubmission` 保存这一次尝试。等待期间 `aria-disabled` 让提交按钮保留焦点和 Tab 顺序，逻辑层另行拒绝重复激活。关闭、取消、复位均清除定时器，回调还会核对尝试身份与动作 ID。
+- 成功时 `commitAction` 才追加 `log` 并标记一次性动作 `done`。失败留在框内，既不计为成功，也不计入六类操作拦截。`summary` 分开统计确认、按钮取消与 Esc/遮罩取消。`resetAll` 清空读数、错误及已执行标记，关闭失败模拟，恢复默认 Esc 策略。
+- `focusLandingFor` 按关闭原因和 `removesTrigger` 决定落点。打开、等待、失败和取消均保留同一个触发按钮。删除成功后优先聚焦可说明操作结果的标题，标题用 `tabindex="-1"` 接收程序焦点。
+
+## 键盘、播报与窄屏
+
+- `role="alertdialog"` 通过 `aria-labelledby` 和 `aria-describedby` 关联标题、风险说明和退出方法。背景在遮罩打开时启用 `inert` 和滚动锁。Tab 与 Shift+Tab 在取消和确认之间循环。默认 Esc 关闭，触发按钮归还焦点。
+- 等待状态使用框内 `role="status"`，失败原因用 `role="alert"`，重试按钮通过 `aria-describedby` 关联错误。关闭后才通过背景的实时区域报告结果。点遮罩须在遮罩上同时按下和松开，避免选字跨界时意外取消。
+- 900 像素起左右分栏，窄屏单栏。预览宽度不超过 400 像素时，两个按钮按键盘顺序纵向排列，短窗口允许框内滚动。建议在 320 像素宽度检查错误换行、焦点可见性和重试按钮。高对比度下保留系统焦点色与边框。
+- 减少动态时去掉按钮位移和过渡，保留模拟等待，仍可中途取消。等待时长由 `SUBMIT_DELAY_MS` 控制，动画时长不参与业务结算。
 
 ## 来源与授权
 
-- 来源：[W3C APG · Alert Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/)，实施前实际打开官方模式页核实以下条目：警告对话框是打断用户流程、传达重要信息并取得回应的模态对话框，典型如动作确认与错误确认；容器元素 role=alertdialog、aria-modal="true"、aria-labelledby 指向对话框标题、aria-describedby 指向警告文案；键盘交互见 Dialog 模式页。
-  - 键盘与焦点口径引自同次核实的 [Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)：打开时焦点移入对话框（一般为首个可聚焦元素）；Tab / Shift+Tab 在对话框内成环；Escape 关闭；注记 1——若对话框是某个不易逆转流程（如删除数据）的最后一步，宜把焦点设在最不具破坏性的动作上，并明言 Alert Dialog 正是常用于此类情形；注记 2——关闭后焦点回到触发元素，触发元素已不存在时改落到提供逻辑流向的另一元素；注记 3——Tab 序中应包含一个可见的关闭角色元素（如取消按钮）。另注：aria-modal="true" 只在「代码确实阻止与背景的一切交互」且「视觉上遮暗背景」两条同时成立时才应标注，本实验两者都落实（inert + 遮罩 + 滚动锁）。
-  - 上游：WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices），许可证 W3C Software and Document License；复用已注册参考项目 `ref-w3c-apg`。
-  - 方式：独立重实现，未复制 APG 示例源码，未引入依赖（原生事件 + 手写状态机）；页面页脚保留显著署名与原链接。场景（云岭观测站台账维护：删记录 / 清日志 / 重置终端）为自写虚构，状态只在页面内存，不联网、不保存；确认只把后果记入页面内记录区，不动舞台外数据。
-  - 自觉差异（如实标注）：Esc 两档口径（等同取消 / 拦截须显式选择）是产品通行做法的对照变量，APG 只规定 Escape 关闭、未规定拦截档；点遮罩与 Esc 共用同一 dismiss 通道与口径（模式页未列点遮罩条目）；「删除记录」确认后保留已执行标记并移除其按钮，焦点改落到结果区标题，而非 APG 条目；不做多层对话框与焦点栈（那是 modal-dialog-lab 的范围）。
+- [W3C APG · Alert Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/) 和 [Dialog (Modal) Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) 提供主参考，包括警告语义、背景隔离、初始焦点、Tab 循环与关闭后的焦点恢复。上游为 WAI-ARIA Authoring Practices Guide（W3C / w3c/aria-practices），采用 W3C Software and Document License。继续关联 `ref-w3c-apg`，复制时保留页脚署名和原链接。
+- [Cloudflare Kumo · Delete Resource 错误状态](https://github.com/cloudflare/kumo/blob/e300bc4ed6b9be3e0012326c1c3496310c7b9b45/packages/kumo-docs-astro/src/pages/blocks/delete-resource.mdx#L126) 给出删除时呈现错误信息的示例。此处仅借鉴框内反馈思路。首次失败、延迟和重试成功由本例自定。
+- [Front-End Checklist · Accessibility Essentials](https://github.com/thedaviddias/Front-End-Checklist/blob/4bab469fa87246679a299596e619e730a174e1f9/packages/content/checklists/en/accessibility-essentials.mdx#L36) 用于梳理键盘路径、可见焦点、可读对比和错误提示。上述路径留作后续人工评审。
+- 独立使用原生 HTML、CSS、JavaScript 实现，未复制上游示例代码，也未加入外部运行依赖。Esc 拦截档是本地对照选项，APG 的默认行为为 Escape 关闭。遮罩共用退出策略和删除后聚焦记录区标题均为本例设计决定。
 
-## 状态模型
+## 真实业务边界
 
-- 唯一状态：`openAction`（当前打开的是哪个动作，null 为关闭）、`escMode`、`lastTrigger`、`lastClose`（最近一次关闭的动作/原因/落点）、`done`（一次性动作的已执行标记）、`log`（已确认后果序列）。动作本体只存 id / 文案 / 警告 / 后果与 `once`、`removesTrigger` 两个标记。
-- 开合单入口：一切打开/关闭只经 `setDialog(desc)`。打开依次校验动作不存在（bad-action）→ 已打开（at-open）→ 一次性动作已执行（done-action）；关闭在未打开时记 not-open。计数在关闭结算处统一发生，打开只记 opens。
-- 确认与取消分路：确认只经 `confirmAction`——先把后果写入 `log`（序号由长度派生）、一次性动作打 `done` 标记，再以 reason='confirm' 走关闭；取消只经 `cancelDialog`（reason='cancel'），不产生任何后果记录。Esc / 点遮罩只经 `attemptDismiss`：未打开记 not-open；block 口径下记 dismiss-blocked 并保持打开；cancel 口径下以 reason='dismiss' 关闭、单独计 dismissCancels，不与按钮取消混记。
-- 焦点落点派生：落点不落状态、由 `focusLandingFor(reason, action)` 纯函数派生——取消与 dismiss 恒为 trigger（回触发按钮）；确认且动作 `removesTrigger` 时为 fallback（触发按钮已随记录删除、落到后果记录区标题），其余确认为 trigger。DOM 层据 `lastClose` 在渲染后执行实际聚焦，fallback 时聚焦记录区标题（tabindex="-1"）。
-- 读数同源派生：`summary` 由状态现算打开态、当前口径、四类计数、后果条数与六类拦截明细；逐动作行与后果列表都只是状态的呈现。resetAll 直接复位全部状态（含清 done 与 log）。
+云岭观测站台账、日志和终端均为虚构。页面只将成功后果记在内存里，不联网、不持久化。真实删除应等待服务端明确返回成功，失败时保留目标与风险说明。若请求结果未知，应先核对实际状态和重复提交保护，再开放重试。关闭界面不能保证撤回已经送出的请求。
 
-## 键盘与减少动效口径
-
-- 键盘：对话框打开时 Tab / Shift+Tab 只在「取消 / 确认」两按钮间成环；Escape 走 attemptDismiss 按当前口径处理；打开瞬间焦点落「取消」。对话框外按钮为原生 button，Tab 顺序即视觉顺序。背景在打开期间 inert 且不可交互。
-- 减少动效：本实验没有逻辑时钟与连续动画，`prefers-reduced-motion` 只关闭遮罩与对话框的淡入过渡；键盘全流程、拦截计数与读数完整保留。
-
-## 近邻区别
-
-- `modal-dialog-lab`（第 10 轮）：中性内容的通用模态——焦点陷阱、背景隔离、焦点栈与返回焦点，内容本身无破坏性；本实验是 role=alertdialog 的破坏性确认：焦点落最不破坏性动作、确认/取消后果不对称、Esc 可否绕过确认成对照变量、确认后触发元素消失的落点派生。
-- `feed-lab`（第 143 轮）：信息流里删除条目后的阅读位置落点，删除是列表内的直接操作；本实验删除发生在对话框确认之后，落点由「确认还是取消 × 触发按钮是否还在」派生。
-- `switch-group-lab`（第 125 轮）：有「延迟生效」开关的待生效状态；本实验没有待生效——确认即记后果、取消即无后果，摊开的是决策口径而非生效时序。
-- `menu-button-lab`（第 139 轮）：Esc 收起菜单并归还焦点是无条件口径；本实验 Esc 本身就是被对照的变量。
-
-## 复用边界
-
-- 真实删除：本实验确认只登记后果；真实产品里确认必须与实际删除同一事务完成，且删除失败时对话框应保持打开并呈现错误，而不是先关框再报错——不要把本实验的「记后果」当作删除实现。
-- 撤销窗口：生产口径常给破坏性动作配限时撤销（如订单时间线的异常处理）；本实验刻意取「不可撤销」呈现以对照焦点口径，若产品有撤销能力，确认按钮文案与焦点落点都应随之改写，不要混用。
-- 高风险分级：清空/重置这类全局动作在真实系统里常要求二次输入（如键入目标名）或权限校验；本实验只到「一次确认」为止，分级确认是另一层状态机，超出本实验范围。
-- 多层对话框：确认之上再叠确认（如删除中又报错）需要焦点栈，本实验明确不做，见 modal-dialog-lab 的焦点栈口径。
+重置、清空等高风险操作可能还需校验权限或输入目标名称。产品若提供限时撤销，需要同步调整确认文案、操作记录与焦点去向。

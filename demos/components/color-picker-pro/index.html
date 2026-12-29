@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自定义取色器 · UI Vault</title>
 <style>
+/* TUNING · 保留浅深主题和 210px 色面。窄屏换行显示透明度，拖动时保持两组读数就地更新。 */
 :root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#f4f5f2,#1b1e1d);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
@@ -14,9 +15,11 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .svthumb{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgb(0 0 0/.45),inset 0 0 0 1px rgb(0 0 0/.2);transform:translate(-50%,-50%);cursor:grab;background:transparent}
 .svthumb::after{content:"";position:absolute;inset:-15px}
 .svthumb:active{cursor:grabbing}
-.rows{margin-top:24px;display:grid;gap:12px}
-.sld{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:12px}
+.svthumb:focus-visible{outline:3px solid #171717;outline-offset:1px;box-shadow:0 0 0 6px white}
+.rows{margin-top:20px;display:grid;gap:4px}
+.sld{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;align-items:center;gap:10px}
 .sld label{font-size:13px;color:var(--muted);font-weight:600}
+.sld span{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
 /* 保留 16px 色带，整条 44px 高的原生滑杆都可点按和拖动。 */
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:44px;margin:0;background:transparent;cursor:pointer;border:0;padding:0}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
@@ -27,51 +30,97 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid rgb(0 0 0/.35);box-shadow:0 1px 4px rgb(0 0 0/.35)}
 .hue{--track:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 .alpha{--track:linear-gradient(90deg,transparent,var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
-.tools{display:flex;gap:10px;align-items:stretch;margin-top:16px}
-.big{width:64px;height:48px;border-radius:10px;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);background:linear-gradient(var(--ac,#3e63dd),var(--ac,#3e63dd)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
-.drop{flex:1;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-weight:600;border-radius:10px;padding:10px;cursor:pointer}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 16px}
+.sample{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.sample strong{display:block;font:600 15px/1.5 ui-monospace,monospace;color:var(--ink)}
+.big{width:46px;height:46px;border-radius:10px;flex:none;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);background:linear-gradient(var(--ac),var(--ac)),repeating-conic-gradient(light-dark(#cfd4cf,#4a554e) 0% 25%,light-dark(#fff,#333a35) 0% 50%) 0 0/14px 14px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.entry{display:flex;gap:8px;align-items:center;flex:1 1 260px;min-width:0}
+.entry label{font-size:14px;font-weight:600}
+#hex{width:0;flex:1;min-width:0;height:44px;background:var(--surface);color:var(--ink);font:16px ui-monospace,monospace;border:1px solid var(--muted);border-radius:9px;padding-inline:9px}
+#hex:enabled:hover{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#hex:disabled,.drop:disabled,.fmt:disabled{opacity:.56;cursor:not-allowed}
+#hex[data-valid]{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+#hex[aria-invalid=true]{border:2px dashed currentColor}
+#hex[aria-invalid=true],#hexError{color:light-dark(#922f20,#ffb5a0)}
+.drop{border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-weight:600;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+#apply{background:var(--accent);color:var(--surface);border-color:transparent}
+#apply:hover{box-shadow:inset 0 0 0 2px var(--surface)}
 .drop:hover{border-color:var(--accent)}
 .drop[hidden]{display:none}
+.drop:active,.fmt:active{box-shadow:inset 0 0 0 2px currentColor}
+#hexHint,#hexError{margin:6px 0 0}
 .formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
-.fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
+.fmt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
 .fmt:hover{border-color:var(--accent)}
 .fmt .k{font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:38px;flex:none}
-.fmt .v{font-variant-numeric:tabular-nums}
-.fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
+.fmt .v{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fmt .cp{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
 .status{min-height:1.6em;text-align:center;color:var(--accent);font-weight:600;margin:12px 0 0}
 .kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
+@media(max-width:500px){
+  .sample{display:grid;gap:5px}
+  .big{width:100%;height:32px}
+  .sample strong{font-size:14px}
+  .fmt{padding-inline:8px;gap:6px;font-size:14px}
+}
+@media(forced-colors:active){
+  .sv,.big{forced-color-adjust:none;outline:1px solid CanvasText}
+  .svthumb{border-color:Canvas;box-shadow:0 0 0 2px CanvasText}
+  .svthumb:focus-visible{outline:3px solid Highlight;outline-offset:2px;box-shadow:0 0 0 7px Canvas}
+  :is(button,input):focus-visible{outline:3px solid Highlight;outline-offset:3px}
+  input[type=range]{appearance:auto}
+  input[type=range]::-webkit-slider-runnable-track{background:Canvas;border:1px solid CanvasText}
+  input[type=range]::-moz-range-track{background:Canvas;border:1px solid CanvasText}
+  input[type=range]::-webkit-slider-thumb{background:Highlight;border-color:CanvasText}
+  input[type=range]::-moz-range-thumb{background:Highlight;border-color:CanvasText}
+  #apply{border:1px solid ButtonText}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body><main>
 <header>
   <h1>自定义取色器</h1>
-  <p class="muted">拖动圆点选色，用滑杆调整色相和透明度。</p>
+  <p class="muted">拖动时预览，松手提交。按 Esc 可取消本次调整。</p>
 </header>
 <section class="panel">
   <div class="sv" id="sv">
-    <button class="svthumb" id="svthumb" type="button" role="slider" aria-label="饱和度与明度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"></button>
+    <button class="svthumb" id="svthumb" type="button" role="slider" aria-label="饱和度与明度" aria-describedby="keys" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"></button>
   </div>
   <div class="rows">
-    <div class="sld"><label for="hue">色相</label><input type="range" class="hue" id="hue" min="0" max="360" value="222" aria-describedby="status"></div>
-    <div class="sld"><label for="alpha">透明度</label><input type="range" class="alpha" id="alpha" min="0" max="100" value="100"></div>
+    <div class="sld"><label for="hue">色相</label><input type="range" class="hue" id="hue" min="0" max="360" value="222"><span id="hueValue">222°</span></div>
+    <div class="sld"><label for="alpha">透明度</label><input type="range" class="alpha" id="alpha" min="0" max="100" value="100"><span id="alphaValue">100%</span></div>
+  </div>
+  <div class="compare">
+    <div class="sample"><div class="big" id="big" aria-hidden="true"></div>
+      <div><span id="phase">预览</span><strong id="previewValue"></strong></div></div>
+    <div class="sample"><div class="big" id="saved" aria-hidden="true"></div>
+      <div>已提交 · <span id="count">0</span> 次<strong id="committedValue"></strong></div></div>
   </div>
   <div class="tools">
-    <div class="big" id="big" aria-hidden="true"></div>
-    <button class="drop" id="drop" type="button" hidden>用吸管从屏幕取色（EyeDropper）</button>
+    <div class="entry">
+      <label for="hex">HEX 色值</label>
+      <input id="hex" type="text" autocomplete="off" spellcheck="false" aria-describedby="hexHint hexError">
+      <button class="drop" id="apply" type="button">应用</button>
+    </div>
+    <button class="drop" id="drop" type="button" hidden>屏幕吸管</button>
   </div>
+  <p class="muted" id="hexHint">输入 3 或 6 位十六进制色值，按回车应用，保留透明度。<span id="dropHint">当前环境无法使用吸管。</span></p>
+  <p class="muted" id="hexError" role="alert" hidden></p>
+  <p class="muted">复制已提交的颜色。仅 RGBA 包含透明度。</p>
   <div class="formats" id="formats" role="group" aria-label="色值输出，点按复制"></div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-  <p class="kbd">面板可拖拽 · 圆点聚焦后方向键调饱和度/明度（Shift 加速）· 滑杆为原生 range</p>
+  <p class="kbd" id="keys">聚焦圆点后，左右调饱和度，上下调明度。按住 Shift 加速，按键即提交。</p>
 </section>
 </main>
 <script>
 "use strict";
-const sv=document.getElementById('sv'),thumb=document.getElementById('svthumb'),
-hueEl=document.getElementById('hue'),alphaEl=document.getElementById('alpha'),
-big=document.getElementById('big'),formatsEl=document.getElementById('formats'),
-status=document.getElementById('status'),dropBtn=document.getElementById('drop');
-let H=222,S=72,V=64,A=1;
-let copyRequest=0;
+const byId=id=>document.getElementById(id);
+const sv=byId('sv'),thumb=byId('svthumb'),hueEl=byId('hue'),alphaEl=byId('alpha');
+const hexInput=byId('hex'),hexError=byId('hexError'),dropBtn=byId('drop');
+const statusEl=byId('status'),formatsEl=byId('formats');
+let committed={h:222,s:72,v:64,a:100},count=0;
+let drag=null,cancelledRange=null,revision=0;
 function hsv2rgb(h,s,v){s/=100;v/=100;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
 if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
 return[Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];}
@@ -82,63 +131,234 @@ function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.mi
 if(d){s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
 return[Math.round(h),Math.round(s*100),Math.round(l*100)];}
 const hex2=v=>v.toString(16).padStart(2,'0').toUpperCase();
-function render(){
-++copyRequest;status.textContent='';
-const[r,g,b]=hsv2rgb(H,S,V);
-const pure=hsv2rgb(H,100,100);
-sv.style.background=`linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),rgb(${pure[0]},${pure[1]},${pure[2]})`;
-thumb.style.left=S+'%';thumb.style.top=(100-V)+'%';
-thumb.style.background=`rgb(${r},${g},${b})`;
-thumb.setAttribute('aria-valuenow',Math.round(S));
-thumb.setAttribute('aria-valuetext',`饱和度 ${Math.round(S)}%，明度 ${Math.round(V)}%，当前色 #${hex2(r)}${hex2(g)}${hex2(b)}`);
-const col=`rgba(${r},${g},${b},${A})`;
-document.documentElement.style.setProperty('--ac',col);
-alphaEl.style.setProperty('--ac',`rgb(${r},${g},${b})`);
-const[h2,s2,l2]=rgb2hsl(r,g,b);
-const fmts=[['HEX',`#${hex2(r)}${hex2(g)}${hex2(b)}`],['RGB',`rgb(${r}, ${g}, ${b})`],['HSL',`hsl(${h2}, ${s2}%, ${l2}%)`],['RGBA',`rgba(${r}, ${g}, ${b}, ${A.toFixed(2)})`]];
-formatsEl.innerHTML='';
-for(const[k,v]of fmts){const btn=document.createElement('button');btn.type='button';btn.className='fmt';
-btn.innerHTML=`<span class="k">${k}</span><span class="v"></span><span class="cp">复制</span>`;
-btn.querySelector('.v').textContent=v;
-btn.addEventListener('click',()=>copy(v));formatsEl.appendChild(btn);}
+const limit=n=>Math.max(0,Math.min(100,n));
+function describe({h,s,v,a}){
+  const [r,g,b]=hsv2rgb(h,s,v);
+  const hex='#'+hex2(r)+hex2(g)+hex2(b);
+  return {r,g,b,hex,label:hex+' '+a+'%',rgba:'rgba('+[r,g,b,(a/100).toFixed(2)].join(', ')+')'};
 }
-async function copy(text){
-const id=++copyRequest;
-try{await navigator.clipboard.writeText(text);if(id===copyRequest)status.textContent=`已复制 ${text}`;}
-catch(e){if(id===copyRequest)status.textContent=`复制失败，色值是 ${text}，请手动复制`;}
+function parseHex(text){
+  let hex=text.trim().replace(/^#/,'');
+  if(/^[0-9a-f]{3}$/i.test(hex))hex=[...hex].map(c=>c+c).join('');
+  if(!/^[0-9a-f]{6}$/i.test(hex))return null;
+  const [h,s,v]=rgb2hsv(...[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)));
+  return {h:s?h:committed.h,s,v,a:committed.a};
 }
-function fromEvent(e){const r=sv.getBoundingClientRect();
-S=Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
-V=Math.min(100,Math.max(0,100-(e.clientY-r.top)/r.height*100));render();}
-let dragPointer=null;
-sv.addEventListener('pointerdown',e=>{
-if(e.button!==0||dragPointer!==null)return;
-sv.setPointerCapture(e.pointerId);dragPointer=e.pointerId;fromEvent(e);thumb.focus();
+
+// 色面与预览随手势更新。复制按钮只读最近提交的值，拖动不会重建焦点节点。
+function preview(color){
+  const {h,s,v,a}=color;
+  const {r,g,b,hex,label,rgba}=describe(color);
+  const pure=hsv2rgb(h,100,100);
+  sv.style.background='linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),rgb('+pure.join(',')+')';
+  thumb.style.left=s+'%';thumb.style.top=(100-v)+'%';
+  thumb.style.background='rgb('+[r,g,b].join(',')+')';
+  thumb.setAttribute('aria-valuenow',Math.round(s));
+  thumb.setAttribute('aria-valuetext','饱和度 '+Math.round(s)+'%，明度 '+Math.round(v)+'%，当前色 '+hex);
+  hueEl.value=Math.round(h);alphaEl.value=a;
+  byId('hueValue').textContent=hueEl.value+'°';
+  byId('alphaValue').textContent=a+'%';
+  hueEl.setAttribute('aria-valuetext',hueEl.value+' 度');
+  alphaEl.setAttribute('aria-valuetext',a+'%');
+  alphaEl.style.setProperty('--ac','rgb('+[r,g,b].join(',')+')');
+  byId('phase').textContent=drag?'拖动预览':'预览';
+  byId('big').style.setProperty('--ac',rgba);
+  byId('previewValue').textContent=label;
+}
+function invalidate(){
+  ++revision;
+  statusEl.textContent='';
+  dropBtn.removeAttribute('aria-busy');
+  return revision;
+}
+async function copy(button){
+  if(drag)return;
+  const id=invalidate(),value=button.querySelector('.v');
+  const text=value.textContent;
+  try{
+    await navigator.clipboard.writeText(text);
+    if(id===revision)statusEl.textContent='已复制 '+text;
+  }catch{
+    if(id!==revision)return;
+    const range=document.createRange();
+    range.selectNodeContents(value);
+    const selection=window.getSelection();
+    if(selection){selection.removeAllRanges();selection.addRange(range);}
+    statusEl.textContent='无法自动复制，请手动复制 '+text;
+  }
+}
+const formatNodes=['HEX','RGB','HSL','RGBA'].map(name=>{
+  const button=document.createElement('button');
+  button.type='button';button.className='fmt';
+  const [key,value,action]=['k','v','cp'].map(cls=>{
+    const span=document.createElement('span');span.className=cls;
+    button.appendChild(span);return span;
+  });
+  key.textContent=name;action.textContent='复制';
+  button.addEventListener('click',()=>copy(button));
+  formatsEl.appendChild(button);
+  return value;
 });
-sv.addEventListener('pointermove',e=>{if(e.pointerId===dragPointer)fromEvent(e);});
-for(const type of ['pointerup','pointercancel','lostpointercapture']){
-sv.addEventListener(type,e=>{if(e.pointerId===dragPointer)dragPointer=null;});
+function clearError(){
+  hexInput.removeAttribute('aria-invalid');
+  hexInput.removeAttribute('data-valid');
+  hexError.hidden=true;hexError.textContent='';
 }
+function renderCommitted(){
+  preview(committed);
+  const {r,g,b,hex,label,rgba}=describe(committed);
+  byId('saved').style.setProperty('--ac',rgba);
+  byId('committedValue').textContent=label;
+  byId('count').textContent=count;
+  clearError();hexInput.value=hex;
+  const [h,s,l]=rgb2hsl(r,g,b);
+  const values=[hex,'rgb('+[r,g,b].join(', ')+')','hsl('+h+', '+s+'%, '+l+'%)',rgba];
+  formatNodes.forEach((node,i)=>node.textContent=values[i]);
+}
+function commit(color,source='已提交'){
+  invalidate();
+  committed=color;count++;
+  renderCommitted();
+  statusEl.textContent=source+' '+byId('committedValue').textContent;
+}
+
+function pointColor(e){
+  const bounds=sv.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return committed;
+  return {...committed,s:limit((e.clientX-bounds.left)/bounds.width*100),
+    v:limit((bounds.bottom-e.clientY)/bounds.height*100)};
+}
+function sliderColor(el){
+  return el===hueEl?{...committed,h:+el.value}:{...committed,a:+el.value};
+}
+function begin(e){
+  if(drag||e.button!==0||!e.isPrimary){e.preventDefault();return;}
+  invalidate();cancelledRange=null;
+  const control=e.currentTarget;
+  drag={control,id:e.pointerId};
+  if(control===sv){
+    e.preventDefault();
+    sv.setPointerCapture(e.pointerId);
+    thumb.focus({preventScroll:true});
+    preview(pointColor(e));
+  }else{
+    // 原生 range 负责自身的指针坐标换算和触控拖动。
+    preview(committed);
+  }
+}
+function finish(e){
+  if(cancelledRange?.id===e.pointerId)cancelledRange=null;
+  if(!drag||drag.id!==e.pointerId)return;
+  const {control}=drag;
+  drag=null;
+  commit(control===sv?pointColor(e):sliderColor(control));
+}
+function cancel(){
+  if(!drag)return;
+  const {control,id}=drag;
+  // Esc 或 Tab 后，原生滑杆可能继续发出 input，直至原指针抬起。
+  if(control!==sv)cancelledRange=drag;
+  drag=null;
+  if(control.hasPointerCapture?.(id))control.releasePointerCapture(id);
+  preview(committed);
+  statusEl.textContent='已取消，恢复 '+byId('committedValue').textContent;
+}
+for(const control of [sv,hueEl,alphaEl])control.addEventListener('pointerdown',begin);
+sv.addEventListener('pointermove',e=>{
+  if(drag?.control===sv&&drag.id===e.pointerId)preview(pointColor(e));
+});
+window.addEventListener('pointerup',finish,true);
+for(const type of ['pointercancel','lostpointercapture']){
+  window.addEventListener(type,e=>{
+    if(drag&&drag.id===e.pointerId)cancel();
+    if(type==='pointercancel'&&cancelledRange?.id===e.pointerId)cancelledRange=null;
+  },true);
+}
+window.addEventListener('blur',cancel);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+const sliderKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'];
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||!drag||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.key==='Escape'||e.key==='Tab'){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();}
+    cancel();
+  }else if(sliderKeys.includes(e.key))e.preventDefault();
+},true);
 thumb.addEventListener('keydown',e=>{
-const step=e.shiftKey?10:2;let used=true;
-if(e.key==='ArrowRight')S=Math.min(100,S+step);
-else if(e.key==='ArrowLeft')S=Math.max(0,S-step);
-else if(e.key==='ArrowUp')V=Math.min(100,V+step);
-else if(e.key==='ArrowDown')V=Math.max(0,V-step);
-else used=false;
-if(used){e.preventDefault();render();}});
-hueEl.addEventListener('input',()=>{H=+hueEl.value;render();});
-alphaEl.addEventListener('input',()=>{A=+alphaEl.value/100;render();});
-if('EyeDropper' in window){
-dropBtn.hidden=false;
-dropBtn.addEventListener('click',async()=>{
-++copyRequest;
-try{const res=await new window.EyeDropper().open();
-const hex=res.sRGBHex.replace('#','');
-const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
-[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);render();status.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;
-}catch(e){status.textContent='取色已取消';}});
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||drag)return;
+  const step=e.shiftKey?10:2;
+  const color={...committed};
+  switch(e.key){
+    case 'ArrowRight':color.s=limit(color.s+step);break;
+    case 'ArrowLeft':color.s=limit(color.s-step);break;
+    case 'ArrowUp':color.v=limit(color.v+step);break;
+    case 'ArrowDown':color.v=limit(color.v-step);break;
+    case 'Home':color.s=0;break;
+    case 'End':color.s=100;break;
+    default:return;
+  }
+  e.preventDefault();
+  if(color.s!==committed.s||color.v!==committed.v)commit(color);
+});
+for(const slider of [hueEl,alphaEl]){
+  slider.addEventListener('keydown',e=>{
+    if(!drag&&!e.defaultPrevented&&sliderKeys.includes(e.key))cancelledRange=null;
+  });
+  slider.addEventListener('input',()=>{
+    if(slider===cancelledRange?.control||(drag&&drag.control!==slider)){
+      slider.value=slider===hueEl?Math.round(committed.h):committed.a;
+      return;
+    }
+    if(drag)preview(sliderColor(slider));
+    else commit(sliderColor(slider));
+  });
 }
-render();
+
+function applyHex(){
+  if(drag)return;
+  invalidate();
+  const next=parseHex(hexInput.value);
+  if(!next){
+    clearError();
+    hexInput.setAttribute('aria-invalid','true');
+    hexError.textContent='请输入 3 或 6 位十六进制色值，如 #3A8 或 #33AA88。已提交的颜色不变。';
+    hexError.hidden=false;
+    hexInput.focus();return;
+  }
+  commit(next);
+  hexInput.setAttribute('data-valid','true');
+}
+hexInput.addEventListener('input',()=>{invalidate();clearError();});
+hexInput.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||e.defaultPrevented)return;
+  if(e.key==='Enter'){e.preventDefault();applyHex();}
+  if(e.key==='Escape'){
+    e.preventDefault();invalidate();clearError();
+    hexInput.value=describe(committed).hex;
+    statusEl.textContent='已恢复上次提交的色值。';
+  }
+});
+byId('apply').addEventListener('click',applyHex);
+if(typeof window.EyeDropper==='function'){
+  dropBtn.hidden=false;byId('dropHint').hidden=true;
+  dropBtn.addEventListener('click',async()=>{
+    if(drag||dropBtn.hasAttribute('aria-busy'))return;
+    const id=invalidate();
+    dropBtn.setAttribute('aria-busy','true');
+    try{
+      const result=await new window.EyeDropper().open();
+      if(id!==revision)return;
+      const next=parseHex(result.sRGBHex);
+      if(!next)throw new Error('无效吸管结果');
+      commit(next,'已从屏幕取色并提交');
+    }catch(error){
+      if(id!==revision)return;
+      statusEl.textContent=error?.name==='AbortError'?'取色已取消，颜色未变。':'吸管不可用，请输入 HEX 色值。';
+    }finally{
+      if(id===revision)dropBtn.removeAttribute('aria-busy');
+    }
+  });
+}
+renderCommitted();
 </script>
 </body></html>

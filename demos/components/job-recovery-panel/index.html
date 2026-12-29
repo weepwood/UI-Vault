@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>任务进度与失败重试 · UI Vault</title>
 <style>
+/* TUNING 暖纸色与深绿强调沿用下方变量。窄屏三项计数上下对齐，单项回执间隔由 step 控制。 */
 :root{
  color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;
  --background:light-dark(#f1f0e9,#1a1e1c);--surface:light-dark(#fdfdf8,#242a27);--ink:light-dark(#212922,#f2f4ed);
@@ -23,14 +24,15 @@ header{margin-bottom:24px}
 .head h2{font-size:19px;letter-spacing:-.02em}
 .headline,.metrics,.footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
 .badge{color:var(--accent);background:var(--soft);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:650}
-.card[data-state="partial"] .badge{color:var(--warning);background:var(--warning-bg)}
+.card:is([data-state="partial"],[data-state="blocked"]) .badge{color:var(--warning);background:var(--warning-bg)}
 .metrics{font-size:13px;color:var(--subtle);margin:17px 0 7px}
 .count{font-variant-numeric:tabular-nums}
-.totals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:14px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--background)}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--background)}
 .totals div{display:flex;gap:9px;align-items:baseline;justify-content:space-between;padding:7px 11px;color:var(--subtle)}
 .totals div+div{border-inline-start:1px solid var(--line)}
 .totals dt{font-size:12px}.totals dd{margin:0;font:650 18px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--ink)}
-.card[data-state="partial"] #job-failed{color:var(--warning)}
+.card[data-state="partial"] #job-failed,#job-blocked[data-active="true"]{color:var(--warning)}
+@media(max-width:440px){.totals div{flex-direction:column;align-items:center;gap:1px;padding:6px 2px}}
 .progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:99px;overflow:hidden;background:var(--soft);accent-color:var(--accent)}
 .progress::-webkit-progress-bar{background:var(--soft)}.progress::-webkit-progress-value{background:var(--accent)}
 .progress::-moz-progress-bar{background:var(--accent)}
@@ -41,10 +43,19 @@ li:last-child{border:0}.figure{color:var(--subtle)}.name{overflow-wrap:anywhere;
 .row-status::before{content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
 li[data-state="done"] .row-status{color:var(--accent)}
 li[data-state="done"] .row-status::before{background:currentColor}
-li[data-state="failed"] .row-status{color:var(--warning);background:var(--warning-bg);border-radius:6px;padding:2px 6px;font-weight:650}
-li[data-state="failed"] .row-status::before{border-radius:1px;transform:rotate(45deg)}
+li:is([data-state="failed"],[data-state="blocked"]) .row-status{color:var(--warning);background:var(--warning-bg);border-radius:6px;padding:2px 6px;font-weight:650}
+li:is([data-state="failed"],[data-state="blocked"]) .row-status::before{border-radius:1px;transform:rotate(45deg)}
 .footer{padding:16px clamp(16px,4vw,26px);border-top:1px solid var(--line)}
 .summary{flex:1 1 240px}.note{margin-top:12px}
+.scenario,.history{font-size:13px;color:var(--subtle)}
+.scenario{display:flex;gap:8px;align-items:center;min-height:44px;width:fit-content;cursor:pointer}
+.scenario input{accent-color:var(--accent);width:17px;height:17px;flex:none;margin:0;cursor:pointer}
+.scenario:has(input:disabled),.scenario input:disabled{cursor:not-allowed}
+.scenario input:disabled{opacity:.65}
+.history{padding:0 clamp(16px,4vw,26px);border-top:1px solid var(--line)}
+.history summary{min-height:44px;padding:12px 0;color:var(--accent);cursor:pointer;font-weight:650}
+.history p{margin-bottom:12px;overflow-wrap:anywhere}
+.history summary:focus-visible,.scenario input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 button{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:5px 13px;background:var(--surface);color:var(--ink);font:inherit;font-weight:650;font-size:13px;cursor:pointer}
 
 .primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -60,6 +71,7 @@ button{
 }
 button.primary{--hover-fill:light-dark(#1b4032,#c6e7cf);--press-fill:light-dark(#143126,#d7f2de)}
 @media (hover: hover){
+  .scenario:has(input:enabled):hover,.history summary:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
   button:not(:disabled):not([aria-disabled="true"]):hover{
     background-color:var(--hover-fill);border-color:var(--accent);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
@@ -85,72 +97,106 @@ button[aria-disabled=true]{cursor:not-allowed;transition:opacity 220ms}
 <header>
  <p class="kicker">可复用交互 / 任务反馈</p>
  <h1>任务进度与失败重试</h1>
- <p class="intro">用一份导出任务观察：部分失败时，哪些文件已保留，用户可以从哪里继续。</p>
+ <p class="intro">观察哪些文件已导出，哪些可以重试，哪些需要先获得授权。</p>
 </header>
 <section class="card" id="job" aria-labelledby="job-title">
  <div class="head">
   <div class="headline"><h2 id="job-title">导出设计资产</h2><span id="phase" class="badge" aria-hidden="true"></span></div>
   <div class="metrics"><label id="progress-label" for="progress">已处理文件</label><span class="count" id="count" aria-hidden="true"></span></div>
   <progress class="progress" id="progress" aria-labelledby="progress-label" value="0" max="4"></progress>
-  <dl class="totals" aria-label="批次结果"><div><dt>已成功</dt><dd id="job-succeeded">0</dd></div><div><dt>待重试</dt><dd id="job-failed">0</dd></div></dl>
+  <dl class="totals" aria-label="批次结果"><div><dt>已成功</dt><dd id="job-succeeded">0</dd></div><div><dt>待重试</dt><dd id="job-failed">0</dd></div><div><dt>需授权</dt><dd id="job-blocked">0</dd></div></dl>
+  <label class="scenario" for="simulate-denied"><input type="checkbox" id="simulate-denied">同时模拟「暗色主题.css」无导出权限</label>
  </div>
  <ul id="files" aria-label="文件结果"></ul>
  <div class="footer">
   <p class="summary" id="summary" role="status"></p>
   <div class="actions"><button class="primary" id="run" type="button"></button><button id="reset" type="button">重置示例</button></div>
  </div>
+ <details id="history" class="history" hidden>
+  <summary>失败记录（<span id="history-count">0</span>）</summary>
+  <div id="history-entries"></div>
+ </details>
 </section>
-<p class="note">离线模拟。首次运行会有一个文件失败；重试只处理失败项。不写入或上传文件。</p>
+<p class="note">离线模拟。图标清单首次导出会超时。重试后仍可展开失败记录，重置示例会清空记录。全程不写入或上传文件。</p>
 </main>
 <script>
 const get=id=>document.getElementById(id);
 const card=get('job'),progress=get('progress'),phase=get('phase'),count=get('count'),summary=get('summary'),run=get('run');
+const denied=get('simulate-denied'),historyPanel=get('history'),failures=new Map();
 const rows=['颜色.json','组件说明.md','图标清单.svg','暗色主题.css'].map((name,i)=>{
  const row=document.createElement('li');
  const index=document.createElement('span');index.className='figure';index.textContent=String(i+1).padStart(2,'0');index.setAttribute('aria-hidden','true');
  const label=document.createElement('span');label.className='name';label.textContent=name;
  const status=document.createElement('span');status.className='row-status';row.append(index,label,status);get('files').append(row);
- return {row,status};
+ return {row,status,name};
 });
-const labels={queued:'待处理',working:'处理中',failed:'失败 · 暂时超时',done:'已导出'};
-const phases={ready:'等待开始',running:'正在导出',retrying:'正在重试',partial:'部分失败',done:'全部完成'};
+const labels={queued:'待处理',working:'处理中',failed:'失败 · 暂时超时',blocked:'失败 · 需授权',done:'已导出'};
+const phases={ready:'等待开始',running:'正在导出',retrying:'正在重试',partial:'部分失败',blocked:'需授权',done:'全部完成'};
 let states,mode,timer,generation=0;
+function recordFailure(index,reason){
+ const entry=document.createElement('p');
+ entry.textContent=rows[index].name+' · 首次导出'+reason+'。';
+ const outcome=document.createElement('strong');
+ entry.append(outcome);
+ failures.set(index,outcome);
+ get('history-entries').append(entry);
+ get('history-count').textContent=failures.size;
+ historyPanel.hidden=false;
+}
 function render(){
  const complete=states.filter(s=>s==='done').length,failed=states.filter(s=>s==='failed').length;
- const processed=complete+failed;
+ const blocked=states.filter(s=>s==='blocked').length;
+ const processed=complete+failed+blocked;
  get('job-succeeded').textContent=complete;get('job-failed').textContent=failed;
+ get('job-blocked').textContent=blocked;get('job-blocked').dataset.active=String(blocked>0);
  card.dataset.state=mode;phase.textContent=phases[mode];
  progress.value=processed;count.textContent=processed+' / '+rows.length;
- rows.forEach(({row,status},index)=>{row.dataset.state=states[index];status.textContent=labels[states[index]];});
- const busy=mode==='running'||mode==='retrying';
- run.setAttribute('aria-disabled',String(busy||mode==='done'));
- run.textContent={ready:'开始导出',running:'正在导出…',retrying:'正在重试…',partial:'仅重试失败项',done:'导出已完成'}[mode];
+ progress.setAttribute('aria-valuetext','已处理 '+processed+' 个，共 '+rows.length+' 个，已成功 '+complete+' 个');
+ rows.forEach(({row,status},index)=>{
+  const state=states[index];
+  if(row.dataset.state===state)return;
+  row.dataset.state=state;
+  status.textContent=state==='working'&&mode==='retrying'?'正在重试':labels[state];
+  const outcome=failures.get(index);
+  if(outcome)outcome.textContent={failed:'可重试',blocked:'需向管理员申请权限',working:'正在重试',done:'重试成功'}[state];
+ });
+ denied.disabled=mode!=='ready';
+ run.setAttribute('aria-disabled',String(mode!=='ready'&&mode!=='partial'));
+ run.textContent={ready:'开始导出',running:'正在导出…',retrying:'正在重试…',partial:blocked?'仅重试超时项':'仅重试失败项',blocked:'无可重试项',done:'导出已完成'}[mode];
  const text={
   ready:'等待开始。共 '+rows.length+' 个文件。',
   running:'正在导出，请稍候。',
-  retrying:'正在重试失败项，之前导出的文件不受影响。',
-  partial:complete+' 个文件已保留，'+failed+' 个文件失败，可以单独重试。',
+  retrying:'正在重试图标清单，已导出的文件不受影响。',
+  partial:'已处理 '+processed+' 个，成功 '+complete+' 个，'+failed+' 个超时可重试'+(blocked?'，'+blocked+' 个需授权':'')+'。',
+  blocked:'成功 '+complete+' 个。请向管理员申请暗色主题的导出权限。',
   done:complete+' 个文件全部导出。'
  }[mode];
  if(summary.textContent!==text)summary.textContent=text;
 }
 function reset(){
  generation++;clearTimeout(timer);
+ failures.clear();historyPanel.open=false;historyPanel.hidden=true;
+ get('history-entries').replaceChildren();get('history-count').textContent='0';
+ denied.checked=false;
  states=rows.map(()=>'queued');mode='ready';render();
 }
 function start(){
  if(mode!=='ready'&&mode!=='partial')return;
- const retry=mode==='partial',token=++generation;
+ const retry=mode==='partial',simulateDenied=denied.checked,token=++generation;
  const queue=states.flatMap((state,index)=>state===(retry?'failed':'queued')?[index]:[]);
  mode=retry?'retrying':'running';
  function step(){
   if(token!==generation)return;
   const index=queue.shift();
-  if(index===undefined){mode=states.includes('failed')?'partial':'done';render();return;}
+  if(index===undefined){mode=states.includes('failed')?'partial':states.includes('blocked')?'blocked':'done';render();return;}
   states[index]='working';render();
   timer=setTimeout(()=>{
    if(token!==generation)return;
-   states[index]=!retry&&index===2?'failed':'done';
+   if(!retry&&index===2){
+    states[index]='failed';recordFailure(index,'超时，已确认未生成文件');
+   }else if(!retry&&index===3&&simulateDenied){
+    states[index]='blocked';recordFailure(index,'被拒绝，缺少导出权限');
+   }else states[index]='done';
    step();
   },540);
  }

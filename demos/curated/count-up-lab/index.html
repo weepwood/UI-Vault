@@ -10,6 +10,7 @@
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台为 2 列计数器卡网格（<560px 单列），大数字 tabular-nums 等宽数字避免滚动时宽度抖动。
    滚动口径：唯一状态 state（durationMs 滚动时长 / easing 缓动曲线名 / reduced 减少动效 + 每计数器 from/to/elapsed/running/arrived）。一切滚动只经单入口 setTarget 登记目标（bad-id/unknown-id/bad-value 三类拦截分别计数、超界钳制计 clamps 并注明）；stepFrame 以逻辑时钟统一推进全部进行中计数器（单步 dt 钳制 DT_CLAMP=100ms），显示值由 progressOf 与 easeValue 纯函数派生（displayValueOf），不单独存「当前值」。
    retarget 口径：滚动中再次 setTarget，以当前显示值为新起点（from=displayValueOf）、elapsed 归零重算时长，显示不跳变，retargets 计数；已到达或待启动时设定新目标为普通起滚（sets 计数）。目标与当前显示值相等且未在滚动时不启动、只回读数。
+   连续改目标：观测记录依次设为 24,000 → 6,000 → 18,000。前两段各过半时改向，只有最后一段完成。手动设定该指标、全部刷新或复位会取消余下步骤。
    到达口径：elapsed ≥ durationMs 时钳制落位（progress=1、easeValue(1)=1、显示恰为目标值），running 置否、arrived 置位、arrivals 只 +1 次并只在到达这一刻经 aria-live 播报一次；逐帧数值不进 live 区。时长/曲线中途修改为统一结算：progress 与显示值按新参数对同一 elapsed 重新派生（与 press-charge-lab 的参数统一结算口径一致），写在 DESIGN。
    缓动口径：linear 恒速、easeOut 三次缓出（先快后慢）、easeInOut 三次缓入缓出，三条曲线名与 Motion animate 的 ease 命名对齐，本实验以三次多项式近似实现（不逐点等同 Motion 的 cubic-bezier），差异写在 DESIGN。
    格式化口径：formatValue 由指标定义派生——decimals 固定小数位（toFixed）、group 千分位分隔、prefix/suffix 前后缀，滚动中的每一帧显示都走同一 formatValue，不另存格式化结果。
@@ -25,7 +26,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
 @media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
@@ -55,6 +56,8 @@ input[type="range"]:where(:enabled:not(:focus-visible)):hover{outline:1px solid 
 input[type="range"]:disabled{opacity:.6;cursor:not-allowed}
 input[type="number"]{width:130px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:16px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--card);min-height:44px;max-width:100%}
 input[type="number"]:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+input[type="number"][aria-invalid="true"]{border-color:var(--warn)}
+.target-error{margin:6px 0 0;color:var(--warn);font-size:13px}
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input[type="number"]:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
@@ -73,9 +76,13 @@ table.items td.num{text-align:right;font-weight:600}
 .muted{color:var(--muted);font-size:13px}
 .stage{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:560px){.stage{grid-template-columns:1fr 1fr}}
-.counter{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}
+.sequence{margin:0 0 14px;padding:10px 12px;background:var(--hl);border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.sequence .row{margin:0 0 4px}
+.sequence .act{color:#094dbd;border-color:var(--accent);font-weight:600}
+.sequence p{margin:0}
+.counter{min-width:0;container-type:inline-size;border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}
 .counter .cname{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.counter .big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0 2px;white-space:nowrap;overflow:hidden}
+.counter .big{font-size:34px;font-size:clamp(22px,12.5cqi,34px);font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0 2px;white-space:nowrap;overflow:hidden}
 .counter .tgt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bar{height:8px;border-radius:99px;background:var(--soft);margin:10px 0 4px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
@@ -93,7 +100,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <body>
 <main>
 <h1>在线数字滚动 · 目标计数、缓动曲线与到达口径</h1>
-<p class="sub">虚构演示（动效实验）：右侧看板有四个虚构指标计数器，给任一计数器设定新目标，它就从当前显示值滚动过去——滚动中途再改目标，以当前显示值为新起点接着滚、不跳变；到达只播报一次，逐帧数字不打扰读屏。缓动曲线与滚动时长可调，格式化（千分位、小数位、前后缀）由各指标定义决定。减少动效偏好下设定目标直接落位、不滚动。状态只在页面内存，不联网。</p>
+<p class="sub">试试「连续改目标」，观察总数在半途转向。这里先计算整项读数，再显示千分位和单位。逐位翻牌则单独处理每一个变化的数位。</p>
 <div class="grid">
 <section class="card" aria-label="控制与读数">
 <h2>缓动曲线</h2>
@@ -102,19 +109,19 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="ease-easeOut" aria-pressed="true">缓出 easeOut</button>
 <button class="act" type="button" id="ease-easeInOut" aria-pressed="false">缓入缓出 easeInOut</button>
 </div>
-<p class="muted">曲线决定滚动的快慢分布：缓出先快后慢、缓入缓出两头慢中间快。滚动中切换曲线，按新曲线对已用时长重新派生显示值（统一结算）。</p>
+<p class="muted">缓出先快后慢，缓入缓出两头慢、中间快。切换曲线时按已用时间重算读数。</p>
 <h2 style="margin-top:14px">滚动时长</h2>
 <div class="row">
 <input type="range" id="duration-slider" min="600" max="3000" step="100" value="1600" aria-label="滚动时长（毫秒）">
 <span class="rval" id="duration-val">1600ms</span>
 </div>
-<p class="muted">一次滚动从起点到目标的总时长；滚动中修改同样按统一结算对进行中的计数器生效。</p>
+<p class="muted">每次改目标从当下读数重新计时。中途调整时长或曲线，所有滚动中的读数都会重算，数值可能跳变。</p>
 <div class="row">
 <button class="act" type="button" id="roll-all">全部刷新到初始目标</button>
 <button class="act" type="button" id="advance-time">推进 250ms</button>
 <button class="act" type="button" id="reset-all">全部复位</button>
 </div>
-<p class="muted">「推进 250ms」手动驱动同一逻辑时钟，可逐段观察滚动与到达；「全部复位」把四个计数器归零并清统计，曲线与时长参数保留。</p>
+<p class="muted">手动推进会在自动滚动的基础上多走 250 毫秒。复位清空读数和统计，保留曲线与时长。</p>
 <h2 style="margin-top:18px">状态读数</h2>
 <div class="stats" id="stats"></div>
 <table class="items" id="item-table" aria-label="各计数器滚动读数"></table>
@@ -122,17 +129,25 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 <section class="card" aria-label="数字看板">
 <h2 id="stage-title">看板 · 云岭观测站四个虚构指标</h2>
+<div class="sequence">
+<div class="row">
+<button type="button" class="act" id="retarget-demo" aria-describedby="retarget-path retarget-state">连续改目标</button>
+<strong id="retarget-path">观测记录　24,000 → 6,000 → 18,000 条</strong>
+</div>
+<p id="retarget-state">前两段各走一半就改目标，观察最后的到达次数。</p>
+</div>
 <div class="stage" id="stage" role="group" aria-label="数字看板：四个计数器，可逐个设定目标值观察滚动"></div>
-<p class="muted">试法：在某个计数器滚动到一半时改它的目标，看它如何从当前显示值转向新目标（retarget）；把时长拉到 3000ms、曲线切到线性，逐段点「推进 250ms」核对进度与显示值的关系。每个计数器的目标输入框按 Enter 或点「设定目标」提交，非数值与超界输入会被拦截或钳制并说明。</p>
+<p class="muted">想自己接管？在观测记录中输入新目标，按 Enter 或点「设定目标」即可取消后续步骤。其余三项可独立调整。系统开启减少动效时直接显示最终值。</p>
 </section>
 </div>
-<footer>数值动画方向参考 <a href="https://motion.dev/docs/animate">Motion · animate()</a> 文档（`animate` 可直接对数字补间：`animate(0, 100, { onUpdate })` 每帧回调最新值、补间到 motion value 时自动写入最新值；tween 类型由 duration 与 ease 决定，ease 命名含 linear / easeOut / easeInOut；动画完成以 Promise 形式兑现、被新动画打断是其常规用法），上游 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT），独立重实现，未复制其源码或依赖；缓动以三次多项式近似、retarget 与到达口径为本实验自定。指标与数值均为自写虚构。</footer>
-<p class="sr" aria-live="polite" id="live"></p>
+<footer>数值补间参考 <a href="https://motion.dev/docs/animate">Motion · animate()</a> 和 <a href="https://github.com/motiondivision/motion">motiondivision/motion</a>（MIT）。UI-Vault 独立实现，未复制上游源码或引入依赖。缓动采用三次多项式近似，中途改向与到达规则由本例定义。数据虚构，仅存于页面内存。</footer>
+<p class="sr" aria-live="polite" aria-atomic="true" id="live"></p>
 </main>
 <script>
 'use strict';
 // === LOGIC START ===
 const DT_CLAMP=100,STEP_MS=250;
+const DEMO_TARGETS=[24000,6000,18000];
 const EASINGS={
 linear:function(t){return t;},
 easeOut:function(t){return 1-Math.pow(1-t,3);},
@@ -147,51 +162,95 @@ const hooks={render:function(){},announce:function(){}};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 function metricOf(id){return METRICS.find(function(d){return d.id===id;})||null;}
 function counterOf(id){return state.counters.find(function(c){return c.id===id;})||null;}
-function easeValue(name,t){const f=EASINGS[name]||EASINGS.linear;return f(clamp(Number(t)||0,0,1));}
+function easeValue(name,t){const f=Object.hasOwn(EASINGS,name)?EASINGS[name]:EASINGS.linear;return f(clamp(Number(t)||0,0,1));}
 function progressOf(c){if(c.arrived)return 1;if(!c.running)return 0;return clamp(c.elapsed/state.durationMs,0,1);}
 function displayValueOf(c){if(c.running)return c.from+(c.to-c.from)*easeValue(state.easing,progressOf(c));return c.arrived?c.to:c.from;}
 function formatValue(def,value){const fixed=Number(value).toFixed(def.decimals);const parts=fixed.split('.');let int=parts[0];
 if(def.group)int=int.replace(/\B(?=(\d{3})+(?!\d))/g,',');
 return def.prefix+int+(parts.length>1?'.'+parts[1]:'')+def.suffix;}
 function statusFor(c){return c.running?'滚动中':(c.arrived?'已到达':'待启动');}
-const state={durationMs:1600,easing:'easeOut',reduced:false,timeMs:0,
+const state={durationMs:1600,easing:'easeOut',reduced:false,timeMs:0,demo:null,
 sets:0,retargets:0,arrivals:0,clamps:0,
 rejects:{badId:0,unknownId:0,badValue:0,badEasing:0},
 feedback:'',feedbackKind:'',
 counters:METRICS.map(function(d){return{id:d.id,from:0,to:d.initial,elapsed:0,running:false,arrived:false,arrivals:0,sets:0};})};
 function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
-function arriveNow(c,viaSnap){c.running=false;c.arrived=true;c.elapsed=state.durationMs;c.arrivals+=1;state.arrivals+=1;
-setFeedback('「'+metricOf(c.id).name+'」已到达目标 '+formatValue(metricOf(c.id),c.to)+'（第 '+c.arrivals+' 次到达'+(viaSnap?'，减少动效口径直接落位':'')+'）。','ok',true);}
+function arriveNow(c,viaSnap,limitNote=''){c.running=false;c.arrived=true;c.elapsed=state.durationMs;c.arrivals+=1;state.arrivals+=1;
+setFeedback(limitNote+'「'+metricOf(c.id).name+'」已到达目标 '+formatValue(metricOf(c.id),c.to)+'（第 '+c.arrivals+' 次到达'+(viaSnap?'，已减少动效':'')+'）。','ok',true);}
 function setTarget(id,value,source){if(typeof id!=='string'||!id){state.rejects.badId+=1;
 setFeedback('设定目标被拦截：计数器 id 不是有效字符串（bad-id）。','warn',true);hooks.render();return false;}
 const def=metricOf(id);if(!def){state.rejects.unknownId+=1;
 setFeedback('设定目标被拦截：没有 id 为「'+id+'」的计数器（unknown-id）。','warn',true);hooks.render();return false;}
-const v=Number(value);if(!isFinite(v)){state.rejects.badValue+=1;
+const v=typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):NaN;
+if(!Number.isFinite(v)){state.rejects.badValue+=1;
 setFeedback('为「'+def.name+'」设定目标被拦截：目标值不是有限数值（bad-value），请输入数字。','warn',true);hooks.render();return false;}
+// 只有有效的新目标才能接管观测记录。其他计数器和未提交的草稿互不干扰。
+if(id==='records'&&source!=='demo')state.demo=null;
 const c=counterOf(id);const clamped=clamp(v,0,def.max);const wasClamped=clamped!==v;if(wasClamped)state.clamps+=1;
+const limitNote=wasClamped?'输入超界，已调整为 '+formatValue(def,clamped)+'。':'';
 const current=displayValueOf(c);c.sets+=1;state.sets+=1;
-if(state.reduced){c.from=clamped;c.to=clamped;arriveNow(c,true);hooks.render();return true;}
+if(state.reduced){c.from=clamped;c.to=clamped;arriveNow(c,true,limitNote);hooks.render();return true;}
 if(!c.running&&clamped===current){c.to=clamped;
-setFeedback('「'+def.name+'」当前显示值已是 '+formatValue(def,clamped)+'，无需滚动。','',false);hooks.render();return true;}
+setFeedback(limitNote+'「'+def.name+'」当前显示值已是 '+formatValue(def,clamped)+'，无需滚动。','',wasClamped);hooks.render();return true;}
 const isRetarget=c.running;c.from=current;c.to=clamped;c.elapsed=0;c.running=true;c.arrived=false;
 if(isRetarget)state.retargets+=1;
-setFeedback('「'+def.name+'」'+(isRetarget?'滚动中改目标（retarget）：以当前显示值 ':'开始滚动：从 ')+formatValue(def,current)+' 为起点，滚向 '+formatValue(def,clamped)+'（时长 '+state.durationMs+'ms，曲线 '+EASING_LABELS[state.easing]+(wasClamped?'；输入超界已钳制到上限 '+def.max:'')+'）。','',false);
+setFeedback(limitNote+'「'+def.name+'」'+(isRetarget?'中途改向，从 ':'从 ')+formatValue(def,current)+' 滚向 '+formatValue(def,clamped)+'。','',wasClamped);
 hooks.render();return true;}
+function startRetargetDemo(){
+  const c=counterOf('records');
+  // 已经停在首个目标时，直接从第二段开始，避免等待一段不存在的动画。
+  let index=!c.running&&displayValueOf(c)===DEMO_TARGETS[0]?1:0;
+  if(state.reduced)index=DEMO_TARGETS.length-1;
+  state.demo={index:index,before:c.arrivals};
+  return setTarget(c.id,DEMO_TARGETS[index],'demo');
+}
 function stepFrame(dtMs){const dt=clamp(Number(dtMs)||0,0,DT_CLAMP);state.timeMs+=dt;let active=false;
-state.counters.forEach(function(c){if(!c.running)return;active=true;c.elapsed+=dt;
+state.counters.forEach(function(c){if(!c.running)return;active=true;
+let remaining=dt;
+if(c.id==='records'&&state.demo&&state.demo.index<DEMO_TARGETS.length-1){
+  // 在半程处分割这一帧，余下时间归新目标。自动与手动推进共用同一时钟。
+  const untilTurn=Math.max(0,state.durationMs/2-c.elapsed);
+  if(untilTurn<=dt){
+    c.elapsed+=untilTurn;
+    remaining-=untilTurn;
+    state.demo.index+=1;
+    setTarget(c.id,DEMO_TARGETS[state.demo.index],'demo');
+  }
+}
+c.elapsed+=remaining;
 if(c.elapsed>=state.durationMs)arriveNow(c,false);});
 hooks.render();return active;}
-function advanceTime(ms){let left=Math.max(0,Math.round(Number(ms)||0));while(left>0){const d=Math.min(DT_CLAMP,left);stepFrame(d);left-=d;}return true;}
+function advanceTime(ms){
+  let left=Math.max(0,Math.round(Number(ms)||0));
+  if(!Number.isFinite(left))return false;
+  while(left>0&&state.counters.some(function(c){return c.running;})){
+    const d=Math.min(DT_CLAMP,left);stepFrame(d);left-=d;
+  }
+  state.timeMs+=left;return true;
+}
 function setDuration(v){v=Number(v);if(!isFinite(v))return false;state.durationMs=Math.round(clamp(v,600,3000)/100)*100;
 setFeedback('滚动时长设为 '+state.durationMs+'ms：进行中的计数器按新时长对已用时长重新派生进度（统一结算）。','',true);hooks.render();return true;}
-function setEasing(name){if(!EASINGS[name]){state.rejects.badEasing+=1;
+function setEasing(name){if(typeof name!=='string'||!Object.hasOwn(EASINGS,name)){state.rejects.badEasing+=1;
 setFeedback('切换曲线被拦截：没有名为「'+String(name)+'」的缓动曲线（bad-easing）。','warn',true);hooks.render();return false;}
 state.easing=name;
 setFeedback('缓动曲线设为 '+EASING_LABELS[name]+'：进行中的计数器按新曲线对已用时长重新派生显示值（统一结算）。','',true);hooks.render();return true;}
-function setReduced(on){state.reduced=!!on;hooks.render();return true;}
+function setReduced(on){
+  state.reduced=!!on;
+  if(state.reduced)state.counters.forEach(function(c){
+    if(!c.running)return;
+    if(c.id==='records'&&state.demo&&state.demo.index<DEMO_TARGETS.length-1){
+      state.demo.index=DEMO_TARGETS.length-1;
+      setTarget(c.id,DEMO_TARGETS[state.demo.index],'demo');
+    }else{
+      c.from=c.to;
+      arriveNow(c,true);
+    }
+  });
+  hooks.render();return true;
+}
 function rollToInitial(){METRICS.forEach(function(d){setTarget(d.id,d.initial,'init');});
 setFeedback('已把四个计数器刷新到各自的初始目标（减少动效口径下直接落位）。','',false);hooks.render();return true;}
-function resetAll(){state.counters.forEach(function(c){c.from=0;c.to=metricOf(c.id).initial;c.elapsed=0;c.running=false;c.arrived=false;c.arrivals=0;c.sets=0;});
+function resetAll(){state.demo=null;state.counters.forEach(function(c){c.from=0;c.to=metricOf(c.id).initial;c.elapsed=0;c.running=false;c.arrived=false;c.arrivals=0;c.sets=0;});
 state.sets=0;state.retargets=0;state.arrivals=0;state.clamps=0;state.rejects={badId:0,unknownId:0,badValue:0,badEasing:0};
 setFeedback('已全部复位：四个计数器归零、设定/改目标/到达/钳制与拦截统计清零；曲线与时长参数保持不变。','ok',true);hooks.render();}
 function counterReadout(){return state.counters.map(function(c){const def=metricOf(c.id);const val=displayValueOf(c);
@@ -201,7 +260,8 @@ function summary(){const r=state.rejects;return{sets:state.sets,retargets:state.
 rejects:r.badId+r.unknownId+r.badValue+r.badEasing,badId:r.badId,unknownId:r.unknownId,badValue:r.badValue,badEasing:r.badEasing,
 running:state.counters.filter(function(c){return c.running;}).length,durationMs:state.durationMs,easing:state.easing};}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reducedMotion=motionPreference?.matches;
 const stageEl=document.getElementById('stage');
 const counterEls={};
 METRICS.forEach(function(d){const card=document.createElement('div');card.className='counter';
@@ -221,15 +281,44 @@ input.step=d.decimals>0?String(Math.pow(10,-d.decimals)):'1';input.min='0';input
 input.setAttribute('aria-label',d.name+' 目标值');
 const btn=document.createElement('button');btn.type='button';btn.className='act';btn.textContent='设定目标';
 ctl.appendChild(input);ctl.appendChild(btn);
+const error=document.createElement('p');error.id=d.id+'-error';error.hidden=true;error.className='target-error';
+error.textContent='请输入数字，再设定目标。原目标保持不变。';
 card.appendChild(head);card.appendChild(big);card.appendChild(tgt);card.appendChild(bar);card.appendChild(ctl);
-stageEl.appendChild(card);counterEls[d.id]={tag:tag,big:big,tgt:tgt,fill:fill,input:input,btn:btn};});
+card.appendChild(error);
+stageEl.appendChild(card);counterEls[d.id]={tag:tag,big:big,tgt:tgt,fill:fill,input:input,btn:btn,error:error};});
 let rafId=0,lastTs=0;
 function loop(ts){const dt=lastTs?ts-lastTs:16.7;lastTs=ts;const active=stepFrame(dt);rafId=active?window.requestAnimationFrame(loop):0;}
 function kick(){if(state.reduced)return;if(!rafId){lastTs=0;rafId=window.requestAnimationFrame(loop);}}
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+// 同一帧可有多个指标一起到达，合并播报，不丢弃紧邻的结果。
+const messages=[];
+function announce(msg){
+  messages.push(msg);
+  if(messages.length>1)return;
+  const live=document.getElementById('live');
+  live.textContent='';
+  queueMicrotask(function(){live.textContent=messages.splice(0).join(' ');});
+}
 hooks.announce=announce;
+function renderDemo(){
+  const note=document.getElementById('retarget-state');
+  const demo=state.demo,c=counterOf('records'),def=metricOf('records');
+  let message;
+  if(!demo){
+    delete note.dataset.stage;
+    delete note.dataset.arrivals;
+    message=state.reduced?'已减少动效，直接显示最后的 18,000 条。':'前两段各走一半就改目标，观察最后的到达次数。';
+  }else{
+    const arrivals=c.arrivals-demo.before;
+    const stage=demo.index+1;
+    const key=String(stage),count=String(arrivals);
+    if(note.dataset.stage!==key)note.dataset.stage=key;
+    if(note.dataset.arrivals!==count)note.dataset.arrivals=count;
+    message=(c.arrived?'已到达 '+formatValue(def,c.to):'第 '+stage+' 段，从 '+formatValue(def,c.from)+' 转向 '+formatValue(def,c.to))+' · 本轮到达 '+arrivals+' 次';
+  }
+  if(note.textContent!==message)note.textContent=message;
+}
 function renderAll(){const s=summary();const r=counterReadout();
+renderDemo();
 METRICS.forEach(function(d){const o=r.find(function(x){return x.id===d.id;});const els=counterEls[d.id];
 els.big.textContent=o.text;els.tgt.textContent='目标 '+o.targetText+' · 进度 '+o.progress+'% · 到达 '+o.arrivals+' 次';
 els.fill.style.width=o.progress+'%';els.fill.setAttribute('aria-valuenow',String(o.progress));
@@ -244,23 +333,48 @@ document.getElementById('duration-val').textContent=state.durationMs+'ms';
 Object.keys(EASING_LABELS).forEach(function(name){document.getElementById('ease-'+name).setAttribute('aria-pressed',String(state.easing===name));});
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
 hooks.render=renderAll;
+function clearInputError(els){
+  els.error.hidden=true;
+  els.input.removeAttribute('aria-invalid');
+  els.input.removeAttribute('aria-describedby');
+}
 METRICS.forEach(function(d){const els=counterEls[d.id];
-function commit(){if(setTarget(d.id,els.input.value,'input'))kick();}
+function commit(){
+  if(setTarget(d.id,els.input.value,'input')){
+    els.input.value=String(counterOf(d.id).to);
+    clearInputError(els);
+    kick();
+  }else{
+    els.error.hidden=false;
+    els.input.setAttribute('aria-invalid','true');
+    els.input.setAttribute('aria-describedby',els.error.id);
+    els.input.focus();
+  }
+}
+els.input.addEventListener('input',function(){clearInputError(els);});
 els.btn.addEventListener('click',commit);
-els.input.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();commit();}});});
+els.input.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();commit();}});});
 Object.keys(EASING_LABELS).forEach(function(name){document.getElementById('ease-'+name).addEventListener('click',function(){setEasing(name);kick();});});
 document.getElementById('duration-slider').addEventListener('input',function(ev){setDuration(Number(ev.target.value));kick();});
-document.getElementById('roll-all').addEventListener('click',function(){rollToInitial();kick();});
+function resetInputs(){
+  METRICS.forEach(function(d){
+    const els=counterEls[d.id];
+    els.input.value=String(d.initial);
+    clearInputError(els);
+  });
+}
+document.getElementById('retarget-demo').addEventListener('click',function(){startRetargetDemo();kick();});
+document.getElementById('roll-all').addEventListener('click',function(){resetInputs();rollToInitial();kick();});
 document.getElementById('advance-time').addEventListener('click',function(){const before=state.feedback;advanceTime(STEP_MS);
 if(state.feedback===before)setFeedback('已手动推进 '+STEP_MS+'ms：进行中的计数器按同一 stepFrame 推进（逻辑时钟单步钳制 '+DT_CLAMP+'ms）。','',false);renderAll();});
-document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
+document.getElementById('reset-all').addEventListener('click',function(){resetInputs();resetAll();});
+motionPreference?.addEventListener?.('change',function(event){setReduced(event.matches);});
 if(reducedMotion){setReduced(true);
 rollToInitial();
 setFeedback('检测到减少动效偏好：已切换为直接落位口径——设定目标立即到达、不产生滚动过程，四个计数器已落在初始目标上。','',false);}
 else{rollToInitial();kick();
-setFeedback('看板就绪：四个计数器正滚向各自的初始目标；滚动中改任一目标试试 retarget，或用左侧逐段推进观察进度。','',false);}
+setFeedback('四项读数正在更新。点「连续改目标」可以中途改变观测记录的目标。','',false);}
 renderAll();
 </script>
-</main>
 </body>
 </html>
