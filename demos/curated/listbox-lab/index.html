@@ -7,7 +7,7 @@
 <style>
 /* TUNING
 主题 Token：--ink 正文与标题、--muted 次级文字、--accent 焦点与选中（蓝）、--warn 拦截提示（橙）、--line 分隔线、--soft 弱底。
-布局阈值：>=900px 双栏（左控制/读数，右列表舞台），<900px 单栏；列表框定高 252px（项高 36px × 7 项可见），内部滚动，其余选项靠滚动跟随呈现。
+布局阈值：>=900px 双栏（左控制/读数，右列表舞台），<900px 单栏；列表框内容区定高 308px（项高 44px × 7 项可见），内部滚动，其余选项靠滚动跟随呈现。
 语义选型：按 W3C APG Listbox Pattern 实现——容器 role="listbox" 带 aria-labelledby，多选时 aria-multiselectable="true"；选项 role="option" 以 aria-selected 呈现选中（不用 aria-checked，全列表统一一种状态属性）；禁用项 aria-disabled="true" 并保留在列表中。焦点管理两条路线都实现并可切换对照：roving tabindex（焦点项 tabindex=0、其余 -1，真实焦点在选项上）与 aria-activedescendant（焦点留在容器、容器 tabindex=0 并以 aria-activedescendant 指向焦点项 id）。
 核心口径一（焦点与选中分离）：焦点值 focusId 与选中集 selected 分开存储——↑/↓/Home/End 与首字母定位只经 moveFocus/stepFocus/goBoundary/typeahead 移焦、不改选中；选中只经 toggleSelect/selectFocused/rangeToFocus/shiftStep/selectAllToggle/clearSelection 改变。单选口径下选中互斥（选中新项自动取消旧项），且不采用 APG 可选的「selection follows focus」（选中不跟随焦点，理由写在 DESIGN）。
 核心口径二（多选锚点范围）：多选口径按 APG 推荐模型（无需按住修饰键浏览）——Space 切换焦点项并把锚点 anchorId 设为该项；Shift+↑/↓ 移焦一步并把锚点到新焦点之间的可用项整段置为选中；Shift+Space 把锚点到焦点项的连续段置为选中；Ctrl+A 全选可用项、已全选时全清。锚点即「最近一次被选中项」。
@@ -39,9 +39,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.listbox{height:252px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px;scroll-behavior:smooth}
+.listbox{box-sizing:content-box;height:308px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px;scroll-behavior:smooth}
 .listbox:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.opt{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:7px;font-size:14px;cursor:pointer;user-select:none}
+.opt{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-radius:7px;font-size:14px;cursor:pointer;user-select:none}
 .opt .check{width:16px;flex:none;text-align:center;color:var(--accent);font-weight:700;visibility:hidden}
 .opt[aria-selected="true"]{background:var(--sel)}
 .opt[aria-selected="true"] .check{visibility:visible}
@@ -52,7 +52,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .picked{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
 .picked li{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:#fff}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
-footer a{color:var(--accent);text-underline-offset:3px}
+footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
@@ -176,7 +176,7 @@ const OPTIONS=[
 {id:'xu-jing',label:'徐静',shift:'白班',disabled:true,reason:'外出培训'},
 {id:'gao-xiang',label:'高翔',shift:'夜班',disabled:true,reason:'休假中'}
 ];
-const ITEM_H=36,VIEW_H=252,TYPEAHEAD_MS=1000;
+const ITEM_H=44,VIEW_H=ITEM_H*7,TYPEAHEAD_MS=1000;
 const state={mode:'multi',route:'roving',focusId:'lin-yuan',selected:['lin-yuan','zhou-ning'],anchorId:'zhou-ning',buffer:'',scrollTop:0,
 counts:{focusMoves:0,selects:0,deselects:0,rangeOps:0,blocked:0,boundary:0,typeaheadHits:0,typeaheadMisses:0,modeChanges:0,routeChanges:0},lastNote:''};
 function optionById(id){

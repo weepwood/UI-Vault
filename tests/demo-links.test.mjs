@@ -126,6 +126,90 @@ const thirdTouchFooters = footerLabs(`
   masonry memory-match mental-math mention-completion menu-button merge-conflict meta-balls
   meter minesweeper
 `);
+const fourthTouchFooters = footerLabs(`
+  month-calendar moving-service multi-cursor music-practice neon-gradient-card nonogram nonogram-race
+  notification-center number-input number-merge one-stroke online-course online-meeting order-timeline
+  otp-input packet-journey paddle-ball painting palette-context parallax particle-burst password-input
+  permission-matrix personal-training pet-adoption pet-boarding pet-grooming pet-medical photography piano-practice
+`);
+const fifthTouchFooters = {
+  ...footerLabs(`
+    pinned-horizontal-scroll pivot-table pixel-trail podcast-queue popover pose-reference prescription-refill
+    presence press-charge price-range prize-wheel progress-bar radio-group rainbow-button renovation rental-viewing
+    retro-grid rhythm-tap ribbons ripple scramble-text scroll-area scroll-reveal scroll-snap scroll-velocity
+    search-suggest seat-map secondhand-inspection segmented-control
+  `),
+  'screenshot-beautify-lab': ['.foot a']
+};
+const sixthTouchFooters = footerLabs(`
+  select shimmer-button signature-pad skeleton-load sliding-puzzle smart-home snake sokoban
+  sparkles splash-cursor split-pane split-text spotlight spreadsheet-formula spring-bounce star-border
+  stepper sticky-card-stack sticky-footer sticky-sidebar sudoku sudoku-race switch-group tabs
+  tag-input telehealth text-pressure threads tilt time-input
+`);
+const seventhTouchFooters = footerLabs(`
+  chart-brush flip-grid inertia-throw spring-cursor sticky-scrollytelling timer toast
+  tooltip tracing-beam translation true-focus tutoring tweet-card two-way-stroke
+  typewriter typing undo-history video-dialog vocabulary vortex wedding-planning
+  week-schedule whack-mole whiteboard-freehand wobble-card word-reveal word-rotate yoga-course
+`);
+
+const eighthTouchFooters = {
+  ...footerLabs(`
+    activity-rings breadcrumb cascade-tree checkbox-group coupon-promo drop-upload email-thread frozen-panes
+    inline-edit kanban-drag link-preview listbox multi-step-form navigation-menu rating slider treegrid
+    video-timeline xiangqi
+  `),
+  'rare-interactions': ['.footer a']
+};
+
+// 列表和时间尺横向占满所在容器，实际宽度及滚动后的九点命中由 Firefox 复核。
+const eighthTouchTargets = {
+  components: {
+    'animated-breadcrumb': ['a.clink', '.cmenu a'],
+    'animated-hero-section': ['.hnav nav a'],
+    'changelog-page': ['nav.rail a'],
+    'dashboard-overview-page': ['nav a'],
+    'elastic-range-slider': ['.thumb[role="slider"]'],
+    'pricing-page-section': ['.topnav nav a'],
+    'range-slider-wave': ['.thumb[role="slider"]'],
+    'wheel-picker': ['.opt[role="option"]']
+  },
+  curated: {
+    'activity-rings-lab': ['summary'],
+    'breadcrumb-lab': ['a.crumb-link'],
+    'cascade-tree-lab': ['.row[role="treeitem"]'],
+    'checkbox-group-lab': ['.chk.parent', '.chk.leaf'],
+    'compare-slider-lab': ['#compareHandle[role="slider"]'],
+    'coupon-promo-lab': ['.item .check-target', '.promo .check-target'],
+    'drop-upload-lab': ['.source a', 'summary'],
+    'email-thread-lab': ['.thread-check'],
+    'frozen-panes-lab': ['summary'],
+    'inline-edit-lab': ['.source a', 'summary'],
+    'kanban-drag-lab': ['summary'],
+    'link-preview-lab': ['a.pv-link'],
+    'listbox-lab': ['.opt[role="option"]'],
+    'multi-step-form-lab': ['summary'],
+    'navigation-menu-lab': ['a.nav-plain'],
+    'rare-interactions': ['.sample-foot a'],
+    'rating-lab': ['.half.left[role="radio"]', '.half.right[role="radio"]'],
+    'slider-lab': ['.thumb[role="slider"]', 'summary'],
+    'treegrid-lab': ['summary'],
+    'video-timeline-lab': ['#ruler[role="slider"]'],
+    'xiangqi-lab': ['.moves li[data-move]']
+  }
+};
+
+test('第 64 批收尾 29 个入口，八组触控修复覆盖 239 个不同入口', () => {
+  const last = Object.values(eighthTouchTargets).flatMap(entries => Object.keys(entries));
+  const previous = [firstTouchFooters, secondTouchFooters, thirdTouchFooters, fourthTouchFooters,
+    fifthTouchFooters, sixthTouchFooters, seventhTouchFooters].flatMap(entries => Object.keys(entries));
+  previous.push('glass-panel', 'mega-footer-section');
+  assert.equal(last.length, 29);
+  assert.equal(new Set([...previous, ...last]).size, 239);
+  assert.deepEqual(Object.keys(eighthTouchFooters).sort(),
+    Object.keys(eighthTouchTargets.curated).filter(name => name !== 'compare-slider-lab').sort());
+});
 
 function testTouchFooters(batch, touchFooters, expected, theme) {
   test('第 ' + batch + ' 批页脚链接为独立的 44px 触控目标 · ' + theme, async () => {
@@ -339,4 +423,70 @@ for (const theme of ['light', 'dark']) {
   testTouchFooters(57, firstTouchFooters, 38, theme);
   testTouchFooters(58, secondTouchFooters, 33, theme);
   testTouchFooters(59, thirdTouchFooters, 35, theme);
+  testTouchFooters(60, fourthTouchFooters, 36, theme);
+  testTouchFooters(61, fifthTouchFooters, 37, theme);
+  testTouchFooters(62, sixthTouchFooters, 37, theme);
+  testTouchFooters(63, seventhTouchFooters, 34, theme);
+  testTouchFooters(64, eighthTouchFooters, 25, theme);
+  test('第 64 批导航、折叠行、勾选标签、评分与滑杆保留 44px 触控区域 · ' + theme, async () => {
+    for (const [section, entries] of Object.entries(eighthTouchTargets)) {
+      for (const [name, selectors] of Object.entries(entries)) {
+        const window = createWindow(theme);
+        try {
+          const document = mount(window, section, name, theme);
+          for (const selector of selectors) {
+            const label = name + ' ' + selector;
+            const targets = document.querySelectorAll(selector);
+            assert.ok(targets.length, label);
+            for (const target of targets) {
+              const css = window.getComputedStyle(target);
+              if (target.matches('label')) assert.ok(target.querySelector('input[type="checkbox"]'), label);
+              if (target.matches('a, label, [role="radio"], .thumb, .handle')) {
+                assert.ok(parseFloat(css.width) >= 44 || parseFloat(css.minWidth) >= 44, label + ' 宽度');
+              }
+              if (target.matches('.handle')) {
+                assert.equal(css.top, '0px', label);
+                assert.equal(css.bottom, '0px', label);
+              } else {
+                assert.ok(parseFloat(css.height) >= 44 || parseFloat(css.minHeight) >= 44, label + ' 高度');
+              }
+            }
+          }
+        } finally {
+          await window.happyDOM.close();
+        }
+      }
+    }
+  });
+  test('第 63 批组件页脚和精选页的额外来源链接至少 44px · ' + theme, async () => {
+    const cases = [
+      ['components', 'glass-panel', 8], ['components', 'mega-footer-section', 18],
+      ['curated', 'chart-brush-lab', 1], ['curated', 'flip-grid-lab', 1], ['curated', 'inertia-throw-lab', 1],
+      ['curated', 'spring-cursor-lab', 2], ['curated', 'sticky-scrollytelling-lab', 1]
+    ];
+    for (const [section, name, expected] of cases) {
+      const window = createWindow(theme);
+      try {
+        const document = mount(window, section, name, theme);
+        const selectors = section === 'components' ? components[name] : navigation[name];
+        const links = document.querySelectorAll(selectors.join(','));
+        assert.equal(links.length, expected, name);
+        for (const link of links) {
+          const css = window.getComputedStyle(link);
+          assert.ok(link.matches('a[href]:not([aria-current])'), name);
+          if (link.matches('.social a')) {
+            assert.ok(link.getAttribute('aria-label')?.trim(), name);
+            assert.ok(parseFloat(css.width) >= 44 && parseFloat(css.height) >= 44, name);
+          } else {
+            assert.ok(link.textContent.trim(), name);
+            assert.equal(css.minWidth, '44px', name);
+            assert.equal(css.minHeight, '44px', name);
+            assert.equal(css.maxWidth, '100%', name);
+          }
+        }
+      } finally {
+        await window.happyDOM.close();
+      }
+    }
+  });
 }
