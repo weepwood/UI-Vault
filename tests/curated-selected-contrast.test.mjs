@@ -76,6 +76,14 @@ test('按运行依赖划分单文件，登记的可复制演示全部纳入', ()
 
 // 这些位置与旧模板不同。即使以后删除规则或改动 DOM，也不能退化成无文字的通过项。
 const required = {
+  // 第 56 批。动态行的名称与次级文字、分段键及订单阶段都需实际取色。
+  'cascade-tree-lab': ['.row[aria-checked="true"] span.label', '.row[aria-checked="true"] span.meta'],
+  'checkbox-group-lab': ['.chk[aria-checked="true"] span', '.chk[aria-checked="true"] span.cnt'],
+  'listbox-lab': ['.opt[aria-selected="true"] span', '.opt[aria-selected="true"] span.shift'],
+  'magic-bento-lab': ['.segmented button[aria-pressed="true"]'],
+  'tutoring-lab': ['.stage.now', 'span.stage.now[aria-current="step"]'],
+  'yoga-course-lab': ['.stage.now', 'span.stage.now[aria-current="step"]'],
+  'segmented-control-lab': ['.seg[aria-checked="true"]'],
   // 第 54 批。卡片、搜索建议和担保进度的次级文字各有独立配色。
   'pose-reference-lab': ['.card[aria-current="true"] span.card-name', '.card[aria-current="true"] span.card-meta'],
   'search-suggest-lab': ['.option.active span.kind', '.option.active span.main', '.option.active span.meta',
@@ -105,7 +113,7 @@ const required = {
   'changelog-page': ['nav.rail a[aria-current="true"] small'],
   'logo-loop-lab': [['.logo[aria-pressed="true"] span.mark', 8], '.logo[aria-pressed="true"] b'],
   // 第 40 批。可接诊和忙碌的医生均可选中，步骤序号、分支和合并次数有独立配色。
-  'telehealth-lab': ['.chip[aria-pressed="true"]', ['.doctor[aria-pressed="true"] span.badge', 2]],
+  'telehealth-lab': ['.steps li[aria-current="step"]', '.chip[aria-pressed="true"]', ['.doctor[aria-pressed="true"] span.badge', 2]],
   'pet-medical-lab': ['.stages li.now span.dot', '.stages li.now b'],
   'translation-lab': ['.option[aria-pressed="true"] span', '.stages li.now span.dot', '.stages li.now b'],
   'undo-history-lab': ['.node.current span.tag', '.node.current span.merged'],
@@ -222,7 +230,8 @@ const required = {
   'email-thread-lab': ['.seg button[aria-pressed="true"]'],
   'image-crop-lab': ['.ratio[aria-pressed="true"]'],
   'merge-conflict-lab': ['.actions .btn[aria-pressed="true"]', '.conflict.active span.badge'],
-  'notification-center-lab': ['.tab[aria-selected="true"]', '.tab[aria-selected="true"] span.cnt'],
+  'notification-center-lab': ['.tab[aria-selected="true"]', '.tab[aria-selected="true"] span.cnt',
+    '.item.is-selected div.item-title', '.item.is-selected div.item-body', '.item.is-selected span'],
   'collab-cursor-lab': ['.toolbar button[aria-pressed="true"]', '.peer .acts button[aria-pressed="true"]'],
   'desktop-shell-lab': ['.command-item[aria-selected="true"] small'],
   'inertia-throw-lab': [['.puck.is-selected small', 3]],
@@ -233,7 +242,8 @@ const required = {
   'tooltip-lab': ['button.act[aria-pressed="true"]'],
   'video-timeline-lab': ['.transport button[aria-pressed="true"]', ['.clip.selected small', 4]],
   'whiteboard-freehand-lab': ['.toolbar button[aria-pressed="true"]', '.controls button[aria-pressed="true"]'],
-  'xiangqi-lab': ['.chip[aria-pressed="true"]', '.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag', ['.cell.selected span.piece', 2]],
+  'xiangqi-lab': ['.chip[aria-pressed="true"]', '.puzzle[aria-pressed="true"] span', '.puzzle[aria-pressed="true"] span.tag',
+    ['.cell.selected span.piece', 2], '.moves li.now', 'li.now[aria-current="true"]'],
 
   // 第 23 批。数字为最少不同色对数，保证首个激活项之外的配色也被测量。
   'activity-rings-lab': ['.col[aria-pressed="true"] span.num', '.col[aria-pressed="true"] span.lab'],
@@ -244,7 +254,8 @@ const required = {
   'sticky-card-stack-lab': ['p.eyebrow', 'span.card-no', 'h3', 'p', 'span'].map(label =>
     ['.stack-card[aria-current="true"] ' + label, label === 'span' ? 15 : 5]), // 5 组标签与 5 组左右页脚
   'sticky-scrollytelling-lab': [['.scene.is-active p.kicker', 5], '.scene.is-active h2', ['.scene.is-active p.metric', 2],
-    '.scene.is-active small', '.scene.is-active p.note', ['.scene.is-active b', 2], '.scene.is-active strong', '.dots button[aria-current="step"]'],
+    '.scene.is-active small', '.scene.is-active p.note', ['.scene.is-active b', 2], '.scene.is-active strong', '.dots button[aria-current="step"]',
+    'li.step.is-active[aria-current="step"] p.num', 'li.step.is-active[aria-current="step"] h2'],
   'word-reveal-lab': [['.article p.cur span.w', 4], ['.w.cur', 2]],
   bookshelf: ['t', 'a'].flatMap(label => [
     ['.book[aria-pressed="true"] span.' + label, 8], '.book.lean[aria-pressed="true"] span.' + label

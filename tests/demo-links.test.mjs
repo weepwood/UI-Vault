@@ -60,7 +60,22 @@ const sixthGroup = {
   `),
   'screenshot-beautify-lab': ['.foot a']
 };
+const seventhGroup = footerLabs(`
+  segmented-control select shimmer-button signature-pad skeleton-load slider sliding-puzzle
+  smart-home snake sokoban sortable-table sparkles splash-cursor split-pane
+  split-text spotlight spreadsheet-formula spring-bounce spring-cursor star-border stepper
+  sticky-card-stack sticky-footer sticky-scrollytelling sticky-sidebar sudoku sudoku-race switch-group
+  tabs tag-input telehealth
+`);
+const eighthGroup = footerLabs(`
+  text-pressure threads tilt time-input timer toast tooltip tracing-beam translation treegrid
+  true-focus tutoring tweet-card two-way-stroke typewriter typing undo-history video-dialog
+  video-timeline virtual-scroll vocabulary vortex wedding-planning week-schedule whack-mole
+  whiteboard-freehand wobble-card word-reveal word-rotate xiangqi yoga-course
+`);
 const navigation = {
+  'spring-cursor-lab': ['.source a', '.stage-foot a'],
+  'sticky-scrollytelling-lab': ['.source a'],
   'anchor-nav-lab': ['.navitem.current', '.navitem:not(.current)'],
   'breadcrumb-lab': ['.crumb-link', '.ellipsis-btn', '.menu-item'],
   'gooey-nav-lab': ['.nav-item[aria-current="true"]', '.nav-item[aria-current="false"]'],
@@ -81,7 +96,7 @@ function mount(window, section, name, theme) {
   const html = readFileSync(new URL('../demos/' + section + '/' + name + '/index.html', import.meta.url), 'utf8');
   const {document} = window;
   // Happy DOM 丢弃 light-dark() 会连带丢失含颜色的 outline 简写。只解析这组页面的双色字面量。
-  document.write(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style>[\s\S]*?<\/style>/gi,
+  document.write(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,
     css => css.replace(/light-dark\(\s*(#[\da-f]+)\s*,\s*(#[\da-f]+)\s*\)/gi, (_, light, dark) => theme === 'light' ? light : dark)
       .replaceAll('@media(', '@media (').replaceAll(':hover', '[data-hover]').replaceAll(':active', '[data-active]')));
   document.close();
@@ -93,6 +108,90 @@ function mount(window, section, name, theme) {
 
 function feedback(css) {
   return [css.color, css.backgroundColor, css.boxShadow, css.textDecoration, css.textDecorationThickness, css.textUnderlineOffset].join('|');
+}
+
+// 同一按钮可能也是列表行、开关或分段键。检查可见表面，包括行内的勾选框和开关。
+const controlCases = {
+  components: {
+    'arc-picker': ['.opt'],
+    'form-controls': ['label.switch-row'],
+    'hierarchy-resource-tree': ['.treeitem'],
+    'liquid-orb': ['button.row[aria-pressed]', 'label.dialog-field', '.showcase-tab', '.seg button', '.modes button'],
+    'wheel-picker': ['.opt']
+  },
+  curated: {
+    'cascade-tree-lab': ['.row.is-focused'],
+    'checkbox-group-lab': ['.chk.parent', '.chk.leaf'],
+    'gr8r-task-workbench': ['label.task-row'],
+    'listbox-lab': ['.opt.focused', '.opt:not(.focused)'],
+    'magic-bento-lab': ['.segmented button'],
+    'notification-center-lab': ['.item.is-read', '.item.is-unread'],
+    'particle-burst-lab': ['#pb-row'],
+    'podcast-queue-lab': ['.row.current', '.row:not(.current)'],
+    'press-charge-lab': ['#pc-record'],
+    'rare-interactions': ['.picker-option'],
+    'rating-lab': ['.star .half.left', '.star .half.right'],
+    'ripple-lab': ['#rip-row'],
+    'segmented-control-lab': ['.seg'],
+    'xiangqi-lab': ['.moves li.now', '.moves li:not(.now)']
+  }
+};
+
+function checkControl(window, item, label) {
+  const sample = () => [item, ...item.children].map(node => {
+    const css = window.getComputedStyle(node);
+    return [feedback(css), css.backgroundImage, css.outline, css.opacity].join('|');
+  }).join('/');
+  const base = sample();
+  item.dataset.hover = '';
+  const hover = sample();
+  if (item.matches(':disabled,[aria-disabled="true"]')) {
+    assert.equal(hover, base, label + ' 禁用项不应响应悬停');
+    delete item.dataset.hover;
+    return;
+  }
+  assert.notEqual(hover, base, label + ' 缺少悬停反馈');
+  if (item.matches('.showcase-tab,.seg button,.modes button,.segmented button,button.seg')) {
+    item.dataset.active = '';
+    const down = sample();
+    assert.notEqual(down, hover, label + ' 按下与悬停相同');
+    assert.notEqual(down, base, label + ' 按下与静止相同');
+    delete item.dataset.hover;
+    assert.notEqual(sample(), base, label + ' 按下依赖悬停');
+    delete item.dataset.active;
+  }
+  delete item.dataset.hover;
+  if (item.matches('[role="checkbox"],[role="radio"],button.row[aria-pressed]')) {
+    const key = item.hasAttribute('aria-checked') ? 'aria-checked' : 'aria-pressed';
+    const value = item.getAttribute(key);
+    item.setAttribute(key, String(value === 'false'));
+    assert.notEqual(sample(), base, label + ' 缺少勾选反馈');
+    item.setAttribute(key, value);
+    item.setAttribute('aria-disabled', 'true');
+    assert.notEqual(sample(), base, label + ' 缺少禁用反馈');
+    item.removeAttribute('aria-disabled');
+  }
+}
+
+for (const theme of ['light', 'dark']) {
+  test('第 56 批列表行、开关和分段键保留独立状态反馈 · ' + theme, async () => {
+    for (const [section, entries] of Object.entries(controlCases)) {
+      for (const [name, selectors] of Object.entries(entries)) {
+        const window = createWindow(theme);
+        try {
+          const document = mount(window, section, name, theme);
+          for (const selector of selectors) {
+            const items = [...document.querySelectorAll(selector)];
+            const label = name + ' ' + selector;
+            assert.ok(items.some(item => !item.matches(':disabled,[aria-disabled="true"]')), label + ' 缺少可操作样本');
+            for (const item of items) checkControl(window, item, label);
+          }
+        } finally {
+          await window.happyDOM.close();
+        }
+      }
+    }
+  });
 }
 
 test('第 54 批当前章节和姿势卡片在悬停、按下时仍能与普通项区分', async () => {
@@ -140,7 +239,7 @@ function testLinks(batch, sections, theme) {
             if (!items.length) failures.push(label + ' 缺少样本');
             for (const item of items) {
               if (item.localName === 'a' && !item.getAttribute('href')) failures.push(label + ' 缺少链接目标');
-              const reference = item.localName === 'a' && [secondGroup, thirdGroup, fourthGroup, fifthGroup, sixthGroup].some(group => name in group);
+              const reference = item.localName === 'a' && batch >= 50;
               if (reference && item.hasAttribute('aria-current')) failures.push(label + ' 来源或页内链接误标当前页');
               const css = window.getComputedStyle(item);
               const sample = state => {
@@ -188,4 +287,6 @@ for (const theme of ['light', 'dark']) {
   testLinks(52, {curated: fourthGroup}, theme);
   testLinks(53, {curated: fifthGroup}, theme);
   testLinks(54, {curated: sixthGroup}, theme);
+  testLinks(55, {curated: seventhGroup}, theme);
+  testLinks(56, {curated: eighthGroup}, theme);
 }

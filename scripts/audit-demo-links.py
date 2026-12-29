@@ -78,8 +78,28 @@ SIXTH_GROUP = {
     'scroll-reveal-lab': 1, 'scroll-snap-lab': 1, 'scroll-velocity-lab': 1, 'search-suggest-lab': 1,
     'seat-map-lab': 1, 'secondhand-inspection-lab': 1,
 }
+SEVENTH_GROUP = {
+    'segmented-control-lab': 2, 'select-lab': 1, 'shimmer-button-lab': 2, 'signature-pad-lab': 2,
+    'skeleton-load-lab': 2, 'slider-lab': 1, 'sliding-puzzle-lab': 1, 'smart-home-lab': 1,
+    'snake-lab': 1, 'sokoban-lab': 1, 'sortable-table-lab': 3, 'sparkles-lab': 1,
+    'splash-cursor-lab': 1, 'split-pane-lab': 1, 'split-text-lab': 1, 'spotlight-lab': 2,
+    'spreadsheet-formula-lab': 1, 'spring-bounce-lab': 1, 'spring-cursor-lab': 4, 'star-border-lab': 1,
+    'stepper-lab': 1, 'sticky-card-stack-lab': 1, 'sticky-footer-lab': 1, 'sticky-scrollytelling-lab': 2,
+    'sticky-sidebar-lab': 1, 'sudoku-lab': 1, 'sudoku-race-lab': 1, 'switch-group-lab': 1,
+    'tabs-lab': 1, 'tag-input-lab': 2, 'telehealth-lab': 1,
+}
+EIGHTH_GROUP = {
+    'text-pressure-lab': 1, 'threads-lab': 1, 'tilt-lab': 2, 'time-input-lab': 2,
+    'timer-lab': 1, 'toast-lab': 1, 'tooltip-lab': 1, 'tracing-beam-lab': 1,
+    'translation-lab': 1, 'treegrid-lab': 1, 'true-focus-lab': 1, 'tutoring-lab': 1,
+    'tweet-card-lab': 1, 'two-way-stroke-lab': 1, 'typewriter-lab': 2, 'typing-lab': 1,
+    'undo-history-lab': 1, 'video-dialog-lab': 1, 'video-timeline-lab': 1, 'virtual-scroll-lab': 2,
+    'vocabulary-lab': 1, 'vortex-lab': 1, 'wedding-planning-lab': 1, 'week-schedule-lab': 2,
+    'whack-mole-lab': 1, 'whiteboard-freehand-lab': 1, 'wobble-card-lab': 1, 'word-reveal-lab': 1,
+    'word-rotate-lab': 1, 'xiangqi-lab': 1, 'yoga-course-lab': 1,
+}
 GROUPS = {'first': FIRST_GROUP, 'second': SECOND_GROUP, 'third': THIRD_GROUP, 'fourth': FOURTH_GROUP,
-          'fifth': FIFTH_GROUP, 'sixth': SIXTH_GROUP}
+          'fifth': FIFTH_GROUP, 'sixth': SIXTH_GROUP, 'seventh': SEVENTH_GROUP, 'eighth': EIGHTH_GROUP}
 CURRENT = {'changelog-page', 'dashboard-overview-page', 'pricing-page-section',
            'anchor-nav-lab', 'gooey-nav-lab', 'pagination-lab'}
 
