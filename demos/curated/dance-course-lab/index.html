@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>在线舞蹈 · 课程筛选、动作分解与跟练进度</title>
+<title>舞蹈跟练 · 八拍分解与镜像</title>
 <style>
 /* TUNING
 主题：暖纸底 + 梅子紫点缀；时段占用、跟练阶段与小节完成均用文字加边框/纹理
 双表达，不只靠颜色区分。课程与价格虚构，动作采用关节 SVG 与八拍定格，POSES 控制姿态，ROUTINES 定义顺序。
-布局阈值：>1040px 左侧课程/分解/课时包/时段 + 右侧试算/进度栏；<1040px 单列。
+布局阈值：870px 以上并排展示练习和材料列表，窄屏将选择区折叠在练习前，预约按需展开。
 可调交互：课程在 COURSES，小节模板在 SECTION_NAMES，倍速在 SPEEDS，
 课时包在 PACKAGES，附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
 */
@@ -121,16 +121,77 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
   button.act,button.chip{min-width:44px;min-height:44px;--press-scale:1}
   #beat-track button,.transport .act,#mirror{min-height:44px}
 }
+
+/* 练习先于交易。材料选择和当前练习共享首屏，预约按需展开。 */
+main{max-width:1180px;padding:clamp(14px,2.6vw,32px)}
+.studio-header{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.studio-header h1{font-size:clamp(23px,2.3vw,30px);line-height:1.3;letter-spacing:-.025em;margin:0 0 5px}
+.studio-header .lede{font-size:14px;margin:0;line-height:1.6}
+#reset{flex:none;min-height:40px;background:transparent}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,35%);align-items:start;gap:20px}
+.studio>*{min-width:0;margin:0}
+.studio .work button.act:disabled{color:var(--muted);background:var(--bg);border-color:var(--line);opacity:1}
+.studio .work{grid-column:1;grid-row:1;padding:clamp(14px,2vw,24px)}
+.work-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:16px;justify-content:space-between}
+.work-head h2{font-size:19px;letter-spacing:-.01em;margin:0}
+.work-head span{font-size:13px;color:var(--accent-dark);font-weight:650}
+.studio .library{grid-column:2;grid-row:1;padding:0;overflow:hidden}
+.library summary,.booking summary{cursor:pointer;display:flex;align-items:center;gap:12px;list-style:none;min-height:52px;padding:12px 16px;border-radius:inherit}
+summary::-webkit-details-marker{display:none}
+.library summary::after,.booking summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;flex:none;transform:translateY(-2px) rotate(45deg);margin-inline-start:2px}
+details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.library summary:hover,.booking summary:hover{background:var(--accent-soft)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+summary>span{font-size:13px;color:var(--muted);margin-inline-start:auto;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.library summary strong,.booking summary strong{flex:none;font-weight:650}
+.library-content{padding:0 16px 8px}
+.library .chips{gap:6px}
+.library .chip{padding:5px 10px;font-size:13px}
+.library .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.library label{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;font-size:12px;color:var(--muted)}
+.library label:last-child{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+.library select{width:100%;min-width:0;height:44px}
+.library .options{grid-template-columns:minmax(0,1fr);gap:0;max-height:clamp(240px,48vh,520px);overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.library button.option{position:relative;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 10px;background:transparent;box-shadow:none;transform:none}
+.library button.option:last-child{border:0}
+.library button.option b{font-size:15px;margin:0 0 2px}
+.library .option span{line-height:1.55;overflow-wrap:anywhere}
+.library button.option[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
+.library button.option[aria-pressed="true"] b{color:var(--accent-dark)}
+.library button.option[aria-pressed="true"] b::after{content:" · 当前";font-weight:500;font-size:12px}
+.library button.option:is(:hover,:active){background:var(--accent-soft)}
+.library button.option:focus-visible{outline-offset:-3px}
+.library .hint{margin:10px 0 6px}
+.booking{padding:0;margin:18px 0 8px}
+.booking .layout{padding:12px 16px 0;grid-template-columns:minmax(0,1fr) minmax(280px,34%);gap:20px}
+.booking .layout>div{min-width:0}
+.booking .panel{border:0;border-radius:0;padding:0}
+.booking .layout .panel+.panel{border-top:1px solid var(--line);padding-top:16px}
+footer{line-height:1.6}
+@media(max-width:870px){
+ .studio,.booking .layout{display:block}
+ .studio .library{margin-bottom:12px}
+ .library .options{max-height:310px}
+ .studio-header .lede{font-size:13px}
+ .booking summary span{font-size:12px}
+}
+@media(max-width:500px){.studio-header{align-items:flex-start;gap:6px}.studio-header #reset{padding:6px 9px}.booking summary,.library summary{padding:10px 12px}.library-content{padding-inline:12px}.work-head{margin-bottom:12px}.library label:last-child{display:flex;align-items:stretch;gap:3px}.library .row{grid-template-columns:1fr 1fr}.studio .work{padding:12px}.booking .layout{padding:8px 12px}.booking .options{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:871px) and (max-height:749px){
+ main{padding-top:16px}
+ .studio-header{margin-bottom:12px}
+ .studio .work{padding-block:16px}
+ .work-head{margin-bottom:10px}
+ .practice{max-width:clamp(315px,calc(126svh - 380px),520px)}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线舞蹈 · 课程筛选、动作分解与跟练进度</h1>
-<p class="lede">选一门课程，逐拍查看动作或切换镜像，再勾选练习进度。八拍示意只用于演示播放器交互，不含教学视频和音频。课程、费用及预约均为模拟数据。</p>
-<div class="layout">
-<div>
-<section class="panel" aria-labelledby="h-course">
-<h2 id="h-course">1 · 选舞蹈课程</h2>
+<header class="studio-header"><div><h1>舞蹈跟练</h1><p class="lede">逐拍查看动作，调慢速度或切换镜像。八拍示意不含教学音视频。</p></div><button class="act" type="button" id="reset">重置演示</button></header>
+<div class="studio">
+<details class="panel library" id="practice-library" open>
+<summary><strong>切换课程</strong><span id="practice-count"></span></summary>
+<div class="library-content">
 <div class="chips" id="style-chips" role="group" aria-label="按舞种筛选"></div>
 <div class="row">
 <label>难度 <select id="level" aria-label="难度">
@@ -145,9 +206,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="options" id="courses" style="margin-top:12px"></div>
 <p class="hint" id="course-hint"></p>
-</section>
-<section class="panel" aria-labelledby="h-sections">
-<h2 id="h-sections">2 · 动作分解与跟练示意</h2>
+</div>
+</details>
+<section class="panel work" aria-labelledby="h-sections">
+<div class="work-head"><h2 id="h-sections"><b id="practice-name"></b></h2><span>动作分解</span></div>
 <div class="practice">
 <div class="stage-label"><b id="beat-readout">第 1 / 8 拍</b><span id="motion-state"></span></div>
 <div class="stage-view" id="stage-view"></div>
@@ -168,15 +230,20 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="chips" id="checkins" role="group" aria-label="跟练打卡时长"></div>
 <p class="hint" id="checkin-hint"></p>
 </section>
+</div>
+<details class="panel booking">
+<summary><strong>跟练课预约与费用</strong><span>模拟流程</span></summary>
+<div class="layout">
+<div>
 <section class="panel" aria-labelledby="h-package">
-<h2 id="h-package">3 · 课时包与附加项</h2>
+<h2 id="h-package">课时包与附加项</h2>
 <div class="options" id="packages"></div>
 <h3>附加项</h3>
 <div class="chips" id="addons" role="group" aria-label="附加项"></div>
 <p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。</p>
 </section>
 <section class="panel" aria-labelledby="h-slot">
-<h2 id="h-slot">4 · 预约跟练时段</h2>
+<h2 id="h-slot">预约跟练时段</h2>
 <p class="hint" id="clock-hint"></p>
 <div class="slots" id="slots" role="group" aria-labelledby="h-slot" style="margin-top:10px"></div>
 <div class="row">
@@ -194,7 +261,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div id="blocker"></div>
 <div class="row">
 <button class="act primary" type="button" id="book">预约跟练课（模拟）</button>
-<button class="act" type="button" id="reset">重置演示</button>
+
 </div>
 </section>
 <section class="panel" aria-labelledby="h-order">
@@ -204,6 +271,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 </div>
 </div>
+</details>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。课程与价格均为虚构演示。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -236,6 +304,39 @@ let state;
 function initialState(){return{style:"全部",level:"全部",durationCap:0,sort:"rating",courseId:"c1",playing:false,beat:0,speed:1,mirror:false,doneSections:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
+const library=$("practice-library");
+const narrowLibrary=window.matchMedia?.("(max-width:870px)")||{matches:false};
+library.open=!narrowLibrary.matches;
+narrowLibrary.addEventListener?.("change",event=>{
+ if(!event.matches||!library.contains(document.activeElement))library.open=!event.matches;
+});
+function updatePracticeLibrary(name,count){
+ $("practice-name").textContent=name;
+ $("practice-count").textContent=count+" 项";
+}
+// 部分触屏浏览器在点击时不会聚焦按钮。列表刷新前记录实际选择。
+library.addEventListener("click",event=>{
+ const choice=event.target.closest("button.option,button.chip");
+ if(choice&&document.activeElement!==choice)choice.focus({preventScroll:true});
+},true);
+function rememberChoice(){
+ const active=document.activeElement;
+ if(!library.contains(active)||!active.matches("button"))return null;
+ return {name:active.querySelector("b")?.textContent||active.textContent,option:active.classList.contains("option")};
+}
+function restoreChoice(previous){
+ if(!previous)return;
+ if(previous.option&&narrowLibrary.matches){
+   library.open=false;
+   library.querySelector("summary").focus({preventScroll:true});
+   library.scrollIntoView({block:"nearest"});
+   return;
+ }
+ const controls=library.querySelectorAll(previous.option?".option":".chip");
+ const button=Array.from(controls).find(el=>(el.querySelector("b")?.textContent||el.textContent)===previous.name);
+ if(button)button.focus({preventScroll:true});
+}
+
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
 function courseById(id){return COURSES.find(c=>c.id===id);}
@@ -463,7 +564,11 @@ function renderStage(){
   $("pose-label").textContent=course.name+(state.mirror?"镜像":"")+"八拍动作示意";
   showPose();syncTransport();
 }
-function renderCourses(){$("style-chips").innerHTML=STYLES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.style===s)+'" data-style="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));const list=sortCourses(filterCourses());$("courses").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.courseId===c.id)+'" data-course="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.style+" · "+c.level+" · 单节 "+c.minutes+" 分钟 · "+c.sectionCount+" 个小节</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的课程，请放宽条件。</p>';document.querySelectorAll("[data-course]").forEach(b=>b.addEventListener("click",()=>selectCourse(b.dataset.course)));const cur=courseById(state.courseId);$("course-hint").textContent="当前选择："+cur.name+"（"+cur.style+" · "+cur.level+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");}
+function renderCourses(){
+ const previous=rememberChoice();
+ $("style-chips").innerHTML=STYLES.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.style===s)+'" data-style="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-style]").forEach(b=>b.addEventListener("click",()=>setStyle(b.dataset.style)));const list=sortCourses(filterCourses());$("courses").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.courseId===c.id)+'" data-course="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.style+" · "+c.level+" · 单节 "+c.minutes+" 分钟 · "+c.sectionCount+" 个小节</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的课程，请放宽条件。</p>';document.querySelectorAll("[data-course]").forEach(b=>b.addEventListener("click",()=>selectCourse(b.dataset.course)));const cur=courseById(state.courseId);updatePracticeLibrary(cur.name,list.length);$("course-hint").textContent="当前选择："+cur.name+"（"+cur.style+" · "+cur.level+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约将被拦截。");
+ restoreChoice(previous);
+}
 function renderSections(){const course=courseById(state.courseId);const p=proficiency();const cur=currentSection();const done=doneSet(course.id);let html='<p class="hint">'+escapeHtml(course.name)+' 动作分解：已完成 '+p.done+"/"+p.total+' 小节，熟练度 '+p.pct+'%。虚线框为当前小节。</p><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.pct+'" aria-label="动作熟练度"><i style="width:'+p.pct+'%"></i></div><div class="tasks">';sectionsOf(course).forEach((name,i)=>{const isDone=done.has(i);html+='<button type="button" class="task'+(cur&&cur.index===i?" now":"")+'" aria-pressed="'+isDone+'" data-section="'+i+'"><b>'+(i+1)+". "+escapeHtml(name)+"</b><span>"+(isDone?"已完成":cur&&cur.index===i?"当前小节":"未完成")+"</span></button>";});html+="</div>";$("sections-area").innerHTML=html;document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click",()=>toggleSection(Number(b.dataset.section))));$("checkins").innerHTML=CHECKIN_MINUTES.map(m=>'<button type="button" class="chip" data-checkin="'+m+'">打卡 '+m+" 分钟</button>").join("");document.querySelectorAll("[data-checkin]").forEach(b=>b.addEventListener("click",()=>practiceCheckin(Number(b.dataset.checkin))));const rec=checkinOf(course.id);$("checkin-hint").textContent="须先勾选至少一个动作小节才能打卡；本课程已打卡 "+rec.count+" 次，累计 "+rec.minutes+" 分钟（演示记录）。";}
 function renderOptions(){$("packages").innerHTML=PACKAGES.map(p=>'<button type="button" class="option" aria-pressed="'+(state.packageId===p.id)+'" data-package="'+p.id+'"><b>'+p.name+"</b><span>"+p.note+" · 共 "+p.count+" 节</span></button>").join("");document.querySelectorAll("[data-package]").forEach(b=>b.addEventListener("click",()=>selectPackage(b.dataset.package)));$("addons").innerHTML=ADDONS.map(a=>'<button type="button" class="chip" aria-pressed="'+state.addons.has(a.id)+'" data-addon="'+a.id+'">'+a.name+" +"+formatMoney(a.cents)+"</button>").join("");document.querySelectorAll("[data-addon]").forEach(b=>b.addEventListener("click",()=>toggleAddon(b.dataset.addon)));}
 function renderSlots(){

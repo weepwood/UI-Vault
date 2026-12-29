@@ -6,6 +6,10 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - **手工精选 Demo**：已经在本仓库存在实际可运行、可手工修改的 HTML/CSS/JavaScript。不会由 GitHub 自动扫描其他仓库或定期覆盖。
 - **精调状态**：`draft`（待精调）→ `refining`（精调中）→ `stable`（已定稿），由人工评审明确修改，不能单靠 CI 自动变更状态。
 
+## 练习类案例
+
+舞蹈、瑜伽、钢琴、吉他、书法与绘画的首屏直接展示各自的练习任务。桌面端可在右侧切换素材，窄屏从顶部展开列表，选中后回到练习。预约、价格试算与模拟订单放在下方可展开的区域，收起时保留已选内容。每页的独立交互与使用边界见对应的 `DESIGN.md`。
+
 ## 为什么使用独立单文件
 
 新一轮的 3 个实验都把主题 Token、布局、交互脚本放在自己的 `index.html` 中。这样在 GitHub UI 或编辑器里打开一个文件，即可从顶部 `/* TUNING */` 注释开始逐项修改；不需要启动源项目的 Tauri、Vue 或其他框架，也不用改动 UI Vault 主站 CSS。实验通过沙箱 iframe 预览，页面所有状态均为纯本地模拟。
@@ -702,7 +706,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 71 轮（2026-12-07，主题：宠物美容实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
-## 78. [在线舞蹈 · 课程筛选、动作分解与跟练进度](../demos/curated/dance-course-lab/index.html)
+## 78. [舞蹈跟练 · 八拍分解与镜像](../demos/curated/dance-course-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/dance-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，原创八拍示意使用内嵌 SVG，不真上课、不联网、不保存。筛选、动作分解、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
@@ -711,7 +715,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 72 轮（2026-12-07，主题：舞蹈课程实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
-## 79. [在线书法 · 字帖筛选、临摹进度与作品点评](../demos/curated/calligraphy-lab/index.html)
+## 79. [书法临摹 · 米字格与笔顺](../demos/curated/calligraphy-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/calligraphy-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；字帖、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，临摹格仅使用当前页面内存，换字清空，不上传或持久化笔迹。筛选、单字临摹、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
@@ -720,7 +724,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 73 轮（2026-12-07，主题：书法练习实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
-## 80. [在线瑜伽 · 课程筛选、体式序列与跟练进度](../demos/curated/yoga-course-lab/index.html)
+## 80. [瑜伽序列 · 计时与呼吸](../demos/curated/yoga-course-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/yoga-course-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；课程、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音视频，16 个原创 SVG 图标对应体式名称，不作健身或医疗建议，不真上课、不联网、不保存。筛选、体式序列、试算与跟练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
@@ -738,7 +742,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 75 轮（2026-12-07，主题：围棋对弈实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
-## 82. [在线绘画 · 范画筛选、构图进度与作品点评](../demos/curated/painting-lab/index.html)
+## 82. [绘画构图 · 九宫格与明暗](../demos/curated/painting-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/painting-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；范画、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实绘画图像，提供八幅原创构图小稿及各自的配色、观察提示和灰度对照，不真上课、不上传作品、不联网、不保存。筛选、构图步骤、试算与点评状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
@@ -756,7 +760,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 授权边界：仅参考交互方向，**没有复制 Carbon 源码或图标**，未引入其依赖；状态机与渲染代码为独立实现。
 - 链式内嵌第 77 轮（2026-12-07，主题：象棋残局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
-## 84. [在线钢琴 · 指法练习、节拍器与曲目进度](../demos/curated/piano-practice-lab/index.html)
+## 84. [钢琴指法 · 虚拟键盘与节拍](../demos/curated/piano-practice-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/piano-practice-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；曲目、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音频，琴键为内嵌示意，声音默认关闭、开启后仅由用户弹奏触发且可静音，不真上课、不联网、不保存。筛选、指法序列、节拍器与陪练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。
@@ -784,7 +788,7 @@ UI-Vault 的**手工精选**与外部项目索引是两种不同资产：
 - 链式内嵌第 80 轮（2026-12-07，主题：国际象棋残局实验）。目前仅完成元数据与静态检查，不将这些结果称为浏览器视觉验收；`curationStage` 保持 `draft`，待人工评审。
 
 
-## 87. [在线吉他 · 和弦练习、指板图与调音器](../demos/curated/guitar-practice-lab/index.html)
+## 87. [吉他指板 · 和弦转换](../demos/curated/guitar-practice-lab/index.html)
 
 - 来源：[Carbon Design System · Patterns](https://carbondesignsystem.com/patterns/overview/) 的筛选、表单与状态反馈方向（模式由多个组件组合解决一个用户需求，状态变化须有明确反馈；Filtering 是增删数据集条目的机制，Forms 是一组相关输入控件，Notifications 是与用户沟通并提供反馈的重要方式）；实施前实际打开官方模式总览页核实，上游 carbon-design-system/carbon（IBM）为 Apache-2.0，复用已注册参考项目 `ref-carbon-design-system`。
 - 文件：`demos/curated/guitar-practice-lab/index.html`，单文件自包含、无外部运行依赖，页面页脚保留显著署名与原链接；和弦、价格与时段均为虚构演示数据，他人预约由本地脚本模拟并明确标注，不采集真实音频，调音偏差为脚本模拟，指板为内嵌示意，声音默认关闭、开启后仅由用户点击触发且可静音，不真上课、不联网、不保存。筛选、指板按压、调音、试算与陪练状态机为自写，库存与隐私取舍写在同目录 `DESIGN.md`。

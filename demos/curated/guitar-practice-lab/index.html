@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>在线吉他 · 和弦练习、指板图与调音器</title>
+<title>吉他指板 · 和弦转换</title>
 <style>
 /* TUNING
 主题：原木暖白底 + 深棕指板 + 朱红点缀；时段占用、陪练阶段、目标按压点与调音偏差
 均用文字加边框/标记双表达，不只靠颜色区分。和弦与价格虚构，指板为内嵌示意。
-布局阈值：>1040px 左侧和弦/指板/调音器/课时包/时段 + 右侧试算/陪练栏；<1040px 单列。
+布局阈值：870px 以上并排展示练习和材料列表，窄屏将选择区折叠在练习前，预约按需展开。
 可调交互：和弦在 CHORDS，转换进行在 PROGRESSIONS，小节池在 SECTION_POOL，
 琴弦在 STRINGS，课时包在 PACKAGES，附加项在 ADDONS，取消规则在 PARAMS，阶段在 STAGES。
 */
@@ -133,16 +133,70 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1040px){.layout{grid-template-columns:minmax(0,1fr)}.fretboard{grid-template-columns:46px 44px repeat(5,minmax(0,1fr))}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* 练习先于交易。材料选择和当前练习共享首屏，预约按需展开。 */
+main{max-width:1180px;padding:clamp(14px,2.6vw,32px)}
+.studio-header{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.studio-header h1{font-size:clamp(23px,2.3vw,30px);line-height:1.3;letter-spacing:-.025em;margin:0 0 5px}
+.studio-header .lede{font-size:14px;margin:0;line-height:1.6}
+#reset{flex:none;min-height:40px;background:transparent}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,35%);align-items:start;gap:20px}
+.studio>*{min-width:0;margin:0}
+.studio .work button.act:disabled{color:var(--muted);background:var(--bg);border-color:var(--line);opacity:1}
+.studio .work{grid-column:1;grid-row:1;padding:clamp(14px,2vw,24px)}
+.work-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:16px;justify-content:space-between}
+.work-head h2{font-size:19px;letter-spacing:-.01em;margin:0}
+.work-head span{font-size:13px;color:var(--accent-dark);font-weight:650}
+.studio .library{grid-column:2;grid-row:1;padding:0;overflow:hidden}
+.library summary,.booking summary{cursor:pointer;display:flex;align-items:center;gap:12px;list-style:none;min-height:52px;padding:12px 16px;border-radius:inherit}
+summary::-webkit-details-marker{display:none}
+.library summary::after,.booking summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;flex:none;transform:translateY(-2px) rotate(45deg);margin-inline-start:2px}
+details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.library summary:hover,.booking summary:hover{background:var(--accent-soft)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+summary>span{font-size:13px;color:var(--muted);margin-inline-start:auto;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.library summary strong,.booking summary strong{flex:none;font-weight:650}
+.library-content{padding:0 16px 8px}
+.library .chips{gap:6px}
+.library .chip{padding:5px 10px;font-size:13px}
+.library .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.library label{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;font-size:12px;color:var(--muted)}
+.library label:last-child{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+.library select{width:100%;min-width:0;height:44px}
+.library .options{grid-template-columns:minmax(0,1fr);gap:0;max-height:clamp(240px,48vh,520px);overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.library button.option{position:relative;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 10px;background:transparent;box-shadow:none;transform:none}
+.library button.option:last-child{border:0}
+.library button.option b{font-size:15px;margin:0 0 2px}
+.library .option span{line-height:1.55;overflow-wrap:anywhere}
+.library button.option[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
+.library button.option[aria-pressed="true"] b{color:var(--accent-dark)}
+.library button.option[aria-pressed="true"] b::after{content:" · 当前";font-weight:500;font-size:12px}
+.library button.option:is(:hover,:active){background:var(--accent-soft)}
+.library button.option:focus-visible{outline-offset:-3px}
+.library .hint{margin:10px 0 6px}
+.booking{padding:0;margin:18px 0 8px}
+.booking .layout{padding:12px 16px 0;grid-template-columns:minmax(0,1fr) minmax(280px,34%);gap:20px}
+.booking .layout>div{min-width:0}
+.booking .panel{border:0;border-radius:0;padding:0}
+.booking .layout .panel+.panel{border-top:1px solid var(--line);padding-top:16px}
+footer{line-height:1.6}
+@media(max-width:870px){
+ .studio,.booking .layout{display:block}
+ .studio .library{margin-bottom:12px}
+ .library .options{max-height:310px}
+ .studio-header .lede{font-size:13px}
+ .booking summary span{font-size:12px}
+}
+@media(max-width:500px){.studio-header{align-items:flex-start;gap:6px}.studio-header #reset{padding:6px 9px}.booking summary,.library summary{padding:10px 12px}.library-content{padding-inline:12px}.work-head{margin-bottom:12px}.library label:last-child{display:flex;align-items:stretch;gap:3px}.library .row{grid-template-columns:1fr 1fr}.studio .work{padding:12px}.booking .layout{padding:8px 12px}.booking .options{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线吉他 · 和弦练习、指板图与调音器</h1>
-<p class="lede">虚构演示：和弦、价格与时段均为虚构数据，他人预约由本地脚本模拟并明确标注；不采集真实音频，调音偏差为脚本模拟，指板为内嵌示意，声音默认关闭、开启后仅由你的点击触发且可随时静音，不真上课、不联网、不保存。先筛选和弦，再在指板上点出按压位置完成转换序列，用调音器把每根弦拧到准音。</p>
-<div class="layout">
-<div>
-<section class="panel" aria-labelledby="h-book">
-<h2 id="h-book">1 · 选练习和弦</h2>
+<header class="studio-header"><div><h1>吉他指板</h1><p class="lede">在指板上选择弦与品位，比较目标指法。调音器使用模拟数据。</p></div><button class="act" type="button" id="reset">重置演示</button></header>
+<div class="studio">
+<details class="panel library" id="practice-library" open>
+<summary><strong>切换和弦</strong><span id="practice-count"></span></summary>
+<div class="library-content">
 <div class="chips" id="key-chips" role="group" aria-label="按调性筛选"></div>
 <div class="row">
 <label>难度 <select id="level" aria-label="难度">
@@ -157,9 +211,10 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </div>
 <div class="options" id="books" style="margin-top:12px"></div>
 <p class="hint" id="book-hint"></p>
-</section>
-<section class="panel" aria-labelledby="h-board">
-<h2 id="h-board">2 · 指板按压与和弦转换</h2>
+</div>
+</details>
+<section class="panel work" aria-labelledby="h-board">
+<div class="work-head"><h2 id="h-board"><b id="practice-name"></b></h2><span>和弦转换</span></div>
 <div class="seq" id="progression" role="group" aria-label="和弦转换序列"></div>
 <div class="fretboard" id="fretboard" role="grid" aria-label="吉他指板示意，六弦五品"></div>
 <p class="hint" id="finger-hint"></p>
@@ -186,15 +241,20 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="chips" id="checkins" role="group" aria-label="练习打卡时长"></div>
 <p class="hint" id="checkin-hint"></p>
 </section>
+</div>
+<details class="panel booking">
+<summary><strong>陪练课预约与费用</strong><span>模拟流程</span></summary>
+<div class="layout">
+<div>
 <section class="panel" aria-labelledby="h-package">
-<h2 id="h-package">3 · 陪练课时包与附加项</h2>
+<h2 id="h-package">陪练课时包与附加项</h2>
 <div class="options" id="packages"></div>
 <h3>附加项</h3>
 <div class="chips" id="addons" role="group" aria-label="附加项"></div>
 <p class="hint">课时包节数越多折扣越大；附加项为一次性费用，不随节数放大。单节价为一次陪练点评的价格。</p>
 </section>
 <section class="panel" aria-labelledby="h-slot">
-<h2 id="h-slot">4 · 预约陪练时段</h2>
+<h2 id="h-slot">预约陪练时段</h2>
 <p class="hint" id="clock-hint"></p>
 <div class="slots" id="slots" style="margin-top:10px"></div>
 <div class="row">
@@ -212,7 +272,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div id="blocker"></div>
 <div class="row">
 <button class="act primary" type="button" id="book">预约陪练（模拟）</button>
-<button class="act" type="button" id="reset">重置演示</button>
+
 </div>
 </section>
 <section class="panel" aria-labelledby="h-order">
@@ -222,6 +282,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 </section>
 </div>
 </div>
+</details>
 <footer>设计参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a>（IBM，Apache-2.0）的筛选、表单与状态反馈方向，独立重实现，未复制其源码或图标。和弦与价格均为虚构演示。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
@@ -259,6 +320,39 @@ let state;let audioCtx=null;
 function initialState(){return{key:"全部",level:"全部",sectionCap:0,sort:"rating",chordId:"g1",progressionKey:"C大调",attempt:[null,null,null,null,null,null],showTarget:true,transitionsDone:0,roundsDone:0,wrongChecks:0,sound:false,tunerString:0,cents:STRINGS.map(s=>s.seed),tuned:new Set(),doneSections:{},checkins:{},packageId:"p10",addons:new Set(),slotKey:null,othersTaken:new Set(),clockOffsetHours:0,order:null,log:[]};}
 state=initialState();
 const $=id=>document.getElementById(id);
+const library=$("practice-library");
+const narrowLibrary=window.matchMedia?.("(max-width:870px)")||{matches:false};
+library.open=!narrowLibrary.matches;
+narrowLibrary.addEventListener?.("change",event=>{
+ if(!event.matches||!library.contains(document.activeElement))library.open=!event.matches;
+});
+function updatePracticeLibrary(name,count){
+ $("practice-name").textContent=name;
+ $("practice-count").textContent=count+" 项";
+}
+// 部分触屏浏览器在点击时不会聚焦按钮。列表刷新前记录实际选择。
+library.addEventListener("click",event=>{
+ const choice=event.target.closest("button.option,button.chip");
+ if(choice&&document.activeElement!==choice)choice.focus({preventScroll:true});
+},true);
+function rememberChoice(){
+ const active=document.activeElement;
+ if(!library.contains(active)||!active.matches("button"))return null;
+ return {name:active.querySelector("b")?.textContent||active.textContent,option:active.classList.contains("option")};
+}
+function restoreChoice(previous){
+ if(!previous)return;
+ if(previous.option&&narrowLibrary.matches){
+   library.open=false;
+   library.querySelector("summary").focus({preventScroll:true});
+   library.scrollIntoView({block:"nearest"});
+   return;
+ }
+ const controls=library.querySelectorAll(previous.option?".option":".chip");
+ const button=Array.from(controls).find(el=>(el.querySelector("b")?.textContent||el.textContent)===previous.name);
+ if(button)button.focus({preventScroll:true});
+}
+
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function formatMoney(cents){return "¥"+(cents/100).toFixed(2);}
 function chordById(id){return CHORDS.find(c=>c.id===id);}
@@ -332,7 +426,11 @@ if(ev.ctrlKey||ev.altKey||ev.metaKey||ev.isComposing)return;
 const cur=document.activeElement;if(!cur.dataset||cur.dataset.r===undefined)return;let r=Number(cur.dataset.r),c=Number(cur.dataset.c);if(ev.key==="ArrowDown")r=Math.min(5,r+1);else if(ev.key==="ArrowUp")r=Math.max(0,r-1);else if(ev.key==="ArrowRight")c=Math.min(5,c+1);else if(ev.key==="ArrowLeft")c=Math.max(0,c-1);else if(ev.key==="Home")c=0;else if(ev.key==="End")c=5;else return;ev.preventDefault();const next=$("fretboard").querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(next)next.focus();}
 function announce(msg){$("live").textContent=msg;}
 function log(msg){state.log.push(msg);}
-function renderChords(){$("key-chips").innerHTML=KEYS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.key===s)+'" data-key="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-key]").forEach(b=>b.addEventListener("click",()=>setKey(b.dataset.key)));const list=sortChords(filterChords());$("books").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.chordId===c.id)+'" data-chord="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.key+" · "+c.level+" · 共 "+c.sectionCount+" 节"+(c.barre?" · "+c.barre+" 品横按":"")+"</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节陪练 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的和弦，请放宽条件。</p>';document.querySelectorAll("[data-chord]").forEach(b=>b.addEventListener("click",()=>selectChord(b.dataset.chord)));const cur=chordById(state.chordId);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.key+" · "+cur.level+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约陪练将被拦截。");}
+function renderChords(){
+ const previous=rememberChoice();
+ $("key-chips").innerHTML=KEYS.map(s=>'<button type="button" class="chip" aria-pressed="'+(state.key===s)+'" data-key="'+s+'">'+s+"</button>").join("");document.querySelectorAll("[data-key]").forEach(b=>b.addEventListener("click",()=>setKey(b.dataset.key)));const list=sortChords(filterChords());$("books").innerHTML=list.length?list.map(c=>'<button type="button" class="option" aria-pressed="'+(state.chordId===c.id)+'" data-chord="'+c.id+'"><b>'+escapeHtml(c.name)+"</b><span>"+c.key+" · "+c.level+" · 共 "+c.sectionCount+" 节"+(c.barre?" · "+c.barre+" 品横按":"")+"</span><span>评分 "+c.rating.toFixed(1)+" · 学员 "+c.learners+" · 单节陪练 "+formatMoney(c.priceCents)+" · "+escapeHtml(c.note)+"</span></button>").join(""):'<p class="hint">没有符合筛选的和弦，请放宽条件。</p>';document.querySelectorAll("[data-chord]").forEach(b=>b.addEventListener("click",()=>selectChord(b.dataset.chord)));const cur=chordById(state.chordId);updatePracticeLibrary(cur.name,list.length);$("book-hint").textContent="当前选择："+cur.name+"（"+cur.key+" · "+cur.level+"）"+(list.some(c=>c.id===cur.id)?"":"；不在当前筛选结果中，预约陪练将被拦截。");
+ restoreChoice(previous);
+}
 function renderFretboard(){const chord=chordById(state.chordId);const prog=progressionOf(chord);
 $("progression").innerHTML='<span class="hint">'+state.progressionKey+" 转换进行：</span>"+prog.map(id=>'<span class="step'+(id===chord.id?" now":"")+'">'+escapeHtml(chordById(id).name.replace(" 和弦",""))+"</span>").join('<span aria-hidden="true">→</span>')+'<span class="hint">已完成转换 '+state.transitionsDone+" 次 · 完整轮次 "+state.roundsDone+"</span>";
 let html='<div class="fb-head" role="row"><div class="fb-cell" role="columnheader">弦</div><div class="fb-cell" role="columnheader">空/不拨</div>'+[1,2,3,4,5].map(f=>'<div class="fb-cell" role="columnheader">'+f+" 品"+(chord.barre===f?"（横按）":"")+"</div>").join("")+"</div>";
