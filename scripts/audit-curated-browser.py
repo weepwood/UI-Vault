@@ -22,10 +22,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 async def prepare_clock(page, asset_id):
-    """Only the simulated upload queue needs deterministic timing before navigation."""
-    if asset_id == "drop-upload-lab":
-        # A real interval can complete the first file while another page is busy.
-        # Drive the registered interval itself and leave all other demos on real time.
+    """Drive the upload interval and suggestion timers independently of page load."""
+    if asset_id in ("drop-upload-lab", "search-suggest-lab"):
         await page.clock.install(time=1_700_000_000)
         await page.clock.pause_at(1_700_000_060)
 
@@ -189,6 +187,204 @@ async def check_combobox_search(page):
     await expect_cleared()
 
 
+async def check_search_suggest(page):
+    field = page.get_by_role("combobox", name="搜索资产")
+    popup = page.locator("#popup[role=listbox]")
+    options = popup.get_by_role("option")
+    selected = popup.locator("[role=option][aria-selected=true]")
+    heading = page.locator("#result h2")
+    latency = page.locator("#latency")
+    recent = ["拖拽", "表格 公式", "光标"]
+    hot = ["热门词", "拖拽", "表格", "光标", "筛选", "时间轴", "撤销"]
+
+    async def expect_groups(lines):
+        await expect(field).to_be_focused()
+        await expect(field).to_have_attribute("aria-expanded", "true")
+        await expect(popup).to_be_visible()
+        await expect(page.locator("#roState")).to_have_text("建议展开")
+        # Check headings interleaved with options so a misplaced group boundary fails too.
+        await expect(popup.locator(".group-head span, [role=option] .main")).to_have_text(lines)
+
+    async def expect_active(index):
+        await expect(field).to_be_focused()
+        await expect(field).to_have_attribute("aria-activedescendant", f"opt-{index}")
+        await expect(options.nth(index)).to_have_attribute("id", f"opt-{index}")
+        await expect(selected).to_have_attribute("id", f"opt-{index}")
+        await expect(popup.locator(".active")).to_have_attribute("id", f"opt-{index}")
+
+    async def expect_closed(text, *, focused=True):
+        await expect(field).to_have_value(text)
+        await expect(field).to_have_attribute("aria-expanded", "false")
+        await expect(field).to_have_attribute("aria-activedescendant", "")
+        await expect(popup).to_be_hidden()
+        await expect(page.locator("#roState")).to_have_text("空闲")
+        await expect(page.locator("#roCount")).to_have_text("0")
+        if focused:
+            await expect(field).to_be_focused()
+        else:
+            await expect(field).not_to_be_focused()
+
+    async def expect_requests(sent, discarded):
+        await expect(page.locator("#roSeq, #roStale")).to_have_text([str(sent), str(discarded)])
+
+    assert await page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    await expect(field).to_have_attribute("aria-controls", "popup")
+    await page.locator("#jitter").uncheck()
+    await latency.fill("900")
+    await page.locator("#limit").fill("3")
+    await field.focus()
+    await expect_groups(["最近搜索", *recent, *hot])
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await expect(selected).to_have_count(0)
+    for key, index in [("ArrowUp", 8), ("ArrowDown", 0), ("ArrowUp", 8), ("Home", 0), ("End", 8)]:
+        await page.keyboard.press(key)
+        await expect_active(index)
+
+    # Escape before dispatch cancels the debounce without consuming a request number.
+    await field.fill("表格 公式")
+    await page.clock.run_for(60)
+    await expect(page.locator("#roState")).to_have_text("请求中…")
+    await field.press("Escape")
+    await expect_closed("表格 公式")
+    await page.clock.run_for(1100)
+    await expect_closed("表格 公式")
+    await expect_requests(0, 0)
+    await field.press("ArrowDown")
+    await expect_groups(["最近搜索", "表格 公式", "匹配结果", "表格公式"])
+    await expect_active(0)
+    await expect(options.locator("mark")).to_have_text(["表格", "公式", "表格公式"])
+
+    # A dispatched response must be counted once, without replacing the close announcement.
+    await field.fill("光标")
+    await page.clock.run_for(120)
+    await expect_requests(1, 0)
+    await expect(page.locator("#roState")).to_have_text("请求中…")
+    await field.press("Escape")
+    await expect_closed("光标")
+    await expect_requests(1, 0)
+    await page.clock.run_for(950)
+    await expect_closed("光标")
+    await expect_requests(1, 1)
+    await expect(page.locator("#live")).to_have_text("已关闭建议，输入保留")
+    await expect(page.locator("#roLatency")).to_have_text("—")
+    await field.fill("拖拽")
+    await page.clock.run_for(120 + 900)
+    await expect_groups(["最近搜索", "拖拽", "匹配结果", "看板拖拽", "周视图日程", "视频时间轴"])
+    await expect_requests(2, 1)
+
+    await field.fill("表格 格公")
+    await page.clock.run_for(120)
+    await expect_requests(3, 1)
+    await page.locator("h1").click()
+    await page.clock.run_for(120)
+    await expect_closed("表格 格公", focused=False)
+    await page.clock.run_for(900)
+    await expect_closed("表格 格公", focused=False)
+    await expect_requests(3, 2)
+    await field.focus()
+    await expect_groups(["匹配结果", "表格公式"])
+    await expect(options.locator("mark")).to_have_text("表格公")
+    await field.press("Tab")
+    await expect_closed("表格 格公", focused=False)
+    await field.focus()
+    await page.clock.run_for(120)
+    await expect_groups(["匹配结果", "表格公式"])
+
+    # Change only the next delay, without blurring the field or scheduling a third search.
+    await field.fill("组件")
+    await page.clock.run_for(120)
+    await expect_requests(4, 2)
+    await latency.evaluate("slider => { slider.value = '50'; }")
+
+    async def search(text):
+        await field.fill(text)
+        await page.clock.run_for(120 + 50)
+
+    await search("拖拽 键盘")
+    await expect_requests(5, 2)
+    await expect_groups(["匹配结果", "看板拖拽"])
+    await expect(options.locator(".main mark")).to_have_text("拖拽")
+    await expect(options.locator(".meta mark")).to_have_text("键盘")
+    await field.press("ArrowDown")
+    await page.clock.run_for(900)
+    await expect_requests(5, 3)
+    await expect_groups(["匹配结果", "看板拖拽"])
+    await expect_active(0)
+    await expect(page.locator("#roLatency")).to_have_text("50 ms")
+    await field.press("Enter")
+    await expect_closed("看板拖拽")
+    await expect(heading).to_have_text("「看板拖拽」命中 1 条")
+
+    await search("表格 公式")
+    await options.nth(1).click()
+    await expect_closed("表格公式")
+    await expect(heading).to_have_text("「表格公式」命中 1 条")
+    await page.mouse.move(0, 0)
+    await search("组件")
+    await expect_groups(["匹配结果", "看板拖拽", "表格公式", "虚拟滚动长列表"])
+    await field.press("Enter")
+    await expect_closed("组件")
+    await expect(heading).to_have_text("「组件」命中 24 条")
+    await expect(page.locator("#result li")).to_have_count(8)
+    await search("火星邮局")
+    await expect(options).to_have_count(0)
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await expect(popup.locator(".empty")).to_contain_text("没有匹配「火星邮局」的资产")
+    await popup.get_by_role("button", name="清空输入看热门词").click()
+    await expect(field).to_have_value("")
+    await expect_groups(["最近搜索", "组件", "表格公式", "看板拖拽", *recent, *hot])
+    await page.mouse.move(0, 0)
+    for text in ["火星邮局", "筛选", "时间轴", "筛选"]:
+        await search(text)
+        await field.press("Enter")
+        await expect_closed(text)
+    await search("")
+    capped = ["最近搜索", "筛选", "时间轴", "火星邮局", "组件", "表格公式", "看板拖拽", "拖拽", "表格 公式", *hot]
+    await expect_groups(capped)
+    await expect(page.locator("#roRecent")).to_have_text("8")
+
+    await page.set_viewport_size({"width": 320, "height": 900})
+    await page.wait_for_function("""() => {
+      const list = document.querySelector('#popup').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth && list.width > 0 && list.height > 0
+        && list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight;
+    }""")
+    # Drive Chromium's composition lifecycle while the text is still uncommitted.
+    seq = int(await page.locator("#roSeq").inner_text())
+    cdp = await page.context.new_cdp_session(page)
+    await cdp.send("Input.imeSetComposition", {"text": "光标", "selectionStart": 2, "selectionEnd": 2})
+    await page.keyboard.press("Enter")
+    await page.clock.run_for(200)
+    await expect(field).to_have_value("光标")
+    await expect_requests(seq, 3)
+    await expect_groups(capped)
+    await expect(heading).to_contain_text("「筛选」")
+    await cdp.send("Input.insertText", {"text": "光标"})
+    await cdp.detach()
+    await page.clock.run_for(120 + 50)
+    await expect_requests(seq + 1, 3)
+    await expect_groups(["匹配结果", "代码编辑多光标", "协作文档光标", "弹簧光标跟随"])
+    await field.press("Escape")
+    await expect_closed("光标")
+    await field.press("Escape")
+    await expect_closed("")
+
+    # The cancelled response arrives during the next debounce, before its seq changes.
+    await field.fill("组件")
+    await page.clock.run_for(120)
+    await expect_requests(seq + 2, 3)
+    await field.press("Escape")
+    await expect_closed("组件")
+    await field.fill("时间轴")
+    await page.clock.run_for(50)
+    await expect_requests(seq + 2, 4)
+    await expect(popup).to_be_hidden()
+    await expect(page.locator("#roState")).to_have_text("请求中…")
+    await page.clock.run_for(120)
+    await expect_requests(seq + 3, 4)
+    await expect_groups(["最近搜索", "时间轴", "匹配结果", "视频时间轴"])
+
+
 async def audit(origin, paths, executable):
     async with async_playwright() as playwright:
         kwargs = {"executable_path": executable} if executable else {}
@@ -272,6 +468,13 @@ async def audit(origin, paths, executable):
                         result["interaction"] = (
                             "select/escape/tab/active-descendant/viewport flip/reopen/filter/aria-selected/"
                             "empty/clear input/clear selection status/IME/320px/reduced motion"
+                        )
+                    elif path.parent.name == "search-suggest-lab":
+                        await check_search_suggest(page)
+                        result["interaction"] = (
+                            "groups/limits/multi-keyword highlights/keyboard wrap/active-descendant/Enter/click/"
+                            "recent/escape during debounce and in-flight/blur/reopen/out-of-order discard/"
+                            "empty/clear/IME/320px/reduced motion"
                         )
                     elif path.parent.name == "expandable-search":
                         form = page.locator("#searchForm")
