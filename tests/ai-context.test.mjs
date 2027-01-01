@@ -51,6 +51,51 @@ test('指南原文与源码使用当前路径和安全围栏，提示词不含�
  assert.ok(r.prompt.includes(guide));assert.ok(!r.prompt.includes(code));assert.ok(r.text.includes(code));assert.ok(r.prompt.includes(String.fromCharCode(96).repeat(4)+'markdown'));
  assert.deepEqual(r.included,[asset.designGuidePath,asset.code]);assert.deepEqual(r.omitted,[]);
 });
+test('展开搜索框原版的提示词含复刻指南且不含源码，完整资料附带一份获准的 HTML',async()=>{
+ const a=assets.find(item=>item.id==='expandable-search');
+ assert.ok(a);
+ const guidePath='demos/components/expandable-search/DESIGN.md';
+ const htmlPath='demos/components/expandable-search/index.html';
+ const plan=aiContextPlan(a,'original');
+ assert.equal(plan.guide,guidePath);
+ assert.deepEqual([...plan.approvedFiles],[htmlPath]);
+
+ const files=new Map();
+ const result=await loadAIContext(a,'original',{base,fetcher:async url=>{
+  const path=url.slice(base.length);
+  const text=await readFile(new URL('../'+path,import.meta.url),'utf8');
+  files.set(path,text);
+  return new Response(text);
+ }});
+ const lines=result.prompt.split('\n');
+ assert.ok(lines.includes('- ID：expandable-search'));
+ assert.ok(lines.includes('- 版本：original'));
+ assert.ok(lines.includes('- UI-Vault 预览入口（需已发布）：https://weepwood.github.io/UI-Vault/?asset=expandable-search'));
+ assert.deepEqual(result.omitted,[]);
+ assert.deepEqual(result.included,[guidePath,htmlPath]);
+ assert.deepEqual([...files.keys()],result.included);
+ assert.ok(result.guideIncluded);
+ assert.equal(result.sourceCount,1);
+
+ const guide=files.get(guidePath),html=files.get(htmlPath);
+ assert.ok(result.prompt.includes(guide));
+ for(const spec of [
+  '点击放大镜展开并聚焦输入框',
+  '没有匹配的演示条目，请更换关键词或清空搜索。',
+  '点击「清空搜索」恢复全部条目，保持展开并将焦点放回输入框',
+  '带值失焦时保持展开',
+  '仅当输入为空且焦点离开整个搜索区时自动收起',
+  '按 Esc 清空并收起，焦点回到「展开搜索框」',
+  '展开后点击放大镜或在输入框按回车',
+  '用真实数据和检索逻辑替换演示条目',
+  '换用另一组目标数据',
+  '实际验证环境、通过项、偏差与未验证项'
+ ])assert.ok(result.prompt.includes(spec),spec);
+ assert.ok(result.text.includes(guide));
+ assert.equal(result.text.split(html).length-1,1);
+ assert.ok(!result.prompt.includes(html));
+ assert.doesNotMatch(result.prompt,/<!doctype html>/i);
+});
 test('外部、私有、未授权本地源码不自动读取',async t=>{
  const fetcher=t.mock.fn(()=>{throw Error('禁止读取')});
  const ext=await loadAIContext({...asset,source:'external',url:'https://example.org/'},'original',{base,fetcher});
