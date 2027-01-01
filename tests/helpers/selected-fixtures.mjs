@@ -795,8 +795,7 @@ const fixtures = {
   'calendar-heatmap': {'#months': '<span>12月</span>', '#cols': '<div class="weekday" role="row"><button class="cell" role="gridcell" data-l="2"></button></div>'},
   'calendar-picker': {'#grid': '<div class="calendar-row" role="row">' + day +
     '<button class="day past" role="gridcell" aria-disabled="true">12</button><button class="day weekend" role="gridcell">16</button></div>'},
-  'combobox-search': {'#list': '<button class="opt" role="option" aria-selected="true">城市<span class="code">ID</span>' + tick +
-    '</button><div class="empty"><button>清空输入</button></div>'},
+  'combobox-search': {'#list': '<button class="opt" role="option" aria-selected="true"><span class="name">城市</span><span class="code">ID</span>' + tick + '</button>'},
   'contextual-floating-toolbar': {'#tiles': '<button class="tile" aria-pressed="true">' +
     '<span class="art" aria-hidden="true" data-kind="1" style="--art-bg:#cddfdc;--art-ink:#345e55"><span>FORM / 01</span></span>' +
     '<span class="check" aria-hidden="true">✓</span><span class="meta"><strong>海盐 · 几何</strong>' +
@@ -1052,7 +1051,12 @@ export function prepare(name, document, targets, source) {
   }
   if (name === 'form-error-summary') document.querySelector('#summary').hidden = false;
   if (name === 'changelog-page') document.querySelector('[data-rail]').setAttribute('aria-current', 'true');
-  if (name === 'combobox-search' || name === 'multi-select-tags') document.querySelector('#list').hidden = false;
+  if (name === 'combobox-search') {
+    document.querySelector('#popup').hidden = false;
+    document.querySelector('#popup').removeAttribute('inert');
+    document.querySelector('#empty').hidden = false;
+  }
+  if (name === 'multi-select-tags') document.querySelector('#list').hidden = false;
   if (name === 'sticky-card-stack-lab') {
     // 右下角的圆形色块在页脚下方。保留左侧纯底，也测右侧最深叠色。
     const opacity = source.match(/\.stack-card::after\s*\{[^}]*opacity:([\d.]+)/)?.[1];

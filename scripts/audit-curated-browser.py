@@ -30,10 +30,13 @@ async def prepare_clock(page, asset_id):
 
 async def check_combobox_search(page):
     field = page.get_by_role("combobox")
-    popup = page.locator("#list[role=listbox]")
-    options = popup.get_by_role("option")
-    highlighted = popup.locator("[role=option].active")
-    selected = popup.locator("[role=option][aria-selected=true]")
+    popup = page.locator("#popup")
+    listbox = popup.locator("#list[role=listbox]")
+    options = listbox.get_by_role("option")
+    highlighted = listbox.locator("[role=option].active")
+    selected = listbox.locator("[role=option][aria-selected=true]")
+    clear = popup.get_by_role("button", name="清空输入")
+    count = page.locator('#count[aria-live="polite"]')
     readout = page.locator("#readout")
     status = page.get_by_role("status")
     all_codes = "SHA PEK CAN SZX CTU HGH NKG WUH XIY CKG CSX TAO".split()
@@ -42,9 +45,16 @@ async def check_combobox_search(page):
         await expect(field).to_be_focused()
         await expect(field).to_have_attribute("aria-expanded", "true")
         await expect(popup).to_be_visible()
+        await expect(count).to_have_text(f"共 {len(codes)} 项")
         await expect(options).to_have_count(len(codes))
         if codes:
+            await expect(listbox).to_be_visible()
             await expect(options.locator(".code")).to_have_text(codes)
+        else:
+            await expect(listbox).to_be_hidden()
+            await expect(listbox.locator(":scope > *")).to_have_count(0)
+            await expect(popup.locator(".empty")).to_contain_text("没有匹配的城市")
+            await expect(clear).to_be_visible()
         if active is None:
             await expect(highlighted).to_have_count(0)
             assert await field.get_attribute("aria-activedescendant") is None, "Unexpected active reference without a highlight"
@@ -52,6 +62,13 @@ async def check_combobox_search(page):
             await expect(field).to_have_attribute("aria-activedescendant", f"opt-{active}")
             await expect(highlighted).to_have_attribute("id", f"opt-{active}")
             await expect(highlighted.locator(".code")).to_have_text(codes[active])
+            await expect(highlighted).to_be_in_viewport(ratio=1)
+            await page.wait_for_function("""() => {
+              const row = document.querySelector('#list .active'), list = document.querySelector('#list');
+              const r = row.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+              return r.height >= 44 && r.top >= bounds.top && r.bottom <= bounds.bottom
+                && row.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+            }""")
 
     async def expect_closed(text, *, focused=True):
         await expect(field).to_have_value(text)
@@ -76,7 +93,7 @@ async def check_combobox_search(page):
     async def expect_placement(*, above):
         await page.wait_for_function("""above => {
           const field = document.querySelector('#field').getBoundingClientRect();
-          const list = document.querySelector('#list').getBoundingClientRect();
+          const list = document.querySelector('#popup').getBoundingClientRect();
           return document.documentElement.scrollWidth <= innerWidth
             && list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight
             && (above ? list.bottom <= field.top : list.top >= field.bottom);
@@ -89,7 +106,8 @@ async def check_combobox_search(page):
     await expect_open(all_codes)
     await field.fill("南")
     await expect_open(["NKG"])
-    await expect(options.locator("mark")).to_have_text("南")
+    await expect(options.locator(".name")).to_have_text("南京")
+    await expect(options.locator(".name mark")).to_have_text("南")
     await page.keyboard.press("Enter")
     await expect_closed("南京")
     await expect(status).to_have_attribute("aria-live", "polite")
@@ -108,6 +126,43 @@ async def check_combobox_search(page):
     await expect_nanjing()
     await page.keyboard.press("Escape")
     await expect_cleared()
+
+    # Shortening the viewport flips the open list and clips the last row unless it is repositioned.
+    original_size = page.viewport_size
+    await field.click()
+    await page.keyboard.press("End")
+    await expect_open(all_codes, active=11)
+    await expect_placement(above=False)
+    await page.set_viewport_size({"width": 1280, "height": 320})
+    await expect_placement(above=True)
+    await expect_open(all_codes, active=11)
+    await page.keyboard.press("Enter")
+    await expect_closed("青岛")
+    await expect(readout).to_have_text("当前选择：青岛（TAO）")
+    await page.set_viewport_size(original_size)
+    await field.click()
+    await expect_placement(above=False)
+    await expect_open(all_codes)
+    await expect(selected.locator(".code")).to_have_text("TAO")
+    await expect(selected.locator(".tick")).to_be_visible()
+    await expect(highlighted.locator(".tick")).to_be_hidden()
+    await page.keyboard.press("Enter")
+    await expect_closed("上海")
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await field.click()
+    await listbox.evaluate("list => { list.scrollTop = list.scrollHeight; }")
+    await expect_open(all_codes, active=None)
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await page.keyboard.press("End")
+    await expect_open(all_codes, active=11)
+    await field.fill("c")
+    await expect_open(["CAN", "CTU", "CKG", "CSX"])
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await page.keyboard.press("Enter")
+    await expect_closed("广州")
+    await expect(readout).to_have_text("当前选择：广州（CAN）")
 
     await field.fill("nkg")
     await expect_open(["NKG"])
@@ -137,7 +192,23 @@ async def check_combobox_search(page):
     await expect_open([], active=None)
     await expect(field).to_have_value("火星")
     await expect_nanjing()
-    await popup.get_by_role("button", name="清空输入").click()
+    await page.keyboard.press("Tab")
+    await expect(clear).to_be_focused()
+    await page.keyboard.press("Shift+Tab")
+    await expect_open([], active=None)
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await expect(field).to_have_value("")
+    await expect_nanjing()
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await field.fill("火星")
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Escape")
+    await expect_closed("南京")
+    await field.fill("火星")
+    await clear.click()
     await expect_open(all_codes, active=None)
     await expect(field).to_have_value("")
     await expect(selected.locator(".code")).to_have_text("NKG")
@@ -185,6 +256,48 @@ async def check_combobox_search(page):
     await expect(status).to_have_text("已选择 北京")
     await page.keyboard.press("Escape")
     await expect_cleared()
+
+
+async def check_combobox_touch(browser, origin):
+    # A real sandboxed workbench frame can deliver a compatibility mousedown after touch.
+    for width, height in [(390, 844), (320, 700)]:
+        context = await browser.new_context(viewport={"width": width, "height": height}, is_mobile=True, has_touch=True)
+        try:
+            await context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+            page = await context.new_page()
+            await page.goto(origin + "?asset=combobox-search")
+            frame = page.frame_locator("iframe[data-preview-frame=local][sandbox]")
+            field = frame.get_by_role("combobox")
+            readout = frame.locator("#readout")
+            await field.tap()
+            await field.evaluate("input => input.addEventListener('blur', () => input.dataset.blurred = 'yes')")
+            await field.fill("南")
+            await frame.get_by_role("option").tap()
+            await expect(field).to_be_focused()
+            await expect(field).to_have_value("南京")
+            await expect(field).to_have_attribute("aria-expanded", "false")
+            await expect(readout).to_have_text("当前选择：南京（NKG）")
+            await field.fill("火星")
+            await frame.get_by_role("button", name="清空输入").tap()
+            await expect(field).to_be_focused()
+            await expect(field).to_have_value("")
+            await expect(field).to_have_attribute("aria-expanded", "true")
+            assert await field.get_attribute("data-blurred") is None, "Unexpected blur during tap"
+            await expect(frame.get_by_role("option")).to_have_count(12)
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：南京（NKG）")
+            await page.keyboard.press("End")
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：青岛（TAO）")
+            await field.tap()
+            active = frame.locator("#list .active")
+            await expect(active).to_be_in_viewport(ratio=1)
+            await expect(active.locator(".code")).to_have_text("SHA")
+            await expect(field).to_have_attribute("aria-activedescendant", "opt-0")
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：上海（SHA）")
+        finally:
+            await context.close()
 
 
 async def check_search_suggest(page):
@@ -560,9 +673,10 @@ async def audit(origin, paths, executable):
                         result["interaction"] = "auto/manual/Tab reentry/disabled/roving tabindex/stable DOM"
                     elif path.parent.name == "combobox-search":
                         await check_combobox_search(page)
+                        await check_combobox_touch(browser, origin)
                         result["interaction"] = (
-                            "select/escape/tab/active-descendant/viewport flip/reopen/filter/aria-selected/"
-                            "empty/clear input/clear selection status/IME/320px/reduced motion"
+                            "select/escape/tab/visible active-descendant/viewport flip/reopen/filter/aria-selected/"
+                            "empty/keyboard clear/count/clear selection status/IME/320px/reduced motion/iframe touch"
                         )
                     elif path.parent.name == "search-suggest-lab":
                         await check_search_suggest(page)

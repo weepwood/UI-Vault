@@ -12,7 +12,7 @@ FAMILIES = ('focus', 'aria', 'reading', 'overflow', 'states', 'trap')
 # text must be visible in the result area, not just present in the script or a
 # visually hidden live region.
 SEARCH = {
-    'combobox-search': ('#input', '#list'),
+    'combobox-search': ('#input', '#empty'),
     'data-table-sortable': ('#q', 'tbody'),
     'expandable-search': ('#searchInput', '#resultList', '#searchToggle'),
     'multi-select-tags': ('#input', '#list'),
