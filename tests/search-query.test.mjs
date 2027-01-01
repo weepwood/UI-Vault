@@ -9,6 +9,7 @@ import {
   searchCommandAssets,suggestSearchQueries,readRecentSearches,addRecentSearch,SEARCH_RECENT_KEY,MAX_RECENT_SEARCHES
 } from '../assets/core/global-search.js';
 import {decodeAssetManifest} from '../assets/core/catalog-manifest.js';
+import {filterAssets} from '../assets/core/catalog.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const assets=decodeAssetManifest(JSON.parse(read('content/assets.json')));
@@ -67,6 +68,27 @@ test('token 与字面查询取交集，fav 使用收藏集合',()=>{
   assert.equal(matchesSearchTokens(sample,parseSearchQuery('tag:极简',labels).tokens),true);
   assert.equal(matchesSearchTokens(sample,parseSearchQuery('theme:极简',labels).tokens),true);
   assert.equal(matchesSearchTokens(sample,parseSearchQuery('theme:复古',labels).tokens),false);
+});
+
+test('目录与全局搜索按使用场景找到展开搜索框、可搜索下拉选择和搜索建议',()=>{
+  for(const [query,id] of [
+    ['工具栏搜索','expandable-search'],
+    ['选择城市','combobox-search'],
+    ['可搜索下拉选择','combobox-search'],
+    ['搜索建议','search-suggest-lab']
+  ]){
+    assert.ok(filterAssets(assets,{query,labels}).some(item=>item.id===id),`目录搜索「${query}」应命中 ${id}`);
+    assert.ok(searchCommandAssets(assets,query,labels).some(item=>item.id===id),`全局搜索「${query}」应命中 ${id}`);
+  }
+});
+
+test('fav:true 与工具栏搜索取交集，只返回已收藏的匹配项',()=>{
+  const favorites=new Set(['combobox-search']);
+  const ids=query=>searchCommandAssets(assets,query,labels,{favorites}).map(item=>item.id);
+  assert.deepEqual(ids('fav:true'),['combobox-search']);
+  assert.deepEqual(ids('fav:true 工具栏搜索'),[]);
+  favorites.add('expandable-search');
+  assert.deepEqual(ids('fav:true 工具栏搜索'),['expandable-search']);
 });
 
 test('离线拼音索引支持首字母与全拼，未加载时不影响元数据搜索',()=>{

@@ -92,7 +92,7 @@ const checks=Object.freeze<Record<string,readonly string[]>>({
     '验证首末页、快速跳页、键盘焦点与无效输入；不以动画完成作为分页提交条件。'
   ],
   'combobox-search':[
-    '输入焦点与活动选项分离；Esc 恢复已选值，中文输入法组词期间不误选。',
+    '输入焦点与活动选项分离，中文输入法组词期间不误选。展开时按 Esc 恢复已选值，收起时按 Esc 清除选择并同步更新状态提示。',
     '验证空结果、键盘导航、上下边界翻转及关闭后活动项引用清理。'
   ],
   'modal-dialog-lab':[
@@ -154,6 +154,10 @@ const checks=Object.freeze<Record<string,readonly string[]>>({
   'preview-rail':[
     '两端遮罩宽度由真实剩余滚动距离派生；无溢出时两端归零，遮罩不拦截点击。',
     '验证首末边界、缩略图尺寸变化、键盘焦点与手动滚动解除自动跟随。'
+  ],
+  'expandable-search':[
+    '展开/收起、查询值、焦点与播报彼此分离；带值失焦保持展开，空值离开整个搜索区才收起；清空保持展开并恢复输入焦点，Esc 清空收起并把焦点还给展开按钮。',
+    '验证输入过滤、空态、清空、表单内外焦点移动、提交、ARIA 名称/展开状态、320px 窄屏与减少动效；演示数据必须由宿主替换，不能硬编码条目数。'
   ]
 });
 export const REFERENCE_CHECK_IDS=Object.freeze(Object.keys(checks));

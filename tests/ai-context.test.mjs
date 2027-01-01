@@ -51,6 +51,67 @@ test('指南原文与源码使用当前路径和安全围栏，提示词不含�
  assert.ok(r.prompt.includes(guide));assert.ok(!r.prompt.includes(code));assert.ok(r.text.includes(code));assert.ok(r.prompt.includes(String.fromCharCode(96).repeat(4)+'markdown'));
  assert.deepEqual(r.included,[asset.designGuidePath,asset.code]);assert.deepEqual(r.omitted,[]);
 });
+async function checkOriginalComponentContext(id){
+ const a=assets.find(item=>item.id===id);
+ assert.ok(a,id);
+ const guidePath=`demos/components/${id}/DESIGN.md`;
+ const htmlPath=`demos/components/${id}/index.html`;
+ const plan=aiContextPlan(a,'original');
+ assert.equal(plan.assetId,id);
+ assert.equal(plan.version,'original');
+ assert.equal(plan.guide,guidePath);
+ assert.deepEqual([...plan.approvedFiles],[htmlPath]);
+
+ const files=new Map();
+ const result=await loadAIContext(a,'original',{base,fetcher:async url=>{
+  const path=url.slice(base.length);
+  const text=await readFile(new URL('../'+path,import.meta.url),'utf8');
+  files.set(path,text);
+  return new Response(text);
+ }});
+ const lines=result.prompt.split('\n');
+ assert.ok(lines.includes('- ID：'+id));
+ assert.ok(lines.includes('- 版本：original'));
+ assert.ok(lines.includes('- UI-Vault 预览入口（需已发布）：https://weepwood.github.io/UI-Vault/?asset='+id));
+ assert.ok(lines.includes('- 预览路径：'+htmlPath));
+ assert.deepEqual(result.omitted,[]);
+ assert.deepEqual(result.included,[guidePath,htmlPath]);
+ assert.deepEqual([...files.keys()],result.included);
+ assert.ok(result.guideIncluded);
+ assert.equal(result.sourceCount,1);
+
+ const guide=files.get(guidePath),html=files.get(htmlPath);
+ assert.ok(result.prompt.includes(guide));
+ assert.ok(result.text.includes(guide));
+ assert.equal(result.text.split(html).length-1,1);
+ assert.ok(!result.prompt.includes(html));
+ assert.doesNotMatch(result.prompt,/<!doctype html>/i);
+ return {guide,prompt:result.prompt};
+}
+test('展开搜索框原版的提示词含复刻指南且不含源码，完整资料附带一份获准的 HTML',async()=>{
+ const {prompt}=await checkOriginalComponentContext('expandable-search');
+ for(const spec of [
+  '点击放大镜展开并聚焦输入框',
+  '没有匹配的演示条目，请更换关键词或清空搜索。',
+  '点击「清空搜索」恢复全部条目，保持展开并将焦点放回输入框',
+  '带值失焦时保持展开',
+  '仅当输入为空且焦点离开整个搜索区时自动收起',
+  '按 Esc 清空并收起，焦点回到「展开搜索框」',
+  '展开后点击放大镜或在输入框按回车',
+  '用真实数据和检索逻辑替换演示条目',
+  '换用另一组目标数据',
+  '实际验证环境、通过项、偏差与未验证项'
+ ])assert.ok(prompt.includes(spec),spec);
+});
+test('可搜索下拉选择原版的提示词含选值指南且不含源码，完整资料附带一份获准的 HTML',async()=>{
+ const {guide}=await checkOriginalComponentContext('combobox-search');
+ // 直接检查随提示词附带的指南，避免登记备注或专项约束掩盖指南缺项。
+ assert.match(guide,/输入恰好等于已选值时不过滤/);
+ assert.match(guide,/中文输入法组词期间不误选/);
+ assert.match(guide,/展开时按 Esc 恢复已选值/);
+ assert.match(guide,/收起时按 Esc 清空输入和已选值/);
+ assert.match(guide,/「清空输入」.*保留已选值/);
+});
 test('外部、私有、未授权本地源码不自动读取',async t=>{
  const fetcher=t.mock.fn(()=>{throw Error('禁止读取')});
  const ext=await loadAIContext({...asset,source:'external',url:'https://example.org/'},'original',{base,fetcher});

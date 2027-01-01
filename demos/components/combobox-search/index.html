@@ -172,10 +172,11 @@ else if(e.key==='ArrowUp'){e.preventDefault();if(!open){setOpen(true);activeIdx=
 else if(e.key==='Home'&&open){e.preventDefault();activeIdx=items.length?0:-1;navigateOption();}
 else if(e.key==='End'&&open){e.preventDefault();activeIdx=items.length-1;navigateOption();}
 else if(e.key==='Enter'){e.preventDefault();if(open&&activeIdx>=0&&items[activeIdx])choose(items[activeIdx]);}
-else if(e.key==='Escape'){if(open){e.preventDefault();closeUncommitted();}else{input.value='';value=null;readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);}}
+else if(e.key==='Escape'){if(open){e.preventDefault();closeUncommitted();}else{input.value='';value=null;readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);status.textContent='已清除选择';}}
 });
 document.getElementById('chev').addEventListener('pointerdown',e=>e.preventDefault());
 document.getElementById('chev').addEventListener('click',()=>{const was=open;input.focus();if(was)closeUncommitted();else setOpen(true);});
-document.addEventListener('click',e=>{if(!e.target.closest('.box'))closeUncommitted();});
+// 点击冒泡到 document 时，「清空输入」按钮已被重绘移除，需按原始事件路径判断内外。
+document.addEventListener('click',e=>{if(!e.composedPath().includes(field.closest('.box')))closeUncommitted();});
 </script>
 </body></html>
