@@ -300,6 +300,75 @@ async def check_combobox_touch(browser, origin):
             await context.close()
 
 
+async def check_expandable_search_ime(page, field, results, live):
+    # Start at the end of an existing match. Chromium exposes the draft in the
+    # input, but only the IME can tell us whether to cancel or commit it.
+    async def expect_draft():
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("按钮候选")
+        await expect(results).to_have_text(["磁吸按钮"])
+        await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
+        await expect(page.locator("#searchToggle")).to_have_attribute("aria-expanded", "true")
+
+    await field.press("End")
+    cdp = await page.context.new_cdp_session(page)
+    draft = {"text": "候选", "selectionStart": 2, "selectionEnd": 2}
+    try:
+        await cdp.send("Input.imeSetComposition", draft)
+        await expect_draft()
+        await page.keyboard.press("Escape")
+        await expect_draft()
+        await cdp.send("Input.imeSetComposition", {"text": "", "selectionStart": 0, "selectionEnd": 0})
+        await expect(field).to_have_value("按钮")
+        await expect(field).to_be_focused()
+        await expect(results).to_have_text(["磁吸按钮"])
+        await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
+
+        await cdp.send("Input.imeSetComposition", draft)
+        await page.keyboard.press("Enter")
+        await expect_draft()
+        await cdp.send("Input.insertText", {"text": "候选"})
+        await expect(field).to_have_value("按钮候选")
+        await expect(field).to_be_focused()
+        await expect(results).to_have_count(0)
+        await expect(live).to_have_text("找到 0 条与「按钮候选」相关的演示条目")
+    finally:
+        await cdp.detach()
+
+
+async def check_expandable_search_reopen(page, field, form):
+    # At the first frame a zero-width editing area can cause Chromium to
+    # replace the entire query on commit. Hold the actual transition there.
+    await field.press("Escape")
+    await expect(form).to_have_css("width", "48px")
+    await page.emulate_media(reduced_motion="no-preference")
+    await form.evaluate("""form => {
+      form.getBoundingClientRect();
+      form.querySelector('#searchToggle').click();
+      const width = form.getAnimations().find(a => a.transitionProperty === 'width');
+      width.pause();
+      width.currentTime = 0;
+    }""")
+    await expect(field).to_be_focused()
+    await page.keyboard.insert_text("通知")
+    await page.keyboard.press("End")
+    cdp = await page.context.new_cdp_session(page)
+    try:
+        await cdp.send("Input.imeSetComposition", {"text": "临时", "selectionStart": 2, "selectionEnd": 2})
+        await expect(field).to_have_value("通知临时")
+        await expect(page.get_by_role("status")).to_have_text("找到 1 条与「通知」相关的演示条目")
+        await cdp.send("Input.insertText", {"text": "堆叠"})
+        await expect(field).to_have_value("通知堆叠")
+        await expect(page.get_by_role("status")).to_have_text("找到 1 条与「通知堆叠」相关的演示条目")
+        assert await form.evaluate("el => el.offsetWidth === 48 && el.scrollLeft === 0")
+    finally:
+        await form.evaluate("el => el.getAnimations().forEach(a => a.play())")
+        await cdp.detach()
+    await expect(form).to_have_css("width", "256px")
+    await expect(field).to_be_focused()
+    await expect(page.get_by_role("listitem")).to_have_text(["通知堆叠"])
+
+
 async def check_search_suggest(page):
     field = page.get_by_role("combobox", name="搜索资产")
     popup = page.locator("#popup")
@@ -689,12 +758,21 @@ async def audit(origin, paths, executable):
                         form = page.locator("#searchForm")
                         toggle = page.locator("#searchToggle")
                         input_field = page.locator("#searchInput")
-                        clear = page.locator("#searchClear")
+                        clear = form.get_by_role("button", name="清空搜索", exact=True)
                         visible_results = page.locator("#resultList > li:not(:last-child):not(.hide):not([hidden])")
                         live = page.locator("#live")
 
+                        async def expect_target(button):
+                            await expect(button).to_be_in_viewport(ratio=1)
+                            assert await button.evaluate("""el => {
+                              const {x,y,width:w,height:h} = el.getBoundingClientRect();
+                              return w >= 44 && h >= 44 && [[w/2,h/2],[1,h/2],[w-1,h/2],[w/2,1],[w/2,h-1]]
+                                .every(([a,b]) => el.contains(document.elementFromPoint(x+a,y+b)));
+                            }"""), "Expected a reachable 44px search control"
+
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+                        await expect_target(toggle)
                         await expect(input_field).not_to_be_visible()
                         await expect(visible_results).to_have_count(6)
 
@@ -702,13 +780,17 @@ async def audit(origin, paths, executable):
                         await expect(toggle).to_have_attribute("aria-expanded", "true")
                         await expect(toggle).to_have_attribute("aria-label", "提交搜索")
                         await expect(input_field).to_be_focused()
+                        await expect(form.get_by_role("searchbox", name="搜索演示条目")).to_be_focused()
+                        await expect(input_field).to_have_attribute("type", "text")
 
                         await input_field.fill("按钮")
                         await expect(visible_results).to_have_count(1)
                         await expect(visible_results).to_have_text("磁吸按钮")
                         await expect(clear).to_be_visible()
+                        await expect_target(clear)
                         await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
 
+                        await check_expandable_search_ime(page, input_field, visible_results, live)
                         await input_field.fill("没有这个条目")
                         await expect(visible_results).to_have_count(0)
                         await expect(page.locator("#resultList > li").filter(has_text="没有匹配的演示条目")).to_be_visible()
@@ -737,9 +819,18 @@ async def audit(origin, paths, executable):
                         await expect(input_field).to_be_focused()
                         await expect(form).to_have_class("search open")
                         await page.locator("h1").focus()
-                        await expect(form).not_to_have_class("open")
+                        await expect(form).to_have_class("search")
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+
+                        await toggle.press("Enter")
+                        await expect(input_field).to_be_focused()
+                        await input_field.fill("   ")
+                        await expect(visible_results).to_have_count(6)
+                        await expect(clear).to_be_hidden()
+                        await page.locator("h1").focus()
+                        await expect(form).to_have_class("search")
+                        await expect(input_field).to_have_value("")
 
                         await toggle.click()
                         await expect(input_field).to_be_focused()
@@ -747,14 +838,17 @@ async def audit(origin, paths, executable):
                         await input_field.press("Escape")
                         await expect(input_field).to_have_value("")
                         await expect(visible_results).to_have_count(6)
-                        await expect(form).not_to_have_class("open")
+                        await expect(form).to_have_class("search")
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
                         await expect(toggle).to_be_focused()
                         await expect(live).to_have_text("已显示全部演示条目")
 
                         url = page.url
-                        await toggle.click()
+                        await page.keyboard.press("Enter")
+                        await page.keyboard.press("Escape")
+                        await expect(toggle).to_be_focused()
+                        await page.keyboard.press("Enter")
                         await expect(input_field).to_be_focused()
                         await input_field.fill("按钮")
                         await toggle.click()
@@ -787,7 +881,10 @@ async def audit(origin, paths, executable):
                           };
                         }""")
                         assert geometry["overflow"] <= 1 and geometry["formInside"] and geometry["clearVisible"], geometry
-                        result["interaction"] = "expand/filter/empty/clear/blur/escape/submit/narrow/reduced motion"
+                        await expect_target(toggle)
+                        await expect_target(clear)
+                        await check_expandable_search_reopen(page, input_field, form)
+                        result["interaction"] = "expand/filter/IME cancel+commit/empty/clear/blur/whitespace/escape/quick reopen/first-frame IME/submit/44px/narrow/reduced motion"
                     elif path.parent.name == "modal-dialog-lab":
                         await page.locator("#triggerDelete").click()
                         await expect(page.locator("#confirmCancel")).to_be_focused()

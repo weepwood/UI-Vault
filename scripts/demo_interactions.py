@@ -56,7 +56,7 @@ PROBE = r"""async ({name, theme, axeCheck}) => {
   }
   const scripts = [...document.scripts].map(el=>el.textContent).join('\n');
   if (/['"]Tab['"]/.test(scripts)) hit('trap', 'script', 'tab-handler');
-  if (document.querySelector('input[type=search],input[role=combobox]') ||
+  if (document.querySelector('input[type=search],input[role=searchbox],input[role=combobox]') ||
       /aria-busy|正在加载|加载中|\bfetch\(/.test(scripts) || document.querySelector('[aria-busy]')) {
     hit('states', 'document', /加载中|正在加载|\bfetch\(/.test(scripts) &&
       !document.querySelector('[aria-busy],[role=status],[aria-live],[role=progressbar]') && 'loading');
