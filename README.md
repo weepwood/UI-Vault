@@ -5,6 +5,7 @@ UI-Vault 仅定位为个人 UI 资产展示与 AI 参考网站：查找、真实
 将喜欢的 UI 风格、组件、动效、布局和可运行 Demo 持续收藏到同一个工作台。
 
 - [GitHub 仓库](https://github.com/weepwood/UI-Vault)
+- [个人组件库总体方案](docs/PERSONAL-COMPONENT-LIBRARY-PLAN.md) · 从找灵感、预览 Demo 到交给 AI 复刻
 - [资产导航与整理计划](docs/ASSET-MAP.md) · [实时调参与 HTML 导出](docs/COMPONENT-PLAYGROUND.md) · [候选清单](docs/CONTROL-CANDIDATES.md)
 - [Project 注册表](docs/PROJECT-REGISTRY.md)
 - [预期 GitHub Pages 站点](https://weepwood.github.io/UI-Vault/)（以部署结果为准）
