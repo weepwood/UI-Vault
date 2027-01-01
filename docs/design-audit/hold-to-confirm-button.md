@@ -4,6 +4,20 @@
 
 **任务**　让用户有意按住约 1.2 秒才能删除一条演示记录，犹豫时能立即反悔。保留填充进度、百分比、完成文案和重置入口。页面没有真实删除行为，P0 针对这个防误触范例的核心承诺。
 
+## 08C 实施记录 · 2027-01-02 · `implemented`
+
+- 统一取消路径：指针实际移出、提前释放、pointercancel、Esc、按钮失焦、窗口失焦和页面隐藏都会停止计时并回退到 0；移回按钮不会恢复，必须重新按下。活动指针 ID 和活动按键分别校验，重复键与迟到的 keyup 不会重复启动或取消新手势。
+- 完成态锁定：长按满 1.2 秒只完成一次，按钮变为 disabled 的完成态并保留明确结果，重置入口可达；重置后恢复主键并可再次完整长按。
+- 视觉精修：把目标放进一条待删除的演示记录，取消条件放在按钮上方，键盘说明降为次级提示；按钮内增加高辨识度进度前沿，百分比贴近按钮，短按和取消都有可见反馈。主键保持 52px，重置保持至少 44px。
+- 定向测试：`tests/hold-to-confirm-button.test.mjs` 覆盖移出、Esc、重复键、pointercancel、失焦、完成锁定和重置焦点。本轮快速浏览器验证见下，独立验收复核后再更新为 `verified`。
+
+## 08C 定向浏览器证据
+
+- 浏览器：预置 Chromium headless shell，浅色主题，正常动效与 `prefers-reduced-motion: reduce` 各一轮。视口为 1280×800、390×844 和 320×700。
+- 交互结果：完整指针长按完成一次并锁定；提前松开、移出、移出后移回、指针 Esc、pointercancel、窗口失焦、键盘 Esc 均未完成；Space/Enter 完整长按可完成；重置后焦点回到主键并可再次完成；减少动效仍等待约 1.2 秒且可取消。
+- 布局结果：390 和 320 宽的 `documentElement.scrollWidth`、`body.scrollWidth` 均等于视口宽，无横向溢出。截图保存在 `/tmp/ui-vault-stage08c/03-desktop-initial.png`、`03-desktop-progress.png`、`03-desktop-done.png`、`03-mobile-initial.png`、`03-mobile-release-cancel.png`、`03-320-initial.png`，未提交。
+- 未验证：实体触摸设备、读屏器、跨引擎和长期性能轨迹仍留给独立验收，因此本项保持 `implemented`，不提前标 `verified`。
+
 ## P0 · 用户已尝试取消，计时仍继续
 
 | 操作 | 应有结果 | 实测 |
