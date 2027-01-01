@@ -1,6 +1,6 @@
 # 02 · 在线撒花按钮
 
-[08B 批次与证据说明](button-batch.md) · [独立页](../../demos/curated/confetti-lab/index.html) · `?asset=confetti-lab` · 默认版 · 2027-01-02 · `90678f8c` + working tree · `verified`
+[08B 批次与证据说明](button-batch.md) · [独立页](../../demos/curated/confetti-lab/index.html) · `?asset=confetti-lab` · 默认版 · 2027-01-02 · `0e5590ab` · `verified`
 
 **任务**　先点一次看到纸屑从哪里飞出，再比较全向爆裂、两侧礼炮和顶部雨幕，随时能停止并重试。保留深蓝舞台、橙红发射点、三种轨迹、实时重力和上限读数。深色背景在这里给彩纸提供了必要的明暗分离。
 
