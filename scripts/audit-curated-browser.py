@@ -189,9 +189,10 @@ async def check_combobox_search(page):
 
 async def check_search_suggest(page):
     field = page.get_by_role("combobox", name="搜索资产")
-    popup = page.locator("#popup[role=listbox]")
-    options = popup.get_by_role("option")
-    selected = popup.locator("[role=option][aria-selected=true]")
+    popup = page.locator("#popup")
+    listbox = page.locator("#suggestions[role=listbox]")
+    options = listbox.get_by_role("option")
+    selected = listbox.locator("[role=option][aria-selected=true]")
     heading = page.locator("#result h2")
     latency = page.locator("#latency")
     recent = ["拖拽", "表格 公式", "光标"]
@@ -203,7 +204,7 @@ async def check_search_suggest(page):
         await expect(popup).to_be_visible()
         await expect(page.locator("#roState")).to_have_text("建议展开")
         # Check headings interleaved with options so a misplaced group boundary fails too.
-        await expect(popup.locator(".group-head span, [role=option] .main")).to_have_text(lines)
+        await expect(listbox.locator(".group-head span, [role=option] .main")).to_have_text(lines)
 
     async def expect_active(index):
         await expect(field).to_be_focused()
@@ -228,7 +229,7 @@ async def check_search_suggest(page):
         await expect(page.locator("#roSeq, #roStale")).to_have_text([str(sent), str(discarded)])
 
     assert await page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
-    await expect(field).to_have_attribute("aria-controls", "popup")
+    await expect(field).to_have_attribute("aria-controls", "suggestions")
     await page.locator("#jitter").uncheck()
     await latency.fill("900")
     await page.locator("#limit").fill("3")
@@ -285,7 +286,10 @@ async def check_search_suggest(page):
     await expect_groups(["匹配结果", "表格公式"])
     await expect(options.locator("mark")).to_have_text("表格公")
     await field.press("Tab")
-    await expect_closed("表格 格公", focused=False)
+    await expect(page.locator("#go")).to_be_focused()
+    await expect(popup).to_be_visible()
+    await page.keyboard.press("Shift+Tab")
+    await expect(field).to_be_focused()
     await field.focus()
     await page.clock.run_for(120)
     await expect_groups(["匹配结果", "表格公式"])
@@ -324,7 +328,7 @@ async def check_search_suggest(page):
     await expect_groups(["匹配结果", "看板拖拽", "表格公式", "虚拟滚动长列表"])
     await field.press("Enter")
     await expect_closed("组件")
-    await expect(heading).to_have_text("「组件」命中 24 条")
+    await expect(heading).to_have_text("「组件」命中 24 条，显示前 8 条")
     await expect(page.locator("#result li")).to_have_count(8)
     await search("火星邮局")
     await expect(options).to_have_count(0)
@@ -383,6 +387,97 @@ async def check_search_suggest(page):
     await page.clock.run_for(120)
     await expect_requests(seq + 3, 4)
     await expect_groups(["最近搜索", "时间轴", "匹配结果", "视频时间轴"])
+
+    # Regression: an active option from the previous query must be invalidated
+    # before a fast Enter, even when the next suggestion response is slow.
+    await latency.fill("900")
+    await page.locator("#debounce").fill("400")
+    await field.fill("光标")
+    await page.clock.run_for(400 + 900)
+    await expect_groups(["匹配结果", "代码编辑多光标", "协作文档光标", "弹簧光标跟随"])
+    previous_heading = await heading.inner_text()
+    previous_recent = await page.evaluate("state.recent")
+    stale_option = await options.nth(2).element_handle()
+    await field.fill("火星")
+    await stale_option.dispatch_event("click")
+    await expect(field).to_have_value("火星")
+    await expect(heading).to_have_text(previous_heading)
+    assert await page.evaluate("state.recent") == previous_recent
+    await expect(page.locator("#requestStatus")).to_have_text("正在更新建议…")
+    await field.fill("光标")
+    await page.clock.run_for(400 + 900)
+    await expect_groups(["匹配结果", "代码编辑多光标", "协作文档光标", "弹簧光标跟随"])
+    await page.keyboard.press("End")
+    await expect_active(2)
+    await field.fill("火星")
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await expect(selected).to_have_count(0)
+    await expect(options).to_have_count(0)
+    await field.press("Enter")
+    await expect_closed("火星")
+    await expect(heading).to_have_text("「火星」命中 0 条")
+    assert await page.evaluate("state.recent") == ["火星", *previous_recent[:7]]
+    await page.locator("h1").click()
+    await field.focus()
+    await expect_groups(["最近搜索", "火星", "火星邮局"])
+    await page.keyboard.press("Home")
+    await field.press("Delete")
+    await expect(page.locator("#roRecent")).to_have_text("7")
+    await expect(field).to_be_focused()
+    await field.press("Tab")
+    await expect(page.locator("#go")).to_be_focused()
+    await page.keyboard.press("Tab")
+    await expect(popup.get_by_role("button", name="清空最近搜索")).to_be_focused()
+    await page.keyboard.press("Enter")
+    await expect(page.locator("#roRecent")).to_have_text("0")
+    await expect(field).to_be_focused()
+
+    # Tab away while a request is in flight. Its response must not reopen suggestions.
+    await field.fill("组件")
+    await page.clock.run_for(400)
+    await field.press("Tab")
+    await page.clock.run_for(900)
+    await expect_closed("组件", focused=False)
+    await expect(page.locator("#go")).to_be_focused()
+    await expect_requests(seq + 6, 5)
+
+    # Check the text containers too. Root overflow clipping can hide a long query.
+    await page.set_viewport_size({"width": 320, "height": 591})
+    await page.keyboard.press("Shift+Tab")
+    long_query = "W" * 100
+    await field.fill(long_query)
+    await page.clock.run_for(400 + 900)
+    recovery = popup.get_by_role("button", name="清空输入看热门词")
+    await expect(recovery).to_be_in_viewport(ratio=1)
+    await expect(popup.locator(".empty")).to_contain_text(long_query)
+    assert await popup.evaluate("el => [el, ...el.querySelectorAll('*')].every(n => n.scrollWidth <= n.clientWidth)")
+    await field.press("Tab")
+    await page.keyboard.press("Tab")
+    message = popup.locator(".empty-message")
+    await expect(message).to_be_focused()
+    await expect(message).to_have_attribute("tabindex", "0")
+    assert await message.evaluate("el => el.scrollHeight > el.clientHeight")
+    await page.keyboard.press("Tab")
+    await expect(recovery).to_be_focused()
+    await page.keyboard.press("Tab")
+    await page.clock.run_for(120)
+    await expect(popup).to_be_hidden()
+    await field.focus()
+    await field.press("Enter")
+    await expect(heading).to_contain_text(long_query)
+    assert await heading.evaluate("el => [el, document.body, document.documentElement].every(n => n.scrollWidth <= n.clientWidth)")
+
+    # Replacing rows under a stationary pointer must not choose a new result.
+    await field.fill("组件")
+    await page.clock.run_for(1300)
+    await options.nth(1).hover()
+    await expect_active(1)
+    await field.fill("光标")
+    await page.clock.run_for(1300)
+    await expect(options).to_have_count(3)
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await field.press("Enter")
+    await expect_closed("光标")
 
 
 async def audit(origin, paths, executable):
@@ -474,7 +569,7 @@ async def audit(origin, paths, executable):
                         result["interaction"] = (
                             "groups/limits/multi-keyword highlights/keyboard wrap/active-descendant/Enter/click/"
                             "recent/escape during debounce and in-flight/blur/reopen/out-of-order discard/"
-                            "empty/clear/IME/320px/reduced motion"
+                            "empty/clear/IME/320px/reduced motion/stale click/fast Enter/Tab/long query"
                         )
                     elif path.parent.name == "expandable-search":
                         form = page.locator("#searchForm")

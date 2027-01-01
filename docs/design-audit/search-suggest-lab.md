@@ -1,6 +1,6 @@
 # 06 · 搜索建议 · 命中高亮、最近搜索与键盘循环
 
-[09A 批次与证据说明](search-batch.md) · [独立页](../../demos/curated/search-suggest-lab/index.html) · `?asset=search-suggest-lab` · 默认版 · 2027-01-02 · `dcd4588c` · `critiqued` · 精选 `draft`
+[09A 批次与证据说明](search-batch.md) · [独立页](../../demos/curated/search-suggest-lab/index.html) · `?asset=search-suggest-lab` · 默认版 · 2027-01-02 · 基于 `05eef34c` · `verified` · 精选 `draft`
 
 **任务**　从最近、热门或匹配项中补全，也可提交自由文本。保留[建议与已提交结果分离](../../demos/curated/search-suggest-lab/DESIGN.md)、多词交集、纸色底和黄色粗体命中、键盘循环、内存历史、模拟延迟与过期计数。
 
@@ -32,3 +32,44 @@
 | 性能 | 未验证。测了乱序取消和快速确认，模拟延迟不能说明输入性能。 |
 
 **实施建议 · 异步建议，高风险单页。** 对照 `06-desktop-pending.png` → `06-desktop-fast-enter.png`、`06-mobile-stale.png`、`06-narrow-open.png`、`metrics/06-320-edge.json`。独立验收覆盖默认和延迟两端、连续改词、旧项点击、关闭后的返回、输入法及历史一致性。补测真实读屏和调节上限。本地计时模拟无网络错误接口。
+
+## 09C 第一轮实施记录
+
+**范围**　只实施 `search-suggest-lab` 搜索建议，保留 `curationStage: draft`。建议候选和已提交结果区继续分离，APG 组合框模式仍只作为交互归属与语义核对依据，不复制 APG 示例源码。
+
+**根因**　输入事件原先只重排防抖任务，没有使旧 `active`、`flat` 和闭包点击目标失效。旧建议响应也只比较请求序号，在新词尚未到达防抖阈值时仍可能回写。于是“光标”末项在 16–22ms 内被“火星”确认路径采纳。
+
+**已实施**
+
+- `demos/curated/search-suggest-lab/index.html` 在每次已提交输入变更时递增输入代次，清空候选、活动引用和建议查询。Enter 与点击确认前同时核对候选代次、当前输入和候选仍在 `flat` 中。异步回调增加查询与代次校验，迟到回调只增加过期计数。结果区只在正式确认时更新。
+- 候选 `listbox` 仅保留选项和分组，最近搜索清空按钮与空态恢复按钮移到 listbox 外，单项删除保留输入框持焦的 Delete 路径。Tab 顺序可到独立的「清空最近搜索」按钮，触控行和管理按钮均为至少 44px。
+- 浮层根据视口剩余高度限高，候选区独立滚动，活动行使用较深纸色和圆点标记，长词与结果文本允许换行。输入旁增加“正在更新建议…”状态，结果标题在命中多于展示上限时写明展示范围。
+- `scripts/audit-curated-browser.py` 增加改词即回车和旧项点击回归，覆盖 400ms 防抖、900ms 延迟、Delete、Tab 清空及新 listbox 结构。`docs/design-audit-queue.json` 将该页状态更新为 `implemented`。
+
+**第一轮验证**
+
+- `node --check /tmp/search-suggest.js`：通过，脚本从工作树页面临时提取，仅用于语法检查。
+- `python -m py_compile scripts/audit-curated-browser.py`：通过。
+- `/home/hatch/workspace/goals/ui-vault/hidden_files/visual-venv/bin/python /tmp/run-search-audit.py`：通过，包含分组、多词高亮、键盘循环、乱序过期、空态、IME、320px 和本轮改词竞态回归。
+- Chromium axe 规则 `aria-required-children`、`nested-interactive`、`aria-required-parent`、`duplicate-id-aria`、`label`、`button-name` 在初始、展开、空态和恢复态均无违例。
+- `/tmp/chromium-search-suggest-selftest.py`：1440×900、390×700、320×700 及 390px iframe 通过。320px 浮层为 312.7px 高并在 700px 视口内，候选行 44px，`ArrowUp` 前后页面 `scrollY` 均为 0；320/390/iframe 文档横向滚动宽未超过视口。截图保存在 `/tmp/ui-vault-stage09c/`，未加入 Git。
+
+## 09C 独立验收与收尾
+
+上一会话在运行 `npm run check:fast` 期间触及 100 轮上限，未取得完整结果。收尾会话第一轮重新完成检查和独立 Chromium 验收，第二轮核对差异、源码摘要和台账。只将本页标为 `verified`，精选阶段仍为 `draft`，保留 W3C APG 署名和链接。验收入口 SHA-256 为 `0fa9386df807f64ab59cdde712f3c1695a77b41b91a1fe2b09fc6180cf136128`。
+
+**复核修正**　旧选项的点击原先会转而提交当前输入。现在直接忽略无效点击，仅 Enter 可回退到自由文本。指针静止时刷新列表不再激活指针下的新行。长查询在空态提示和结果标题内换行，提示超高时可独立聚焦滚动。等待期间 Tab 到搜索按钮会取消请求，离开恢复区后浮层收起。专项脚本补查这些路径、历史内容与容器实际宽度。
+
+Chromium 140.0.7339.16，中文，DPR 1，浅色，本地回环并拦截外网。三个尺寸各测独立页与主站沙箱 iframe，分别使用默认参数和防抖 400ms、延迟 900ms、关闭抖动，共 12 组通过。
+
+| 独立页与主站外框 | 实际 iframe | 独立页 / iframe 浮层高度 |
+| --- | --- | --- |
+| 1280 × 800 | 768 × 732 | 420 / 420px |
+| 390 × 844 | 390 × 735 | 420 / 394.2px |
+| 320 × 700 | 320 × 591 | 312.7 / 203.7px |
+
+- 以相同环境重拍改前源码，确认“光标”末项覆盖“火星”。修后从改词到 Enter 为 3.5–11.9ms，只提交“火星”并置顶一次。旧项点击不动输入、结果和历史。Esc、失焦和 Tab 后迟到请求只增加丢弃数。减少动效补测按失焦收起完成后再读状态。
+- ↑ / ↓ 循环、Home / End、Delete、两次 Esc、Tab 清空与恢复、分词高亮和真实点选均通过。Chromium 组合输入期间 Enter 的 `isComposing` 为真，未提交，确认后再更新建议。“组件”命中 24 条，标题注明显示前 8 条。
+- 100 个 W 未撑宽页面、空态或结果标题。末项可见，页面滚动位置保持 0。候选行最小高度 44px，活动圆点与底色对比度 5.83∶1。另查 1440 × 900、768 × 1024 深色偏好（页面保持浅色）、1280 × 800 减少动效、建议上限 12 及 CSS 放大 200%。
+- axe 4.10.3 在初始、展开、空态、恢复、长词空态及提交态共查 36 个样本，无明确违规，包括 `aria-required-children`、`nested-interactive`。保留 `color-contrast` 未判定项，涉及箭头字符及被浮层覆盖的背景。另核对提示、按键和活动行色对。定向测试 329/329、队列 561 项及完整 `npm run check:fast` 1454/1454 通过，无跳过。
+- Git 外证据位于 `/tmp/ui-vault-stage09c/review-D1eCcS/`，见 `summary.json`、`race.png`、`desktop.png`、`mobile.png` 和 `screenshots.zip`。查看器仅返回占位符，已核对 PNG 像素、几何和辅助树。未做全尺寸人工观感确认、真实读屏发声、系统输入法、实体设备、跨引擎或长期负载验收。
