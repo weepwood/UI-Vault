@@ -51,11 +51,12 @@ test('指南原文与源码使用当前路径和安全围栏，提示词不含�
  assert.ok(r.prompt.includes(guide));assert.ok(!r.prompt.includes(code));assert.ok(r.text.includes(code));assert.ok(r.prompt.includes(String.fromCharCode(96).repeat(4)+'markdown'));
  assert.deepEqual(r.included,[asset.designGuidePath,asset.code]);assert.deepEqual(r.omitted,[]);
 });
-async function checkOriginalComponentContext(id){
+async function checkOriginalComponentContext(id,directory='components'){
  const a=assets.find(item=>item.id===id);
  assert.ok(a,id);
- const guidePath=`demos/components/${id}/DESIGN.md`;
- const htmlPath=`demos/components/${id}/index.html`;
+ const root=`demos/${directory}/${id}`;
+ const guidePath=`${root}/DESIGN.md`;
+ const htmlPath=`${root}/index.html`;
  const plan=aiContextPlan(a,'original');
  assert.equal(plan.assetId,id);
  assert.equal(plan.version,'original');
@@ -82,10 +83,10 @@ async function checkOriginalComponentContext(id){
 
  const guide=files.get(guidePath),html=files.get(htmlPath);
  assert.ok(result.prompt.includes(guide));
- assert.ok(result.text.includes(guide));
+ assert.ok(result.text.includes(result.prompt));
  assert.equal(result.text.split(html).length-1,1);
  assert.ok(!result.prompt.includes(html));
- assert.doesNotMatch(result.prompt,/<!doctype html>/i);
+ assert.doesNotMatch(result.prompt,/<(?:!doctype html|html|script)\b/i);
  return {guide,prompt:result.prompt};
 }
 test('展开搜索框原版的提示词含复刻指南且不含源码，完整资料附带一份获准的 HTML',async()=>{
@@ -111,6 +112,19 @@ test('可搜索下拉选择原版的提示词含选值指南且不含源码，�
  assert.match(guide,/展开时按 Esc 恢复已选值/);
  assert.match(guide,/收起时按 Esc 清空输入和已选值/);
  assert.match(guide,/「清空输入」.*保留已选值/);
+});
+test('搜索建议原版的提示词含开放查询指南且不含源码，完整资料附带一份获准的 HTML',async()=>{
+ const {guide}=await checkOriginalComponentContext('search-suggest-lab','curated');
+ assert.match(guide,/分组建议/);
+ assert.match(guide,/最近搜索.*热门词/);
+ assert.match(guide,/最近搜索.*匹配结果/);
+ assert.match(guide,/无活动项.*Enter.*提交.*输入/);
+ assert.match(guide,/零命中.*写入最近搜索/);
+ assert.match(guide,/过期结果.*丢弃.*(计数|stale)/);
+ assert.match(guide,/Esc.*关闭.*保留输入/);
+ assert.match(guide,/未复制.*APG 示例源码/);
+ assert.match(guide,/保留.*署名.*原链接/);
+ assert.ok(guide.includes('https://www.w3.org/WAI/ARIA/apg/patterns/combobox/'));
 });
 test('外部、私有、未授权本地源码不自动读取',async t=>{
  const fetcher=t.mock.fn(()=>{throw Error('禁止读取')});
