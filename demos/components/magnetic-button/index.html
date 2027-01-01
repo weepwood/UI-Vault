@@ -7,7 +7,12 @@ body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(690px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
 header,.panel{padding-inline:clamp(16px,4vw,28px)}
 h1{margin:0;font-size:clamp(20px,3.4vw,24px);font-weight:650;line-height:1.35}
-.muted{color:var(--muted);font-size:13px}
+.muted{margin:0;color:var(--muted);font-size:13px}
+.tap-hint{display:none}
+@media (hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
+  .pointer-hint{display:none}
+  .tap-hint{display:inline}
+}
 .panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -22,6 +27,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .embedded main{padding-block:16px;min-width:0}
 .embedded header{position:absolute;padding:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .embedded .panel{margin-top:0}
+/* 调参区展开后的短预览，保留完整的 240px 感应区与下方计数。 */
+@media (max-height:350px){
+  .embedded main,.embedded .panel{padding-block:0}
+  .embedded .row{margin-top:2px;line-height:20px}
+}
 
 /* 磁吸脚本逐帧设置 transform，反馈只改变底色与阴影。 */
 .magnet{transition:background-color 120ms,box-shadow 120ms,opacity 220ms}
@@ -40,9 +50,15 @@ button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none;transition:opacity
 </header>
 <section class="panel">
   <div class="zone" id="zone">
-    <button type="button" class="magnet" id="magnet"><span>开始使用</span></button>
+    <button type="button" class="magnet" id="magnet"><span>试点一次</span></button>
   </div>
-  <div class="row"><p class="muted" id="status" role="status">把指针移到虚线区域内，靠近按钮试试。键盘用户可直接 Tab 聚焦并回车。</p><output id="count" aria-label="点击次数">已点击 0 次</output></div>
+  <div class="row">
+    <p class="muted" id="status">
+      <span class="pointer-hint">把指针移近按钮试试</span>
+      <span class="tap-hint">轻点按钮查看次数</span>
+    </p>
+    <output id="count" aria-label="触发次数">已触发 0 次</output>
+  </div>
 </section>
 </main>
 <script>
@@ -117,7 +133,7 @@ function connectMotion(update,read=()=>settings){
 /* 参数协议结束 */
 if(window.parent!==window)document.documentElement.classList.add('embedded');
 const zone=document.getElementById('zone'),btn=document.getElementById('magnet'),label=btn.querySelector('span'),
-status=document.getElementById('status'),count=document.getElementById('count');
+count=document.getElementById('count');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let tx=0,ty=0,x=0,y=0,vx=0,vy=0,raf=0,clicks=0;
 function loop(){
@@ -138,7 +154,7 @@ zone.addEventListener('pointermove',event=>{
   kick();
 });
 zone.addEventListener('pointerleave',()=>{tx=0;ty=0;if(!reduce.matches)kick();});
-btn.addEventListener('click',()=>{clicks++;count.textContent=`已点击 ${clicks} 次`;status.textContent='按钮已触发，磁吸只改变位置，不改变点击语义。';});
+btn.addEventListener('click',()=>{clicks++;count.textContent=`已触发 ${clicks} 次`;});
 function center(){
   cancelAnimationFrame(raf);
   tx=ty=x=y=vx=vy=raf=0;

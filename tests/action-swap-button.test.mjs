@@ -30,6 +30,12 @@ test('状态切换按钮连续反向点击时，计数和播报立即同步，�
   const track = get('.swap-inner');
   assert.equal(button.type, 'button');
   assert.equal(get('#live').getAttribute('role'), 'status');
+  assert.equal(get('#live').getAttribute('aria-atomic'), 'true');
+  assert.equal(document.querySelectorAll('[role="status"],[aria-live]').length, 1);
+  assert.equal(get('.next-step').textContent, '再按一次移出清单');
+  assert.ok(!get('#live').contains(get('.next-step')));
+  const changes = new document.defaultView.MutationObserver(() => {});
+  changes.observe(get('#live'), {subtree: true, childList: true});
   assert.equal(style('#listCount').fontVariantNumeric, 'tabular-nums');
   assert.equal(get('.swap-surface').getAttribute('aria-hidden'), 'true');
   button.focus();
@@ -42,9 +48,13 @@ test('状态切换按钮连续反向点击时，计数和播报立即同步，�
     assert.equal(button.getAttribute('aria-pressed'), String(added));
     assert.equal(button.getAttribute('aria-label'), '添加到清单');
     assert.equal(get('#listCount').textContent, added ? '4' : '3');
-    if (i) assert.match(get('#live').textContent, added ? /已添加.*4 篇/ : /已从清单移除.*3 篇/);
+    assert.equal(get('#live').textContent, `清单中有 ${added ? 4 : 3} 篇文章`);
+    // happy-dom 会将 textContent 替换拆成移除和插入，逐次核对写入的结果。
+    const updates = changes.takeRecords().flatMap(record => Array.from(record.addedNodes, node => node.textContent));
+    assert.deepEqual(updates, i ? [added ? '4' : '3'] : []);
     assert.ok(document.activeElement === button && get('.swap-inner') === track);
   }
+  changes.disconnect();
 });
 
 test('两行各自居中，共用窗口行高，按压不改变外层命中区域', t => {
@@ -66,8 +76,14 @@ for (const clicks of [11, 22]) {
   test(`连续点击 ${clicks} 次后图文停在同一行，减少动效时目标一致`, t => {
     const added = clicks % 2 === 1;
     for (const prefersReducedMotion of ['no-preference', 'reduce']) {
-      const {button, style} = openButton(t, {width: 320, prefersReducedMotion});
+      const {button, get, style} = openButton(t, {width: 320, prefersReducedMotion});
+      const article = get('#article');
+      assert.match(article.textContent, /^示例文章《.+》$/);
+      article.textContent = `示例文章《${'下雨天LongTitle'.repeat(12)}》`;
       for (let i = 0; i < clicks; i++) button.click();
+      assert.equal(button.getAttribute('aria-describedby'), article.id);
+      assert.equal(style('main').overflowWrap, 'anywhere');
+      assert.equal(style('.next-step').visibility, added ? 'visible' : 'hidden');
       assert.equal(style('.swap-inner').transform, added ? 'translateY(-50%)' : 'translateY(0)');
       assert.equal(style('.plus').opacity, added ? '0' : '1');
       assert.equal(style('.check').opacity, added ? '1' : '0');

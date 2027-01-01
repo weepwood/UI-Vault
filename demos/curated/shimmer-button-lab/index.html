@@ -13,7 +13,7 @@
    默认 3600ms 常扫；悬停扫也响应键盘聚焦；点击扫从头播一遍。暂停冻结，单步最多 100ms。
    sweepMs 600–4000、bandPct 8–40、hue 0–360。--sheen-peak 只管文字下的光带，边缘保留亮线。
    对照按钮相位始终为 0。减少动效时主按钮相位固定 0.5，停止时钟和位移，点击仍计数。
-   文案为演示占位，状态仅在页面内存，不联网、不保存。 */
+   两枚样本共用字面，身份和试按次数在上方说明。状态仅在页面内存，不联网、不保存。 */
 :root{
   color-scheme:light;
   --ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#d9dde4;
@@ -74,10 +74,10 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
   background:var(--stage);display:grid;justify-items:center;align-content:center;
   gap:32px;padding:48px 16px;text-align:center;
 }
-.sample{display:grid;justify-items:center;gap:12px;min-width:0}
-.stage-label{font-size:13px;color:var(--stage-muted)}
+.sample{display:grid;justify-items:center;gap:12px;min-width:0;width:100%}
+.stage-label{font-size:13px;color:var(--stage-muted);font-variant-numeric:tabular-nums}
 .shimmer-btn{
-  display:inline-grid;min-width:min(176px,100%);max-width:100%;border:0;padding:0;border-radius:999px;
+  display:inline-grid;min-width:min(130px,100%);max-width:100%;border:0;padding:0;border-radius:999px;
   background:transparent;color:var(--label);font-size:16px;font-weight:650;
 }
 .shimmer-btn:focus-visible{outline-color:var(--stage-focus)}
@@ -132,22 +132,22 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
   <div class="grid">
     <section class="stage" id="shimmerStage" aria-label="流光与静止对照">
       <div class="sample">
+        <p class="stage-label"><span id="mainCaption">可操作</span> · <span id="modeLabel">常扫</span> · 已试按 <span id="trialCount">0</span> 次</p>
         <button class="shimmer-btn" type="button" id="mainBtn" aria-describedby="mainCaption">
           <span class="shimmer-surface">
             <span class="sheen" id="sheenMain" aria-hidden="true"></span>
             <span class="label">开始使用</span>
           </span>
         </button>
-        <p class="stage-label" id="mainCaption">流光演示</p>
       </div>
       <div class="sample">
+        <p class="stage-label">静止样本 · 仅供对照</p>
         <button class="shimmer-btn" type="button" id="stillBtn" tabindex="-1" inert aria-hidden="true">
           <span class="shimmer-surface">
             <span class="sheen" id="sheenStill" aria-hidden="true"></span>
             <span class="label">开始使用</span>
           </span>
         </button>
-        <p class="stage-label">静止对照</p>
       </div>
     </section>
     <section class="card" aria-label="控制与读数">
@@ -202,6 +202,7 @@ const DT_CLAMP=100;
 const el=id=>document.getElementById(id);
 const mainBtn=el('mainBtn');
 const pauseBtn=el('pauseBtn');
+const disableBtn=el('disableBtn');
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 const state={
   sweepPhase:0,mode:'always',sweepMs:Number(el('sweep').value),bandPct:Number(el('band').value),hue:Number(el('hue').value),
@@ -236,6 +237,7 @@ function stepFrame(dt){
     el('statSweeps').textContent=String(state.sweepCount);
     state.sweepPhase=state.mode==='click'?0:Math.max(0,state.sweepPhase-1);
     state.sweeping=false;
+    if(state.mode==='click')renderModeLabel();
   }
   renderPhase();
 }
@@ -257,18 +259,25 @@ function syncClock(){
     lastTs=null;
   }
 }
+function renderModeLabel(){
+  const mode=document.querySelector('[data-mode][aria-pressed="true"]').textContent;
+  el('modeLabel').textContent=mainBtn.disabled?mode
+    :state.reduced?'流光定格'
+    :state.pauseManual?'流光暂停'
+    :state.sweeping?'扫光中':mode;
+}
 function render(){
   if(state.reduced)state.sweepPhase=.5;
   else if(state.mode==='hover'&&!state.hovering&&!state.focusHold&&!state.pauseManual)state.sweepPhase=0;
   renderPhase();
   el('sheenStill').style.setProperty('--beam',sheenCss(0));
-  el('statClicks').textContent=String(state.clickCount);
   pauseBtn.disabled=state.reduced||mainBtn.disabled;
   pauseBtn.setAttribute('aria-pressed',String(state.pauseManual));
-  el('disableBtn').setAttribute('aria-pressed',String(mainBtn.disabled));
-  el('feedback').textContent=mainBtn.disabled?'按钮已禁用，恢复后可继续体验。'
+  disableBtn.setAttribute('aria-pressed',String(mainBtn.disabled));
+  renderModeLabel();
+  el('feedback').textContent=mainBtn.disabled?'按钮已禁用。选择「恢复按钮」后可再次试按。'
     :state.reduced?'系统已减少动效。光带停在中央，点击仍会计数。'
-    :state.pauseManual?'流光已暂停。再次按下「暂停流光」即可继续。':hints[state.mode];
+    :state.pauseManual?'流光已暂停。选择「继续流光」可恢复，试按仍会计数。':hints[state.mode];
   syncClock();
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
@@ -312,12 +321,15 @@ el('band').addEventListener('input',e=>setBand(e.target.value));
 el('hue').addEventListener('input',e=>setHue(e.target.value));
 pauseBtn.addEventListener('click',()=>{
   state.pauseManual=!state.pauseManual;
+  pauseBtn.textContent=state.pauseManual?'继续流光':'暂停流光';
   render();
   announce(state.pauseManual?'流光已暂停':'流光继续');
 });
-el('disableBtn').addEventListener('click',()=>{
+disableBtn.addEventListener('click',()=>{
   mainBtn.disabled=!mainBtn.disabled;
   el('stillBtn').disabled=mainBtn.disabled;
+  disableBtn.textContent=mainBtn.disabled?'恢复按钮':'禁用按钮';
+  el('mainCaption').textContent=mainBtn.disabled?'已禁用':'可操作';
   state.hovering=false;
   state.focusHold=false;
   render();
@@ -329,6 +341,7 @@ mainBtn.addEventListener('focus',()=>{state.focusHold=!state.hovering||mainBtn.m
 mainBtn.addEventListener('blur',()=>{state.focusHold=false;render();});
 mainBtn.addEventListener('click',()=>{
   state.clickCount++;
+  el('trialCount').textContent=el('statClicks').textContent=String(state.clickCount);
   if(state.mode==='click'&&!state.reduced&&!state.pauseManual){
     state.sweepPhase=0;
     state.sweeping=true;

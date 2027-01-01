@@ -2,7 +2,7 @@
 
 **先修两处 P0。** 长按删除在用户尝试取消后仍会完成，磁吸实验在指针进入时丢失有效坐标。两者都能收到点击事件，只检查点击次数会漏掉核心问题。
 
-本批按 [08A 审查标准](../DESIGN-AUDIT-PROGRAM.md) 逐页检查 [队列](../design-audit-queue.json) 第 1 批的全部 9 个本地单版本入口。所测提交为 `0074f4bc`，工作区日期 2027-01-02（UTC 2027-01-01）。08D 已独立验收 [`hold-to-confirm-button`](hold-to-confirm-button.md)，状态为 `verified`。08E 已独立验收 [`magnet-button-lab`](magnet-button-lab.md)，状态为 `verified`，精选阶段保持 `draft`。08F 已独立验收 [`menu-button-lab`](menu-button-lab.md)，状态为 `verified`，精选阶段保持 `draft`。本批其余 6 项为 `critiqued`，其他批次 552 项仍为 `pending`。未改 Catalog、主站或精选阶段。下表保留改前数据，链接到每页的实测记录、保留项和复测步骤。
+**08J 结论（2027-01-02）**　[队列](../design-audit-queue.json)第 1 批 9/9 项已逐页验收，均为 `verified`。其余批次 552 项仍为 `pending`。本批 5 项精选实验的 `curationStage` 仍为 `draft`。下表保留按 [08A 审查标准](../DESIGN-AUDIT-PROGRAM.md) 在 `0074f4bc` 上取得的 08B 改前数据，逐页记录含后续修复和验收结果。
 
 ## 首屏与优先级
 
@@ -49,3 +49,23 @@ P0 表示主任务失效或防误触机制失守，P1 表示有明显误导、�
 - **判定口径**　逐页表中的“通过”仅指列出的样本。普通文字按 4.5∶1、大字及必要非文本信息按 3∶1、触控按项目 44 × 44 CSS px 检查。复用仓库的 [视觉探针](../../scripts/audit-demo-visual.py)、[可访问性探针](../../scripts/audit-demo-accessibility.py) 与 [axe 扫描范围](../../scripts/release-browser-audit.py)，另测按钮和状态。36 个独立页默认态样本中 axe 4.10.3 未报明确违规，02、05、07、08 仍有未判定项。结合 PNG 明暗分布、字面附近的合成像素、焦点线与相邻底色和浏览器几何复核。动态背景数值是取样，不能代表整段动效。
 - **核对路径**　从仓库根目录执行 `node scripts/design-audit-queue.mjs --check` 已校验 561 项，`node --test tests/design-audit-queue.test.mjs` 通过 5/5，`git diff --check` 与暂存区空白检查均通过。对照 `0074f4bc` 将这九处状态还原后，整份队列与原文件逐字节一致。运行数据在 `/tmp/ui-vault-stage08b/metrics/`，按不补零的编号查询，例如 `2-states-desktop.json` 的 `idle` 记录时间、累计清画布次数、DOM 变更数、在飞数、位移。临时文件均不入 Git，跨环境复测按各页步骤重现。
 - **未覆盖**　当前查看器只返回图像占位，截图复核使用像素与明暗分布，保留原图供人工全尺寸审阅。未做实体手机、读屏器、真实中文输入法、浏览器缩放、跨引擎、逐帧全色域或长期性能验收。没有异步请求或业务数据源的页面，网络加载、空数据和请求重试不适用。没有禁用入口的页面未强造禁用态。此次无实现改动，无改后基线。
+
+## 08J · 第 1 批收尾
+
+08D 长按、08E 磁吸实验、08F 菜单、08G 撒花、08H 彩虹和 08I 点赞沿用各自的独立验收结果。08J 只更改最后三个 P2 页面及其测试与审查记录。基于 `75f06342`，各页记录包含实际加载的 HTML 摘要。
+
+| 逐页验收 | 本次复测结果 |
+| --- | --- |
+| [01 状态切换](action-swap-button.md) | 长文章名、提示换行和奇偶连按下，翻换、计数、焦点与按下态一致。 |
+| [06 磁吸](magnetic-button.md) | 框内远点静止，移动后的边缘可以点中，移出回弹，最短嵌入视口内可见次数。 |
+| [09 流光](shimmer-button-lab.md) | 两枚样本身份清楚，试按和扫完分别计数，暂停、恢复、禁用和减动效与就近提示一致。 |
+
+重启后从基准提交补拍改前截图。第一轮每页 5 个独立视口、3 个实际嵌入视口。第二轮另用独立脚本，在 Chromium 140.0.7339.16 对 1280 × 800、390 × 844、320 × 700 分别打开独立页及主站深链接，18 个场景均完成真实输入。仅本地回环，手机模拟触屏，浅色，DPR 1。9 个独立页默认态样本的 axe 4.10.3 均无违规或未判定项。
+
+Git 外证据位于 `/tmp/ui-vault-stage08j/`。第一轮按资产 ID 分目录。第二轮在 `round2/<id>/` 保存逐场景截图与读数，`review.png` 从上到下依次为 1280、390、320，每种宽度先独立页后主站。截图复核采用 Chromium 几何、辅助树和 PNG 像素取样。未做全尺寸人工观感、实体设备、读屏器、跨浏览器、浏览器缩放或持续负载验收。三页均为本地演示，无服务端操作、数据加载或请求重试。
+
+**08J 检查结果**
+
+- `node --test tests/action-swap-button.test.mjs tests/magnetic-button.test.mjs tests/shimmer-button-lab.test.mjs tests/design-audit-queue.test.mjs` 通过 23/23。
+- `node scripts/design-audit-queue.mjs --check` 校验 561 项。与 `75f06342` 逐字节比对，仅 01、06、09 的状态由 `critiqued` 变为 `verified`。
+- `npm run check:fast` 通过，1451 项全部通过，无跳过。类型、资产、设计与 ESLint 检查通过。`git diff --check` 通过。
