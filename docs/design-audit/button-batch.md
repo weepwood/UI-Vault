@@ -2,7 +2,7 @@
 
 **先修两处 P0。** 长按删除在用户尝试取消后仍会完成，磁吸实验在指针进入时丢失有效坐标。两者都能收到点击事件，只检查点击次数会漏掉核心问题。
 
-本批按 [08A 审查标准](../DESIGN-AUDIT-PROGRAM.md) 逐页检查 [队列](../design-audit-queue.json) 第 1 批的全部 9 个本地单版本入口。所测提交为 `0074f4bc`，工作区日期 2027-01-02（UTC 2027-01-01）。08D 已独立验收 [`hold-to-confirm-button`](hold-to-confirm-button.md)，状态为 `verified`，其余 8 项仍为 **`critiqued`，已审查待实施**，其余 552 项仍为 `pending`。未改 Catalog、主站或精选阶段。下表链接到每页的实测记录、保留项和复测步骤。
+本批按 [08A 审查标准](../DESIGN-AUDIT-PROGRAM.md) 逐页检查 [队列](../design-audit-queue.json) 第 1 批的全部 9 个本地单版本入口。所测提交为 `0074f4bc`，工作区日期 2027-01-02（UTC 2027-01-01）。08D 已独立验收 [`hold-to-confirm-button`](hold-to-confirm-button.md)，状态为 `verified`。08E 已独立验收 [`magnet-button-lab`](magnet-button-lab.md)，状态为 `verified`，精选阶段保持 `draft`。本批其余 7 项为 `critiqued`，其他批次 552 项仍为 `pending`。未改 Catalog、主站或精选阶段。下表保留改前数据，链接到每页的实测记录、保留项和复测步骤。
 
 ## 首屏与优先级
 
