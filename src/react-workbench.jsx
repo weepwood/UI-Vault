@@ -3,7 +3,6 @@ import { snapshotRow } from '../assets/core/project-operations.js';
 import { createRoot } from 'react-dom/client';
 import { ProjectRow, ProjectList } from './components/ProjectList.jsx';
 import { CategoryNavigation } from './components/CategoryNavigation.jsx';
-import { RelatedComponents } from './components/RelatedComponents.jsx';
 // React 单根通过 Portals 接管所有交互区域。
 // ProjectRow、ProjectList、CategoryNavigation、SearchField 拆到 src/components/，
 // 主站与组件展厅（demos/components/workbench-system/）共用同一实现。
@@ -537,10 +536,6 @@ function WorkbenchPortals({ nodes }) {
                 }}/>), nodes.source)}
     {createPortal(dockOpen && effectiveAsset && (ParameterDock ? <ParameterDock dock={nodes.parameterDock} dockKey={dockKey} asset={effectiveAsset} assets={state.assets} defaultDock={defaultDock} onSelect={onSelect} notify={notify} onCopyText={copyText} onSource={() => setDialogState({ key: dialogKey, open: true, source: true })} onClose={() => { closeDock(); (document.getElementById('preview-parameters') || document.getElementById('preview-info'))?.focus({ preventScroll: true }); }}/> :
             <PanelPending name="实时参数" failed={dockModule.failed} retry={dockModule.retry} close={closeDock}/>), nodes.parameterDock)}
-    {previewAsset && createPortal(<RelatedComponents key={previewAsset.id} asset={previewAsset} assets={state.assets} labels={state.labels} onSelect={id => {
-                nodes.main.scrollTo(0, 0);
-                onSelect(id, true);
-            }}/>, nodes.main)}
     {createPortal(SettingsPanel ? <SettingsPanel visible={settingsActive} settings={state.preferences} onChange={changePreference} onReset={resetPreferences} onMenuToggle={onMenuToggle} menuOpen={menuOpen} favorites={state.favorites} knownAssetIds={knownAssetIds} onImportFavorites={importFavorites} onClearFavorites={clearFavorites}/> : settingsActive && <PanelPending name="设置" failed={settingsModule.failed} retry={settingsModule.retry} close={() => openView('library')}/>, nodes.settings)}
     {createPortal(<>
       {mobile && <button id="start-menu-toggle" type="button" aria-controls="library-rail" aria-expanded={menuOpen} onClick={onMenuToggle}>目录</button>}

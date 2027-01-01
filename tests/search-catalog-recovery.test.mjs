@@ -175,6 +175,24 @@ test('目录有效但深链接失效时提供搜索，不重试目录或跳到�
   checkContext();
 });
 
+test('iframe 加载仅绘制进度条并播报状态，异常与加载完成时清除进度',t=>{
+  const {container,unmount}=render(createElement(PreviewFrame,{asset:manifests['assets.json'][0],mode:'fluid'}));
+  t.after(unmount);
+  const frame=container.querySelector('iframe');
+  const status=container.querySelector('.sr-only[role="status"]');
+  assert.equal(status.textContent,'正在加载预览…');
+  assert.equal(container.querySelector('.preview-progress').getAttribute('aria-hidden'),'true');
+  assert.equal(container.querySelector('.preview-loading-label,.preview-recovery'),null);
+  act(()=>frame.dispatchEvent(new globalThis.window.Event('error')));
+  assert.equal(status.textContent,'');
+  assert.equal(container.querySelector('.preview-progress'),null);
+  assert.ok(container.querySelector('.preview-recovery button'));
+  act(()=>frame.dispatchEvent(new globalThis.window.Event('load')));
+  assert.equal(container.querySelector('.preview-progress,.preview-recovery'),null);
+  assert.equal(status.textContent,'');
+  assert.equal(container.querySelector('iframe'),frame);
+});
+
 test('iframe 超时后仅重试当前预览，沿用原节点且不触发目录重试',t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const onRetryCatalog=t.mock.fn();
@@ -185,11 +203,15 @@ test('iframe 超时后仅重试当前预览，沿用原节点且不触发目录�
   const frame=container.querySelector('iframe');
   act(()=>t.mock.timers.tick(12000));
   assert.equal(frame.dataset.previewStatus,'timeout');
+  assert.equal(container.querySelector('.preview-progress'),null);
+  assert.equal(container.querySelector('.sr-only[role="status"]').textContent,'');
   const retry=container.querySelector('.preview-recovery button');
   assert.equal(retry.textContent,'重试预览');
   fire(retry,'click');
   assert.equal(container.querySelector('iframe'),frame);
   assert.equal(frame.dataset.previewStatus,'pending');
+  assert.equal(container.querySelector('.sr-only[role="status"]').textContent,'正在加载预览…');
+  assert.equal(container.querySelector('.preview-recovery'),null);
   assert.equal(new URL(frame.src).searchParams.get('ui-vault-retry'),'1');
   assert.equal(onRetryCatalog.mock.callCount(),0);
 });

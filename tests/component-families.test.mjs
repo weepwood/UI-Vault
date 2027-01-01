@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {COMPONENT_FAMILIES,componentFamilyOf,relatedComponentAssets,relatedNavigationAssets} from '../assets/core/component-families.js';
+import {COMPONENT_FAMILIES,componentFamilyOf,relatedComponentAssets} from '../assets/core/component-families.js';
 import {decodeAssetIndex,decodeAssetManifest} from '../assets/core/catalog-manifest.js';
 import {categoryCounts,filterAssets,searchMatchDetail} from '../assets/core/catalog.js';
 
@@ -35,32 +35,15 @@ test('家族关系不显示缺失资产、私有档案或当前自身',()=>{
   assert.deepEqual(relatedComponentAssets({...a,privateSnapshot:true},assets),[]);
 });
 
-test('相关导航优先按家族登记顺序跨分类推荐，之后同分类循环补足，排除自身和重复 ID',()=>{
+test('弹窗按家族登记顺序跨分类列出实现，不补入同分类的其他项目',()=>{
   const current={id:'dropdown-menu',type:'component'};
-  const before={id:'before',type:'component'},after={id:'after',type:'component'};
   const menu={id:'menu-button-lab',type:'effect'},context={id:'context-menu',type:'component'};
-  const items=Object.freeze([before,context,current,after,{...after},menu,{...current},{id:'other',type:'effect'}]);
-  assert.deepEqual(relatedNavigationAssets(current,items),[menu,context,after,before]);
-  assert.deepEqual(relatedComponentAssets(current,items),[menu,context],'弹窗仍只展示同家族实现');
-  assert.deepEqual(relatedNavigationAssets(before,items),[context,current,after]);
+  const items=[context,current,{id:'plain',type:'component'},menu];
+  assert.deepEqual(relatedComponentAssets(current,items),[menu,context]);
+  assert.deepEqual(relatedComponentAssets(items[2],items),[]);
 });
 
-test('相关导航最多八项，未登记家族也可使用，候选不足时不混入私有资产或其他分类',()=>{
-  const current={id:'pagination-lab',type:'component'};
-  const family={id:'animated-pagination',type:'effect'};
-  const same=Array.from({length:12},(_,i)=>({id:'item-'+i,type:'component'}));
-  assert.deepEqual(relatedNavigationAssets(current,[current,...same,family]),[family,...same.slice(0,7)]);
-  assert.deepEqual(relatedNavigationAssets(same[9],same),[...same.slice(10),...same.slice(0,6)]);
-  for(const flag of ['privateSnapshot','privateLive']){
-    const items=[current,{...family,[flag]:true},{...same[0],[flag]:true},{id:'other',type:'layout'}];
-    assert.deepEqual(relatedNavigationAssets(current,items),[]);
-    assert.deepEqual(relatedNavigationAssets({...current,[flag]:true},[family,...same]),[]);
-  }
-  assert.deepEqual(relatedNavigationAssets(null,same),[]);
-  assert.deepEqual(relatedNavigationAssets(current,[]),[]);
-});
-
-test('索引足以生成全库分类总数与稳定的相关导航，加载正文不改变结果',()=>{
+test('索引足以生成全库分类总数与家族关系，加载正文不改变结果',()=>{
   const index=decodeAssetIndex(JSON.parse(readFileSync(new URL('../content/assets.index.json',import.meta.url),'utf8')));
   const categories=JSON.parse(readFileSync(new URL('../content/categories.json',import.meta.url),'utf8'));
   const counts=categoryCounts(index);
@@ -69,11 +52,10 @@ test('索引足以生成全库分类总数与稳定的相关导航，加载正�
     assert.equal(counts.get(id)??0,filterAssets(assets,{category:id}).length);
   }
   for(const asset of index){
-    const related=relatedNavigationAssets(asset,index);
+    const related=relatedComponentAssets(asset,index);
     const ids=related.map(item=>item.id);
     assert.equal(new Set([asset.id,...ids]).size,ids.length+1);
-    assert.ok(ids.length<=8);
-    assert.deepEqual(ids,relatedNavigationAssets(byId.get(asset.id),assets).map(item=>item.id));
+    assert.deepEqual(ids,relatedComponentAssets(byId.get(asset.id),assets).map(item=>item.id));
   }
 });
 

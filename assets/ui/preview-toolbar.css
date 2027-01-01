@@ -254,6 +254,19 @@ html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transit
   .main > .topbar .topbar-actions :is(.open-action,.info-action) { width:44px }
 }
 
+/* 触屏平板保留 44px 操作区。三栏挤窄时标题与操作在同一顶栏内分行。 */
+@media (min-width: 481px) and (any-pointer: coarse) {
+  .main > .topbar :is(.menu-toggle,.preview-tabs button,.topbar-search-action,.info-action,.square-action,.open-action,
+                       .viewport-controls,.viewport-current,.select-field--version,.select-trigger) {
+    min-width:44px; min-height:44px;
+  }
+  @container preview-toolbar (max-width:520px) {
+    .main > .topbar { flex-direction:column; align-items:stretch; }
+    .main > .topbar .topbar-tools { width:100%; flex-wrap:wrap; justify-content:flex-start; }
+    .main > .topbar .topbar-actions { margin-inline-start:auto; }
+  }
+}
+
 /* 与预览平级。短窗容纳不下说明和阅读区时，允许整个源码页签滚动。 */
 #preview-source {
   flex:1 1 0; position:relative; display:flex; flex-direction:column;
@@ -346,40 +359,8 @@ html[data-motion="reduced"] .viewport-controls .viewport-current-chevron{transit
 }
 html[data-motion="reduced"] #preview-source .source-usage .source-buttons :is(button,a):active { transform:none }
 
-/* 预览与源码共用一行，长名称在按钮内截断，滚动和焦点都留在右栏。 */
-.related-components {
-  display:flex; align-items:center; flex:none; min-width:0;
-  background:var(--surface); border-top:1px solid var(--line); color:var(--ink);
-}
-.related-components h2 {
-  flex:none; margin:0; padding-inline:14px; border-inline-end:1px solid var(--line);
-  font-size:calc(12px + var(--font-step)); line-height:2; font-weight:650;
-}
-.related-items {
-  display:flex; gap:4px; min-width:0; padding:4px 8px;
-  overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
-}
-.related-items button {
-  display:grid; grid-template-columns:minmax(0,1fr); align-content:center; flex:none;
-  min-height:44px; min-width:min(8em,100%); max-width:min(15em,100%); padding:4px 10px;
-  border:0; border-radius:6px; background:transparent; color:inherit; text-align:start;
-  font-size:calc(12px + var(--font-step)); line-height:1.45;
-  transition:background-color var(--motion-fast,120ms) ease;
-}
-.related-items :is(span,small) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.related-items span { font-weight:600; }
-.related-items small { font-size:calc(11px + var(--font-step)); color:var(--text); }
-.related-items button:hover { background:var(--hover); }
-.related-items button:active { background:var(--hover-strong); }
-.related-items button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
-@container preview-toolbar (max-width:480px) {
-  .related-components h2 { padding-inline:10px; }
-  .related-items { padding-inline:4px; }
-}
-/* 参数面板最多占 70dvh，给右栏主体保留空间。极短窗口允许整栏滚动，保持参数区可操作。 */
-.main:has(> .related-components) > :is(#preview-stage,#preview-source) { min-height:min(88px,25dvh); }
-.main:has(> .related-components) > #parameter-dock { flex-shrink:1; }
+/* 极短窗口中，展开参数面板仍需给预览留出可见区域。 */
 @media (max-height:480px) {
-  .main:has(> .related-components) { overflow-y:auto; }
-  .main:has(> .related-components) > #parameter-dock { flex-shrink:0; }
+  .main:has(> #parameter-dock:not([hidden])) { overflow-y:auto; }
+  .main:has(> #parameter-dock:not([hidden])) > #preview-stage { min-height:min(88px,25dvh); }
 }

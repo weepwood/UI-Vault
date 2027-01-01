@@ -8,7 +8,6 @@
     --rail-hover: color-mix(in srgb, var(--ink) 6%, transparent);
     --rail-current: color-mix(in srgb, var(--accent) 17%, var(--surface));
     --desk: color-mix(in srgb, var(--workbench-preview-surface) 96%, var(--accent));
-    --stage-outline: 0 0 0 1px var(--rail-rule), 0 2px 4px #0c19250a, 0 6px 16px #0c19250a;
   }
 
   /* 顶部品牌、同级导航、分区标题依次降低字重；收起时保留原图标坐标。 */
@@ -23,15 +22,17 @@
   }
   #sidebar .section-row {
     padding-inline: 10px 0;
-    color: var(--text);
+    color: var(--muted);
     font-size: 11px;
-    letter-spacing: .06em;
+    letter-spacing: .04em;
   }
   #sidebar :is(.workbench-shortcuts, .sidebar-footer) { border-color: var(--rail-rule); }
-  #sidebar :is(.nav-button, .filter-button, .workbench-shortcut, .sidebar-destination) {
+  #sidebar :is(.nav-button, .filter-button, .sidebar-destination) {
     font-size: calc(13px + var(--font-step));
     border-radius: var(--radius-md);
   }
+  #sidebar .workbench-shortcut { font-size: calc(12px + var(--font-step)); }
+  #sidebar .workbench-shortcut:not([aria-current=page], :hover) .ui-icon { color: currentColor; }
   #sidebar .category-nav .nav-button:not(.is-active) { color: var(--text); }
   #sidebar :is(.nav-button, .filter-button, .workbench-shortcut):not(.is-active, [aria-current=page]):hover {
     background: var(--rail-hover);
@@ -63,8 +64,8 @@
   }
   #project-panel .directory-tools {
     padding-top: 0;
-    padding-bottom: 11px;
-    border-color: var(--line);
+    padding-bottom: 6px;
+    border-color: var(--line-soft);
   }
   #project-panel .directory-tools :is(.select-trigger, .directory-filter-toggle) {
     font-size: calc(12px + var(--font-step));
@@ -89,28 +90,22 @@
   #project-panel .empty-list { color: var(--text); padding: 40px 16px; line-height: 1.75; }
   #project-panel .empty-list button { font-weight: 600; border-color: var(--accent-line); }
 
-  /* 预览区：把位置与操作分开。收藏、仓库为轻操作，不重复描边。 */
+  /* 顶栏以项目名称为主，来源用次级文字。 */
   .app-shell .main:has(> .preview-stage:not([hidden])) { background: var(--desk); }
   .app-shell .main > .topbar { border-color: var(--rail-rule); }
   .app-shell .topbar .project-identity .topbar-kind {
     font-size: 11px;
-    font-weight: 600;
-    color: var(--accent);
-  }
-  .app-shell .topbar .topbar-actions .square-action:not(:hover, [aria-pressed=true], [aria-expanded=true]) {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
+    color: var(--muted);
   }
   .app-shell .topbar #preview-search:not(:hover, [aria-expanded=true]) {
     background: var(--canvas);
+    border-color: transparent;
     color: var(--text);
     box-shadow: none;
   }
   #preview-stage:is([data-size=mobile], [data-size=tablet], [data-size=desktop], [data-size=custom]) {
     background: radial-gradient(circle, var(--rail-rule) 1px, transparent 1px) center / 16px 16px, var(--desk);
   }
-  #preview-stage .live-frame { box-shadow: 0 0 0 1px var(--rail-rule), 0 5px 16px #10253712; }
   #preview-stage .preview-placeholder p { font-size: 13px; line-height: 1.7; }
 
   /* 检查器：仅当前字段强化，数值一律等宽，密集操作不叠加描边。 */
@@ -156,9 +151,8 @@
     /* 真实 iframe 仍由原有 ResizeObserver 根据可见区域测量，不另做缩放。 */
     .main > #preview-stage:has(> .live-frame) {
       /* 常见 1280px 桌面保留至少 768px 内容宽，避免意外跨越 Demo 断点。 */
-      margin: min(1vw, 16px, calc((100cqw - 768px) / 2));
-      border-radius: var(--radius-md);
-      box-shadow: var(--stage-outline);
+      margin: min(8px, calc((100cqw - 768px) / 2));
+      border-radius: var(--radius-sm);
     }
   }
 }

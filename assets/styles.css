@@ -114,7 +114,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .menu-toggle:hover{background:var(--canvas)}
 .preview-stage{position:relative;isolation:isolate;flex:1 1 0;min-height:0;overflow:hidden;background:#edf0f1}
 .preview-stage[data-size="mobile"],.preview-stage[data-size="tablet"],.preview-stage[data-size="desktop"],.preview-stage[data-size="custom"]{background:#e9edef}
-.live-frame{display:block;position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#fff;transform-origin:0 0;box-shadow:0 0 0 1px #d5dede}
+.live-frame{display:block;position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#fff;transform-origin:0 0}
 .preview-placeholder{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px;color:var(--muted)}
 .preview-placeholder>.ui-icon{width:35px;height:35px;opacity:.55}
 .preview-placeholder p{max-width:440px;margin:0;font-size:12px;line-height:1.7;color:var(--text)}
@@ -922,10 +922,10 @@ html[data-motion="reduced"] .preview-progress::after { animation:none;width:100%
 
 /* 固定设备宽度预览时给画面加一层浅投影，区分“网页”和背景。 */
 .preview-stage:is([data-size="mobile"],[data-size="tablet"],[data-size="desktop"],[data-size="custom"]) .live-frame {
-  box-shadow:0 0 0 1px var(--line),0 10px 30px #14232b14;
+  box-shadow:0 0 0 1px var(--line),0 2px 8px #14232b0d;
 }
 html[data-theme="dark"] .preview-stage:is([data-size="mobile"],[data-size="tablet"],[data-size="desktop"],[data-size="custom"]) .live-frame {
-  box-shadow:0 0 0 1px var(--line),0 10px 30px #00000059;
+  box-shadow:0 0 0 1px var(--line),0 2px 8px #0003;
 }
 
 /* 项目状态管理独立视图：仅替换工作区右侧，不接管 iframe 或外部仓库的运行时。 */
@@ -1443,7 +1443,6 @@ html[data-motion="reduced"] .command-palette-item,html[data-motion="reduced"] .c
 .directory-import-label:focus-within {outline:2px solid var(--focus);outline-offset:1px;}
 
 /* 加载进度不遮挡操作；错误给恢复动作，外部页面只提供收起的帮助。 */
-.preview-loading-label{position:absolute;z-index:4;top:9px;left:9px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);font-size:12px;pointer-events:none}
 .preview-recovery{position:absolute;z-index:4;top:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;font-size:13px}
 .preview-recovery-copy{flex:1 1 190px;min-width:0}
 .preview-recovery p{margin:3px 0 0;color:var(--muted);line-height:1.55}
@@ -1757,20 +1756,24 @@ html[data-theme=dark]{--workbench-directory-surface:var(--surface);--workbench-p
 @media(min-width:761px) and (max-width:1250px){
   .workbench-shortcut,.app-shell.is-nav-collapsed .workbench-shortcut{padding-inline:7px}
 }
-@media(max-width:480px){.workbench-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:5px;gap:2px}.workbench-shortcuts .section-row{grid-column:1/-1;min-height:22px}.workbench-shortcut{min-height:30px;padding:5px 8px;font-size:11px}}
+@media(max-width:480px){.workbench-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:5px;gap:2px}.workbench-shortcuts .section-row{grid-column:1/-1;min-height:22px}.workbench-shortcut{padding:5px 8px;font-size:11px}}
+
+@media (max-width: 760px), (any-pointer: coarse) {
+  #sidebar .workbench-shortcut { min-height:44px; }
+}
 
 /* Visible workbench refinement: preserve existing dimensions and virtual row geometry. */
-.app-shell .sidebar .workbench-shortcuts{padding-top:8px;border-top:1px solid var(--line-soft)}
-.app-shell .sidebar .workbench-shortcuts .section-row{letter-spacing:.04em}
+.app-shell .sidebar .workbench-shortcuts{padding-top:4px;border-top:1px solid var(--line-soft)}
 .app-shell .sidebar .workbench-shortcut{font-weight:550;transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease}
 .app-shell .sidebar .workbench-shortcut[aria-current=page]{font-weight:650}
 .app-shell .project-panel .project-row-title{letter-spacing:-.012em}
 .app-shell .project-panel .project-row-subtitle{letter-spacing:.005em}
 .app-shell .topbar .project-identity h1{letter-spacing:-.025em}
 .app-shell .topbar .topbar-actions :is(.open-action,.info-action,.square-action){border-radius:var(--workbench-control-radius)}
-/* Shared surface detail: no change to toolbar geometry, virtual rows or layout. */
-.app-shell :is(.topbar .info-action,.topbar .square-action,.topbar .viewport-current,.directory-tools .select-trigger,.directory-filter-toggle){box-shadow:var(--control-inset)}
-.app-shell .topbar .topbar-search-action:not([aria-expanded=true]){background:var(--surface);box-shadow:var(--control-inset)}
+/* 次要操作只在悬停、选中或展开时显示边框，键盘焦点始终独立。 */
+.app-shell .topbar :is(.info-action,.square-action):not(:hover,[aria-pressed=true],[aria-expanded=true]){
+  border-color:transparent;background:transparent;
+}
 .app-shell .topbar .topbar-search-action:not([aria-expanded=true]):hover{background:var(--hover);border-color:var(--accent-line);color:var(--accent)}
 .app-shell .project-panel .project-row-title{font-feature-settings:"kern"}
 .app-shell .project-panel .project-row-subtitle{font-variant-numeric:tabular-nums}
@@ -1828,7 +1831,7 @@ html[data-theme=dark]{--workbench-directory-surface:var(--surface);--workbench-p
 }
 .app-shell .topbar .topbar-actions #preview-ai-copy:hover:not(:disabled){opacity:.88}
 .app-shell .topbar .topbar-actions #preview-open:not([hidden]){
-  background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:var(--control-inset);font-weight:500;
+  background:transparent;color:var(--text);border-color:transparent;font-weight:500;
 }
 .app-shell .topbar .topbar-actions #preview-open:hover{background:var(--hover);color:var(--accent);border-color:var(--accent-line)}
 .source-file-browser summary{display:flex;align-items:center;gap:6px;list-style:none;min-width:0;min-height:30px}
