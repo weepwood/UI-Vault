@@ -132,6 +132,109 @@ async def audit(origin, paths, executable):
                         }""")
                         assert geometry["above"] and geometry["inside"], geometry
                         result["interaction"] = "select/escape/tab/active-descendant/viewport flip"
+                    elif path.parent.name == "expandable-search":
+                        form = page.locator("#searchForm")
+                        toggle = page.locator("#searchToggle")
+                        input_field = page.locator("#searchInput")
+                        clear = page.locator("#searchClear")
+                        visible_results = page.locator("#resultList > li:not(:last-child):not(.hide):not([hidden])")
+                        live = page.locator("#live")
+
+                        await expect(toggle).to_have_attribute("aria-expanded", "false")
+                        await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+                        await expect(input_field).not_to_be_visible()
+                        await expect(visible_results).to_have_count(6)
+
+                        await toggle.click()
+                        await expect(toggle).to_have_attribute("aria-expanded", "true")
+                        await expect(toggle).to_have_attribute("aria-label", "提交搜索")
+                        await expect(input_field).to_be_focused()
+
+                        await input_field.fill("按钮")
+                        await expect(visible_results).to_have_count(1)
+                        await expect(visible_results).to_have_text("磁吸按钮")
+                        await expect(clear).to_be_visible()
+                        await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
+
+                        await input_field.fill("没有这个条目")
+                        await expect(visible_results).to_have_count(0)
+                        await expect(page.locator("#resultList > li").filter(has_text="没有匹配的演示条目")).to_be_visible()
+                        await expect(live).to_have_text("找到 0 条与「没有这个条目」相关的演示条目")
+
+                        await clear.click()
+                        await expect(visible_results).to_have_count(6)
+                        await expect(form).to_have_class("search open")
+                        await expect(input_field).to_be_focused()
+                        await expect(clear).not_to_be_visible()
+                        await expect(live).to_have_text("已显示全部演示条目")
+
+                        await input_field.fill("按钮")
+                        await page.locator("h1").evaluate("(e)=>{e.tabIndex=-1;e.focus()}")
+                        await expect(page.locator("h1")).to_be_focused()
+                        await expect(form).to_have_class("search open")
+                        await expect(input_field).to_have_value("按钮")
+                        await expect(visible_results).to_have_count(1)
+
+                        await input_field.fill("")
+                        await input_field.focus()
+                        await input_field.press("Shift+Tab")
+                        await expect(toggle).to_be_focused()
+                        await expect(form).to_have_class("search open")
+                        await toggle.press("Tab")
+                        await expect(input_field).to_be_focused()
+                        await expect(form).to_have_class("search open")
+                        await page.locator("h1").focus()
+                        await expect(form).not_to_have_class("open")
+                        await expect(toggle).to_have_attribute("aria-expanded", "false")
+                        await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+
+                        await toggle.click()
+                        await expect(input_field).to_be_focused()
+                        await input_field.fill("按钮")
+                        await input_field.press("Escape")
+                        await expect(input_field).to_have_value("")
+                        await expect(visible_results).to_have_count(6)
+                        await expect(form).not_to_have_class("open")
+                        await expect(toggle).to_have_attribute("aria-expanded", "false")
+                        await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+                        await expect(toggle).to_be_focused()
+                        await expect(live).to_have_text("已显示全部演示条目")
+
+                        url = page.url
+                        await toggle.click()
+                        await expect(input_field).to_be_focused()
+                        await input_field.fill("按钮")
+                        await toggle.click()
+                        await expect(visible_results).to_have_count(1)
+                        await expect(toggle).to_be_focused()
+                        assert page.url == url
+                        await input_field.focus()
+                        await input_field.fill("不存在")
+                        await input_field.press("Enter")
+                        await expect(visible_results).to_have_count(0)
+                        await expect(input_field).to_be_focused()
+                        assert page.url == url
+
+                        await page.set_viewport_size({"width": 320, "height": 900})
+                        await input_field.fill("按钮")
+                        await page.wait_for_function("""() => {
+                          const form=document.querySelector('#searchForm').getBoundingClientRect();
+                          const duration=getComputedStyle(document.querySelector('#searchForm')).transitionDuration
+                            .split(',').map(value=>value.trim()).map(value=>value.endsWith('ms')?Number.parseFloat(value):Number.parseFloat(value)*1000);
+                          return document.documentElement.scrollWidth<=innerWidth+1
+                            && form.left>=0 && form.right<=innerWidth+1
+                            && duration.length>0 && Math.max(...duration)<=1;
+                        }""")
+                        geometry = await page.evaluate("""() => {
+                          const form=document.querySelector('#searchForm').getBoundingClientRect();
+                          return {
+                            overflow: Math.max(0, document.documentElement.scrollWidth-innerWidth),
+                            formInside: form.left>=0 && form.right<=innerWidth,
+                            clearVisible: getComputedStyle(document.querySelector('#searchClear')).display !== 'none'
+                          };
+                        }""")
+                        assert geometry["overflow"] <= 1 and geometry["formInside"] and geometry["clearVisible"], geometry
+                        result["interaction"] = "expand/filter/empty/clear/blur/escape/submit/narrow/reduced motion"
                     elif path.parent.name == "modal-dialog-lab":
                         await page.locator("#triggerDelete").click()
                         await expect(page.locator("#confirmCancel")).to_be_focused()
@@ -947,7 +1050,7 @@ def main():
     parser.add_argument("--executable")
     args = parser.parse_args()
     paths = sorted(ROOT.glob("demos/curated/*/index.html"))
-    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in ("combobox-search", "action-swap-button", "calendar-picker", "date-range-picker", "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion", "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail"))
+    paths.extend(ROOT / f"demos/components/{name}/index.html" for name in ("combobox-search", "expandable-search", "action-swap-button", "calendar-picker", "date-range-picker", "data-table-sortable", "sortable-drag-list", "morphing-modal", "shared-element-motion", "elastic-range-slider", "spring-detent-slider", "theme-toggle-motion", "preview-rail"))
     if not paths:
         raise SystemExit("No curated demos")
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
