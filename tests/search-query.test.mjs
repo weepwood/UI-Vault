@@ -75,7 +75,8 @@ test('目录与全局搜索按使用场景找到展开搜索框、可搜索下�
     ['工具栏搜索','expandable-search'],
     ['选择城市','combobox-search'],
     ['可搜索下拉选择','combobox-search'],
-    ['搜索建议','search-suggest-lab']
+    ['搜索建议','search-suggest-lab'],
+    ['搜索框下拉建议','search-suggest-lab']
   ]){
     assert.ok(filterAssets(assets,{query,labels}).some(item=>item.id===id),`目录搜索「${query}」应命中 ${id}`);
     assert.ok(searchCommandAssets(assets,query,labels).some(item=>item.id===id),`全局搜索「${query}」应命中 ${id}`);
