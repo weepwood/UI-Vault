@@ -40,17 +40,19 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .hold-wrap{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-top:22px}
 .hold-instruction{margin:0;color:var(--ink);font-weight:700;font-size:14px}
 .keyboard-hint{margin:0;color:var(--muted);font-size:12px}
-.hold-btn{position:relative;overflow:hidden;width:100%;min-width:230px;min-height:52px;border-radius:12px;border:1px solid light-dark(#c98a7a,#7a4a3e);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.hold-btn{position:relative;overflow:hidden;width:100%;min-width:230px;min-height:52px;border-radius:12px;border:1px solid var(--error);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .hold-btn .fill{position:absolute;inset:0;width:100%;transform:scaleX(0);transform-origin:left center;background:light-dark(#f3d2c8,#5c3226);z-index:0;transition:none}
 .hold-btn .progress-edge{position:absolute;z-index:1;top:4px;bottom:4px;left:0;width:3px;border-radius:3px;background:light-dark(#a8442c,#ef8b73);box-shadow:0 0 0 1px light-dark(#fff4ef,#271714);pointer-events:none}
 .hold-btn .label{position:relative;z-index:1}
+.progress-edge:not([hidden]) + .label{paint-order:stroke fill;-webkit-text-stroke:2px var(--press-fill)}
 .hold-btn.done{border-color:var(--accent);background:var(--soft)}
 .hold-btn.done .fill{background:var(--soft);transform:scaleX(1)}
 .hold-btn.done:disabled{opacity:1;cursor:default}
+.hold-btn.done ~ .keyboard-hint{display:none}
 .progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .progress-meta strong{color:var(--ink);font-size:15px}
 .feedback{min-height:1.55em;margin:0;color:var(--muted);font-size:13px}
-#resetBtn{align-self:flex-start;min-height:44px}
+#resetBtn{align-self:flex-start;min-height:44px;border-color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .embedded body{display:grid;min-height:100dvh;align-items:center}
@@ -67,6 +69,12 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   .record{padding:16px}
   .hold-wrap{margin-top:18px}
 }
+@media (max-height:360px){
+  .embedded main{padding-block:8px}
+  .embedded .panel{padding-block:0}
+  .embedded .record{padding-block:8px}
+  .embedded .hold-wrap{margin-top:10px;gap:6px}
+}
 </style></head>
 <body><main>
 <header>
@@ -74,18 +82,18 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   <h1>长按确认按钮</h1>
 </header>
 <section class="panel">
-  <div class="record" aria-label="待删除的演示记录">
+  <div class="record">
     <span class="record-mark" aria-hidden="true"></span>
     <div class="record-copy">
       <p class="record-title">演示记录 · 2027 年 1 月 2 日</p>
-      <p class="record-meta">一条用于确认删除流程的本地示例，尚未执行删除。</p>
+      <p class="record-meta">本地示例，不会删除真实数据。</p>
     </div>
   </div>
   <div class="hold-wrap">
     <p class="hold-instruction" id="holdHint">按住 1.2 秒，松开或移出取消</p>
     <button type="button" class="hold-btn" id="holdBtn" aria-describedby="holdHint">
       <span class="fill" id="holdFill" aria-hidden="true"></span>
-      <span class="progress-edge" id="holdEdge" aria-hidden="true"></span>
+      <span class="progress-edge" id="holdEdge" aria-hidden="true" hidden></span>
       <span class="label" id="holdLabel">长按删除演示记录</span>
     </button>
     <div class="progress-meta">
@@ -172,11 +180,13 @@ function connectMotion(update,read=()=>settings){
 /* 参数协议结束 */
 if(window.parent!==window)document.documentElement.classList.add('embedded');
 const btn=document.getElementById('holdBtn'),fill=document.getElementById('holdFill'),edge=document.getElementById('holdEdge'),label=document.getElementById('holdLabel'),state=document.getElementById('holdState'),percent=document.getElementById('holdPercent'),feedback=document.getElementById('holdFeedback'),live=document.getElementById('live'),resetBtn=document.getElementById('resetBtn');
+const hint=document.getElementById('holdHint');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let DURATION=1200;let raf=null,startAt=null,progress=0,done=false,holding=false,activePointerId=null,activeKey=null;
 function render(){
-  const value=Math.round(progress*100);
+  const value=done?100:Math.min(99,Math.round(progress*100));
   fill.style.transform=`scaleX(${progress.toFixed(3)})`;
+  edge.hidden=done||progress===0;
   edge.style.left=`calc(${(progress*100).toFixed(3)}% - 2px)`;
   state.textContent=done?'已执行删除（演示）':'当前进度';
   percent.textContent=`${value}%`;
@@ -184,15 +194,18 @@ function render(){
 function step(ts){
   if(!holding)return;
   if(startAt===null)startAt=ts-progress*DURATION;
-  progress=Math.min(1,(ts-startAt)/DURATION);render();
+  progress=Math.min(1,(ts-startAt)/DURATION);
   if(progress>=1){complete();return;}
+  render();
   raf=requestAnimationFrame(step);
 }
 function begin(source,id){
   if(done||holding)return false;
   cancelAnimationFrame(raf);raf=null;progress=0;holding=true;startAt=null;
   activePointerId=source==='pointer'?id:null;activeKey=source==='keyboard'?id:null;
+  feedback.textContent='';
   btn.classList.add('holding');
+  render();
   raf=requestAnimationFrame(step);
   return true;
 }
@@ -201,7 +214,13 @@ function cancel(reason='已取消'){
   holding=false;activePointerId=null;activeKey=null;cancelAnimationFrame(raf);raf=null;btn.classList.remove('holding');
   feedback.textContent=reason+'，记录仍会保留。';
   const from=progress,t0=performance.now();
-  (function decay(ts){const k=Math.min(1,(ts-t0)/(reduced?30:settings.decay));progress=from*(1-k);render();if(k<1&&!holding)raf=requestAnimationFrame(decay);else if(k>=1)raf=null;})(t0);
+  (function decay(ts){
+    // 同一帧的时间戳可能早于取消事件，回退不能反向增加进度。
+    const elapsed=Math.max(0,ts-t0);
+    const k=Math.min(1,elapsed/(reduced?30:settings.decay));
+    progress=from*(1-k);render();
+    if(k<1&&!holding)raf=requestAnimationFrame(decay);else raf=null;
+  })(t0);
   return true;
 }
 function complete(){
@@ -209,7 +228,8 @@ function complete(){
   done=true;holding=false;activePointerId=null;activeKey=null;cancelAnimationFrame(raf);raf=null;btn.classList.remove('holding');btn.classList.add('done');btn.disabled=true;
   label.textContent='已删除（演示）';feedback.textContent='已完成，演示记录已删除。';render();
   live.textContent='长按完成，演示记录已删除';
-  resetBtn.hidden=false;
+  hint.hidden=true;btn.setAttribute('aria-describedby','holdFeedback');
+  resetBtn.hidden=false;resetBtn.focus();
 }
 function insideButton(e){
   const rect=btn.getBoundingClientRect();
@@ -225,6 +245,8 @@ btn.addEventListener('pointermove',e=>{
   if(holding&&activePointerId===e.pointerId&&!insideButton(e))cancel('已移出按钮');
 });
 btn.addEventListener('pointerup',e=>{if(activePointerId===e.pointerId)cancel('已松开');});
+// 完成后抬指产生的兼容鼠标事件会把焦点从重置移走。
+btn.addEventListener('touchend',e=>{if(done&&e.cancelable)e.preventDefault();},{passive:false});
 btn.addEventListener('pointercancel',e=>{if(activePointerId===e.pointerId)cancel('操作已取消');});
 btn.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -243,8 +265,13 @@ btn.addEventListener('keyup',e=>{
   }
 });
 btn.addEventListener('click',e=>{e.preventDefault();if(!done){const message='请按住不放 '+DURATION/1000+' 秒，短按不会删除。';feedback.textContent=message;live.textContent=message;}});
+// 完成时焦点已移到重置，忽略同一次长按剩下的自动重复。
+resetBtn.addEventListener('keydown',e=>{
+  if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();
+});
 resetBtn.addEventListener('click',()=>{
   cancelAnimationFrame(raf);raf=null;done=false;holding=false;activePointerId=null;activeKey=null;progress=0;btn.disabled=false;btn.classList.remove('done');label.textContent='长按删除演示记录';
+  hint.hidden=false;btn.setAttribute('aria-describedby','holdHint');
   resetBtn.hidden=true;feedback.textContent='已重置，记录仍会保留。';render();live.textContent='演示已重置';btn.focus();
 });
 render();
@@ -261,7 +288,7 @@ connectMotion(next=>{
   if(!done)progress=0;
   DURATION=next.duration;
   btn.style.borderRadius=next.radius+'px';
-  document.getElementById('holdHint').textContent='按住 '+DURATION/1000+' 秒，松开或移出取消';
+  hint.textContent='按住 '+DURATION/1000+' 秒，松开或移出取消';
   render();
 });
 </script></body></html>

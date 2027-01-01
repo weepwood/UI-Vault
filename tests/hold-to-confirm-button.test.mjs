@@ -114,3 +114,60 @@ test('pointercancel、失焦和重置都保持零次完成并恢复主键焦点'
   assert.equal(btn.disabled, false);
   assert.equal(document.activeElement, btn);
 });
+
+test('完成前不显示满格，锁定后焦点移到重置，长按余下的重复键不会触发重置', t => {
+  const {window, document, btn, reset, frame, dispatch} = openDemo(t);
+  const percent = document.querySelector('#holdPercent');
+  btn.focus();
+  dispatch('keydown', {key: 'Enter'});
+  frame(0);
+  frame(1199);
+  assert.equal(percent.textContent, '99%');
+  assert.equal(reset.hidden, true);
+  frame(1200);
+  assert.equal(percent.textContent, '100%');
+  assert.equal(btn.disabled, true);
+  assert.equal(document.activeElement, reset);
+  assert.doesNotMatch(document.querySelector('.record').textContent, /尚未执行删除/);
+  for (const key of ['Enter', ' ']) {
+    const repeat = new window.KeyboardEvent('keydown', {key, repeat: true, cancelable: true});
+    reset.dispatchEvent(repeat);
+    assert.equal(repeat.defaultPrevented, true);
+  }
+  reset.click();
+  assert.equal(document.activeElement, btn);
+  assert.equal(percent.textContent, '0%');
+});
+
+test('取消后立即换键从零开始，上一键迟到的 keyup 不打断新手势', t => {
+  const {document, btn, frame, dispatch} = openDemo(t);
+  const percent = document.querySelector('#holdPercent');
+  dispatch('keydown', {key: ' '});
+  frame(0);
+  frame(1140);
+  assert.equal(percent.textContent, '95%');
+  dispatch('keydown', {key: 'Escape'});
+  dispatch('keydown', {key: 'Enter'});
+  assert.equal(percent.textContent, '0%');
+  frame(1150);
+  dispatch('keyup', {key: ' '});
+  frame(1750);
+  assert.equal(percent.textContent, '50%');
+  assert.equal(btn.disabled, false);
+  frame(2350);
+  assert.equal(btn.disabled, true);
+});
+
+test('取消当帧的时间戳早于事件时间时，回退进度也不会反增', t => {
+  const {window, document, frame, dispatch} = openDemo(t);
+  const percent = document.querySelector('#holdPercent');
+  Object.defineProperty(window.performance, 'now', {value: () => 1150});
+  dispatch('keydown', {key: 'Enter'});
+  frame(0);
+  frame(1140);
+  dispatch('keydown', {key: 'Escape'});
+  frame(1145);
+  assert.equal(percent.textContent, '95%');
+  frame(1330);
+  assert.equal(percent.textContent, '0%');
+});
