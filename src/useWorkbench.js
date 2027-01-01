@@ -277,7 +277,7 @@ export function useWorkbench() {
             media.removeEventListener?.('change', onMedia);
         };
     }, [state.preferences]);
-    const { filtered, tags, facets, browse } = useCatalogResults(state, selectCatalog);
+    const { filtered, tags, facets, browse, scopeCounts } = useCatalogResults(state, selectCatalog);
     // 存储可能保留另一份目录的 ID。只统计当前能访问的收藏，不改写备份。
     const favoriteCount = useMemo(() => state.assets.reduce((n, item) => n + Number(state.favorites.has(item.id)), 0), [state.assets, state.favorites]);
     const detailReady = hasAssetDetail(state.active);
@@ -299,8 +299,8 @@ export function useWorkbench() {
     }, [state.active?.id, state.versionId, state.view]);
     const filter = useCallback((kind, value) => {
         leaveSettings();
+        // 手机端继续展示匹配的样式，选择具体项目后再收起目录。
         dispatch({ type: 'filter', kind, value });
-        dispatch({ type: 'menu', value: false });
     }, [leaveSettings]);
     const changeSearch = useCallback((value) => { leaveSettings(); dispatch({ type: 'query', value }); }, [leaveSettings]);
     const changeSort = useCallback((value) => { leaveSettings(); dispatch({ type: 'sort', value }); }, [leaveSettings]);
@@ -400,7 +400,7 @@ export function useWorkbench() {
                 sourceCopyRequest.current = null;
         }
     }, [state.assets, state.active?.id, state.versionId, notify]);
-    return { state, codeOpen, setCodeOpen, filtered, tags, facets, browse, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify,
+    return { state, codeOpen, setCodeOpen, filtered, tags, facets, browse, scopeCounts, filteredActive, detailReady, retryDetail, previewHealthSnapshot, notice, noticeRevision, notify,
         dispatch, readFull, retryCatalog, openView, leaveSettings, selectAsset, filter, changeSearch, changeSort, changeTag, changeReuse, changeFacet, changeGroup, applyPreset, clearFacets, reset,
         favorite, favoriteCount, importFavorites, clearFavorites, changePreference, resetPreferences, changePreview, changeCustomWidth, changeVersion, menu, copyText, copyLink, copyCategoryLink, copySource };
 }

@@ -284,7 +284,7 @@ test('W8 侧栏折叠状态持久化，折叠后顶栏仍可打开搜索并选�
   assert.equal(get('#nav-collapse-toggle').getAttribute('aria-expanded'),'false');
   assert.equal(window.localStorage.getItem(NAV_COLLAPSED_KEY),'true');
   for(const [selector,label] of [
-    ['#category-nav [data-category="component"]','界面组件'],['[data-category="all"]','全部资源'],
+    ['#category-nav [data-category="button"]','按钮'],['[data-category="all"]','全部资源'],
     ['[data-curated]','手工精调'],['[data-favorites]','我的收藏'],['[data-imported]','跨仓资源']
   ]){
     assert.equal(get(selector).getAttribute('aria-label'),label);

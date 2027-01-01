@@ -8,9 +8,11 @@ test('HTML/JS 缓存错配不再直接调用缺失 sidebar 的 inert',async()=>{
   const [app,html,build,check]=await Promise.all([
     'src/typed/app.ts','index.html','scripts/build.mjs','scripts/check-dist.mjs'
   ].map(path=>readFile(join(ROOT,path),'utf8')));
-  const ids=[...app.matchAll(/'([a-z-]+)'/g)]
-    .map(x=>x[1])
-    .filter(x=>x==='sidebar'||x==='preview-stage'||x==='gallery');
+  const requiredIds=app.match(/const SHELL_REQUIRED_IDS=\[([\s\S]*?)\];/);
+  assert.ok(requiredIds,'应保留启动节点清单');
+  const ids=[...requiredIds[1].matchAll(/'([a-z-]+)'/g)].map(match=>match[1]);
+  const shellIds=new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]));
+  for(const id of ids)assert.ok(shellIds.has(id),'静态 HTML 缺少启动节点 '+id);
   assert.ok(ids.includes('sidebar'));
   assert.ok(ids.includes('preview-stage'));
   assert.ok(ids.includes('gallery'));

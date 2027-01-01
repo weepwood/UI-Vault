@@ -15,7 +15,8 @@ import {addCommandRecent,searchCommandAssets,suggestSearchQueries} from './core/
 import {parseSearchQuery,EMPTY_PARSED_QUERY} from './core/search-query.js';
 import {ListControls} from './components/ListControls.jsx';
 import {QuickFilters} from './components/QuickFilters.jsx';
-import {REUSE_FILTERS,categoryCounts,filterAssets} from './core/catalog.js';
+import {ELEMENT_CATEGORIES,elementCounts,isElementCategory} from './core/element-categories.js';
+import {REUSE_FILTERS,filterAssets} from './core/catalog.js';
 import {createPortal} from 'react-dom';
 import {Icon as UIIcon} from './components/WorkbenchSelect.jsx';
 import {componentFamilyOf,relatedComponentAssets} from './core/component-families.js';
@@ -43,7 +44,7 @@ function focusDirectoryToggle(settings:boolean,start=false){
 
 function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const app=useWorkbench();
-  const {state,codeOpen,setCodeOpen,filtered,browse,facets,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,openView,
+  const {state,codeOpen,setCodeOpen,filtered,browse,facets,scopeCounts,filteredActive,detailReady,retryDetail,previewHealthSnapshot,notice,noticeRevision,notify,openView,
     selectAsset,filter,changeSearch,changeSort,changeFacet,changeReuse,changeGroup,applyPreset,clearFacets,reset,
     favorite,favoriteCount,copyCategoryLink,importFavorites,clearFavorites,changePreference,resetPreferences,changePreview,changeCustomWidth,changeVersion,menu,
     copyText,copyLink,copySource,retryCatalog}=app;
@@ -69,7 +70,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
   const notLibrary=settingsActive;
   const liked=selected?state.favorites.has(selected.id):false;
   const knownAssetIds=useMemo(()=>new Set(state.assets.map(asset=>asset.id)),[state.assets]);
-  const counts=useMemo(()=>categoryCounts(state.assets),[state.assets]);
+  const counts=useMemo(()=>elementCounts(state.assets),[state.assets]);
   // 弹层只在“当前项目 + 当前视图”这个上下文里有效：切换项目或进出设置/管理页时，
   // 渲染期就能判定为已关闭，不需要 effect 里回调 setState（避免级联渲染和残留一帧旧内容）。
   // 存储上一次的上下文键并就地重置，密钥变化后旧值被丢弃，回到同一项目不会自动弹回。
@@ -378,6 +379,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
     const summary=state.loading?'正在加载项目目录…':state.error?'目录加载失败':directoryStatus||(state.favoritesOnly?
       '我的收藏共 '+favoriteCount+' 项，当前显示 '+filtered.length+' 项':state.query.trim()?
       '搜索“'+state.query.trim().slice(0,36)+'”，找到 '+filtered.length+' 个项目':
+      isElementCategory(state.category)?state.labels[state.category]+' · '+filtered.length+' 个样式':
       '当前显示 '+filtered.length+' 个项目');
     if(emptyReset.textContent!==action)emptyReset.replaceChildren(action);
     if(nodes.emptyMessage.textContent!==message)nodes.emptyMessage.replaceChildren(message);
@@ -393,7 +395,7 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       resetControl.removeEventListener('click',handle);
       emptyReset.removeEventListener('click',handle);
     };
-  },[nodes,reset,retryCatalog,applyPreset,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,favoriteCount,state.sort,state.groupBy,state.query,directoryStatus]);
+  },[nodes,reset,retryCatalog,applyPreset,filteredActive,filtered.length,state.loading,state.error,state.favoritesOnly,favoriteCount,state.sort,state.groupBy,state.query,state.category,state.labels,directoryStatus]);
   useEffect(()=>{
     if(!notice)return;
     nodes.toast.classList.add('show');
@@ -480,14 +482,14 @@ function WorkbenchPortals({nodes}:{nodes:ReturnType<typeof workbenchNodes>}){
       // 指南和设置隐藏了选中态。返回已有的收藏范围时不反向关闭筛选。
       if(key==='favoritesOnly'&&state.favoritesOnly&&state.view!=='library')openView('library');
       else filter(key,value);
-      if(mobile)focusDirectoryToggle(false);
+      if(mobile&&state.view!=='library')focusDirectoryToggle(false);
     }} onProject={id=>{reset();changeFacet("projectId",id);}}/>,nodes.quickFilters)}
-    {createPortal(<CategoryNavigation categories={state.categories} counts={counts} current={state.category}
+    {createPortal(<CategoryNavigation categories={ELEMENT_CATEGORIES} counts={counts} current={state.category}
       settingsActive={notLibrary||startActive} onChange={id=>{
         filter('category',id);
-        if(mobile)focusDirectoryToggle(false);
+        if(mobile&&state.view!=='library')focusDirectoryToggle(false);
       }}/>,nodes.categories)}
-    {createPortal(<ListControls state={state} browse={browse} facets={facets} onSort={changeSort}
+    {createPortal(<ListControls state={state} browse={browse} facets={facets} scopeCounts={scopeCounts} onScope={filter} onSort={changeSort}
       favoriteCount={favoriteCount} onCopyCategory={copyCategoryLink} onClearQuery={()=>changeSearch('')}
       onSearchFavorites={event=>{
         openPalette(event);

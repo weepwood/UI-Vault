@@ -1,5 +1,6 @@
 // Generated from canonical TypeScript by npm run types:sync; do not edit.
 import { useMemo, useState } from 'react';
+import { isElementCategory } from '../assets/core/element-categories.js';
 import { directoryGroups, directoryRows } from '../assets/core/catalog-consolidation.js';
 import { hasAssetDetail } from '../assets/core/catalog-manifest.js';
 import { filterAssets, catalogFacetOptions, createCatalogFacetMatcher, facetSelection } from '../assets/core/catalog.js';
@@ -24,25 +25,37 @@ function memoizeLast(compute) {
 // chooseVisible 和目录共用未折叠结果。只有基础范围改变时才重新评分排序。
 export function createCatalogSelector() {
     const rank = memoizeLast(({ assets, favorites, ...filters }) => filterAssets(assets, { ...filters, includeDetail: Boolean(filters.query) && assets.every(hasAssetDetail) }, favorites));
-    const match = memoizeLast(({ ordered, ...selectedFacets }) => {
+    const match = memoizeLast(({ ranked, importedOnly, curatedOnly, ...selectedFacets }) => {
         const hasFacets = Object.values(selectedFacets).some(value => facetSelection(value).length);
-        const matches = hasFacets ? ordered.filter(createCatalogFacetMatcher(selectedFacets)) : ordered;
-        return { ordered, selectedFacets, hasFacets, matches };
+        const candidates = hasFacets ? ranked.filter(createCatalogFacetMatcher(selectedFacets)) : ranked;
+        // 与其它分面相同，候选数忽略自身条件，保留另一项条件。不重复全文评分。
+        const scopeCounts = { curatedOnly: 0, importedOnly: 0 };
+        for (const asset of candidates) {
+            if (asset.curated && (!importedOnly || asset.originRepo))
+                scopeCounts.curatedOnly++;
+            if (asset.originRepo && (!curatedOnly || asset.curated))
+                scopeCounts.importedOnly++;
+        }
+        const scope = (items) => importedOnly || curatedOnly ?
+            items.filter(item => (!importedOnly || item.originRepo) && (!curatedOnly || item.curated === true)) : items;
+        const ordered = scope(ranked);
+        const matches = hasFacets ? scope(candidates) : ordered;
+        return { ordered, selectedFacets, hasFacets, matches, scopeCounts };
     });
     return (state) => {
         const { assets, favorites, labels, category, tag, reuse, query, sort, style, technology, source, projectId, favoritesOnly, importedOnly, curatedOnly } = state;
         // 非收藏视图只需在 directoryRows 中保留已收藏的折叠项。
-        const ordered = rank({ assets, labels, category, reuse, query, sort, favoritesOnly, importedOnly, curatedOnly,
+        const ranked = rank({ assets, labels, category, reuse, query, sort, favoritesOnly,
             favorites: favoritesOnly ? favorites : undefined });
-        return match({ ordered, tag, style, technology, source, projectId });
+        return match({ ranked, importedOnly, curatedOnly, tag, style, technology, source, projectId });
     };
 }
 export function useCatalogResults(state, selector) {
     const select = useMemo(() => selector ?? createCatalogSelector(), [selector]);
-    const { ordered, selectedFacets, hasFacets, matches } = select(state);
+    const { ordered, selectedFacets, hasFacets, matches, scopeCounts } = select(state);
     const { favorites, query, sort, reuse, favoritesOnly, importedOnly, curatedOnly } = state;
     // 明确的搜索、收藏、分面和分组都保留完整命中，只有浏览时才归并。
-    const compact = !query?.trim() && !favoritesOnly && !importedOnly && !curatedOnly && !reuse &&
+    const compact = !isElementCategory(state.category) && !query?.trim() && !favoritesOnly && !importedOnly && !curatedOnly && !reuse &&
         (!state.groupBy || state.groupBy === 'none') && sort === 'featured' &&
         !hasFacets;
     const index = useMemo(() => directoryGroups(compact ? matches : []), [compact, matches]);
@@ -78,5 +91,5 @@ export function useCatalogResults(state, selector) {
     }, [index, expanded, jump]);
     const facets = useMemo(() => catalogFacetOptions(ordered, selectedFacets), [ordered, selectedFacets]);
     const tags = useMemo(() => facets.tag.map(item => item.value), [facets.tag]);
-    return { filtered, tags, facets, browse };
+    return { filtered, tags, facets, browse, scopeCounts };
 }

@@ -1,3 +1,4 @@
+import {matchesCategory} from './element-categories.js';
 import {canExportMotion,motionGroupFor} from './motion-playground.js';
 import {parameterSchemaFor} from './demo-parameters.js';
 import {COMPONENT_FAMILIES,componentFamilyOf} from './component-families.js';
@@ -556,7 +557,7 @@ export function filterAssets(assets:readonly CatalogAsset[],{category='all',tag=
   const matches:{asset:CatalogAsset;score:number}[]=[];
   const matchesFacets=createCatalogFacetMatcher({tag,style,technology,source,projectId});
   for(const asset of assets){
-    if((category!=='all'&&asset.type!==category)||
+    if((category!=='all'&&!matchesCategory(asset,category))||
       (favoritesOnly&&!favorites.has(asset.id))||
       (importedOnly&&!asset.originRepo)||
       (curatedOnly&&asset.curated!==true)||
@@ -642,7 +643,7 @@ export function highlightSearchText(value:unknown,query:unknown):HighlightPiece[
   return pieces;
 }
 
-// 和侧栏「全部资源」使用同一份完整目录，家族折叠、收藏和查询不改变分类总数。
+// 保留按原资产类型统计的接口，基础元素单独使用 elementCounts。
 export function categoryCounts(assets:readonly Pick<CatalogAsset,'type'>[]):ReadonlyMap<string,number>{
   const counts=new Map<string,number>();
   for(const {type} of assets)counts.set(type,(counts.get(type)??0)+1);

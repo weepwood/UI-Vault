@@ -21,7 +21,7 @@ test('初始状态与现有 filterAssets 协议兼容',()=>{
   assert.deepEqual(filterAssets(state.assets,state,new Set()).map(x=>x.id),['a']);
 });
 
-test('三个快捷筛选互斥，分类切换清空标签但保留搜索与排序',()=>{
+test('分类、收藏和次级筛选保留标签、搜索与排序，全部清除范围并保留排序',()=>{
   const state=createWorkbenchState();
   setCatalogQuery(state,'glow');
   setCatalogSort(state,'project');
@@ -30,19 +30,24 @@ test('三个快捷筛选互斥，分类切换清空标签但保留搜索与排�
   setCatalogTag(state,'glass');
   changeCatalogFilter(state,'favoritesOnly');
   assert.equal(state.favoritesOnly,true);
-  assert.equal(state.tag,'');
+  assert.equal(state.tag,'glass');
   changeCatalogFilter(state,'importedOnly');
   assert.equal(state.importedOnly,true);
-  assert.equal(state.favoritesOnly,false);
+  assert.equal(state.favoritesOnly,true);
   assert.equal(state.curatedOnly,false);
   changeCatalogFilter(state,'curatedOnly');
   assert.equal(state.curatedOnly,true);
-  changeCatalogFilter(state,'category','component');
-  assert.equal(state.category,'component');
-  assert.equal(state.curatedOnly,false);
+  changeCatalogFilter(state,'category','button');
+  assert.equal(state.category,'button');
+  assert.equal(state.curatedOnly,true);
+  assert.equal(state.importedOnly,true);
+  assert.equal(state.favoritesOnly,true);
+  assert.equal(state.tag,'glass');
   assert.equal(state.query,'glow');
   assert.equal(state.sort,'az');
   assert.equal(hasActiveCatalogFilters(state),true);
+  changeCatalogFilter(state,'category','all');
+  assert.deepEqual(Object.fromEntries(Object.keys(DEFAULT_FILTERS).map(key=>[key,state[key]])),{...DEFAULT_FILTERS,sort:'az',groupBy:'project'});
   assert.throws(()=>changeCatalogFilter(state,'nonexistent'),RangeError);
   assert.throws(()=>setCatalogSort(state,'bad'),RangeError);
 });

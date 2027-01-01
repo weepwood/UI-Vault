@@ -7,39 +7,39 @@ import {exampleAsset,mountLibrary} from './helpers/workbench-harness.mjs';
 const categories=[{id:'component',label:'界面组件'},{id:'effect',label:'动效实验'},{id:'empty',label:'留空分类'}];
 const nav='#main .related-components';
 const implementations='#dialog-overview .related-implementations button';
-const category='#category-nav [data-category="component"]';
+const category='#category-nav [data-category="button"]';
 
 test('侧栏分类按完整目录显示计数，折叠、收藏与筛选保留名称、数量及选中态',async t=>{
-  const items=['menu-button-lab','dropdown-menu','plain'].map(id=>exampleAsset(id));
+  const items=['magnetic-button','magnet-button-lab','plain'].map(id=>exampleAsset(id,{tags:['按钮']}));
   items.push(exampleAsset('other',{type:'effect'}));
   const {get,all,find,click,watchPreview,window}=await mountLibrary(t,{items,categories});
   const check=watchPreview();
   const counts=()=>all('#category-nav .filter-count').map(el=>el.textContent);
-  assert.deepEqual(counts(),['3','1','0']);
+  assert.deepEqual(counts(),['3','0','0','0','0','0','0','0','0','0','1','0']);
   await click(category);
   assert.equal(get(category).getAttribute('aria-pressed'),'true');
   assert.equal(all('#category-nav .is-active').length,1);
-  assert.equal(get(category).getAttribute('aria-label'),'界面组件');
+  assert.equal(get(category).getAttribute('aria-label'),'按钮');
   assert.equal(get(category).getAttribute('aria-description'),'3 项资源');
-  assert.equal(new URL(window.location.href).searchParams.get('category'),'component');
+  assert.equal(new URL(window.location.href).searchParams.get('category'),'button');
   await click('#preview-favorite');
   await click('[data-favorites="toggle"]');
   assert.equal(get(category).getAttribute('aria-pressed'),'true');
   assert.equal(new URL(window.location.href).searchParams.get('fav'),'1');
   assert.equal(all('#gallery [data-open]').length,1);
   await click('#nav-collapse-toggle');
-  assert.deepEqual(counts(),['3','1','0']);
+  assert.deepEqual(counts(),['3','0','0','0','0','0','0','0','0','0','1','0']);
   await click(category);
   assert.equal(get('[data-favorites="toggle"]').getAttribute('aria-pressed'),'true');
   await click('[data-favorites="toggle"]');
   assert.equal(get('[data-favorites="toggle"]').getAttribute('aria-pressed'),'false');
   assert.equal(get(category).getAttribute('aria-pressed'),'true');
-  assert.equal(get(category).title,'界面组件');
+  assert.equal(get(category).title,'按钮');
   check();
-  await click('#category-nav [data-category="empty"]');
+  await click('#category-nav [data-category="input"]');
   assert.equal(get('#empty').hidden,false);
   assert.equal(find(nav),null);
-  assert.deepEqual(counts(),['3','1','0']);
+  assert.deepEqual(counts(),['3','0','0','0','0','0','0','0','0','0','1','0']);
 });
 
 test('预览没有常驻相关栏，弹窗内切换家族实现保留分类、深链接和历史',async t=>{
@@ -61,7 +61,7 @@ test('预览没有常驻相关栏，弹窗内切换家族实现保留分类、�
   assert.equal(get('#preview-title').textContent,'下拉菜单');
   const url=new URL(window.location.href);
   assert.equal(url.searchParams.get('asset'),'dropdown-menu');
-  assert.equal(url.searchParams.get('category'),'component');
+  assert.equal(url.searchParams.get('category'),'button');
   assert.equal(history.length,length+1);
   assert.equal(get(category).getAttribute('aria-pressed'),'true');
   assert.ok(get('#preview-stage iframe')===frame);
@@ -74,7 +74,7 @@ test('预览没有常驻相关栏，弹窗内切换家族实现保留分类、�
   assert.equal(find(nav),null);
 });
 
-test('手机切换分类后关闭目录并归还焦点，目录打开时预览不可操作',async t=>{
+test('手机切换分类保留目录和焦点，选择具体样式后才返回预览',async t=>{
   const {window,document,get,click,watchPreview}=await mountLibrary(t,{categories});
   const original={width:window.innerWidth,height:window.innerHeight},check=watchPreview();
   t.after(()=>window.happyDOM.setViewport(original));
@@ -84,8 +84,11 @@ test('手机切换分类后关闭目录并归还焦点，目录打开时预览�
   get(category).focus();
   await click(category);
   await new Promise(resolve=>window.requestAnimationFrame(resolve));
+  assert.equal(get('#menu-toggle').getAttribute('aria-expanded'),'true');
+  assert.ok(document.activeElement===get(category));
+  assert.ok(get('#preview-stage').closest('[inert]'));
+  await click('#gallery [data-open="alpha"]');
   assert.equal(get('#menu-toggle').getAttribute('aria-expanded'),'false');
-  assert.ok(document.activeElement===get('#menu-toggle'));
   assert.equal(get('#preview-stage').closest('[inert]'),null);
   assert.equal(get(category).getAttribute('aria-pressed'),'true');
   check();
