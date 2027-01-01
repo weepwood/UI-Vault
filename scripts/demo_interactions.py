@@ -19,7 +19,7 @@ SEARCH = {
     'transfer-picker': ('input[type=search]', '.empty'),
     'cascade-tree-lab': ('#searchInput', '#treeRoot, #treeEmpty'),
     'combobox-lab': ('#comboInput', '#comboListbox'),
-    'command-palette': ('#q', '#list'),
+    'command-palette': ('#q', '#empty'),
     'desktop-shell-lab': ('#command-search', '#commands', '#open-commands'),
     'faceted-filter-lab': ('#keyword', '#empty-box'),
     'gr8r-task-workbench': ('#task-search', '#task-list'),

@@ -155,10 +155,9 @@ const fixtures = {
   'command-palette': {
     '#list': '<div class="hl show"></div><div class="group" role="group"><span class="glabel">Actions</span>' +
       '<button class="item on" role="option" aria-selected="true"><span class="ibox"></span>' +
-      '<span class="label">Invite teammate<span class="alias">· 邀请</span></span>' +
-      '<span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>⇧</kbd><kbd>I</kbd></span><span class="enter"></span></button></div>' +
-      '<div class="empty" role="status"><div>No results for <b>“xyz”</b></div><span>Try another keyword, or press esc to clear</span></div>',
-    '#toast': '<i></i>Ran <b>Invite teammate</b>'
+      '<span class="copy"><span class="label">Invite teammate<span class="alias">· 邀请</span></span></span>' +
+      '<span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>⇧</kbd><kbd>I</kbd></span><span class="enter"></span></button></div>',
+    '#toast': 'Selected <b>Invite teammate</b>'
   },
   'number-input': {
     '#decimalChips': '<button class="chip" aria-pressed="true">0 位</button>',

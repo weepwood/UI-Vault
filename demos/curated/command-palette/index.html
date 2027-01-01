@@ -9,15 +9,15 @@
   设计参考：https://codedvisuals.com/visuals/search/command-palette
   仅参考视觉结构与交互方式，未复制或移植原站源码；图标路径来自 Lucide（ISC）。
   单文件、无外部请求：字体走系统栈，全部资源内联。
-  v2：模糊匹配+排序+命中高亮、滑动高亮块、键鼠模式分离、全局快捷键、最近使用、执行反馈。
+  v2：模糊匹配+排序+命中高亮、滑动高亮块、键鼠模式分离、全局快捷键、最近选择、选择反馈。
 -->
 <style>
 /* TUNING · codedvisuals Command Palette 的独立实现（v2 可用版）。
-   尺寸：面板 336px 宽 / 圆角 14-10-8 / 内边距 6-11-12；列表固定 229px 高，过滤时面板不跳动。
+   尺寸：面板 336px 宽 / 圆角 14-10-8；列表与空态固定 229px 高，命令行和清除按钮最小高度 44px。
    主题令牌：--card --muted --accent --border --primary --muted-foreground --mark，深浅两套（html.dark）。
    匹配：前缀 100 > 词首 80 > 包含 60 > 子序列 40-跨度；多词加权求和，关键词/组名命中记 30。
    交互：输入即时过滤、↑↓/PgUp·PgDn/Ctrl+N·P 移动、↵ 派发 palette:select、Esc 先清空再失焦、
-        ⌘/Ctrl+K 聚焦、⌘/Ctrl+⇧+字母 直接执行、pointermove 接管高亮。
+        ⌘/Ctrl+K 聚焦全选、⌘/Ctrl+⇧+字母 直接选择、pointermove 接管高亮。
    动效：滑动高亮块 160ms、行内 120ms；无装饰性循环动画，prefers-reduced-motion 下全部归零。 */
 :root{
   --background:oklch(100% 0 0);
@@ -29,11 +29,9 @@
   --muted-foreground:oklch(52.6% 0 0);
   --accent:oklch(96% 0 0);
   --border:oklch(92.2% 0 0);
-  --mark:oklch(62.3% .214 259.815);
+  --mark:oklch(52% .214 259.815);
   --shadow-xs:0 1px 2px 0 rgb(0 0 0 / .05);
   --shadow-lg:0 12px 32px -12px rgb(0 0 0 / .18);
-
-  --green-500:oklch(72.3% .219 149.579);
 
   --ease:cubic-bezier(.2,.8,.2,1);
   --font-sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",Arial,sans-serif;
@@ -102,9 +100,10 @@ body{
 .q::placeholder{color:var(--muted-foreground);opacity:1}
 
 .clear{
-  display:none;width:16px;height:16px;flex-shrink:0;align-items:center;justify-content:center;
-  border:0;padding:0;border-radius:999px;cursor:pointer;
+  display:none;width:44px;height:44px;flex-shrink:0;align-items:center;justify-content:center;
+  border:0;margin:0 -6px;padding:14px;border-radius:999px;cursor:pointer;
   background:color-mix(in oklab,var(--foreground) 10%,transparent);color:var(--muted-foreground);
+  background-clip:content-box;
 }
 .clear svg{width:9px;height:9px}
 .field.has-value .clear{display:flex}
@@ -115,16 +114,18 @@ body{
   background:color-mix(in oklab,var(--primary) 10%,transparent);
   box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--primary) 15%,transparent);
   font-size:12px;line-height:1.4;font-weight:600;color:var(--primary);
-  font-variant-numeric:tabular-nums;transition:opacity .15s;
+  font-variant-numeric:tabular-nums;
 }
-.count.zero{opacity:.45}
 html.dark .count{background:var(--primary);color:var(--primary-foreground);box-shadow:none}
 
 .listcard{position:relative;border-radius:10px;border:1px solid var(--border);background:var(--card);box-shadow:var(--shadow-xs);overflow:hidden}
+.list,.empty{height:229px}
+.list[hidden],.empty[hidden]{display:none}
 .list{
   position:relative;display:flex;flex-direction:column;padding:4px 0 6px;
-  height:229px;overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px;
+  overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px;
 }
+.list:focus{outline:2px solid var(--primary);outline-offset:-2px}
 .list::-webkit-scrollbar{width:10px}
 .list::-webkit-scrollbar-thumb{
   background:color-mix(in oklab,var(--foreground) 12%,transparent);
@@ -148,7 +149,7 @@ html.dark .count{background:var(--primary);color:var(--primary-foreground);box-s
 
 .item{
   position:relative;margin:0 6px;display:flex;align-items:center;gap:7px;
-  border-radius:8px;padding:6px 8px;text-align:left;
+  min-height:44px;border-radius:8px;padding:4px 8px;text-align:left;
   background:none;border:0;font:inherit;color:inherit;cursor:pointer;
   -webkit-appearance:none;appearance:none;outline:0;
 }
@@ -161,9 +162,10 @@ html.dark .count{background:var(--primary);color:var(--primary-foreground);box-s
 .ibox svg{width:12px;height:12px}
 .item.on .ibox{color:var(--foreground)}
 
-.label{min-width:0;flex:1;overflow-wrap:anywhere;
-  font-size:13px;line-height:1.45;font-weight:500;color:var(--foreground)}
+.copy{min-width:0;flex:1;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;overflow-wrap:anywhere}
+.label{font-size:13px;line-height:1.45;font-weight:500;color:var(--foreground)}
 .label mark{background:none;color:var(--mark);font-weight:650}
+.recent{font-size:12px;line-height:1.4;color:var(--muted-foreground)}
 .alias{display:inline-block;margin-left:6px;font-size:12px;color:var(--muted-foreground);font-weight:400}
 
 .keys{display:flex;flex-shrink:0;align-items:center;gap:3px;transition:opacity .12s}
@@ -179,7 +181,7 @@ kbd{
 .item.on .enter{opacity:1;transform:none}
 
 /* 空态 */
-.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   padding:8px 16px;text-align:center;font-size:13px;line-height:1.5;color:var(--muted-foreground)}
 .empty b{color:var(--foreground);font-weight:600;word-break:break-all}
 .empty span{font-size:12px}
@@ -191,7 +193,7 @@ kbd{
 .fkey{display:flex;align-items:center;gap:4px}
 .fkey>span{font-size:12px;line-height:1.4;color:var(--muted-foreground)}
 
-/* 执行反馈 */
+/* 选择回执 */
 .toast{
   display:flex;align-items:center;gap:6px;min-height:32px;max-width:calc(100vw - 48px);padding:5px 12px;border-radius:999px;
   border:1px solid var(--border);background:var(--card);box-shadow:var(--shadow-xs);
@@ -200,7 +202,6 @@ kbd{
 }
 .toast.show{opacity:1;transform:none}
 .toast b{color:var(--foreground);font-weight:600}
-.toast i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--green-500);font-style:normal}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -216,7 +217,6 @@ button{
 button:focus-visible,.panel:has(.q:focus-visible) .item[aria-selected="true"]{
   outline:2px solid;outline-color:var(--foreground);outline-offset:-3px;
 }
-.clear:focus-visible{outline-offset:2px}
 .clear{--hover-fill:color-mix(in oklab,var(--foreground) 16%,transparent);--press-fill:color-mix(in oklab,var(--foreground) 24%,transparent)}
 @media (hover: hover){
   button:not(:disabled):hover{background-color:var(--hover-fill);color:var(--foreground);transform:translateY(-1px)}
@@ -227,11 +227,10 @@ button:not(:disabled):active,button.item:not(:disabled).press{
 button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-slow)}
 @media (any-pointer: coarse){
   button{min-width:44px;min-height:44px;--press-scale:1}
-  .clear{margin:-14px -6px;padding:14px;background-clip:content-box}
-  .clear:focus-visible{outline-offset:-3px}
 }
 @media (prefers-reduced-motion: reduce){
-  button:disabled,button{transition:none}
+  /* 避免通配的极短过渡让列表焦点框从 0px 起步。 */
+  .list,button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active,button.item:not(:disabled).press{transform:none}
 }
 </style>
@@ -242,7 +241,7 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
   <div class="panel" id="panel">
     <div class="field" id="field">
       <svg class="ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
-      <input id="q" class="q" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" aria-activedescendant="" placeholder="Search commands…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search commands">
+      <input id="q" class="q" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" placeholder="Search commands…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search commands">
       <button class="clear" id="clear" type="button" aria-label="Clear search" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
       </button>
@@ -252,6 +251,10 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
     <div class="body">
       <div class="listcard">
         <div class="list" id="list" role="listbox" aria-label="Commands"></div>
+        <div class="empty" id="empty" hidden>
+          <div>No results for <b dir="auto"></b></div>
+          <span>Try another keyword or press Esc to clear.</span>
+        </div>
         <div class="footer">
           <div class="fkeys">
             <span class="fkey"><kbd>↑</kbd><kbd>↓</kbd><span>Navigate</span></span>
@@ -263,8 +266,8 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
     </div>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="sr" id="live" aria-live="polite"></div>
+  <div class="toast" id="toast" aria-hidden="true">Selected <b></b></div>
+  <div class="sr" id="live" role="status" aria-atomic="true"></div>
 </div>
 
 <script>
@@ -299,6 +302,7 @@ const COMMANDS = [
   { id:'board',    group:'Recent',  icon:'columns',  label:'Sprint board — Week 24',     keywords:'board sprint kanban 看板 迭代 排期' },
   { id:'settings', group:'Recent',  icon:'settings', label:'Workspace settings',           keywords:'preferences config 设置 工作区' }
 ];
+// Recent 是已有命令的分组值，保留给搜索和事件负载。界面上的 Recent 只标记实际选择。
 const GROUP_ORDER = ['Actions','Recent'];
 
 /* ============ 匹配：前缀 > 词首 > 包含 > 子序列，返回分数与命中位置 ============ */
@@ -336,7 +340,7 @@ function matchCmd(cmd, tokens) {
 /* ============ 状态 ============ */
 const $ = id => document.getElementById(id);
 const input = $('q'), listEl = $('list'), countEl = $('count'), field = $('field'),
-      panel = $('panel'), toast = $('toast'), live = $('live');
+      empty = $('empty'), toast = $('toast'), live = $('live');
 const hl = document.createElement('div'); hl.className = 'hl';
 
 let rows = [];         // [{cmd, hits, viaAlias}]
@@ -351,7 +355,7 @@ $('kHint').textContent = MOD + (IS_MAC ? 'K' : '+K');
 function compute(query) {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!tokens.length) {
-    // 无查询：最近使用的命令排在 Recent 组前列
+    // 无查询时保持分组顺序，最近选过的命令在各自组内置顶。
     return COMMANDS.map(cmd => ({ cmd, hits: new Set(), viaAlias: false }))
       .sort((a, b) => GROUP_ORDER.indexOf(a.cmd.group) - GROUP_ORDER.indexOf(b.cmd.group) ||
         rank(a.cmd) - rank(b.cmd));
@@ -376,44 +380,47 @@ function highlight(label, hits) {
 const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
+function announce(message) {
+  if (live.textContent !== message) live.textContent = message;
+}
+
 function render(query) {
   const q = query.trim();
   rows = compute(query);
-  // 有查询时按相关度扁平排序后再按出现顺序分组，最佳结果永远在第一位
   active = 0;
+  toast.classList.remove('show');
   field.classList.toggle('has-value', !!query);
   countEl.textContent = rows.length;
-  countEl.classList.toggle('zero', !rows.length);
-  listEl.innerHTML = '';
-  listEl.appendChild(hl);
-  listEl.scrollTop = 0;
+  listEl.replaceChildren();
+  listEl.hidden = !rows.length;
+  empty.hidden = !!rows.length;
+  input.setAttribute('aria-expanded', String(!listEl.hidden));
 
   if (!rows.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty'; empty.setAttribute('role', 'status');
-    empty.innerHTML = '<div>No results for <b></b></div><span>Try another keyword, or press esc to clear</span>';
-    empty.querySelector('b').textContent = '“' + q + '”';
-    listEl.appendChild(empty);
+    const chars = Array.from(q);
+    empty.querySelector('b').textContent = '“' + (chars.length > 18 ? chars.slice(0, 18).join('') + '…' : q) + '”';
     input.removeAttribute('aria-activedescendant');
     hl.classList.remove('show');
-    live.textContent = 'No commands found';
+    announce('No commands found. ' + empty.querySelector('span').textContent);
     return;
   }
 
+  listEl.appendChild(hl);
+  listEl.scrollTop = 0;
+  // 有查询时只有一个结果组，保持全局相关度顺序。
   const groups = new Map();
-  rows.forEach((r, i) => {
+  rows.forEach(r => {
     const group=q?'Results':r.cmd.group;
     if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push({ ...r, i });
+    groups.get(group).push(r);
   });
-  // 有查询时组顺序跟随最高分；无查询时用固定顺序
   // 下标需要按视觉顺序重排，保证 ↑↓ 与所见一致
   const flat = [];
   groups.forEach((list, g) => {
     const wrap = document.createElement('div');
     wrap.className = 'group'; wrap.setAttribute('role', 'group');
     const gid = 'g-' + g; wrap.setAttribute('aria-labelledby', gid);
-    wrap.innerHTML = `<span class="glabel" id="${gid}">${g}</span>`;
+    wrap.innerHTML = `<span class="glabel" id="${gid}">${g === 'Recent' ? 'Workspace' : g}</span>`;
     list.forEach(r => {
       const idx = flat.length; flat.push(r);
       const btn = document.createElement('button');
@@ -423,15 +430,16 @@ function render(query) {
       const keys = r.cmd.key
         ? `<span class="keys" aria-hidden="true"><kbd>${MOD}</kbd><kbd>⇧</kbd><kbd>${r.cmd.key}</kbd></span>` : '';
       const alias = r.viaAlias ? `<span class="alias">· ${r.cmd.keywords.split(' ').find(w => /[^\x00-\x7f]/.test(w) && q.toLowerCase().split(/\s+/).some(t => w.includes(t))) || 'alias'}</span>` : '';
+      const marker = q ? '' : '<span class="recent" hidden>Recent</span>';
       btn.innerHTML = `<span class="ibox">${svg(r.cmd.icon)}</span>
-        <span class="label">${highlight(r.cmd.label, r.hits)}${alias}</span>${keys}
+        <span class="copy"><span class="label">${highlight(r.cmd.label, r.hits)}${alias}</span>${marker}</span>${keys}
         <span class="enter">${svg('enter')}</span>`;
       wrap.appendChild(btn);
     });
     listEl.appendChild(wrap);
   });
   rows = flat;
-  live.textContent = rows.length + (rows.length === 1 ? ' command' : ' commands');
+  announce(rows.length + (rows.length === 1 ? ' command' : ' commands'));
   paint(false, true);
 }
 
@@ -440,7 +448,10 @@ const items = () => [...listEl.querySelectorAll('.item')];
 function paint(scroll, instant) {
   let cur = null;
   items().forEach(el => {
-    const on = Number(el.dataset.i) === active;
+    const index = Number(el.dataset.i);
+    const on = index === active;
+    const marker = el.querySelector('.recent');
+    if (marker) marker.hidden = !recent.includes(rows[index].cmd.id);
     el.classList.toggle('on', on);
     el.setAttribute('aria-selected', String(on));
     if (on) cur = el;
@@ -470,12 +481,15 @@ function select(i) {
   const cmd = r.cmd;
   recent = [cmd.id, ...recent.filter(x => x !== cmd.id)].slice(0, 5);
   store.set(recent);
+  // 标记变化可能让窄屏标签折行。保持本次选择的下标，在下一次过滤时再排序。
+  active = i;
+  paint(true);
 
   const el = listEl.querySelector(`[data-i="${i}"]`);
   clearTimeout(pressTimer);pressedEl?.classList.remove('press');pressedEl=el;
   el?.classList.add('press'); pressTimer=setTimeout(() => el?.classList.remove('press'), 120);
-  toast.innerHTML = '<i></i>Ran <b></b>';
   toast.querySelector('b').textContent = cmd.label;
+  announce(toast.textContent);
   toast.classList.add('show'); clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
 
@@ -509,7 +523,7 @@ input.addEventListener('keydown', e => {
       if (input.value) { input.value = ''; render(''); syncEsc(); } else input.blur();
       break;
     case 'n': case 'j': if (ctrl) { e.preventDefault(); move(1); } break;
-    case 'p': case 'k': if (ctrl) { e.preventDefault(); move(-1); } break;
+    case 'p': if (ctrl) { e.preventDefault(); move(-1); } break;
   }
 });
 
@@ -523,16 +537,21 @@ listEl.addEventListener('pointermove', e => {
   const i = Number(row.dataset.i);
   if (i !== active) { active = i; paint(false); }
 });
-listEl.addEventListener('pointerdown', e => { if (e.target.closest('.item')) e.preventDefault(); }); // 保持输入框焦点
+// 触屏 iframe 也可能补发 mousedown。两处只保留输入焦点，选择统一交给 click。
+function keepInputFocus(e) {
+  if (e.target.closest('.item')) e.preventDefault();
+}
+listEl.addEventListener('pointerdown', keepInputFocus);
+listEl.addEventListener('mousedown', keepInputFocus);
 listEl.addEventListener('click', e => {
   const row = e.target.closest('.item');
-  if (row){active=Number(row.dataset.i);paint(false);select(active);}
+  if (row) select(Number(row.dataset.i));
 });
 
-/* 全局快捷键：⌘/Ctrl+K 聚焦，⌘/Ctrl+⇧+字母 直接执行 */
+/* 全局快捷键：⌘/Ctrl+K 只聚焦全选，⌘/Ctrl+⇧+字母直接选择 */
 document.addEventListener('keydown', e => {
   if(e.isComposing||e.keyCode===229||e.repeat||e.altKey)return;
-  const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+  const mod = e.ctrlKey || (IS_MAC && e.metaKey);
   if (!mod) return;
   const k = e.key.toLowerCase();
   if (k === 'k' && !e.shiftKey) { e.preventDefault(); input.focus(); input.select(); return; }
@@ -543,7 +562,7 @@ document.addEventListener('keydown', e => {
       if (input.value) { input.value = ''; render(''); syncEsc(); }
       const i = rows.findIndex(r => r.cmd === cmd);
       if (i < 0) return;
-      active = i; paint(true); select(i);
+      select(i);
     }
   }
 });

@@ -28,6 +28,135 @@ async def prepare_clock(page, asset_id):
         await page.clock.pause_at(1_700_000_060)
 
 
+async def check_command_palette(page):
+    q = page.get_by_role("combobox")
+    labels = page.locator(".item .label")
+    selected = page.locator('.item[aria-selected=true]')
+    commands = ["New project", "New document", "Invite teammate", "New task",
+                "Release checklist — v2.4", "Sprint board — Week 24", "Workspace settings"]
+    await expect(labels).to_have_text(commands)
+    await expect(page.locator(".glabel")).to_have_text(["Actions", "Workspace"])
+    await expect(page.locator(".recent:visible")).to_have_count(0)
+    assert await selected.evaluate("e => e.offsetHeight >= 44")
+    await q.press("Tab")
+    await expect(page.get_by_role("listbox")).to_be_focused()
+    await expect(page.get_by_role("listbox")).to_have_css("outline-width", "2px")
+    await page.keyboard.press("Shift+Tab")
+    await expect(q).to_be_focused()
+    await page.evaluate("""() => {
+        window.__selected = [];
+        document.addEventListener('palette:select', e => {
+            const {item, index, label, group, query} = e.detail;
+            window.__selected.push([e.target.id, item.id, index, label, group, query]);
+        });
+    }""")
+    await q.fill("nwp")
+    await expect(labels).to_have_text(["New project"])
+    await q.press("Enter")
+    await q.fill("邀请")
+    await page.get_by_role("option").click()
+    await expect(q).to_be_focused()
+    await expect(page.locator("#toast.show")).to_have_text("Selected Invite teammate")
+    await expect(page.locator("#live")).to_have_text("Selected Invite teammate")
+    events = [["q", "project", 0, "New project", "Actions", "nwp"],
+              ["q", "invite", 0, "Invite teammate", "Actions", "邀请"]]
+    assert await page.evaluate("window.__selected") == events
+    await q.press("Escape")
+    await expect(labels).to_have_text([commands[2], commands[0], commands[1], *commands[3:]])
+    await expect(page.locator(".item:has(.recent:visible) .label")).to_have_text(["Invite teammate", "New project"])
+
+    async def focus_and_select(term, name, command_id, blur=False):
+        await expect(selected).to_have_attribute("id", "opt-1")
+        await expect(selected.locator(".label")).to_contain_text(name)
+        await q.evaluate("e => e.setSelectionRange(0, 0)")
+        if blur:
+            await q.evaluate("e => e.blur()")
+            await expect(q).not_to_be_focused()
+        await page.keyboard.press("Control+k")
+        await expect(q).to_be_focused()
+        await expect(q).to_have_attribute("aria-activedescendant", "opt-1")
+        await expect(selected).to_have_attribute("id", "opt-1")
+        assert await q.evaluate("e => [e.value, e.selectionStart, e.selectionEnd]") == [term, 0, len(term)]
+        assert await page.evaluate("window.__selected") == events
+        await page.keyboard.press("Enter")
+        events.append(["q", command_id, 1, name, "Actions", term])
+        assert await page.evaluate("window.__selected") == events
+
+    await q.press("Control+n")
+    await focus_and_select("", "New project", "project")
+    await q.fill("新建")
+    await expect(labels).to_contain_text(["New project", "New document", "New task"])
+    await q.press("ArrowDown")
+    await focus_and_select("新建", "New document", "doc")
+    await focus_and_select("新建", "New document", "doc", blur=True)
+    await q.evaluate("""e => e.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', repeat:true, bubbles:true}))""")
+    assert await page.evaluate("window.__selected") == events
+
+    await page.set_viewport_size({"width": 320, "height": 700})
+    term = "火星" * 140
+    await q.fill(term)
+    await q.press("Enter")
+    assert await page.evaluate("window.__selected") == events
+    await expect(q).to_have_value(term)
+    assert await q.get_attribute("aria-activedescendant") is None
+    await expect(page.locator("#list > *")).to_have_count(0)
+    await expect(page.locator("#toast.show")).to_have_count(0)
+    await expect(page.get_by_role("status")).to_have_count(1)
+    await expect(page.locator("#live")).to_contain_text("No commands found")
+    await expect(page.locator("#count")).to_have_text("0")
+    assert await page.locator("#count").evaluate("e => getComputedStyle(e).opacity === '1'")
+    empty = page.locator(".empty")
+    await expect(empty).to_be_visible()
+    assert await empty.evaluate("e => e.clientHeight === 229 && e.scrollHeight === e.clientHeight")
+    assert len(await empty.locator("b").inner_text()) < 32
+    await expect(empty.locator("span")).to_be_in_viewport(ratio=1)
+    clear = page.get_by_role("button", name="Clear search")
+    assert await clear.evaluate("e => e.offsetWidth >= 44 && e.offsetHeight >= 44")
+    await q.press("Escape")
+    await expect(q).to_have_value("")
+    await expect(labels).to_have_text([commands[1], commands[0], *commands[2:]])
+    await expect(empty).to_be_hidden()
+
+    await q.fill("设置")
+    await q.press("Enter")
+    events.append(["q", "settings", 0, "Workspace settings", "Recent", "设置"])
+    assert await page.evaluate("window.__selected") == events
+    await page.reload()
+    await expect(labels).to_have_text([commands[1], commands[0], commands[2], commands[3], commands[6], *commands[4:6]])
+    await page.evaluate("sessionStorage.setItem('pal:recent','{}')")
+    await page.reload()
+    await expect(labels).to_have_text(commands)
+    await expect(page.locator(".recent:visible")).to_have_count(0)
+
+
+async def check_command_palette_touch(browser, origin):
+    context = await browser.new_context(viewport={"width": 320, "height": 700}, is_mobile=True, has_touch=True)
+    try:
+        await context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+        page = await context.new_page()
+        await page.goto(origin + "?asset=command-palette")
+        frame = page.frame_locator("iframe[data-preview-frame=local][sandbox]")
+        field = frame.get_by_role("combobox")
+        await field.tap()
+        await field.evaluate("""e => {
+            window.__selected = [];
+            e.addEventListener('palette:select', event => window.__selected.push(event.detail.item.id));
+        }""")
+        await field.fill("邀请")
+        await frame.get_by_role("option").tap()
+        await expect(field).to_be_focused()
+        await page.keyboard.press("Escape")
+        await expect(field).to_have_value("")
+        await expect(frame.locator("#opt-0 .label")).to_have_text("Invite teammate")
+        await page.keyboard.press("Control+n")
+        await page.keyboard.press("Control+k")
+        await expect(field).to_have_attribute("aria-activedescendant", "opt-1")
+        await page.keyboard.press("Enter")
+        assert await field.evaluate("() => window.__selected") == ["invite", "project"]
+    finally:
+        await context.close()
+
+
 async def check_combobox_search(page):
     field = page.get_by_role("combobox")
     popup = page.locator("#popup")
@@ -1202,31 +1331,12 @@ async def audit(origin, paths, executable):
                         assert await page.evaluate("localStorage.getItem('ui-vault-multi-step-form-draft-v1')") is None
                         result["interaction"]="validation/reload draft/restore/submit/reset timer isolation"
                     elif path.parent.name == "command-palette":
-                        q=page.locator("#q")
-                        labels=page.locator(".item .label")
-                        commands=["New project","New document","Invite teammate","New task",
-                                  "Release checklist — v2.4","Sprint board — Week 24","Workspace settings"]
-                        await expect(labels).to_have_text(commands)
-                        await q.fill("新建")
-                        await expect(labels).to_have_count(3)
-                        await expect(labels).to_contain_text(["New project","New document","New task"])
-                        await page.evaluate("window.__selected=[];document.querySelector('#q').addEventListener('palette:select',e=>window.__selected.push(e.detail.item.id))")
-                        await q.press("ArrowDown")
-                        await expect(page.locator('.item[aria-selected=true] .label')).to_contain_text("New document")
-                        await q.press("Enter")
-                        assert await page.evaluate("window.__selected")==["doc"]
-                        await q.evaluate("(e)=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true}))")
-                        assert await page.evaluate("window.__selected")==["doc"]
-                        await q.fill("不存在的命令")
-                        await expect(page.locator(".empty")).to_be_visible()
-                        assert await q.get_attribute("aria-activedescendant") is None
-                        await q.press("Escape")
-                        await expect(q).to_have_value("")
-                        await expect(labels).to_have_text([commands[1],commands[0],*commands[2:]])
-                        await page.evaluate("sessionStorage.setItem('pal:recent','{}')")
-                        await page.reload()
-                        await expect(labels).to_have_text(commands)
-                        result["interaction"]="Chinese alias/keyboard execution/repeat suppression/empty/Escape/storage validation"
+                        await check_command_palette(page)
+                        await check_command_palette_touch(browser, origin)
+                        result["interaction"] = (
+                            "subsequence/Chinese alias/pointer/sandbox tap/focus shortcut/selection detail/repeat suppression/"
+                            "recent ordering/empty recovery/long query/storage validation"
+                        )
                     elif path.parent.name == "drop-upload-lab":
                         await page.locator("#demo-btn").click()
                         await expect(page.locator(".item.is-uploading")).to_have_count(2)
