@@ -37,14 +37,16 @@ body{
 }
 main{
   width:min(100%,480px);padding:40px 16px;
-  display:grid;justify-items:center;gap:24px;text-align:center;
+  display:grid;justify-items:center;gap:24px;text-align:center;overflow-wrap:anywhere;
 }
 h1,p{margin:0}
 h1{font-size:1.125rem;font-weight:600}
 p{font-size:.875rem;color:var(--muted)}
 .hint{margin-top:4px}
 #listCount{color:var(--ink);font-variant-numeric:tabular-nums}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 两态为同一句提示留位，换行时也不推移按钮。 */
+.next-step{margin-top:4px;visibility:hidden}
+.swap-btn[aria-pressed="true"] + .feedback .next-step{visibility:visible}
 
 /* 外层始终占据同样的空间，按下或滑过边缘时不会改变命中区域。 */
 .swap-btn{
@@ -112,9 +114,9 @@ p{font-size:.875rem;color:var(--muted)}
 <main>
   <header>
     <h1>状态切换按钮</h1>
-    <p class="hint">点击添加，再次点击移除。</p>
+    <p class="hint" id="article">示例文章《雨天的城市散步》</p>
   </header>
-  <button type="button" class="swap-btn" id="swapBtn" aria-label="添加到清单" aria-pressed="false">
+  <button type="button" class="swap-btn" id="swapBtn" aria-label="添加到清单" aria-describedby="article" aria-pressed="false">
     <span class="swap-surface" aria-hidden="true">
       <span class="swap-window">
         <span class="swap-inner">
@@ -130,21 +132,20 @@ p{font-size:.875rem;color:var(--muted)}
       </span>
     </span>
   </button>
-  <p>清单中有 <b id="listCount">3</b> 篇文章</p>
-  <p class="sr-only" id="live" role="status"></p>
+  <div class="feedback">
+    <p id="live" role="status" aria-atomic="true">清单中有 <b id="listCount">3</b> 篇文章</p>
+    <p class="next-step">再按一次移出清单</p>
+  </div>
 </main>
 <script>
 const btn = document.getElementById('swapBtn');
 const count = document.getElementById('listCount');
-const live = document.getElementById('live');
 const initialCount = Number(count.textContent);
 
 btn.addEventListener('click', () => {
   const added = btn.getAttribute('aria-pressed') !== 'true';
-  const n = initialCount + Number(added);
   btn.setAttribute('aria-pressed', String(added));
-  count.textContent = String(n);
-  live.textContent = added ? `已添加到清单，清单现有 ${n} 篇` : `已从清单移除，清单现有 ${n} 篇`;
+  count.textContent = String(initialCount + Number(added));
 });
 </script>
 </body>
