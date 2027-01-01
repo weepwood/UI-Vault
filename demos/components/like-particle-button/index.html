@@ -35,7 +35,8 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .like-btn.pop svg{animation:pop var(--motion-slow) cubic-bezier(.3,2.2,.4,1)}
 @keyframes pop{40%{transform:scale(1.28)}}
 .count{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.count.bump{animation:bump .35s cubic-bezier(.3,2,.4,1)}
+#likeCount{display:inline-block}
+#likeCount.bump{animation:bump .35s cubic-bezier(.3,2,.4,1)}
 @keyframes bump{40%{transform:translateY(-4px) scale(1.15)}}
 .particle{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;pointer-events:none;z-index:3}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -55,11 +56,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </header>
 <section class="panel">
   <div class="like-wrap">
-    <button type="button" class="like-btn" id="likeBtn" aria-pressed="false" aria-label="点赞这篇演示">
+    <button type="button" class="like-btn" id="likeBtn" aria-pressed="false" aria-label="给示例文章点赞">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>
     </button>
-    <div class="count" id="likeCount">128</div>
-    <p class="muted" style="margin:0">点一下爱心：点赞时粒子向四周迸发、数字弹跳 +1；再点一次取消，粒子不回放。</p>
+    <div class="count"><span id="likeCount">128</span> 个赞</div>
+    <p class="muted" style="margin:0">点赞数为示例。点爱心点赞，再点取消。</p>
   </div>
   <p class="sr-only" id="live" role="status"></p>
 </section>
@@ -138,8 +139,23 @@ function connectMotion(update,read=()=>settings){
 if(window.parent!==window)document.documentElement.classList.add('embedded');
 const btn=document.getElementById('likeBtn'),count=document.getElementById('likeCount'),live=document.getElementById('live');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let liked=false,n=128;
+const baseCount=Number(count.textContent);
+let liked=false;
 const COLORS=['#d6455a','#e8833a','#e3b93c','#4d9e6b','#4a7fc9','#8a5fc0'];
+// 每个动画对象只对应自己的粒子，撤销后迟到的结束回调不会碰到下一组。
+const particles=new Map();
+function clearParticles(){
+  for(const [animation,particle] of particles){
+    animation.cancel();
+    particle.remove();
+  }
+  particles.clear();
+}
+function stopCelebration(){
+  btn.classList.remove('pop');
+  count.classList.remove('bump');
+  clearParticles();
+}
 function burst(){
   clearParticles();
   if(reduced.matches)return;
@@ -152,26 +168,29 @@ function burst(){
       {transform:'translate(-50%,-50%) scale(1)',opacity:1},
       {transform:`translate(calc(-50% + ${Math.cos(ang)*dist}px),calc(-50% + ${Math.sin(ang)*dist}px)) scale(.3)`,opacity:0}
     ],{duration:settings.duration+Math.random()*160,easing:'cubic-bezier(.17,.67,.35,1)'});
-    anim.onfinish=()=>p.remove();
+    particles.set(anim,p);
+    anim.onfinish=()=>{if(particles.delete(anim))p.remove();};
   }
 }
 btn.addEventListener('click',()=>{
-  liked=!liked;n+=liked?1:-1;
+  liked=!liked;
+  const n=baseCount+Number(liked);
   btn.classList.toggle('liked',liked);
   btn.setAttribute('aria-pressed',String(liked));
   count.textContent=String(n);
-  if(liked&&!reduced.matches){burst();btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
-  count.classList.remove('bump');void count.offsetWidth;count.classList.add('bump');
   live.textContent=liked?`已点赞，当前 ${n} 个赞`:`已取消点赞，当前 ${n} 个赞`;
+  if(!liked||reduced.matches){
+    stopCelebration();
+    return;
+  }
+  burst();
+  // 同一帧内撤销又点赞时，先让两处弹跳都回到起点。
+  void btn.offsetWidth;
+  btn.classList.add('pop');
+  count.classList.add('bump');
 });
 
-function clearParticles(){
-  for(const particle of btn.querySelectorAll('.particle')){
-    for(const animation of particle.getAnimations())animation.cancel();
-    particle.remove();
-  }
-}
-reduced.addEventListener('change',clearParticles);
+reduced.addEventListener('change',()=>{if(reduced.matches)stopCelebration();});
 // 调参只演示特效，不代替用户点赞或修改计数。
 connectMotion(burst);
 </script></body></html>
