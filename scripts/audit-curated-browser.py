@@ -30,6 +30,165 @@ async def prepare_clock(page, asset_id):
         await page.clock.pause_at(1_700_000_060)
 
 
+async def check_combobox_search(page):
+    field = page.get_by_role("combobox")
+    popup = page.locator("#list[role=listbox]")
+    options = popup.get_by_role("option")
+    highlighted = popup.locator("[role=option].active")
+    selected = popup.locator("[role=option][aria-selected=true]")
+    readout = page.locator("#readout")
+    status = page.get_by_role("status")
+    all_codes = "SHA PEK CAN SZX CTU HGH NKG WUH XIY CKG CSX TAO".split()
+
+    async def expect_open(codes, active=0):
+        await expect(field).to_be_focused()
+        await expect(field).to_have_attribute("aria-expanded", "true")
+        await expect(popup).to_be_visible()
+        await expect(options).to_have_count(len(codes))
+        if codes:
+            await expect(options.locator(".code")).to_have_text(codes)
+        if active is None:
+            await expect(highlighted).to_have_count(0)
+            assert await field.get_attribute("aria-activedescendant") is None, "Unexpected active reference without a highlight"
+        else:
+            await expect(field).to_have_attribute("aria-activedescendant", f"opt-{active}")
+            await expect(highlighted).to_have_attribute("id", f"opt-{active}")
+            await expect(highlighted.locator(".code")).to_have_text(codes[active])
+
+    async def expect_closed(text, *, focused=True):
+        await expect(field).to_have_value(text)
+        await expect(field).to_have_attribute("aria-expanded", "false")
+        await expect(popup).to_be_hidden()
+        assert await field.get_attribute("aria-activedescendant") is None, "Active reference left on closed combobox"
+        if focused:
+            await expect(field).to_be_focused()
+        else:
+            await expect(field).not_to_be_focused()
+
+    async def expect_nanjing():
+        await expect(readout).to_have_text("当前选择：南京（NKG）")
+        await expect(status).to_have_text("已选择 南京")
+
+    async def expect_cleared():
+        await expect_closed("")
+        await expect(readout).to_have_text("当前选择：未选择")
+        await expect(status).to_be_visible()
+        await expect(status).to_have_text("已清除选择")
+
+    async def expect_placement(*, above):
+        await page.wait_for_function("""above => {
+          const field = document.querySelector('#field').getBoundingClientRect();
+          const list = document.querySelector('#list').getBoundingClientRect();
+          return document.documentElement.scrollWidth <= innerWidth
+            && list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight
+            && (above ? list.bottom <= field.top : list.top >= field.bottom);
+        }""", arg=above)
+
+    # The shared audit context requests reduced motion for the entire interaction.
+    assert await page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    await expect(field).to_have_attribute("aria-controls", "list")
+    await field.focus()
+    await expect_open(all_codes)
+    await field.fill("南")
+    await expect_open(["NKG"])
+    await expect(options.locator("mark")).to_have_text("南")
+    await page.keyboard.press("Enter")
+    await expect_closed("南京")
+    await expect(status).to_have_attribute("aria-live", "polite")
+    await expect(status).to_be_visible()
+    await expect_nanjing()
+
+    await field.click()
+    await expect_open(all_codes)
+    await expect(selected.locator(".code")).to_have_text("NKG")
+    await expect(selected.locator(".tick")).to_be_visible()
+    await field.fill("xiy")
+    await expect_open(["XIY"])
+    await expect(options.locator("mark")).to_have_count(0)
+    await page.keyboard.press("Escape")
+    await expect_closed("南京")
+    await expect_nanjing()
+    await page.keyboard.press("Escape")
+    await expect_cleared()
+
+    await field.fill("nkg")
+    await expect_open(["NKG"])
+    await options.click()
+    await expect_closed("南京")
+    await page.keyboard.press("ArrowUp")
+    await expect_open(all_codes, active=len(all_codes) - 1)
+    await page.keyboard.press("Home")
+    await expect_open(all_codes)
+    await page.keyboard.press("End")
+    await expect_open(all_codes, active=len(all_codes) - 1)
+    await field.fill("北京")
+    await expect_open(["PEK"])
+    await page.keyboard.press("Tab")
+    await expect_closed("南京", focused=False)
+    await field.fill("xiy")
+    await page.get_by_role("heading").click()
+    await expect_closed("南京", focused=False)
+
+    await page.evaluate("document.querySelector('main').style.paddingTop='650px'")
+    await field.focus()
+    await expect_open(all_codes)
+    await expect_placement(above=True)
+    await field.fill("火星")
+    await expect_open([], active=None)
+    await page.keyboard.press("Enter")
+    await expect_open([], active=None)
+    await expect(field).to_have_value("火星")
+    await expect_nanjing()
+    await popup.get_by_role("button", name="清空输入").click()
+    await expect_open(all_codes, active=None)
+    await expect(field).to_have_value("")
+    await expect(selected.locator(".code")).to_have_text("NKG")
+    await expect_nanjing()
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await page.keyboard.press("Escape")
+    await expect_closed("南京")
+    await expect_nanjing()
+    await page.keyboard.press("Escape")
+    await expect_cleared()
+
+    await page.evaluate("document.querySelector('main').style.removeProperty('padding-top')")
+    await page.set_viewport_size({"width": 320, "height": 900})
+    await field.click()
+    await expect_open(all_codes)
+    await expect_placement(above=False)
+    await expect(selected).to_have_count(0)
+
+    # 北京 matches an actual option, so an unguarded Enter would commit it.
+    await field.evaluate("""input => {
+      input.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+      input.value = '北京';
+      input.dispatchEvent(new InputEvent('input', {
+        bubbles: true, data: input.value, inputType: 'insertCompositionText', isComposing: true
+      }));
+      for (const ime of [{isComposing: true}, {keyCode: 229}]) {
+        input.dispatchEvent(new KeyboardEvent('keydown', {
+          bubbles: true, cancelable: true, key: 'Enter', ...ime
+        }));
+      }
+    }""")
+    await expect_open(all_codes)
+    await expect(field).to_have_value("北京")
+    await expect(readout).to_have_text("当前选择：未选择")
+    await expect(status).to_have_text("已清除选择")
+    await field.evaluate("""input => input.dispatchEvent(
+      new CompositionEvent('compositionend', {bubbles: true, data: input.value})
+    )""")
+    await expect_open(["PEK"])
+    await expect(readout).to_have_text("当前选择：未选择")
+    await page.keyboard.press("Enter")
+    await expect_closed("北京")
+    await expect(readout).to_have_text("当前选择：北京（PEK）")
+    await expect(status).to_have_text("已选择 北京")
+    await page.keyboard.press("Escape")
+    await expect_cleared()
+
+
 async def audit(origin, paths, executable):
     async with async_playwright() as playwright:
         kwargs = {"executable_path": executable} if executable else {}
@@ -109,29 +268,11 @@ async def audit(origin, paths, executable):
                         assert await page.evaluate("window.__tabNode===document.querySelector('#tab-overview')")
                         result["interaction"] = "auto/manual/Tab reentry/disabled/roving tabindex/stable DOM"
                     elif path.parent.name == "combobox-search":
-                        field = page.locator("#input")
-                        await field.focus()
-                        await field.fill("南")
-                        await expect(page.locator("[role=option]")).to_have_count(1)
-                        await field.press("Enter")
-                        await expect(field).to_have_value("南京")
-                        await expect(field).not_to_have_attribute("aria-activedescendant", "opt-0")
-                        await field.fill("北京")
-                        await field.press("Escape")
-                        await expect(field).to_have_value("南京")
-                        await field.press("ArrowUp")
-                        await expect(field).to_have_attribute("aria-expanded", "true")
-                        await field.press("Tab")
-                        await expect(field).to_have_attribute("aria-expanded", "false")
-                        await page.evaluate("document.querySelector('main').style.paddingTop='650px'")
-                        await field.focus()
-                        await expect(field).to_have_attribute("aria-expanded", "true")
-                        geometry = await page.evaluate("""() => {
-                          const a=document.querySelector('#field').getBoundingClientRect(),b=document.querySelector('#list').getBoundingClientRect();
-                          return {above:b.bottom<=a.top,inside:b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight};
-                        }""")
-                        assert geometry["above"] and geometry["inside"], geometry
-                        result["interaction"] = "select/escape/tab/active-descendant/viewport flip"
+                        await check_combobox_search(page)
+                        result["interaction"] = (
+                            "select/escape/tab/active-descendant/viewport flip/reopen/filter/aria-selected/"
+                            "empty/clear input/clear selection status/IME/320px/reduced motion"
+                        )
                     elif path.parent.name == "expandable-search":
                         form = page.locator("#searchForm")
                         toggle = page.locator("#searchToggle")
