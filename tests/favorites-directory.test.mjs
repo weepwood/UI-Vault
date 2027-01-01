@@ -8,10 +8,10 @@ import {FAVORITES_KEY} from '../assets/core/favorites.js';
 import {snapshotFilters} from '../assets/core/filter-presets.js';
 
 const categories=[{id:'component',label:'界面组件'},{id:'effect',label:'动效实验'}];
-const items=[exampleAsset('alpha'),exampleAsset('beta'),exampleAsset('gamma',{type:'effect'})];
+const items=[exampleAsset('alpha',{tags:['按钮']}),exampleAsset('beta',{tags:['按钮']}),exampleAsset('gamma',{type:'effect'})];
 const favorites='[data-favorites="toggle"]';
-const component='#category-nav [data-category="component"]';
-const effect='#category-nav [data-category="effect"]';
+const button='#category-nav [data-category="button"]';
+const motion='#category-nav [data-category="motion"]';
 const remove=id=>'[data-remove-favorite="'+id+'"]';
 function sync(window,ids){
   window.localStorage.setItem(FAVORITES_KEY,JSON.stringify(ids));
@@ -42,14 +42,14 @@ test('收藏只统计当前目录可用项，空状态引导浏览，保留其�
 test('收藏和分类双向组合，筛选无结果可回全部收藏，查询可独立移除，方案保留交集',async t=>{
   const {window,get,click,ids}=await mountLibrary(t,{items,categories});
   sync(window,['alpha','beta']);
-  await click(component);
+  await click(button);
   await click(favorites);
   assert.deepEqual(ids(),['alpha','beta']);
   const params=()=>new URL(window.location.href).searchParams;
   assert.equal(params().get('fav'),'1');
-  assert.equal(params().get('category'),'component');
-  await click(effect);
-  assert.equal(params().get('category'),'effect');
+  assert.equal(params().get('category'),'button');
+  await click(motion);
+  assert.equal(params().get('category'),'motion');
   assert.equal(params().get('fav'),'1');
   assert.equal(get('#results-count').textContent,'0 / 2');
   assert.match(get('#empty-message').textContent,/没有匹配的收藏/);
@@ -58,7 +58,7 @@ test('收藏和分类双向组合，筛选无结果可回全部收藏，查询�
   assert.deepEqual(ids(),['alpha','beta']);
   assert.equal(params().has('category'),false);
   assert.equal(params().get('fav'),'1');
-  navigate(window,'asset=alpha&category=component&q=alpha&fav=1');
+  navigate(window,'asset=alpha&category=button&q=alpha&fav=1');
   await act(async()=>{});
   assert.deepEqual(ids(),['alpha']);
   assert.match(get('#results-status').textContent,/收藏共 2 项，当前显示 1 项/);
@@ -99,16 +99,16 @@ test('分类分享不污染当前指南或深链接，返回和前进保留预�
   const check=watchPreview();
   sync(window,['alpha']);
   await click(favorites);
-  await click(component);
+  await click(button);
   await click('#start-open');
   const url=window.location.href,length=window.history.length;
   const copy=t.mock.method(window.navigator.clipboard,'writeText',async()=>{});
   await click('#copy-category-link');
-  assert.equal(copy.mock.calls[0].arguments[0],window.location.origin+'/UI-Vault/?category=component');
+  assert.equal(copy.mock.calls[0].arguments[0],window.location.origin+'/UI-Vault/?category=button');
   assert.equal(window.location.href,url);
   assert.equal(window.history.length,length);
   assert.equal(get('#start-view').hidden,false);
-  await click(component);
+  await click(button);
   assert.ok(get('#start-view').hidden);
   act(()=>window.history.back());
   assert.equal(window.location.href,url);
@@ -125,14 +125,14 @@ test('分类分享不污染当前指南或深链接，返回和前进保留预�
 
 test('仅使用分类直链冷启动时，列表和首次预览都落在该分类',async t=>{
   const catalog={'assets.json':items,'categories.json':categories,'projects.json':[{id:'demo',name:'组件库'}]};
-  const {find}=await mountCatalog(t,'/UI-Vault/?category=effect',
+  const {find}=await mountCatalog(t,'/UI-Vault/?category=motion',
     name=>Object.hasOwn(catalog,name)?Response.json(catalog[name]):new Response('',{status:404}));
-  assert.equal(find(effect).getAttribute('aria-pressed'),'true');
+  assert.equal(find(motion).getAttribute('aria-pressed'),'true');
   assert.equal(find('#results-count').textContent,'1');
   assert.equal(find('#gallery [data-open]').dataset.open,'gamma');
   assert.equal(find('#preview-title').textContent,'gamma');
   const url=new URL(globalThis.location.href);
-  assert.equal(url.searchParams.get('category'),'effect');
+  assert.equal(url.searchParams.get('category'),'motion');
   assert.equal(url.searchParams.get('asset'),'gamma');
 });
 
@@ -140,13 +140,13 @@ test('从指南点我的收藏返回已选范围时不会反向关闭收藏',asy
   const {window,click,get,watchPreview,ids}=await mountLibrary(t,{items,categories});
   sync(window,['alpha']);
   const check=watchPreview();
-  await click(component);
+  await click(button);
   await click(favorites);
   await click('#start-open');
   await click(favorites);
   assert.ok(get('#start-view').hidden);
   assert.equal(get(favorites).getAttribute('aria-pressed'),'true');
-  assert.equal(get(component).getAttribute('aria-pressed'),'true');
+  assert.equal(get(button).getAttribute('aria-pressed'),'true');
   assert.deepEqual(ids(),['alpha']);
   check();
 });
@@ -155,9 +155,9 @@ test('分类直达冷启动按 URL 建立目录，显式资产及版本优先于
   const version={id:'alt',label:'备选',preview:'demos/alpha/alt.html',code:'demos/alpha/alt.html'};
   const catalog={'assets.json':[{...items[0],versions:[version]},...items.slice(1)],
     'categories.json':categories,'projects.json':[{id:'demo',name:'组件库'}]};
-  const {find}=await mountCatalog(t,'/UI-Vault/?category=effect&asset=alpha&variant=alt&view=start',
+  const {find}=await mountCatalog(t,'/UI-Vault/?category=motion&asset=alpha&variant=alt&view=start',
     name=>Object.hasOwn(catalog,name)?Response.json(catalog[name]):new Response('',{status:404}));
-  assert.equal(find(effect).getAttribute('aria-pressed'),'false','指南激活时不标记侧栏分类');
+  assert.equal(find(motion).getAttribute('aria-pressed'),'false','指南激活时不标记侧栏分类');
   assert.equal(find('#gallery [data-open]').dataset.open,'gamma');
   assert.equal(find('#start-view').hidden,false);
   assert.equal(find('#preview-title').textContent,'alpha');
@@ -182,11 +182,11 @@ test('搜索收藏预填收藏和当前分类，输入与关闭均不改变目�
   const check=watchPreview();
   sync(window,['alpha','gamma']);
   await click(favorites);
-  await click(component);
+  await click(button);
   const url=window.location.href;
   await panelAction('#preview-search',()=>get('#favorites-search').click());
   const input=get('#compact-search-input');
-  assert.equal(input.value,'fav:1 type:component ');
+  assert.equal(input.value,'fav:1 type:button ');
   assert.deepEqual(all('[data-command-id]').map(row=>row.dataset.commandId),['alpha']);
   enterText(input,input.value+'alpha');
   fire(input,'keydown',{key:'Escape'});
@@ -202,7 +202,7 @@ test('收藏与分类入口在手机紧凑模式保留独立 44px 触控区域�
   const {window,document,get,click}=await mountLibrary(t,{items,categories});
   sync(window,['alpha']);
   await click(favorites);
-  await click(component);
+  await click(button);
   const style=document.createElement('style');
   const width=window.innerWidth;
   t.after(()=>{style.remove();window.happyDOM.setViewport({width});});
@@ -212,7 +212,7 @@ test('收藏与分类入口在手机紧凑模式保留独立 44px 触控区域�
   const css=file=>readFileSync(new URL('../assets/'+file,import.meta.url),'utf8');
   style.textContent=css('styles.css').replace(/^@import url\("\.\/([^"]+)"\);/gm,(_,file)=>file.startsWith('ui/')?css(file):'');
   document.head.append(style);
-  for(const selector of [favorites,component,remove('alpha'),'#copy-category-link','#favorites-search','#clear-filters']){
+  for(const selector of [favorites,button,remove('alpha'),'#copy-category-link','#favorites-search','#clear-filters']){
     const button=get(selector);
     const computed=window.getComputedStyle(button);
     assert.ok(parseFloat(computed.minHeight)>=44,selector+' '+computed.minHeight);

@@ -40,6 +40,10 @@ export declare function useWorkbench(): {
         heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<CatalogAsset>>;
         parents: Map<string, string>;
     } | null;
+    scopeCounts: {
+        curatedOnly: number;
+        importedOnly: number;
+    };
     filteredActive: boolean;
     detailReady: boolean;
     retryDetail: (() => void) | undefined;

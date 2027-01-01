@@ -1,4 +1,5 @@
 import type {CatalogAsset,CatalogLabels} from './catalog-types.js';
+import {matchesCategory} from './element-categories.js';
 import {normalizeSearchText} from './catalog.js';
 import {consolidatedThemeOf} from './catalog-consolidation.js';
 import {componentFamilyOf} from './component-families.js';
@@ -115,7 +116,7 @@ export function parseSearchQuery(query:unknown,labels:CatalogLabels={},assets?:r
 /** 校验语法 token 的筛选条件；所有 token 取交集。 */
 export function matchesSearchTokens(asset:CatalogAsset,tokens:readonly SearchQueryToken[],favorites:ReadonlySet<string>=EMPTY_FAVORITES):boolean{
   return tokens.every(token=>{
-    if(token.key==='type')return asset.type===token.value;
+    if(token.key==='type')return matchesCategory(asset,token.value);
     if(token.key==='fav')return token.value==='true'?favorites.has(asset.id):!favorites.has(asset.id);
     if(token.key==='project')return normalizeSearchText(asset.projectId??'')===token.value;
     if(token.key==='tag')return (asset.tags||[]).some(tag=>normalizeSearchText(tag)===token.value);

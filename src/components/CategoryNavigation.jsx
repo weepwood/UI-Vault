@@ -84,11 +84,11 @@ function useCategoryIndicator(current, settingsActive) {
 export function CategoryNavigation({ categories, current, settingsActive, onChange, counts }) {
     const { marker, prepare } = useCategoryIndicator(current, settingsActive);
     return <><span ref={marker} className="category-indicator" aria-hidden="true" hidden/>
-    {categories.map(({ id, label }) => {
+    {categories.map(({ id, label, icon }) => {
             const active = !settingsActive && current === id;
             const count = counts?.get(id) ?? 0;
             return <button key={id} type="button" className={'nav-button' + (active ? ' is-active' : '')} data-category={id} aria-pressed={active} aria-label={label} title={label} aria-description={counts ? count + ' 项资源' : undefined} onClick={event => { prepare(id, event); onChange(id); }}>
-        <span className="nav-index" aria-hidden="true"><Icon name={categoryIcons[id] || 'layout-grid'}/></span>
+        <span className="nav-index" aria-hidden="true"><Icon name={typeof icon === 'string' ? icon : categoryIcons[id] || 'layout-grid'}/></span>
         <span>{label}</span>
         {counts && <span className="filter-count">{count}</span>}
       </button>;

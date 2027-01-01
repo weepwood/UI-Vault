@@ -12,6 +12,10 @@ export declare function createCatalogSelector(): (state: WorkbenchSession) => {
     };
     hasFacets: boolean;
     matches: import("./typed/workbench-types.js").Asset[];
+    scopeCounts: {
+        curatedOnly: number;
+        importedOnly: number;
+    };
 };
 export declare function useCatalogResults(state: WorkbenchSession, selector?: ReturnType<typeof createCatalogSelector>): {
     filtered: import("./typed/workbench-types.js").Asset[];
@@ -36,4 +40,8 @@ export declare function useCatalogResults(state: WorkbenchSession, selector?: Re
         heads: Map<string, import("./typed/core/catalog-consolidation.js").DirectoryHeading<import("./typed/workbench-types.js").Asset>>;
         parents: Map<string, string>;
     } | null;
+    scopeCounts: {
+        curatedOnly: number;
+        importedOnly: number;
+    };
 };

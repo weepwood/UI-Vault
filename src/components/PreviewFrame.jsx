@@ -98,6 +98,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
             frame.current.contentWindow.postMessage(readyRequest(nonce, assetId), '*');
         }
     };
+    // iframe 的 error 不冒泡，React 仅为它直接监听 load，异常走捕获阶段。
     const markError = () => setNavigation(previous => previous.page === page && previous.attempt === attempt ? { ...previous, status: 'error' } : previous);
     useEffect(() => {
         if (!page)
@@ -125,9 +126,9 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
             frame.current.src = url.href;
         }
     }
-    const progress = framePending && <>
-    <div className="preview-progress" role="progressbar" aria-label="正在加载预览"/>
-    <div className="preview-loading-label" role="status">正在加载预览…</div>
+    const progress = <>
+    {framePending && <div className="preview-progress" aria-hidden="true"/>}
+    <span className="sr-only" role="status">{framePending ? '正在加载预览…' : ''}</span>
   </>;
     const recoveryCopy = page ? previewRecoveryCopy(status, external) : null;
     const actions = recoveryCopy && <div className="preview-recovery-actions">
@@ -258,7 +259,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     </div>;
     }
     if (asset.source === 'local') {
-        return <><iframe key="local" ref={frame} className="live-frame" data-preview-frame="local" title={asset.title + (asset.privateLive ? ' 的隔离运行预览' : asset.privateSnapshot ? ' 的源码证据档案' : ' 的可交互预览')} src={iframeEntrySrc ?? undefined} data-preview-url={src} data-preview-status={status} data-preview-ready={verified ? 'verified' : readySupported ? 'unverified' : undefined} onLoad={updateFrameLayout} onError={markError} sandbox={sandbox} allow={permissions} allowFullScreen={allowFullScreen} referrerPolicy="no-referrer"/>
+        return <><iframe key="local" ref={frame} className="live-frame" data-preview-frame="local" title={asset.title + (asset.privateLive ? ' 的隔离运行预览' : asset.privateSnapshot ? ' 的源码证据档案' : ' 的可交互预览')} src={iframeEntrySrc ?? undefined} data-preview-url={src} data-preview-status={status} data-preview-ready={verified ? 'verified' : readySupported ? 'unverified' : undefined} onLoad={updateFrameLayout} onErrorCapture={markError} sandbox={sandbox} allow={permissions} allowFullScreen={allowFullScreen} referrerPolicy="no-referrer"/>
       {mode !== 'fluid' && <div ref={resizeHandle} className="preview-resize-handle" role="slider" tabIndex={0} aria-label="拖动调整预览宽度" aria-valuemin={MIN_CUSTOM_WIDTH} aria-valuemax={MAX_CUSTOM_WIDTH} aria-valuenow={mode === 'custom' ? customWidth : PREVIEW_WIDTHS[mode]} aria-valuetext={(mode === 'custom' ? customWidth : PREVIEW_WIDTHS[mode]) + ' 像素'} title="拖动改变预览宽度 · 方向键微调" onPointerDown={dragWidth} onPointerMove={moveWidth} onPointerUp={stopWidth} onPointerCancel={stopWidth} onLostPointerCapture={stopWidth} onKeyDown={resizeWithKeyboard}><span aria-hidden="true"/></div>}
       {progress}{recovery}</>;
     }
@@ -271,7 +272,7 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     </div>;
     }
     if (asset.siteUrl) {
-        return <><iframe key="external" ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onError={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
+        return <><iframe key="external" ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onErrorCapture={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
     }
     const href = asset.url || asset.originRepo;
     return <div className="preview-placeholder">

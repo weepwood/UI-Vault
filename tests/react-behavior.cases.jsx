@@ -176,9 +176,9 @@ test('复用下拉切换能力不重复列出资产，恢复旧方案时显示�
   let choice;
   function Directory({reuse}){
     const current={...state,reuse};
-    const {filtered,facets}=useCatalogResults(current);
+    const {filtered,facets,scopeCounts}=useCatalogResults(current);
     return <>
-      <ListControls state={current} facets={facets} toolsRoot={tools} count={filtered.length}
+      <ListControls state={current} facets={facets} scopeCounts={scopeCounts} toolsRoot={tools} count={filtered.length}
         reuseFilters={REUSE_FILTERS} onReuse={value=>{choice=value;}}/>
       <ProjectList items={filtered} labels={labels} groupBy="reuse" selectedId="both" onSelect={()=>{}}/>
     </>;

@@ -44,7 +44,7 @@ export function PreviewToolbar({ asset, effectiveAsset = asset, missingAssetId, 
       <div className="topbar-actions">
         {onCopyText && effectiveAsset && !effectiveAsset.privateSnapshot && <AIQuickCopy key={effectiveAsset.id + ":" + effectiveAsset.preview + ":" + versionId} asset={effectiveAsset} version={versionId} onCopyText={onCopyText} notify={notify} detailReady={detailReady}/>}
         <button type="button" id="preview-info" className="info-action" aria-label="项目说明 / 源码" aria-haspopup="dialog" aria-controls="project-dialog" disabled={!asset} onPointerEnter={() => preloadPanel(loadProjectDialog)} onFocus={() => preloadPanel(loadProjectDialog)} onClick={onInfo}>
-          <Icon name="book-open"/><span>项目说明 / 源码</span>
+          <Icon name="book-open"/><span>项目说明</span>
         </button>
         <button type="button" id="preview-favorite" className="square-action" aria-label={(liked ? '取消收藏 ' : '收藏 ') + (asset?.title || '当前项目')} aria-pressed={liked} disabled={!asset} onClick={() => { onFavorite(); setFavoritePulse(count => count + 1); }}>
           <Icon key={favoritePulse} name="heart" className={favoritePulse ? 'ui-icon is-pulsing' : 'ui-icon'}/>

@@ -1862,7 +1862,18 @@ def verify_preview_timeout_ready(browser, origin):
         page.goto(origin+"?asset=ui-foundation-kit",wait_until="domcontentloaded")
         frame=page.locator('#preview-stage iframe[data-preview-frame="local"]')
         frame.wait_for(state="attached",timeout=30000)
+        expect(frame).to_have_attribute("data-preview-status", "pending")
+        progress = page.locator("#preview-stage .preview-progress")
+        status = page.locator('#preview-stage .sr-only[role="status"]')
+        expect(status).to_have_text("正在加载预览…")
+        expect(page.locator(".preview-loading-label, .preview-recovery")).to_have_count(0)
+        assert status.evaluate("""el => el.offsetWidth === 1 && el.offsetHeight === 1 &&
+            getComputedStyle(el).clipPath === 'inset(50%)'""")
+        assert progress.evaluate("""el => el.offsetHeight === 2 && el.offsetTop === 0 &&
+            getComputedStyle(el).pointerEvents === 'none' && getComputedStyle(el,'::after').animationName === 'none'""")
         page.locator(".preview-recovery").wait_for(state="visible",timeout=20000)
+        expect(progress).to_have_count(0)
+        expect(status).to_be_empty()
         assert frame.get_attribute("data-preview-status")=="timeout"
         assert frame.get_attribute("data-preview-ready")=="unverified"
         # 伪造非当前 iframe 的消息不能被接受。
@@ -2458,8 +2469,9 @@ def verify_expanded_workbench_screenshots(browser, origin):
 
 
 def verify_related_navigation(browser, origin):
-    """用实际交互状态区分焦点移动和预览导航，检查分类总数及窄屏触控区域。"""
-    for width, height, theme in ((1440, 900, "light"), (768, 900, "dark"), (390, 844, "dark"), (320, 640, "light")):
+    """预览、源码占满可用高度，家族导航只在项目说明中出现。"""
+    for width, height, theme in ((1440, 900, "light"), (1280, 800, "light"), (768, 900, "dark"),
+                                 (390, 844, "dark"), (320, 640, "light")):
         context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme,
                                       reduced_motion="reduce", locale="zh-CN", has_touch=width <= 768)
         try:
@@ -2472,7 +2484,7 @@ def verify_related_navigation(browser, origin):
             page.evaluate("window.initialFrame=document.querySelector('#preview-stage iframe')")
             if width <= 760:
                 page.locator("#menu-toggle").click()
-            category = page.locator('#category-nav [data-category="component"]')
+            category = page.locator('#category-nav [data-category="cards"]')
             expect(category).to_be_visible()
             page.wait_for_function("""() => {
                 const counts = [...document.querySelectorAll('#category-nav .filter-count')];
@@ -2481,36 +2493,60 @@ def verify_related_navigation(browser, origin):
                     el.scrollWidth <= el.clientWidth + 1 && (!touch || el.parentElement.getBoundingClientRect().height >= 44)) &&
                     counts.reduce((sum, el) => sum + Number(el.textContent), 0) === Number(document.querySelector('#total-count').textContent);
             }""")
+            if width <= 768:
+                for selector in (".workbench-shortcut", "#sort + button", ".directory-filter-toggle",
+                                 ".directory-similar :is(button, select)", ".topbar :is(button, a)"):
+                    controls = page.locator(selector + ":visible")
+                    assert controls.count() > 0, (width, selector)
+                    assert controls.evaluate_all("""els => els.every(el => {
+                        const r=el.getBoundingClientRect();
+                        return r.width >= 44 && r.height >= 44;
+                    })"""), (width, selector)
             category.press("Enter")
             expect(category).to_have_attribute("aria-pressed", "true")
             if width <= 760:
+                expect(page.locator("#menu-toggle")).to_have_attribute("aria-expanded", "true")
+                expect(category).to_be_focused()
+                page.locator("#sidebar-dismiss").click()
                 expect(page.locator("#menu-toggle")).to_be_focused()
-            related = page.locator("#main > .related-components")
-            expect(related).to_have_count(1)
-            items = related.locator("button")
-            expect(items).to_have_count(8)
-            expect(items.first.locator("small")).to_have_text("界面组件")
+            related = page.locator("#main .related-components")
+            expect(related).to_have_count(0)
             page.locator("#code-tab").click()
-            expect(related).to_be_visible()
-            page.locator("#preview-tab").click()
-            items.first.press("End")
-            expect(items.last).to_be_focused()
+            expect(page.locator("#preview-source")).to_be_visible()
+            expect(related).to_have_count(0)
             page.wait_for_function("""() => {
-                const item = document.activeElement, r = item.getBoundingClientRect();
-                const list = item.parentElement.getBoundingClientRect();
-                return r.left >= list.left - 1 && r.right <= list.right + 1 && r.height >= 44 &&
-                    getComputedStyle(item).outlineStyle !== 'none' && document.documentElement.scrollWidth <= innerWidth + 1;
+                const rect = s => document.querySelector(s).getBoundingClientRect();
+                const source = rect('#preview-source');
+                return Math.abs(source.bottom-rect('#main').bottom) < 1 &&
+                    Math.abs(source.top-rect('.topbar').bottom) < 1;
             }""")
-            page.keyboard.press("Home")
-            expect(items.first).to_be_focused()
+            page.locator("#preview-tab").click()
+            expect(related).to_have_count(0)
+            # 分别测量主栏的外边距和舞台内部的空隙。等 ResizeObserver 应用真实尺寸。
+            page.wait_for_function("""() => {
+                const rect = s => document.querySelector(s).getBoundingClientRect();
+                const m=rect('#main'), bar=rect('.topbar'), s=rect('#preview-stage'), f=rect('#preview-stage iframe');
+                const margins=[s.left-m.left,s.top-bar.bottom,m.right-s.right,m.bottom-s.bottom];
+                return f.height > 0 && f.width > 0 && (innerWidth !== 1280 || f.width >= 768) &&
+                    margins.every(v => v >= 0 && v <= (innerWidth <= 760 ? 0 : 8)) &&
+                    ['top','right','bottom','left'].every(side => Math.abs(f[side]-s[side]) < 1) &&
+                    document.documentElement.scrollWidth <= innerWidth && bar.right <= innerWidth;
+            }""")
             assert page.evaluate("window.initialFrame===document.querySelector('#preview-stage iframe')")
             expect(mode).to_have_attribute("aria-pressed", "true")
-            page.keyboard.press("Enter")
+            info = page.locator("#preview-info")
+            info.press("Enter")
+            implementation = page.locator("#dialog-overview .related-implementations button")
+            expect(implementation).to_have_count(1)
+            implementation.press("Enter")
+            expect(page.locator("#project-dialog")).not_to_be_visible()
             page.wait_for_function("""() => {
                 const params = new URL(location.href).searchParams;
-                return params.get('asset') === 'bouncy-accordion' && params.get('category') === 'component';
+                return params.get('asset') === 'bouncy-accordion' && params.get('category') === 'cards';
             }""")
-            expect(page.locator("#preview-title")).to_be_focused()
+            expect(related).to_have_count(0)
+            # 手机选择项目后焦点跟随标题，桌面弹窗关闭后回到原入口。
+            expect(page.locator("#preview-title") if width <= 760 else info).to_be_focused()
             target = page.frame_locator("#preview-stage iframe").locator("#head-1")
             target.click()
             expect(target).to_have_attribute("aria-expanded", "true")
@@ -4296,21 +4332,20 @@ def verify_directory_url_state(browser, origin):
         page.wait_for_function("() => new URL(location.href).searchParams.get('sort')==='az'")
         page.locator(".directory-filter-toggle").click()
         page.locator("#directory-group").select_option("style")
-        page.locator("#category-nav [data-category='component']").click()
-        page.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
+        page.locator("#category-nav [data-category='inspiration']").click()
+        page.wait_for_function("() => new URL(location.href).searchParams.get('category')==='inspiration'")
         page.wait_for_function("() => new URL(location.href).searchParams.get('group')==='style'")
         style_select=page.locator("#style-filter")
-        # 后续要切换到另一条结果。按真实目录里的组件数量选择分面，首个选项可能只有一条。
-        components=[a for a in json.loads((DIST/"content/assets.index.json").read_text(encoding="utf-8"))["assets"]
-                    if a["type"]=="component"]
-        styles=style_select.locator("option").evaluate_all("els=>els.map(el=>el.value).filter(Boolean)")
-        style_value=next((s for s in styles if sum(s in a.get("tags",[]) for a in components)>1),None)
+        # 只选有多条真实命中的分面，后续需要切换另一条结果并恢复历史。
+        styles=style_select.locator("option").evaluate_all("els=>els.map(el=>[el.value,el.textContent])")
+        style_value=next((value for value,label in styles if value and
+                          (match:=re.search(r"（(\d+)）$",label)) and int(match.group(1))>1),None)
         assert style_value,("缺少可切换项目的视觉风格分面",styles)
         style_select.select_option(style_value)
         page.wait_for_function("() => new URL(location.href).searchParams.getAll('style').length===1")
         assert page.evaluate("history.length")==history_base,"筛选/排序变化不应新增历史条目（应为 replaceState）"
         saved=page.url
-        for key in ("category=component","sort=az","group=style","style="):
+        for key in ("category=inspiration","sort=az","group=style","style="):
             assert key in saved,(key,saved)
         assert page.locator("#results-count").inner_text().isdigit() and int(page.locator("#results-count").inner_text())>0
         page.screenshot(path=str(OUTPUT/"directory-url-state.png"))
@@ -4329,7 +4364,7 @@ def verify_directory_url_state(browser, origin):
             assert share.locator("#sort").input_value()=="az"
             assert share.locator("#directory-group").input_value()=="style"
             assert share.locator("#style-filter").input_value()==style_value
-            assert share.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="component"
+            assert share.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="inspiration"
             assert not share_errors, "分享链接页面脚本异常："+"; ".join(share_errors)
         # 选中资产 pushState 新条目：新条目携带当前目录参数，后退/前进恢复各自目录与资产。
         current_asset=page.evaluate("() => new URL(location.href).searchParams.get('asset')")
@@ -4340,12 +4375,12 @@ def verify_directory_url_state(browser, origin):
         page.wait_for_function("(id)=>new URL(location.href).searchParams.get('asset')===id",arg=other_asset)
         selected_url=page.url
         assert page.evaluate("history.length")==history_base+1,"选中资产应新增历史条目"
-        for key in ("category=component","sort=az","group=style","style="):
+        for key in ("category=inspiration","sort=az","group=style","style="):
             assert key in selected_url,(key,selected_url)
         page.go_back()
         page.wait_for_function("(target)=>location.href===target",arg=saved)
         assert page.locator("#sort").input_value()=="az"
-        assert page.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="component"
+        assert page.locator("#category-nav .nav-button.is-active").get_attribute("data-category")=="inspiration"
         assert page.locator("#preview-title").inner_text()!=""
         page.go_forward()
         page.wait_for_function("(target)=>location.href===target",arg=selected_url)
@@ -4367,8 +4402,8 @@ def verify_directory_url_state(browser, origin):
             assert legacy.locator("#directory-group").input_value()=="none"
             expect(legacy.locator("#results-count")).to_have_text(re.compile(r"^[1-9][0-9]*$"))
             # 在恢复的查询上继续筛选：q 保留且仍以 replaceState 更新。
-            legacy.locator("#category-nav [data-category='component']").click()
-            legacy.wait_for_function("() => new URL(location.href).searchParams.get('category')==='component'")
+            legacy.locator("#category-nav [data-category='inspiration']").click()
+            legacy.wait_for_function("() => new URL(location.href).searchParams.get('category')==='inspiration'")
             assert "q=%E7%8E%BB%E7%92%83" in legacy.url and "unknown=1" in legacy.url
             assert not legacy_errors,"旧链接兼容页面脚本异常："+"; ".join(legacy_errors)
         assert not errors,"目录 URL 状态页面脚本异常："+"; ".join(errors)

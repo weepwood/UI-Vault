@@ -5,6 +5,7 @@
  */
 import { isPreviewMode, normalizeCustomWidth, DEFAULT_CUSTOM_WIDTH } from './preview.js';
 import { isReuseFilter,FACET_KEYS,normalizeFacetSelection,facetSelection } from './catalog.js';
+import {ELEMENT_CATEGORIES} from './element-categories.js';
 import type {CatalogAsset,CatalogCategory,CatalogProject} from './catalog-types.js';
 
 export type FacetValue=string|string[];
@@ -166,25 +167,26 @@ export function createWorkbenchState():WorkbenchState{
 export function setCatalogData(state:WorkbenchState,assets:WorkbenchAsset[],categories:WorkbenchCategory[],projects:WorkbenchProject[]=[]){
   state.assets=assets;
   state.projects=projects;
-  state.categories=categories;
-  state.labels={all:'全部资源',...Object.fromEntries(categories.map(item=>[item.id,item.label]))};
+  // 类型仍用于旧链接、分组和 type: 搜索，左栏只展示基础元素。
+  state.categories=[...categories,...ELEMENT_CATEGORIES];
+  state.labels={all:'全部资源',...Object.fromEntries(state.categories.map(item=>[item.id,item.label]))};
   return state;
 }
 
-/** 收藏可与具体分类取交集。全部资源退出快捷筛选，三个快捷筛选仍互斥。 */
+/** 分类、收藏、来源和分面取交集。「全部」清空范围，保留用户选择的排序和分组。 */
 export function changeCatalogFilter(state:WorkbenchState,kind:unknown,value?:unknown){
   if(kind==='category'){
     state.category=String(value);
-    state.importedOnly=state.curatedOnly=false;
-    if(state.category==='all')state.favoritesOnly=false;
+    if(state.category==='all'){
+      clearCatalogFacets(state);
+      state.favoritesOnly=false;
+      state.query='';
+    }
   }else if(hasValue(FILTER_MODES,kind)){
     state[kind]=!state[kind];
-    if(kind!=='favoritesOnly')state.category='all';
-    for(const key of FILTER_MODES)if(key!==kind)state[key]=false;
   }else{
     throw new RangeError('未知目录筛选：'+kind);
   }
-  state.tag='';
   return state;
 }
 export function resetCatalogFilters(state:WorkbenchState){
@@ -219,6 +221,7 @@ export function setCatalogFacet(state:WorkbenchState,key:unknown,value:unknown){
 export function clearCatalogFacets(state:WorkbenchState){
   for(const key of facetKeys)state[key]='';
   state.reuse='';
+  state.curatedOnly=state.importedOnly=false;
   return state;
 }
 export function setCatalogReuse(state:WorkbenchState,reuse:string){

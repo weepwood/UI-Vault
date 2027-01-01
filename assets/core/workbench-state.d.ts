@@ -55,7 +55,7 @@ export declare function writeDirectoryFilters(url: URL, filters: WorkbenchFilter
 export declare function createWorkbenchState(): WorkbenchState;
 /** 目录源数据只更新本地会话，不改变筛选、预览及收藏状态。 */
 export declare function setCatalogData(state: WorkbenchState, assets: WorkbenchAsset[], categories: WorkbenchCategory[], projects?: WorkbenchProject[]): WorkbenchState;
-/** 收藏可与具体分类取交集。全部资源退出快捷筛选，三个快捷筛选仍互斥。 */
+/** 分类、收藏、来源和分面取交集。「全部」清空范围，保留用户选择的排序和分组。 */
 export declare function changeCatalogFilter(state: WorkbenchState, kind: unknown, value?: unknown): WorkbenchState;
 export declare function resetCatalogFilters(state: WorkbenchState): WorkbenchState;
 export declare function setCatalogQuery(state: WorkbenchState, query: unknown): WorkbenchState;

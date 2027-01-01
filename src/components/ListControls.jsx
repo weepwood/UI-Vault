@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { facetSelection, normalizeFacetSelection } from '../../assets/core/catalog.js';
+import { isElementCategory } from '../../assets/core/element-categories.js';
 import { groupStyleOptions } from '../../assets/core/style-taxonomy.js';
 import { readFilterPresets, putFilterPreset, writeFilterPresets, exportFilterPresets, importFilterPresets } from '../../assets/core/filter-presets.js';
 import { WorkbenchSelect, Icon as UIIcon } from './WorkbenchSelect.jsx';
@@ -13,6 +14,10 @@ const groupOptions = [
     { value: 'none', label: '不分组' }, { value: 'project', label: '按来源项目' }, { value: 'category', label: '按资源类别' },
     { value: 'style', label: '按主要风格' }, { value: 'technology', label: '按主要技术栈' },
     { value: 'source', label: '按资源形式' }, { value: 'reuse', label: '按复用主组' }
+];
+const scopes = [
+    { key: 'curatedOnly', label: '手工精调', id: 'curated' },
+    { key: 'importedOnly', label: '跨仓资源', id: 'imported' }
 ];
 const facetFields = [
     { key: 'tag', id: 'tag-filter', label: '内容类型', empty: '全部内容' },
@@ -28,7 +33,7 @@ function facetLabel(key, value, projects) {
         return projects.find(project => project.id === value)?.name || value;
     return value;
 }
-export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, searching, retrySearch, toolsRoot, onDensity, favoriteCount = 0, onSearchFavorites, onCopyCategory, onClearQuery }) {
+export function ListControls({ state, browse, facets, scopeCounts, onScope, onSort, onFacet, onReuse, onClear, onGroup, onApplyPreset, fullDirectory, onFullDirectory, reuseFilters, count, searching, retrySearch, toolsRoot, onDensity, favoriteCount = 0, onSearchFavorites, onCopyCategory, onClearQuery }) {
     const [expanded, setExpanded] = useState(false);
     const [presets, setPresets] = useState(() => readFilterPresets());
     const [presetName, setPresetName] = useState('');
@@ -100,7 +105,8 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
         filterTrigger.current?.focus({ preventScroll: true });
         setExpanded(false);
     };
-    const activeCount = selected.length + Number(Boolean(state.reuse));
+    const activeScopes = scopes.filter(scope => state[scope.key]);
+    const activeCount = selected.length + activeScopes.length + Number(Boolean(state.reuse));
     const reuseOptions = reuseFilters.filter(filter => !filter.legacy || filter.id === state.reuse);
     const reuseLabel = reuseOptions.find(filter => filter.id === state.reuse)?.label || state.reuse;
     const category = state.categories?.find(item => item.id === state.category);
@@ -111,8 +117,11 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
     return <>
     <div className="section-row project-controls-heading">
       <span className="project-controls-label"><span className="directory-title" title={title}>{title}</span>
-        <span className="result-count" id="results-count" aria-label={favorites ? '匹配收藏数 / 收藏总数' : '当前项目数量'}>
-          {state.loading ? '—' : searching ? '检索中…' : retrySearch ? '仅索引 ' + count : result}
+        <span className="result-count">
+          <span id="results-count" aria-label={favorites ? '匹配收藏数 / 收藏总数' : '当前项目数量'}>
+            {state.loading ? '—' : searching ? '检索中…' : retrySearch ? '仅索引 ' + count : result}
+          </span>
+          {category && isElementCategory(category.id) && !favorites && !state.loading && !searching && !retrySearch && ' 个样式'}
         </span>
         {retrySearch && <button type="button" className="text-reset" onClick={() => {
                 filterTrigger.current?.focus({ preventScroll: true });
@@ -161,6 +170,7 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
                 onApplyPreset(preset.filters); }}>应用</button>
       </div>}
       {activeCount > 0 && <div className="directory-active-filters" aria-label="已选筛选">
+        {activeScopes.map(({ key, label }) => <button type="button" key={key} onClick={event => applyFilterRemoval(event, () => onScope(key))} aria-label={'移除筛选：' + label}>{label}<UIIcon name="x"/></button>)}
         {state.reuse && <button type="button" onClick={event => applyFilterRemoval(event, () => onReuse(''))} aria-label={'移除筛选：' + reuseLabel} title={'移除' + reuseLabel}>{reuseLabel}<UIIcon name="x"/></button>}
         {selected.map(field => <button type="button" key={field.key + ':' + field.value} onClick={event => applyFilterRemoval(event, () => removeFacet(field.key, field.value))} aria-label={'移除筛选：' + facetLabel(field.key, field.value, state.projects)} title={'移除' + facetLabel(field.key, field.value, state.projects)}>
           <span>{facetLabel(field.key, field.value, state.projects)}</span><UIIcon name="x"/></button>)}
@@ -168,6 +178,11 @@ export function ListControls({ state, browse, facets, onSort, onFacet, onReuse, 
       </div>}
       <div id="directory-facets" ref={filterPanel} className="directory-facets" hidden={!expanded} inert={!expanded} aria-hidden={!expanded || undefined} onKeyDown={closeFiltersOnEscape}>
         <div className="directory-facet-heading"><strong>筛选资产</strong><span>{activeCount} 项已选</span></div>
+        <div className="directory-scopes">
+          {scopes.map(({ key, id, label }) => <button type="button" key={key} className="filter-button" title={label} aria-label={label} data-curated={id === 'curated' ? 'toggle' : undefined} data-imported={id === 'imported' ? 'toggle' : undefined} aria-pressed={state[key]} aria-describedby={id + '-count'} onClick={() => onScope(key)}>
+            {label}<span className="filter-count" id={id + '-count'}>{scopeCounts[key]}</span>
+          </button>)}
+        </div>
         {facetFields.map(field => <label className="directory-facet-field" key={field.key} htmlFor={field.id}>
           <span>{field.label}</span>
           <select id={field.id} value={facetSelection(state[field.key])[0] || ''} onChange={event => addFacet(field.key, event.target.value)}>
