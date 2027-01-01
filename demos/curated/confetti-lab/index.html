@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>撒花按钮 · 粒子物理、发射口径与衰减派生</title>
+<title>撒花</title>
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台高 400px，中央一个大按钮，
+   布局阈值：>=900px 双栏（左参数/读数，右舞台），<900px 单栏且舞台先出现；舞台高 400px，中央一个大按钮，
    画布（canvas）铺满舞台且 pointer-events:none，粒子只在画布内活动，飞出边界或寿命耗尽即回收。
    粒子口径：每颗粒子是独立对象 {x,y,vx,vy,angle,va,size,shape,color,born,life}，spawnParticles 是
    唯一生成入口（按钮、礼炮、自动连发都走它），fireConfetti 按当前模式计算发射点与角度分布后调用它；
@@ -27,7 +27,8 @@
    且 autoFire 强制关闭；CSS 侧 @media (prefers-reduced-motion: reduce) 关掉按钮过渡。
    与 particle-burst-lab 的区别：对方是点击任意位置的点状爆裂（指针坐标为原点、短程粒子）；
    本实验是按钮驱动的庆祝撒花：发射模式、扇形角度与礼炮/雨幕都是发射口径，粒子寿命以秒计。
-   数据边界：按钮文案与配色为本地虚构占位，状态只在页面内存，不联网、不保存。 */
+   调度口径：isIdle 由「无在飞粒子且未连发」派生；frameId 是唯一待调度句柄，进入空闲后不再清画布或重复写读数，
+   下一发只经 wakeAnimation 唤醒一个循环。数据边界：按钮文案与配色为本地虚构占位，状态只在页面内存，不联网、不保存。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -38,7 +39,8 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 @media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{border:1px solid var(--line);background:#fff;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act:disabled{cursor:not-allowed;opacity:.58}
 button.act[aria-pressed="true"]{background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
 @media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a}}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -53,10 +55,14 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .muted{color:var(--muted);font-size:13px}
 .stage{position:relative;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#0d1526,#101d33);height:400px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.big-btn{position:relative;z-index:2;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:0;border-radius:99px;
+.stage-actions{display:grid;gap:8px;margin-top:10px}
+.mode-group,.utility-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.utility-group button{flex:1 1 120px}
+.big-btn{position:relative;z-index:2;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#21130e;border:0;border-radius:99px;
   padding:18px 42px;font-size:20px;font-weight:800;cursor:pointer;box-shadow:0 14px 34px rgba(239,68,68,.4);transition:transform 140ms ease}
 .big-btn:hover{transform:scale(1.05)}
 .big-btn:active{transform:scale(.97)}
+.big-btn:focus-visible{outline:3px solid #f8fafc;outline-offset:4px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -66,20 +72,39 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (prefers-reduced-motion: reduce){
   .big-btn{transition:none}
 }
+@media(min-width:900px){
+  .stage-card{grid-column:2;grid-row:1}
+  .controls-card{grid-column:1;grid-row:1}
+}
 </style>
 </head>
 <body>
 <main>
-  <h1>撒花按钮 · 粒子物理、发射口径与衰减派生</h1>
-  <p class="sub">参考 Magic UI 的 Confetti Button 交互方向独立重实现（粒子物理自写，未用 canvas-confetti 库）：按钮点按即撒花，三种发射模式（全向爆裂/双门礼炮/顶部雨幕），重力、阻力、寿命与扇形角度可调，粒子数有硬顶防堆积。</p>
+  <h1>撒花</h1>
+  <p class="sub">先点舞台中央看纸屑从哪里飞出，再比较三种轨迹。随时停止连发、清空粒子并重试。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row" role="group" aria-label="发射模式">
-        <button class="act" type="button" data-fmode="burst" aria-pressed="true">全向爆裂</button>
-        <button class="act" type="button" data-fmode="cannon" aria-pressed="false">双门礼炮</button>
-        <button class="act" type="button" data-fmode="rain" aria-pressed="false">顶部雨幕</button>
+    <section class="card stage-card" aria-label="撒花舞台">
+      <h2>舞台</h2>
+      <div class="stage" id="confettiStage">
+        <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+        <button class="big-btn" type="button" id="fireBtn">撒花！</button>
       </div>
+      <div class="stage-actions">
+        <div class="mode-group" role="group" aria-label="发射模式">
+          <button class="act" type="button" data-fmode="burst" aria-pressed="true">全向爆裂</button>
+          <button class="act" type="button" data-fmode="cannon" aria-pressed="false">双门礼炮</button>
+          <button class="act" type="button" data-fmode="rain" aria-pressed="false">顶部雨幕</button>
+        </div>
+        <div class="utility-group">
+          <button class="act" type="button" id="autoBtn" aria-pressed="false">自动连发</button>
+          <button class="act" type="button" id="stopBtn" disabled>停止连发</button>
+          <button class="act" type="button" id="clearBtn">清空粒子</button>
+        </div>
+      </div>
+      <p class="muted" id="motionNote" style="margin-top:10px">键盘：发射键为原生按钮，回车/空格触发。减少动效时单发保留 12 颗粒子，自动连发不可用。</p>
+    </section>
+    <section class="card controls-card" aria-label="参数与读数">
+      <h2>参数与读数</h2>
       <div class="row">
         <label for="count">粒子数</label>
         <input id="count" type="range" min="20" max="240" step="10" value="110">
@@ -105,26 +130,14 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
         <input id="life" type="range" min="900" max="3200" step="100" value="1900">
         <span class="rval" id="lifeVal">1900ms</span>
       </div>
-      <div class="row">
-        <button class="act" type="button" id="autoBtn" aria-pressed="false">自动连发</button>
-        <button class="act" type="button" id="clearBtn">清空粒子</button>
-      </div>
       <div class="stats" role="group" aria-label="读数">
-        <div><b id="statActive">0</b><span>在飞粒子 activeCount</span></div>
-        <div><b id="statBursts">0</b><span>发射次数 burstCount</span></div>
-        <div><b id="statTotal">0</b><span>累计生成 spawnedTotal</span></div>
-        <div><b id="statDrop">0</b><span>超限丢弃 droppedCount</span></div>
+        <div><b id="statActive">0</b><span>在飞</span></div>
+        <div><b id="statBursts">0</b><span>撒花次数</span></div>
+        <div><b id="statTotal">0</b><span>累计</span></div>
+        <div><b id="statDrop">0</b><span>超限丢弃</span></div>
       </div>
       <div class="feedback" id="feedback">点舞台中央的大按钮撒花。把重力拉大、寿命拉长，粒子会明显「沉」下去；初速决定第一下炸开的半径。</div>
       <p class="muted">硬顶口径：在飞粒子上限 900，超限时丢弃最旧的并计入 droppedCount，连点按钮也不会把页面拖垮。</p>
-    </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
-      <div class="stage" id="confettiStage">
-        <canvas id="confettiCanvas" aria-hidden="true"></canvas>
-        <button class="big-btn" type="button" id="fireBtn">撒花！</button>
-      </div>
-      <p class="muted" style="margin-top:10px">键盘：按钮为原生元素，回车/空格触发。减少动效时只发少量缓落粒子且自动连发强制关闭。</p>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -141,23 +154,24 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 const DT_CLAMP=100;
 const MAX_PARTICLES=900;
 const COLORS=['#f59e0b','#ef4444','#22c55e','#38bdf8','#a78bfa','#f472b6','#facc15'];
-const state={particles:[],mode:'burst',count:110,startVelocity:12,gravity:0.16,spreadDeg:360,lifeMs:1900,burstCount:0,spawnedTotal:0,droppedCount:0,autoFire:false,sinceAuto:0,timeMs:0,reduced:false};
+const state={particles:[],mode:'burst',count:110,startVelocity:12,gravity:0.16,spreadDeg:360,lifeMs:1900,burstCount:0,spawnedTotal:0,droppedCount:0,autoFire:false,sinceAuto:0,timeMs:0,reduced:false,frameId:null,lastTs:0};
 const el=id=>document.getElementById(id);
-const stage=el('confettiStage'),canvas=el('confettiCanvas'),ctx=canvas.getContext('2d');
+const stage=el('confettiStage'),canvas=el('confettiCanvas'),ctx=canvas.getContext('2d'),autoBtn=el('autoBtn'),stopBtn=el('stopBtn'),feedback=el('feedback');
 function fitCanvas(){const r=stage.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));}
-function spawnParticles(n,origin,baseAngleDeg){
+function spawnParticles(n,origin,baseAngleDeg,options={}){
+  const speedScale=options.speedScale||1,lifeScale=options.lifeScale||1;
   for(let i=0;i<n;i++){
     if(state.particles.length>=MAX_PARTICLES){state.particles.shift();state.droppedCount+=1;}
     const spreadRad=state.spreadDeg*Math.PI/180;
     const ang=baseAngleDeg*Math.PI/180+(Math.random()-0.5)*spreadRad;
-    const speed=state.startVelocity*(0.7+Math.random()*0.6);
+    const speed=state.startVelocity*speedScale*(0.7+Math.random()*0.6);
     state.particles.push({
       x:origin.x,y:origin.y,
       vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,
       angle:Math.random()*Math.PI,va:(Math.random()-0.5)*0.3,
       size:5+Math.random()*6,shape:Math.random()<0.5?'rect':'circle',
       color:COLORS[Math.floor(Math.random()*COLORS.length)],
-      born:state.timeMs,life:state.lifeMs*(0.75+Math.random()*0.5)
+      born:state.timeMs,life:state.lifeMs*lifeScale*(0.75+Math.random()*0.5)
     });
     state.spawnedTotal+=1;
   }
@@ -168,20 +182,21 @@ function fireConfetti(){
   const btn=el('fireBtn').getBoundingClientRect();
   const cx=btn.left-r.left+btn.width/2, cy=btn.top-r.top+btn.height/2;
   let n=state.reduced?12:state.count;
-  if(state.reduced){spawnParticles(n,{x:cx,y:cy},-90);}
-  else if(state.mode==='cannon'){
+  const motionOptions=state.reduced?{speedScale:.55,lifeScale:.65}:{};
+  if(state.mode==='cannon'){
     const half=Math.floor(n/2);
-    spawnParticles(half,{x:6,y:r.height-6},-60);
-    spawnParticles(n-half,{x:r.width-6,y:r.height-6},-120);
+    spawnParticles(half,{x:6,y:r.height-6},-60,motionOptions);
+    spawnParticles(n-half,{x:r.width-6,y:r.height-6},-120,motionOptions);
   }else if(state.mode==='rain'){
     for(let i=0;i<n;i++){
-      spawnParticles(1,{x:Math.random()*r.width,y:-8},90);
+      spawnParticles(1,{x:Math.random()*r.width,y:-8},90,motionOptions);
     }
   }else{
-    spawnParticles(n,{x:cx,y:cy},-90);
+    spawnParticles(n,{x:cx,y:cy},-90,motionOptions);
   }
   announce('第 '+state.burstCount+' 次撒花');
   renderStats();
+  wakeAnimation();
 }
 function stepParticles(dt){
   const drag=0.992;
@@ -211,7 +226,11 @@ function drawParticles(){
     ctx.restore();
   }
 }
+let renderedStats='';
 function renderStats(){
+  const next=[state.particles.length,state.burstCount,state.spawnedTotal,state.droppedCount].join('|');
+  if(next===renderedStats)return;
+  renderedStats=next;
   el('statActive').textContent=String(state.particles.length);
   el('statBursts').textContent=String(state.burstCount);
   el('statTotal').textContent=String(state.spawnedTotal);
@@ -228,8 +247,21 @@ function stepFrame(dt){
   drawParticles();
   renderStats();
 }
-let lastTs=0;
-function loop(ts){const dt=lastTs?ts-lastTs:16;lastTs=ts;stepFrame(dt);requestAnimationFrame(loop);}
+function isIdle(){return state.particles.length===0&&!state.autoFire;}
+function wakeAnimation(){
+  if(state.frameId!==null)return;
+  state.lastTs=0;
+  state.frameId=requestAnimationFrame(loop);
+}
+function loop(ts){
+  state.frameId=null;
+  if(isIdle())return;
+  const dt=state.lastTs?ts-state.lastTs:16;
+  state.lastTs=ts;
+  stepFrame(dt);
+  if(!isIdle())wakeAnimation();
+  else state.lastTs=0;
+}
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
 function setCount(v){state.count=clampNum(Math.round(v),20,240);el('countVal').textContent=String(state.count);}
 function setVelocity(v){state.startVelocity=clampNum(v,6,20);el('velocityVal').textContent=String(state.startVelocity);}
@@ -237,7 +269,36 @@ function setGravity(v){state.gravity=clampNum(v,0.05,0.4);el('gravityVal').textC
 function setSpread(v){state.spreadDeg=clampNum(Math.round(v),30,360);el('spreadVal').textContent=state.spreadDeg+'°';}
 function setLife(v){state.lifeMs=clampNum(Math.round(v),900,3200);el('lifeVal').textContent=state.lifeMs+'ms';}
 function announce(text){el('live').textContent=text;}
-function setReduced(on){state.reduced=!!on;if(on&&state.autoFire){state.autoFire=false;el('autoBtn').setAttribute('aria-pressed','false');el('autoBtn').textContent='自动连发';}}
+function setFeedback(text){feedback.textContent=text;}
+function syncAutoControls(){
+  autoBtn.setAttribute('aria-pressed',String(state.autoFire));
+  autoBtn.textContent=state.autoFire?'连发中':'自动连发';
+  autoBtn.disabled=state.reduced;
+  autoBtn.title=state.reduced?'减少动效已开启，自动连发不可用':'';
+  stopBtn.disabled=!state.autoFire;
+}
+function stopAutoFire(message){
+  const wasRunning=state.autoFire;
+  state.autoFire=false;
+  state.sinceAuto=0;
+  syncAutoControls();
+  if(wasRunning&&message){announce(message);setFeedback(message+'，已完成 '+state.burstCount+' 次撒花。');}
+}
+function setReduced(on){
+  state.reduced=!!on;
+  if(state.reduced){
+    const wasRunning=state.autoFire;
+    if(wasRunning)stopAutoFire('已停止自动连发：减少动效只保留单发');
+    syncAutoControls();
+    setFeedback(wasRunning
+      ? '已停止自动连发，已完成 '+state.burstCount+' 次撒花。减少动效只保留单发 12 颗粒子。'
+      : '已启用减少动效：单发保留 12 颗粒子，自动连发不可用。');
+  }else{
+    syncAutoControls();
+    setFeedback('已恢复完整动效：自动连发可用。');
+  }
+  if(!isIdle())wakeAnimation();
+}
 document.querySelectorAll('[data-fmode]').forEach(b=>b.addEventListener('click',()=>{state.mode=b.dataset.fmode;document.querySelectorAll('[data-fmode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.fmode===state.mode)));}));
 el('count').addEventListener('input',e=>setCount(e.target.value));
 el('velocity').addEventListener('input',e=>setVelocity(e.target.value));
@@ -245,15 +306,32 @@ el('gravity').addEventListener('input',e=>setGravity(e.target.value));
 el('spread').addEventListener('input',e=>setSpread(e.target.value));
 el('life').addEventListener('input',e=>setLife(e.target.value));
 el('fireBtn').addEventListener('click',fireConfetti);
-el('autoBtn').addEventListener('click',()=>{state.autoFire=!state.autoFire&&!state.reduced;el('autoBtn').setAttribute('aria-pressed',String(state.autoFire));el('autoBtn').textContent=state.autoFire?'连发中（点停）':'自动连发';state.sinceAuto=0;});
-el('clearBtn').addEventListener('click',()=>{state.particles=[];drawParticles();renderStats();announce('粒子已清空');});
+el('autoBtn').addEventListener('click',()=>{
+  if(state.reduced)return;
+  state.autoFire=true;
+  state.sinceAuto=0;
+  syncAutoControls();
+  setFeedback('自动连发已开启。随时按“停止连发”保留当前轨迹，再次按“撒花！”可手动重试。');
+  wakeAnimation();
+});
+el('stopBtn').addEventListener('click',()=>stopAutoFire('自动连发已停止'));
+el('clearBtn').addEventListener('click',()=>{
+  state.particles=[];
+  state.sinceAuto=0;
+  drawParticles();
+  renderStats();
+  announce('粒子已清空');
+  setFeedback(state.autoFire?'粒子已清空，自动连发仍开启。按“停止连发”可暂停后续发射。':'粒子已清空，可以再次按“撒花！”重试。');
+  if(!isIdle())wakeAnimation();
+});
 window.addEventListener('resize',fitCanvas);
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 fitCanvas();
 renderStats();
-requestAnimationFrame(loop);
+syncAutoControls();
+if(!mq.matches)setFeedback('点舞台中央的大按钮撒花。把重力拉大、寿命拉长，粒子会明显「沉」下去；初速决定第一下炸开的半径。');
 </script>
 </body>
 </html>
