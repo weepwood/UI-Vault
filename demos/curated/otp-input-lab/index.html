@@ -125,7 +125,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
       <p class="card-sub">本地演示，任意数字填满后均可验证。请勿输入真实验证码。</p>
       <div class="cells" id="otpInputStage" role="group" aria-labelledby="cardTitle" aria-describedby="pasteHint"></div>
       <p class="result" id="resultBox" role="status" aria-live="polite" aria-atomic="true"></p>
-      <p class="hint" id="pasteHint">试着粘贴「4 8 2-9 1 6」，空格和符号会自动过滤。</p>
+      <p class="hint" id="pasteHint">粘贴从当前格开始；整串替换请先回首格。试着粘贴「4 8 2-9 1 6」，空格和符号会自动过滤。</p>
       <div class="actions">
         <button class="btn primary" id="verifyBtn" type="button" disabled>验证</button>
         <button class="btn" id="resendBtn" type="button">重新发送</button>
@@ -250,6 +250,17 @@ function focusCaret() {
   const el = inputs[d.caret];
   if (el && document.activeElement !== el) el.focus({ preventScroll: true });
   if (el) el.select();
+}
+
+function focusRecovery() {
+  if (!state.disabled) {
+    focusCaret();
+    const d = deriveOtpState(state);
+    if (inputs[d.caret] && document.activeElement === inputs[d.caret]) return;
+  }
+  const fallback = [disableChip, clearBtn, ...document.querySelectorAll("#lengthChips .chip")]
+    .find(el => el && !el.disabled);
+  if (fallback) fallback.focus({ preventScroll: true });
 }
 
 function buildCells() {
@@ -490,6 +501,7 @@ resendBtn.addEventListener("click", () => {
   resetFeedback();
   render();
   log("已模拟重新发送，30 秒内不可重复点击（倒计时为本地演示）。");
+  focusRecovery();
   clearInterval(resendTimer);
   resendTimer = setInterval(() => {
     state.resendLeft -= 1;

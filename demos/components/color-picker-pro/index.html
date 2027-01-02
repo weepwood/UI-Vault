@@ -14,9 +14,11 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .svthumb{position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgb(0 0 0/.45),inset 0 0 0 1px rgb(0 0 0/.2);transform:translate(-50%,-50%);cursor:grab;background:transparent}
 .svthumb::after{content:"";position:absolute;inset:-15px}
 .svthumb:active{cursor:grabbing}
+.svthumb:focus-visible{outline:2px solid #111;outline-offset:0;box-shadow:0 0 0 4px #fff}
 .rows{margin-top:24px;display:grid;gap:12px}
 .sld{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:12px}
 .sld label{font-size:13px;color:var(--muted);font-weight:600}
+#alphaValue{display:block;font-variant-numeric:tabular-nums;color:var(--ink)}
 /* 保留 16px 色带，整条 44px 高的原生滑杆都可点按和拖动。 */
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:44px;margin:0;background:transparent;cursor:pointer;border:0;padding:0}
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
@@ -33,12 +35,14 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .drop:hover{border-color:var(--accent)}
 .drop[hidden]{display:none}
 .formats{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;display:grid;gap:8px}
-.fmt{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
+.fmt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left}
 .fmt:hover{border-color:var(--accent)}
 .fmt .k{font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;color:var(--muted);width:38px;flex:none}
 .fmt .v{font-variant-numeric:tabular-nums}
-.fmt .cp{margin-left:auto;font-size:12px;color:var(--muted)}
+.fmt .cp{margin-left:auto;flex:none;font-size:12px;color:var(--muted)}
 .status{min-height:1.6em;text-align:center;color:var(--accent);font-weight:600;margin:12px 0 0}
+#manual{user-select:all;cursor:text;overflow-wrap:anywhere;color:var(--ink)}
+@media (max-width:360px){.fmt{padding-inline:8px;gap:6px}}
 .kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:14px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style></head>
@@ -53,15 +57,15 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   </div>
   <div class="rows">
     <div class="sld"><label for="hue">色相</label><input type="range" class="hue" id="hue" min="0" max="360" value="222" aria-describedby="status"></div>
-    <div class="sld"><label for="alpha">透明度</label><input type="range" class="alpha" id="alpha" min="0" max="100" value="100"></div>
+    <div class="sld"><label for="alpha">透明度<span id="alphaValue" aria-hidden="true">100%</span></label><input type="range" class="alpha" id="alpha" min="0" max="100" value="100"></div>
   </div>
   <div class="tools">
     <div class="big" id="big" aria-hidden="true"></div>
     <button class="drop" id="drop" type="button" hidden>用吸管从屏幕取色（EyeDropper）</button>
   </div>
   <div class="formats" id="formats" role="group" aria-label="色值输出，点按复制"></div>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
-  <p class="kbd">面板可拖拽 · 圆点聚焦后方向键调饱和度/明度（Shift 加速）· 滑杆为原生 range</p>
+  <p class="status" id="status" role="status" aria-live="polite"><span id="feedback"></span><code id="manual"></code></p>
+  <p class="kbd">方向键微调饱和度和明度，按住 Shift 加速。仅 RGBA 包含透明度。</p>
 </section>
 </main>
 <script>
@@ -69,8 +73,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 const sv=document.getElementById('sv'),thumb=document.getElementById('svthumb'),
 hueEl=document.getElementById('hue'),alphaEl=document.getElementById('alpha'),
 big=document.getElementById('big'),formatsEl=document.getElementById('formats'),
-status=document.getElementById('status'),dropBtn=document.getElementById('drop');
-let H=222,S=72,V=64,A=1;
+statusEl=document.getElementById('feedback'),manual=document.getElementById('manual'),
+alphaValue=document.getElementById('alphaValue'),dropBtn=document.getElementById('drop');
+let H=222,S=72,V=64,A=1,request=0;
 function hsv2rgb(h,s,v){s/=100;v/=100;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
 if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
 return[Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];}
@@ -81,7 +86,22 @@ function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.mi
 if(d){s=l>0.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
 return[Math.round(h),Math.round(s*100),Math.round(l*100)];}
 const hex2=v=>v.toString(16).padStart(2,'0').toUpperCase();
+const values=['HEX','RGB','HSL','RGBA'].map(format=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='fmt';
+  btn.innerHTML='<span class="k"></span><span class="v"></span><span class="cp">复制</span>';
+  btn.querySelector('.k').textContent=format;
+  const value=btn.querySelector('.v');
+  btn.addEventListener('click',()=>copy(value.textContent));
+  formatsEl.appendChild(btn);
+  return value;
+});
+function clearFeedback(){
+  ++request;
+  statusEl.textContent='';
+  manual.textContent='';
+}
 function render(){
+clearFeedback();
 const[r,g,b]=hsv2rgb(H,S,V);
 const pure=hsv2rgb(H,100,100);
 sv.style.background=`linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),rgb(${pure[0]},${pure[1]},${pure[2]})`;
@@ -92,26 +112,43 @@ thumb.setAttribute('aria-valuetext',`饱和度 ${Math.round(S)}%，明度 ${Math
 const col=`rgba(${r},${g},${b},${A})`;
 document.documentElement.style.setProperty('--ac',col);
 alphaEl.style.setProperty('--ac',`rgb(${r},${g},${b})`);
+alphaValue.textContent=alphaEl.value+'%';
+alphaEl.setAttribute('aria-valuetext',alphaValue.textContent);
 const[h2,s2,l2]=rgb2hsl(r,g,b);
-const fmts=[['HEX',`#${hex2(r)}${hex2(g)}${hex2(b)}`],['RGB',`rgb(${r}, ${g}, ${b})`],['HSL',`hsl(${h2}, ${s2}%, ${l2}%)`],['RGBA',`rgba(${r}, ${g}, ${b}, ${A.toFixed(2)})`]];
-formatsEl.innerHTML='';
-for(const[k,v]of fmts){const btn=document.createElement('button');btn.type='button';btn.className='fmt';
-btn.innerHTML=`<span class="k">${k}</span><span class="v"></span><span class="cp">复制</span>`;
-btn.querySelector('.v').textContent=v;
-btn.addEventListener('click',()=>copy(v));formatsEl.appendChild(btn);}
+values[0].textContent=`#${hex2(r)}${hex2(g)}${hex2(b)}`;
+values[1].textContent=`rgb(${r}, ${g}, ${b})`;
+values[2].textContent=`hsl(${h2}, ${s2}%, ${l2}%)`;
+values[3].textContent=`rgba(${r}, ${g}, ${b}, ${A.toFixed(2)})`;
 }
 async function copy(text){
-try{await navigator.clipboard.writeText(text);status.textContent=`已复制 ${text}`;}
-catch(e){status.textContent=`复制失败，色值是 ${text}，请手动复制`;}
+  clearFeedback();
+  const id=request;
+  try{
+    await navigator.clipboard.writeText(text);
+    if(id===request)statusEl.textContent=`已复制 ${text}`;
+  }catch{
+    if(id!==request)return;
+    statusEl.textContent='无法自动复制，请手动复制 ';
+    manual.textContent=text;
+    window.getSelection()?.selectAllChildren(manual);
+  }
 }
 function fromEvent(e){const r=sv.getBoundingClientRect();
 S=Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100));
 V=Math.min(100,Math.max(0,100-(e.clientY-r.top)/r.height*100));render();}
-let dragging=false;
-sv.addEventListener('pointerdown',e=>{dragging=true;sv.setPointerCapture(e.pointerId);fromEvent(e);thumb.focus();});
-sv.addEventListener('pointermove',e=>{if(dragging)fromEvent(e);});
-sv.addEventListener('pointerup',()=>dragging=false);
-sv.addEventListener('pointercancel',()=>dragging=false);
+let pointer=null;
+sv.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||pointer!==null)return;
+  // 阻止随后默认的鼠标按下动作把焦点从圆点移到页面。
+  e.preventDefault();
+  pointer=e.pointerId;
+  sv.setPointerCapture(pointer);
+  thumb.focus({preventScroll:true});
+  fromEvent(e);
+});
+sv.addEventListener('pointermove',e=>{if(e.pointerId===pointer)fromEvent(e);});
+function endDrag(e){if(e.pointerId===pointer)pointer=null;}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])sv.addEventListener(event,endDrag);
 thumb.addEventListener('keydown',e=>{
 const step=e.shiftKey?10:2;let used=true;
 if(e.key==='ArrowRight')S=Math.min(100,S+step);
@@ -125,11 +162,15 @@ alphaEl.addEventListener('input',()=>{A=+alphaEl.value/100;render();});
 if('EyeDropper' in window){
 dropBtn.hidden=false;
 dropBtn.addEventListener('click',async()=>{
+clearFeedback();
+const id=request;
 try{const res=await new window.EyeDropper().open();
+if(id!==request)return;
 const hex=res.sRGBHex.replace('#','');
 const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
-[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);status.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;render();
-}catch(e){status.textContent='取色已取消';}});
+[H,S,V]=rgb2hsv(r,g,b);hueEl.value=Math.round(H);render();
+statusEl.textContent=`已从屏幕取色 ${res.sRGBHex.toUpperCase()}`;
+}catch(e){if(id===request)statusEl.textContent='取色已取消';}});
 }
 render();
 </script>

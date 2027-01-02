@@ -19,7 +19,15 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 
 .wday{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}
-.day{aspect-ratio:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day{width:100%;min-width:0;aspect-ratio:1;min-height:44px;padding:0;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day:focus-visible{outline-offset:-4px}
+.day.selected:focus-visible{outline-color:var(--on)}
+/* 320px 下七列共用 308px，两边各留 6px。只让月历向两侧借用留白。 */
+@media (max-width:383px){
+  .panel{margin-inline:clamp(-12px,50vw - 172px,0px)}
+  .gridwrap{margin-inline:clamp(-14px,50% - 154px,0px)}
+  .calendar-row{column-gap:0}
+}
 .day.weekend{color:var(--weekend)}
 .day.other{color:var(--past);cursor:default}
 .day.past{color:var(--past);cursor:not-allowed;text-decoration:line-through;text-decoration-color:light-dark(#c3cbc0,#46544a)}
@@ -128,6 +136,7 @@ function render(dir,after){
       if(sameDay(d,selected))b.classList.add('selected');
       const label=`${fmt(d)}${sameDay(d,today)?'，今天':''}${past?'，已过去，不可选':''}`;
       b.setAttribute('aria-label',label);
+      // Enter 和空格由原生 button 激活，只有可选日期绑定了自己的 click。
       if(past||!inMonth){b.setAttribute('aria-disabled','true');}
       else{
         b.addEventListener('click',()=>{select(d,true);});
@@ -185,8 +194,6 @@ gridEl.addEventListener('keydown',e=>{
     case 'ArrowUp':e.preventDefault();moveFocus(-7);break;
     case 'PageDown':e.preventDefault();shiftMonth(1);break;
     case 'PageUp':e.preventDefault();shiftMonth(-1);break;
-    case 'Enter':
-    case ' ':e.preventDefault();if(focusDate>=today)select(focusDate,true);break;
     case 'Home':e.preventDefault();focusDate=new Date(today);viewY=today.getFullYear();viewM=today.getMonth();render(0,()=>refocusIfInside(true));break;
   }
 });
