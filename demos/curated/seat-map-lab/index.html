@@ -9,13 +9,13 @@
    主题：影院暗场 + 暖金强调；座位状态不只靠颜色——已售带斜纹、锁定带锁形标记、
    已选实心、推荐描边脉冲，图例与 aria-label 同步写明状态与价格。
    布局：桌面左座位图右汇总栏，900px 以下单列；座位排呈弧形（越靠边越靠后），
-   两条过道把每排分成左/中/右三段，窄屏座位图横向滚动不压缩座位。
+   两条过道把每排分成左/中/右三段，按最长排定宽，窄屏横向滚动保留 44px 座位。
    交互：选座上限、连座人数、锁定秒数、模拟他人抢座开关在右侧调整；
    键盘方向键网格漫游（APG Grid 方向）、Enter/空格选座、Home/End 跳排首尾。 */
 :root{--bg:#17151d;--panel:#221f2c;--ink:#f2eee6;--muted:#a79fb2;--line:#3a3549;--accent:#e8b34b;--accent-ink:#241a05;--good:#57c98a;--warn:#e0654f;--seat:#4a4460;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
+.wrap{max-width:1440px;margin:0 auto;padding:28px 20px 40px}
 header h1{font-size:26px;margin:0 0 6px}
 header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
@@ -24,12 +24,13 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .card .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
 .screen{margin:4px auto 26px;max-width:520px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:.4em}
 .screen::before{content:"";display:block;height:14px;border-top:4px solid var(--accent);border-radius:50% 50% 0 0/100% 100% 0 0;opacity:.85;margin-bottom:6px}
-.map-scroll{overflow-x:auto;padding:6px 2px 14px}
-.seatmap{min-width:620px;display:flex;flex-direction:column;gap:7px;align-items:center}
-.srow{display:flex;align-items:center;gap:5px}
-.rowlabel{width:20px;text-align:center;color:var(--muted);font-size:12.5px;flex:none}
-.aisle{width:26px;flex:none}
-.seat{width:30px;height:27px;flex:none;border:1.5px solid #6b6484;border-radius:8px 8px 3px 3px;background:var(--seat);color:#d9d3e8;font-size:12px;padding:0;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
+.map-scroll{overflow-x:auto;padding:6px 0 16px}
+/* 最长排连同两端排号、两条过道决定滚动宽度，短排在这个范围内居中。 */
+.seatmap{width:max-content;min-width:100%;display:flex;flex-direction:column;gap:7px;align-items:center}
+.srow{display:flex;align-items:center;gap:4px}
+.rowlabel{width:16px;text-align:center;color:var(--muted);font-size:12.5px;flex:none}
+.aisle{width:18px;flex:none}
+.seat{width:44px;height:44px;scroll-margin:6px 20px;flex:none;border:1.5px solid #6b6484;border-radius:8px 8px 3px 3px;background:var(--seat);color:#d9d3e8;font-size:13px;padding:0;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
 
 .seat:focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:2}
 .seat.zone-front{background:#3d4a63}.seat.zone-center{background:#5a4a72}.seat.zone-back{background:#44503f}
@@ -63,8 +64,10 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--a
 
 .btnrow{display:flex;flex-wrap:wrap;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
-.chip{display:inline-flex;align-items:center;gap:6px;background:#322d44;border:1px solid var(--line);border-radius:99px;padding:3px 6px 3px 11px;font-size:13px;font-variant-numeric:tabular-nums}
-.chip button{border:0;background:none;padding:0 5px;color:var(--muted);font-size:14px;line-height:1}
+.chip{display:inline-flex;align-items:center;gap:2px;background:#322d44;border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:13px;font-variant-numeric:tabular-nums}
+.chip:has(button){padding:0 0 0 11px}
+.controls button{min-width:44px;min-height:44px}
+.chip button{border:0;background:none;padding:0;color:var(--muted);font-size:18px;line-height:1}
 
 .total{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums;margin:10px 0}
 .total .big{font-size:22px;font-weight:700;color:var(--accent)}
@@ -297,7 +300,10 @@ function lockSelection(){
   state.selected.forEach(id=>{seatById(id).status="locked";});
   state.lockUntil=Date.now()+state.lockSeconds*1000;
   announce("已锁定 "+state.selected.size+" 个座位，请在 "+state.lockSeconds+" 秒内完成支付，过期将自动释放。");
-  render();tickLock();$("cancelLockBtn").focus({preventScroll:true});
+  render();tickLock();$("cancelLockBtn").focus();
+}
+function focusRecommendation(){
+  ($("applyRecommend").disabled?$("partySize"):$("applyRecommend")).focus();
 }
 function releaseLock(reason){
   clearTimeout(state.lockTimer);
@@ -306,7 +312,7 @@ function releaseLock(reason){
   state.selected.clear();state.lockUntil=0;
   announce(reason);
   render();
-  if(restore)$("applyRecommend").focus();
+  if(restore)focusRecommendation();
 }
 function expireLock(){releaseLock("锁定已过期，座位已释放，可重新选座。");}
 function paySelection(){
@@ -317,7 +323,7 @@ function paySelection(){
   const ids=[...state.selected].join("、"),total=totalPrice();
   state.selected.clear();state.lockUntil=0;state.paid=true;
   announce("模拟支付完成："+ids+"，共 ¥"+total+"。座位已转为已售。");
-  render();$("applyRecommend").focus();
+  render();focusRecommendation();
 }
 function tickLock(){
   if(!state.lockUntil)return;
@@ -368,22 +374,39 @@ function moveFocus(currentId,key){
   }
   return null;
 }
+// 焦点可能在滚动后留在屏外。检查整个按钮和 4px 焦点外沿，并确认中心确实可命中。
+const mapScroll=document.querySelector(".map-scroll");
+const seatButtons=new Map();
+function seatInView(btn){
+  const r=btn.getBoundingClientRect(),port=mapScroll.getBoundingClientRect();
+  return r.left-4>=Math.max(0,port.left)&&r.right+4<=Math.min(innerWidth,port.left+mapScroll.clientWidth)
+    &&r.top-4>=Math.max(0,port.top)&&r.bottom+4<=Math.min(innerHeight,port.top+mapScroll.clientHeight)
+    &&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===btn;
+}
+function revealSeat(btn){
+  btn.scrollIntoView({block:"nearest",inline:"nearest"});
+}
 function onSeatKeydown(event){
-  const id=event.currentTarget.dataset.id;
+  const btn=event.currentTarget,id=btn.dataset.id;
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key)){
     event.preventDefault();
     const next=moveFocus(id,event.key);
-    if(next){
-      const el=document.querySelector('[data-id="'+next+'"]');
-      if(el)el.focus();
-    }
+    if(next===id)revealSeat(btn);
+    else if(next)seatButtons.get(next).focus({preventScroll:true});
   }else if(event.key==="Enter"||event.key===" "){
-    event.preventDefault();toggleSeat(id);
+    event.preventDefault();
+    if(event.repeat)return;
+    if(!seatInView(btn)){
+      revealSeat(btn);
+      announce("请查看 "+id+"，再次按 Enter 或空格操作。");
+      return;
+    }
+    toggleSeat(id);
   }
 }
-function renderSeats(){
-  const rec=recommended(),recIds=new Set(rec?rec.map(s=>s.id):[]);
-  const map=$("seatMap");map.textContent="";
+// 排面固定。选座和模拟库存变化只更新状态，保留原按钮、焦点和滚动位置。
+function buildMap(){
+  const map=$("seatMap");
   PARAMS.rows.forEach(row=>{
     const rowEl=document.createElement("div");
     rowEl.className="srow";rowEl.setAttribute("role","row");
@@ -394,25 +417,16 @@ function renderSeats(){
     state.seats.filter(s=>s.row===row.label).forEach(s=>{
       const btn=document.createElement("button");
       btn.type="button";btn.dataset.id=s.id;
-      btn.className="seat zone-"+s.zone.id
-        +(state.selected.has(s.id)&&s.status!=="locked"?" selected":"")
-        +(recIds.has(s.id)&&!state.selected.has(s.id)?" recommended":"")
-        +(s.status!=="available"?" "+s.status:"");
+      seatButtons.set(s.id,btn);
       btn.textContent=s.col+1;
       const center=(row.count-1)/2;
-      btn.style.transform="translateY("+(Math.pow(Math.abs(s.col-center)/center,2)*10).toFixed(1)+"px)";
-      btn.setAttribute("aria-label",s.row+" 排 "+(s.col+1)+" 座，"+s.zone.name+" ¥"+s.zone.price+"，"
-        +(state.selected.has(s.id)&&s.status==="available"?"已选":statusText(s))
-        +(recIds.has(s.id)?"，连座推荐":""));
-      btn.setAttribute("aria-pressed",state.selected.has(s.id)?"true":"false");
-      // 保留已售与暂锁位置的键盘可达性，让用户能听到整排布局。toggleSeat 统一拦截不可选项。
-      btn.setAttribute("aria-disabled",String(!isFree(s)||Boolean(state.lockUntil)));
+      btn.style.transform="translateY("+Math.round(Math.pow((s.col-center)/center,2)*10)+"px)";
       btn.addEventListener("focus",()=>{
         const old=map.querySelector('.seat[tabindex="0"]');
         if(old&&old!==btn)old.tabIndex=-1;
         btn.tabIndex=0;state.focusId=s.id;
+        if(btn.matches(":focus-visible"))revealSeat(btn);
       });
-      btn.tabIndex=(state.focusId?s.id===state.focusId:s.id==="D8")?0:-1;
       btn.addEventListener("click",()=>{state.focusId=s.id;toggleSeat(s.id);});
       btn.addEventListener("keydown",onSeatKeydown);
       const cell=document.createElement("div");cell.setAttribute("role","gridcell");
@@ -426,6 +440,23 @@ function renderSeats(){
     rowEl.appendChild(label2);
     map.appendChild(rowEl);
   });
+}
+function renderSeats(){
+  const rec=recommended(),recIds=new Set(rec?rec.map(s=>s.id):[]);
+  for(const s of state.seats){
+    const btn=seatButtons.get(s.id),selected=state.selected.has(s.id);
+    btn.className="seat zone-"+s.zone.id
+      +(selected&&s.status!=="locked"?" selected":"")
+      +(recIds.has(s.id)&&!selected?" recommended":"")
+      +(s.status!=="available"?" "+s.status:"");
+    btn.tabIndex=s.id===(state.focusId||"D8")?0:-1;
+    btn.setAttribute("aria-label",s.row+" 排 "+(s.col+1)+" 座，"+s.zone.name+" ¥"+s.zone.price+"，"
+      +(selected&&s.status==="available"?"已选":statusText(s))
+      +(recIds.has(s.id)?"，连座推荐":""));
+    btn.setAttribute("aria-pressed",String(selected));
+    // 已售与暂锁位置仍可漫游，toggleSeat 统一拦截不可选项。
+    btn.setAttribute("aria-disabled",String(!isFree(s)||Boolean(state.lockUntil)));
+  }
   const recText=$("recommendText");
   recText.textContent=state.lockUntil?"锁定期间不显示推荐。"
     :rec?"为 "+state.partySize+" 人推荐连座："+rec.map(s=>s.id).join("、")
@@ -441,13 +472,16 @@ function renderSummary(){
   $("summaryText").textContent=ids.length
     ?"已选 "+ids.length+" 个座位（上限 "+state.maxSelect+" 个）："
     :"尚未选座。点座位选座，或用上方按钮选推荐连座。";
-  const chips=$("chips");chips.textContent="";
+  const chips=$("chips");
+  const focusedIndex=[...chips.querySelectorAll("button")].indexOf(document.activeElement);
+  const focusedId=focusedIndex>=0?document.activeElement.dataset.remove:null;
+  chips.textContent="";
   ids.forEach(id=>{
     const s=seatById(id),chip=document.createElement("span");chip.className="chip";
     chip.append(id+" · ¥"+s.zone.price);
     if(!state.lockUntil){
       const x=document.createElement("button");x.type="button";x.textContent="×";
-      x.setAttribute("aria-label","取消座位 "+id);
+      x.dataset.remove=id;x.setAttribute("aria-label","取消座位 "+id);
       x.addEventListener("click",()=>toggleSeat(id));
       chip.appendChild(x);
     }
@@ -460,15 +494,13 @@ function renderSummary(){
   $("lockBtn").hidden=!!state.lockUntil;
   $("lockPanel").hidden=!state.lockUntil;
   $("clearSelection").disabled=!ids.length||!!state.lockUntil;
+  if(focusedId){
+    const buttons=chips.querySelectorAll("button");
+    (buttons[focusedIndex]||buttons[buttons.length-1]||seatButtons.get(focusedId)).focus();
+  }
 }
 function render(){
-  const activeId=document.activeElement&&document.activeElement.dataset
-    ?document.activeElement.dataset.id:null;
   renderSeats();renderSummary();
-  if(activeId){
-    const el=document.querySelector('[data-id="'+activeId+'"]');
-    if(el&&!el.disabled)el.focus();
-  }
 }
 $("partySize").addEventListener("change",e=>{state.partySize=+e.target.value;render();});
 $("maxSelect").addEventListener("change",e=>{
@@ -483,6 +515,7 @@ $("lockSeconds").addEventListener("change",e=>{state.lockSeconds=+e.target.value
 $("applyRecommend").addEventListener("click",applyRecommendation);
 $("clearSelection").addEventListener("click",()=>{
   state.selected.clear();announce("已清空已选座位。");render();
+  focusRecommendation();
 });
 $("lockBtn").addEventListener("click",lockSelection);
 $("cancelLockBtn").addEventListener("click",()=>releaseLock("已取消锁定，座位已释放。"));
@@ -497,7 +530,9 @@ $("resetBtn").addEventListener("click",()=>{
   state.seats=buildSeats();state.selected.clear();state.lockUntil=0;state.focusId=null;state.paid=false;
   announce("场次已重置，座位状态恢复初始分布。");render();
 });
+buildMap();
 render();
+mapScroll.scrollLeft=(mapScroll.scrollWidth-mapScroll.clientWidth)/2;
 </script>
 </body>
 </html>
