@@ -16,7 +16,7 @@
 减少动效：prefers-reduced-motion 或页内开关开启时，轨道/滑块过渡关停，正常倒计时不变；显式手动计时模式改由「推进 500ms」按钮经 advanceTime 手动步进同一 stepFrame；状态机口径完全一致。
 与近邻区别：checkbox-group-lab 是复选的父子派生与提交语义（父级 mixed 只派生不存储、勾选随「提交」想象生效），本实验是开关的即时生效日志与从属联动，两者正成对照；smart-home-lab 是智能家居场景模拟（设备开关群服务于场景编排），本实验只研究开关本身的语义状态机；segmented-control-lab 是单选分段（组内恒一选），本实验各开关独立二值。
 数据边界：设备与提醒设置均为本地虚构占位，状态只在页面内存，不联网、不保存、不控制任何真实设备。 */
-:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#247653;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--track-off:#8d9096}
+:root{color-scheme:light dark;--ink:#1c1e21;--muted:#5b6068;--accent:#247653;--warn:#a25100;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee;--track-off:#8d9096}
 @media(prefers-color-scheme:dark){:root{--ink:#e2eae6;--muted:#a9b9b2;--accent:#80cfaa;--warn:#ffc17c;--line:#394740;--card:#232e29;--bg:#19221e;--soft:#2e3c35;--track-off:#65746d}}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
@@ -27,9 +27,8 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 
 .stack{display:grid;gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-button.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.act{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{text-decoration:underline 2px;text-underline-offset:3px;background:var(--soft);color:var(--accent);border-color:var(--accent)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
@@ -84,7 +83,7 @@ body.reduced .sw .track,body.reduced .sw .knob{transition:none!important}
 <h1>观测站设置</h1>
 <p class="sub">设备控制与自动化 · 开关即时生效，待生效项目可取消。</p>
 <section class="card" aria-label="观测站设置"><div id="stage"></div></section>
-<div class="feedback" id="feedback">正在初始化…</div>
+<div class="feedback" id="feedback">已就绪：拨动普通开关立即生效并记入日志；「自动生成日报」延迟生效。</div>
 <details class="diagnostics"><summary>实验参数、读数与生效日志</summary>
 <div class="stack">
 <div class="card side">
@@ -120,7 +119,7 @@ body.reduced .sw .track,body.reduced .sw .knob{transition:none!important}
 </div>
 </div>
 </details>
-<div class="sr" aria-live="polite" id="live"></div>
+<div class="sr" aria-live="polite" aria-atomic="true" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">W3C APG · Switch Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的开关规范（role=switch 与 aria-checked 表示开/关二值状态、标签不得随状态变化而改变、逻辑分组用 group + 可见标签、聚焦时 Space 改变状态）；本页为独立重实现，未复制或移植 APG 示例源码。设备与提醒设置均为虚构占位，不控制任何真实设备。</footer>
 </main>
 <script>
@@ -270,14 +269,20 @@ log:s.log.slice()};
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
 const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback'),logEl=$('log');
-let lastAnnounce=0;
+let lastAnnounce=-Infinity,announceTimer;
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function announce(msg){
-const now=Date.now();
-if(now-lastAnnounce<600)return;
-lastAnnounce=now;liveEl.textContent=msg;
+function announce(){
+lastAnnounce=performance.now();
+liveEl.textContent=feedbackEl.textContent;
 }
-function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function setFeedback(msg){
+feedbackEl.textContent=msg;
+// 窗口内只保留一次补报，到时读取最新的可见结果。
+clearTimeout(announceTimer);
+const wait=600-(performance.now()-lastAnnounce);
+if(wait>0)announceTimer=setTimeout(announce,wait);
+else announce();
+}
 function statusText(entry){
 if(entry.pending)return'待生效 · 还剩 '+Math.ceil(state.pending.remainingMs/1000)+' 秒';
 if(entry.disabled)return'已停用（保留：'+(entry.on?'开':'关')+'）';
@@ -362,7 +367,7 @@ if(e.key===' '){e.preventDefault();if(!e.repeat)dispatchToggle(el);}
 for(const ms of[2000,3000,5000]){
 $('delay-'+ms).addEventListener('click',()=>{
 const r=setDelayMs(ms);
-afterChange(r.ok?state.lastNote:'');
+if(r.changed)afterChange(state.lastNote);
 });
 }
 let manualClock=false,lastTs=0;
@@ -384,6 +389,7 @@ afterChange(state.reduced?'减少动效已开启，倒计时保持正常':'减�
 $('reset-button').addEventListener('click',()=>{
 resetAll();
 if(manualClock)$('manual-clock').click();
+lastAnnounce=-Infinity;
 afterChange(state.lastNote);
 });
 function loop(ts){
@@ -398,7 +404,6 @@ requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 renderAll();
-setFeedback('已就绪：拨动普通开关立即生效并记入日志；「自动生成日报」延迟生效。');
 
 </script>
 </body>
