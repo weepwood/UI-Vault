@@ -126,7 +126,7 @@ let composing = false;
 function render(feedback = '') {
   const complete = value.length === size;
   const done = complete && feedback === 'verified';
-  const invalid = feedback === 'invalid';
+  const invalid = feedback === 'invalid' || feedback === 'invalidPaste';
   otp.classList.toggle('done', done);
   otp.classList.toggle('err', invalid);
   verify.disabled = !complete || composing || invalid || done;
@@ -143,8 +143,10 @@ function render(feedback = '') {
     }
   });
   const message = composing ? '正在输入…'
+    : feedback === 'invalidPaste' ? '粘贴无效，已保留原值。请输入数字 0–9。'
     : invalid ? '输入无效，请输入数字 0–9。'
     : done ? '校验通过（本地演示）。'
+    : feedback === 'truncated' ? `仅取前 ${size} 位数字，待校验。`
     : complete ? `已填满 ${size} 位，待校验。`
     : `已输入 ${value.length} / ${size} 位。`;
   if (status.textContent !== message) status.textContent = message;
@@ -162,24 +164,24 @@ function focusCell(index) {
   else cell.focus();
 }
 
-function edit(next, position) {
+function edit(next, position, feedback) {
   value = next.slice(0, size);
   composing = false;
-  render();
+  render(feedback);
   focusCell(position);
 }
 
-function distribute(text, from) {
+function distribute(text, from, source) {
   const digits = text.replace(/\D/g, '');
   if (!digits) {
-    render('invalid');
+    render(source === 'paste' ? 'invalidPaste' : 'invalid');
     focusCell(from);
     return;
   }
   // 整串从首格分发，短串从当前格覆盖，保留后面的数字。
   const start = digits.length >= size ? 0 : from;
   const end = start + digits.length;
-  edit(value.slice(0, start) + digits + value.slice(end), end);
+  edit(value.slice(0, start) + digits + value.slice(end), end, digits.length > size ? 'truncated' : '');
 }
 
 function erase(index, backward) {
@@ -212,7 +214,7 @@ inputs.forEach((input, i) => {
   input.addEventListener('paste', event => {
     event.preventDefault();
     const data = event.clipboardData;
-    distribute(data?.getData('text/plain') || data?.getData('text') || '', i);
+    distribute(data?.getData('text/plain') || data?.getData('text') || '', i, 'paste');
   });
   input.addEventListener('compositionstart', () => {
     composing = true;

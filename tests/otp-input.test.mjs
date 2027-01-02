@@ -122,6 +122,35 @@ test('otp-input 整串粘贴可从任意格替换，局部粘贴、无效内容�
   caret(0);
 });
 
+test('otp-input 按过滤后的数字位数提示截取或保留，不复述粘贴内容，重新编辑即更新', t => {
+  const {get, value, verify, check, caret, paste, input, key} = openOtp(t);
+  paste('0 12-34 5678901');
+  assert.equal(value(), '012345');
+  caret(5);
+  check(/^仅取前 6 位数字，待校验。$/, true);
+  key('ArrowLeft');
+  check(/仅取前 6 位/, true);
+  verify.click();
+  check(/校验通过/, false, true);
+  paste('无数字 <b>');
+  caret(4);
+  assert.equal(value(), '012345');
+  check(/^粘贴无效，已保留原值。请输入数字 0–9。$/);
+  assert.ok(!get('#status b'));
+  paste('4 8 2-9 1 6');
+  assert.equal(value(), '482916');
+  check(/^已填满 6 位，待校验。$/, true);
+  input('x');
+  check(/^输入无效，请输入数字 0–9。$/);
+  get('#clear').click();
+  paste('12');
+  paste('—');
+  assert.equal(value(), '12');
+  check(/已保留原值/);
+  input('3');
+  check(/^已输入 3 \/ 6 位。$/);
+});
+
 test('otp-input 退格、Delete 和软键盘删除同步撤销通过态并更新焦点与进度', t => {
   const {window, cells, verify, value, check, caret, paste, input, key} = openOtp(t);
   cells[5].focus();
