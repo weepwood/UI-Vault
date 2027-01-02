@@ -67,6 +67,8 @@ const plansEl=document.getElementById('plans'),status=document.getElementById('s
 const btnM=document.getElementById('btnMonthly'),btnY=document.getElementById('btnYearly');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let yearly=false;const shown=PLANS.map(p=>p[1]);
+const tweens=PLANS.map(()=>({frame:null,token:0}));
+let renderVersion=0;
 const cards=PLANS.map(([name,monthly,feats,hot],i)=>{
   const el=document.createElement('article');el.className='plan'+(hot?' hot':'');
   el.innerHTML=`<h2>${name}${hot?' · 最受欢迎':''}</h2><p class="price">¥<span class="num">${monthly}</span><small> / 月</small></p><p class="bill"></p><ul>${feats.map(f=>`<li>${f}</li>`).join('')}</ul>`;
@@ -76,32 +78,57 @@ function placeThumb(){
   const b=yearly?btnY:btnM;
   thumb.style.left=b.offsetLeft+'px';thumb.style.width=b.offsetWidth+'px';
 }
-function tween(i,from,to){
-  const numEl=cards[i].querySelector('.num');
-  if(reduce.matches||from===to){numEl.textContent=String(to);shown[i]=to;return;}
-  const t0=performance.now(),D=480;
-  (function frame(ts){
-    const k=Math.min(1,(ts-t0)/D),e=1-Math.pow(1-k,3);
-    const v=Math.round(from+(to-from)*e);
-    numEl.textContent=String(v);
-    if(k<1)requestAnimationFrame(frame);else shown[i]=to;
-  })(t0);
+function stopTween(i){
+  const motion=tweens[i];
+  if(motion.frame!==null)cancelAnimationFrame(motion.frame);
+  motion.frame=null;
+  motion.token++;
+  const current=Number(cards[i].querySelector('.num').textContent);
+  if(Number.isFinite(current))shown[i]=current;
+  return shown[i];
 }
-function render(animate){
-  PLANS.forEach(([name,monthly],i)=>{
+function tween(i,to,version){
+  const numEl=cards[i].querySelector('.num');
+  const motion=tweens[i];
+  const from=stopTween(i);
+  if(reduce.matches||from===to){numEl.textContent=String(to);shown[i]=to;return;}
+  const token=motion.token,t0=performance.now(),D=480;
+  function frame(ts){
+    if(token!==motion.token||version!==renderVersion)return;
+    const k=Math.max(0,Math.min(1,(ts-t0)/D)),e=1-Math.pow(1-k,3);
+    const v=Math.round(from+(to-from)*e);
+    numEl.textContent=String(v);shown[i]=v;
+    if(k<1)motion.frame=requestAnimationFrame(frame);
+    else{motion.frame=null;settleStatus(version);}
+  }
+  motion.frame=requestAnimationFrame(frame);
+}
+function settleStatus(version){
+  if(version!==renderVersion)return;
+  // 整数价格可能提前取整到目标值，以最后一张卡的动画结束为准。
+  const pending=tweens.some(motion=>motion.frame!==null);
+  const message=pending?`正在切换至${yearly?'按年付':'按月付'}，价格滚动完成后与账单一致。`
+    :yearly?'当前为按年付价格：每月价已按八折滚动到位，年总额见各卡片。':'当前为按月付价格（演示数据）。';
+  if(status.textContent!==message)status.textContent=message;
+}
+function render(){
+  const version=renderVersion;
+  PLANS.forEach(([,monthly],i)=>{
     const target=yearly?Math.round(monthly*0.8):monthly;
-    if(animate)tween(i,shown[i],target);else{shown[i]=target;cards[i].querySelector('.num').textContent=String(target);}
+    tween(i,target,version);
     cards[i].querySelector('.bill').textContent=yearly?`按年支付 ¥${target*12}，已省 ¥${(monthly-target)*12}`:'按月支付，随时取消';
   });
-  status.textContent=yearly?'当前为按年付价格：每月价已按八折滚动到位，年总额见各卡片。':'当前为按月付价格（演示数据）。';
+  settleStatus(version);
 }
 function setYearly(v){
+  if(yearly===v)return;
   yearly=v;
+  renderVersion++;
   btnM.setAttribute('aria-pressed',String(!v));btnY.setAttribute('aria-pressed',String(v));
-  placeThumb();render(true);
+  placeThumb();render();
 }
 btnM.addEventListener('click',()=>setYearly(false));
 btnY.addEventListener('click',()=>setYearly(true));
-placeThumb();render(false);
+placeThumb();render();
 addEventListener('resize',placeThumb);
 </script></body></html>
