@@ -70,11 +70,28 @@ test('外链点击提示仅为显式合作站点开启消息桥接',()=>{
   assert.match(cooperative,/sandbox="allow-scripts allow-forms"/);
 });
 test('没有可嵌入站点时显示真实来源，不伪造截图',()=>{
-  const external={...base,source:'external',url:'https://github.com/example/demo',siteUrl:undefined};
+  const external={...base,source:'external',url:'https://github.com/example/demo',siteUrl:undefined,
+    originRepo:'https://github.com/example/origin',sourceUrl:'https://github.com/example/demo/blob/main/demo.js'};
   const preview=projectPreviewMarkup(external);
   assert.match(preview,/尚未纳入可独立运行的网页 Demo/);
-  assert.match(preview,/github\.com\/example\/demo/);
+  assert.ok(preview.includes('href="'+external.url+'"'));
+  const info=projectInfoMarkup(external,labels);
+  assert.match(info,/原始项目/);
+  assert.match(info,/来源仓库/);
   assert.doesNotMatch(preview,/<iframe|<img|reference-cover/);
+});
+test('NexaDesk 外部索引明确平台、研究目的和关键 XAML 入口',async()=>{
+  const nexadesk=JSON.parse(await read('catalog/assets/nexadesk-command-ui.json'));
+  const preview=projectPreviewMarkup(nexadesk);
+  assert.match(preview,/Windows 原生应用/);
+  assert.match(preview,/本站仅提供资料和源文件链接/);
+  assert.match(preview,/动作检索、历史记录与快捷键设计/);
+  assert.match(preview,/CommandPaletteWindow\.xaml|blob\/main\/src\/NexaDesk\/Views\/CommandPaletteWindow\.xaml/);
+  assert.doesNotMatch(preview,/NexaDesk WinUI 命令启动器<\/strong>/);
+  const info=projectInfoMarkup(nexadesk,labels);
+  assert.match(info,/关键 XAML 源码/);
+  assert.match(info,/作者及各项许可待核实/);
+  assert.equal((info.match(/href="https:\/\/github\.com\/weepwood\/NexaDesk"/g)||[]).length,1);
 });
 test('项目说明安全转义并带有源码、技术栈与手工精调说明',()=>{
   const asset={...base,description:'<script>alert(1)</script>',reuseNotes:['验证视觉层级'],

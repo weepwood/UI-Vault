@@ -75,6 +75,9 @@ for (const theme of ['light', 'dark']) {
         if (fixed || button.matches('.grip,.grab')) {
           assert.equal(css.transform, 'none', label);
           assert.match(css.boxShadow, /inset/, label);
+        } else if (name === 'expandable-search') {
+          assert.ok(parseFloat(css.minWidth) >= 44 && parseFloat(css.minHeight) >= 44, label);
+          assert.equal(css.transform, 'translateY(1px) scale(1)', label);
         } else {
           assert.equal(css.transform, 'translateY(1px) scale(.97)', label);
         }

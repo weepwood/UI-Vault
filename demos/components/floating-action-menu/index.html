@@ -28,19 +28,21 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
   button:disabled,button{transition:none}
   button:not(:disabled):hover,button:not(:disabled):active{transform:none}
 }
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
 .fab-stage{position:relative;height:330px;border:1px dashed var(--rule);border-radius:12px;background:var(--soft);overflow:hidden}
+.fab-result{margin:14px;color:var(--ink);font-size:14px}
 .fab-root{position:absolute;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.fab-item{visibility:hidden;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(12px) scale(.85);pointer-events:none;transition:opacity 160ms,transform 220ms cubic-bezier(.3,1.4,.4,1),visibility 220ms}
+.fab-item{visibility:hidden;opacity:0;transform:translateY(12px) scale(.85);pointer-events:none;transition:opacity 160ms,transform 220ms cubic-bezier(.3,1.4,.4,1),visibility 220ms}
 .fab-root.open .fab-item{visibility:visible;opacity:1;transform:none;pointer-events:auto}
-.fab-root.open .fab-item:nth-child(1){transition-delay:.07s}
-.fab-root.open .fab-item:nth-child(2){transition-delay:.04s}
-.fab-root.open .fab-item:nth-child(3){transition-delay:0s}
+@media (prefers-reduced-motion:no-preference){
+  .fab-root.open .fab-item{transition-property:opacity,transform}
+  .fab-root.open .fab-item:nth-of-type(1){transition-delay:.07s}
+  .fab-root.open .fab-item:nth-of-type(2){transition-delay:.04s}
+}
+.fab-item button{display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--ink);font-weight:400}
 .fab-item .chip{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:3px 9px;font-size:12px}
 .fab-item .mini{width:42px;height:42px;min-height:42px;border-radius:50%;background:var(--surface);border:1px solid var(--rule);font-size:16px;padding:0;display:grid;place-items:center}
 .fab-item .mini svg{width:20px;height:20px;display:block}
-.fab-main{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);width:56px;height:56px;min-height:56px;border-radius:50%;background:var(--accent);color:var(--on);border:0;font-size:24px;padding:0;box-shadow:0 10px 22px rgb(0 0 0/.22)}
+.fab-main{order:1;--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8);width:56px;height:56px;min-height:56px;border-radius:50%;background:var(--accent);color:var(--on);border:0;font-size:24px;padding:0;box-shadow:0 10px 22px rgb(0 0 0/.22)}
 .fab-main .plus{display:inline-block;transition:transform var(--motion-slow) cubic-bezier(.3,1.3,.4,1)}
 .fab-root.open .fab-main .plus{transform:rotate(45deg)}
 @media (prefers-reduced-motion: reduce){.fab-item,.fab-main .plus{transition:none}}
@@ -51,37 +53,48 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>悬浮动作菜单</h1>
-  <p class="muted">点右下角的加号展开新建菜单，按 Esc 收起。</p>
+  <p class="muted">点加号试选笔记动作，按 Esc 收起。仅演示选择。</p>
 </header>
 <section class="panel">
   <div class="fab-stage">
-    <p class="muted" style="margin:14px">以笔记应用的快捷新建为例：点右下角的主按钮，新建文档、上传图片、录制语音三个子动作以交错节奏从下方升起；选中任意子动作或按 Esc 收起。</p>
+    <p class="fab-result" id="live" role="status">尚未选择快捷动作。</p>
     <div class="fab-root" id="fabRoot">
-      <div class="fab-item" id="fabDocument"><span class="chip">新建文档</span><button type="button" class="mini" data-act="新建文档" aria-label="新建文档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></button></div>
-      <div class="fab-item" id="fabImage"><span class="chip">上传图片</span><button type="button" class="mini" data-act="上传图片" aria-label="上传图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 5"/></svg></button></div>
-      <div class="fab-item" id="fabVoice"><span class="chip">录制语音</span><button type="button" class="mini" data-act="录制语音" aria-label="录制语音"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button></div>
       <button type="button" class="fab-main" id="fabMain" aria-expanded="false" aria-controls="fabDocument fabImage fabVoice" aria-label="展开快捷动作"><span class="plus" aria-hidden="true">＋</span></button>
+      <div class="fab-item" id="fabDocument" inert><button type="button" data-act="新建文档"><span class="chip">新建文档</span><span class="mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span></button></div>
+      <div class="fab-item" id="fabImage" inert><button type="button" data-act="上传图片"><span class="chip">上传图片</span><span class="mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 5"/></svg></span></button></div>
+      <div class="fab-item" id="fabVoice" inert><button type="button" data-act="录制语音"><span class="chip">录制语音</span><span class="mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></span></button></div>
     </div>
   </div>
-  <p class="sr-only" id="live" role="status"></p>
 </section>
 
 </main>
 <script>
 const root=document.getElementById('fabRoot'),main=document.getElementById('fabMain'),live=document.getElementById('live');
+const items=[...root.querySelectorAll('.fab-item')];
+const actions=items.map(item=>item.querySelector('button'));
 let open=false;
-function setOpen(v,focusFirst=false){
-  open=v;root.classList.toggle('open',v);
-  main.setAttribute('aria-expanded',String(v));
-  main.setAttribute('aria-label',v?'收起快捷动作':'展开快捷动作');
-  live.textContent=v?'快捷动作已展开':'快捷动作已收起';
-  if(v&&focusFirst)root.querySelector('.fab-item .mini').focus();
+function setOpen(value,message){
+  open=value;
+  main.setAttribute('aria-expanded',String(open));
+  main.setAttribute('aria-label',open?'收起快捷动作':'展开快捷动作');
+  if(!open)main.focus({preventScroll:true});
+  for(const item of items)item.inert=!open;
+  root.classList.toggle('open',open);
+  if(message)live.textContent=message;
 }
-main.addEventListener('click',()=>setOpen(!open));
-root.querySelectorAll('.mini').forEach(b=>b.addEventListener('click',()=>{
-  live.textContent=`已选择：${b.dataset.act}（演示）`;
-  setOpen(false);main.focus();
-}));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){setOpen(false);main.focus();}});
-
+main.addEventListener('click',()=>setOpen(!open,open?'快捷动作已收起。':'请选择快捷动作。'));
+for(const button of actions){
+  button.addEventListener('click',()=>setOpen(false,`已选择：${button.dataset.act}（演示）`));
+}
+root.addEventListener('keydown',e=>{
+  if(!open)return;
+  if(e.key==='Escape'){
+    e.preventDefault();
+    setOpen(false,'快捷动作已收起。');
+  }else if(e.key==='Tab'&&e.shiftKey){
+    // 从加号反向进入末项。退到首项之前时收起，再次反向可离开整组。
+    if(e.target===main){e.preventDefault();actions.at(-1).focus();}
+    else if(e.target===actions[0]){e.preventDefault();setOpen(false,'快捷动作已收起。');}
+  }
+});
 </script></body></html>

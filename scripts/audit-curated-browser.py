@@ -28,12 +28,144 @@ async def prepare_clock(page, asset_id):
         await page.clock.pause_at(1_700_000_060)
 
 
+async def check_command_palette(page):
+    q = page.get_by_role("combobox")
+    labels = page.locator(".item .label")
+    selected = page.locator('.item[aria-selected=true]')
+    commands = ["New project", "New document", "Invite teammate", "New task",
+                "Release checklist — v2.4", "Sprint board — Week 24", "Workspace settings"]
+    await expect(labels).to_have_text(commands)
+    await expect(page.locator(".glabel")).to_have_text(["Actions", "Workspace"])
+    await expect(page.locator(".recent:visible")).to_have_count(0)
+    assert await selected.evaluate("e => e.offsetHeight >= 44")
+    await q.press("Tab")
+    await expect(page.get_by_role("listbox")).to_be_focused()
+    await expect(page.get_by_role("listbox")).to_have_css("outline-width", "2px")
+    await page.keyboard.press("Shift+Tab")
+    await expect(q).to_be_focused()
+    await page.evaluate("""() => {
+        window.__selected = [];
+        document.addEventListener('palette:select', e => {
+            const {item, index, label, group, query} = e.detail;
+            window.__selected.push([e.target.id, item.id, index, label, group, query]);
+        });
+    }""")
+    await q.fill("nwp")
+    await expect(labels).to_have_text(["New project"])
+    await q.press("Enter")
+    await q.fill("邀请")
+    await page.get_by_role("option").click()
+    await expect(q).to_be_focused()
+    await expect(page.locator("#toast.show")).to_have_text("Selected Invite teammate")
+    await expect(page.locator("#live")).to_have_text("Selected Invite teammate")
+    events = [["q", "project", 0, "New project", "Actions", "nwp"],
+              ["q", "invite", 0, "Invite teammate", "Actions", "邀请"]]
+    assert await page.evaluate("window.__selected") == events
+    await q.press("Escape")
+    await expect(labels).to_have_text([commands[2], commands[0], commands[1], *commands[3:]])
+    await expect(page.locator(".item:has(.recent:visible) .label")).to_have_text(["Invite teammate", "New project"])
+
+    async def focus_and_select(term, name, command_id, blur=False):
+        await expect(selected).to_have_attribute("id", "opt-1")
+        await expect(selected.locator(".label")).to_contain_text(name)
+        await q.evaluate("e => e.setSelectionRange(0, 0)")
+        if blur:
+            await q.evaluate("e => e.blur()")
+            await expect(q).not_to_be_focused()
+        await page.keyboard.press("Control+k")
+        await expect(q).to_be_focused()
+        await expect(q).to_have_attribute("aria-activedescendant", "opt-1")
+        await expect(selected).to_have_attribute("id", "opt-1")
+        assert await q.evaluate("e => [e.value, e.selectionStart, e.selectionEnd]") == [term, 0, len(term)]
+        assert await page.evaluate("window.__selected") == events
+        await page.keyboard.press("Enter")
+        events.append(["q", command_id, 1, name, "Actions", term])
+        assert await page.evaluate("window.__selected") == events
+
+    await q.press("Control+n")
+    await focus_and_select("", "New project", "project")
+    await q.fill("新建")
+    await expect(labels).to_contain_text(["New project", "New document", "New task"])
+    await q.press("ArrowDown")
+    await focus_and_select("新建", "New document", "doc")
+    await focus_and_select("新建", "New document", "doc", blur=True)
+    await q.evaluate("""e => e.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', repeat:true, bubbles:true}))""")
+    assert await page.evaluate("window.__selected") == events
+
+    await page.set_viewport_size({"width": 320, "height": 700})
+    term = "火星" * 140
+    await q.fill(term)
+    await q.press("Enter")
+    assert await page.evaluate("window.__selected") == events
+    await expect(q).to_have_value(term)
+    assert await q.get_attribute("aria-activedescendant") is None
+    await expect(page.locator("#list > *")).to_have_count(0)
+    await expect(page.locator("#toast.show")).to_have_count(0)
+    await expect(page.get_by_role("status")).to_have_count(1)
+    await expect(page.locator("#live")).to_contain_text("No commands found")
+    await expect(page.locator("#count")).to_have_text("0")
+    assert await page.locator("#count").evaluate("e => getComputedStyle(e).opacity === '1'")
+    empty = page.locator(".empty")
+    await expect(empty).to_be_visible()
+    assert await empty.evaluate("e => e.clientHeight === 229 && e.scrollHeight === e.clientHeight")
+    assert len(await empty.locator("b").inner_text()) < 32
+    await expect(empty.locator("span")).to_be_in_viewport(ratio=1)
+    clear = page.get_by_role("button", name="Clear search")
+    assert await clear.evaluate("e => e.offsetWidth >= 44 && e.offsetHeight >= 44")
+    await q.press("Escape")
+    await expect(q).to_have_value("")
+    await expect(labels).to_have_text([commands[1], commands[0], *commands[2:]])
+    await expect(empty).to_be_hidden()
+
+    await q.fill("设置")
+    await q.press("Enter")
+    events.append(["q", "settings", 0, "Workspace settings", "Recent", "设置"])
+    assert await page.evaluate("window.__selected") == events
+    await page.reload()
+    await expect(labels).to_have_text([commands[1], commands[0], commands[2], commands[3], commands[6], *commands[4:6]])
+    await page.evaluate("sessionStorage.setItem('pal:recent','{}')")
+    await page.reload()
+    await expect(labels).to_have_text(commands)
+    await expect(page.locator(".recent:visible")).to_have_count(0)
+
+
+async def check_command_palette_touch(browser, origin):
+    context = await browser.new_context(viewport={"width": 320, "height": 700}, is_mobile=True, has_touch=True)
+    try:
+        await context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+        page = await context.new_page()
+        await page.goto(origin + "?asset=command-palette")
+        frame = page.frame_locator("iframe[data-preview-frame=local][sandbox]")
+        field = frame.get_by_role("combobox")
+        await field.tap()
+        await field.evaluate("""e => {
+            window.__selected = [];
+            e.addEventListener('palette:select', event => window.__selected.push(event.detail.item.id));
+        }""")
+        await field.fill("邀请")
+        await frame.get_by_role("option").tap()
+        await expect(field).to_be_focused()
+        await page.keyboard.press("Escape")
+        await expect(field).to_have_value("")
+        await expect(frame.locator("#opt-0 .label")).to_have_text("Invite teammate")
+        await page.keyboard.press("Control+n")
+        await page.keyboard.press("Control+k")
+        await expect(field).to_have_attribute("aria-activedescendant", "opt-1")
+        await page.keyboard.press("Enter")
+        assert await field.evaluate("() => window.__selected") == ["invite", "project"]
+    finally:
+        await context.close()
+
+
 async def check_combobox_search(page):
     field = page.get_by_role("combobox")
-    popup = page.locator("#list[role=listbox]")
-    options = popup.get_by_role("option")
-    highlighted = popup.locator("[role=option].active")
-    selected = popup.locator("[role=option][aria-selected=true]")
+    popup = page.locator("#popup")
+    listbox = popup.locator("#list[role=listbox]")
+    options = listbox.get_by_role("option")
+    highlighted = listbox.locator("[role=option].active")
+    selected = listbox.locator("[role=option][aria-selected=true]")
+    clear = popup.get_by_role("button", name="清空输入")
+    count = page.locator('#count[aria-live="polite"]')
     readout = page.locator("#readout")
     status = page.get_by_role("status")
     all_codes = "SHA PEK CAN SZX CTU HGH NKG WUH XIY CKG CSX TAO".split()
@@ -42,9 +174,16 @@ async def check_combobox_search(page):
         await expect(field).to_be_focused()
         await expect(field).to_have_attribute("aria-expanded", "true")
         await expect(popup).to_be_visible()
+        await expect(count).to_have_text(f"共 {len(codes)} 项")
         await expect(options).to_have_count(len(codes))
         if codes:
+            await expect(listbox).to_be_visible()
             await expect(options.locator(".code")).to_have_text(codes)
+        else:
+            await expect(listbox).to_be_hidden()
+            await expect(listbox.locator(":scope > *")).to_have_count(0)
+            await expect(popup.locator(".empty")).to_contain_text("没有匹配的城市")
+            await expect(clear).to_be_visible()
         if active is None:
             await expect(highlighted).to_have_count(0)
             assert await field.get_attribute("aria-activedescendant") is None, "Unexpected active reference without a highlight"
@@ -52,6 +191,13 @@ async def check_combobox_search(page):
             await expect(field).to_have_attribute("aria-activedescendant", f"opt-{active}")
             await expect(highlighted).to_have_attribute("id", f"opt-{active}")
             await expect(highlighted.locator(".code")).to_have_text(codes[active])
+            await expect(highlighted).to_be_in_viewport(ratio=1)
+            await page.wait_for_function("""() => {
+              const row = document.querySelector('#list .active'), list = document.querySelector('#list');
+              const r = row.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+              return r.height >= 44 && r.top >= bounds.top && r.bottom <= bounds.bottom
+                && row.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+            }""")
 
     async def expect_closed(text, *, focused=True):
         await expect(field).to_have_value(text)
@@ -76,7 +222,7 @@ async def check_combobox_search(page):
     async def expect_placement(*, above):
         await page.wait_for_function("""above => {
           const field = document.querySelector('#field').getBoundingClientRect();
-          const list = document.querySelector('#list').getBoundingClientRect();
+          const list = document.querySelector('#popup').getBoundingClientRect();
           return document.documentElement.scrollWidth <= innerWidth
             && list.left >= 0 && list.right <= innerWidth && list.top >= 0 && list.bottom <= innerHeight
             && (above ? list.bottom <= field.top : list.top >= field.bottom);
@@ -89,7 +235,8 @@ async def check_combobox_search(page):
     await expect_open(all_codes)
     await field.fill("南")
     await expect_open(["NKG"])
-    await expect(options.locator("mark")).to_have_text("南")
+    await expect(options.locator(".name")).to_have_text("南京")
+    await expect(options.locator(".name mark")).to_have_text("南")
     await page.keyboard.press("Enter")
     await expect_closed("南京")
     await expect(status).to_have_attribute("aria-live", "polite")
@@ -108,6 +255,43 @@ async def check_combobox_search(page):
     await expect_nanjing()
     await page.keyboard.press("Escape")
     await expect_cleared()
+
+    # Shortening the viewport flips the open list and clips the last row unless it is repositioned.
+    original_size = page.viewport_size
+    await field.click()
+    await page.keyboard.press("End")
+    await expect_open(all_codes, active=11)
+    await expect_placement(above=False)
+    await page.set_viewport_size({"width": 1280, "height": 320})
+    await expect_placement(above=True)
+    await expect_open(all_codes, active=11)
+    await page.keyboard.press("Enter")
+    await expect_closed("青岛")
+    await expect(readout).to_have_text("当前选择：青岛（TAO）")
+    await page.set_viewport_size(original_size)
+    await field.click()
+    await expect_placement(above=False)
+    await expect_open(all_codes)
+    await expect(selected.locator(".code")).to_have_text("TAO")
+    await expect(selected.locator(".tick")).to_be_visible()
+    await expect(highlighted.locator(".tick")).to_be_hidden()
+    await page.keyboard.press("Enter")
+    await expect_closed("上海")
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await field.click()
+    await listbox.evaluate("list => { list.scrollTop = list.scrollHeight; }")
+    await expect_open(all_codes, active=None)
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await page.keyboard.press("End")
+    await expect_open(all_codes, active=11)
+    await field.fill("c")
+    await expect_open(["CAN", "CTU", "CKG", "CSX"])
+    await expect(readout).to_have_text("当前选择：上海（SHA）")
+    await page.keyboard.press("Enter")
+    await expect_closed("广州")
+    await expect(readout).to_have_text("当前选择：广州（CAN）")
 
     await field.fill("nkg")
     await expect_open(["NKG"])
@@ -137,7 +321,23 @@ async def check_combobox_search(page):
     await expect_open([], active=None)
     await expect(field).to_have_value("火星")
     await expect_nanjing()
-    await popup.get_by_role("button", name="清空输入").click()
+    await page.keyboard.press("Tab")
+    await expect(clear).to_be_focused()
+    await page.keyboard.press("Shift+Tab")
+    await expect_open([], active=None)
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await expect(field).to_have_value("")
+    await expect_nanjing()
+    await page.keyboard.press("Enter")
+    await expect_open(all_codes, active=None)
+    await field.fill("火星")
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Escape")
+    await expect_closed("南京")
+    await field.fill("火星")
+    await clear.click()
     await expect_open(all_codes, active=None)
     await expect(field).to_have_value("")
     await expect(selected.locator(".code")).to_have_text("NKG")
@@ -187,11 +387,123 @@ async def check_combobox_search(page):
     await expect_cleared()
 
 
+async def check_combobox_touch(browser, origin):
+    # A real sandboxed workbench frame can deliver a compatibility mousedown after touch.
+    for width, height in [(390, 844), (320, 700)]:
+        context = await browser.new_context(viewport={"width": width, "height": height}, is_mobile=True, has_touch=True)
+        try:
+            await context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+            page = await context.new_page()
+            await page.goto(origin + "?asset=combobox-search")
+            frame = page.frame_locator("iframe[data-preview-frame=local][sandbox]")
+            field = frame.get_by_role("combobox")
+            readout = frame.locator("#readout")
+            await field.tap()
+            await field.evaluate("input => input.addEventListener('blur', () => input.dataset.blurred = 'yes')")
+            await field.fill("南")
+            await frame.get_by_role("option").tap()
+            await expect(field).to_be_focused()
+            await expect(field).to_have_value("南京")
+            await expect(field).to_have_attribute("aria-expanded", "false")
+            await expect(readout).to_have_text("当前选择：南京（NKG）")
+            await field.fill("火星")
+            await frame.get_by_role("button", name="清空输入").tap()
+            await expect(field).to_be_focused()
+            await expect(field).to_have_value("")
+            await expect(field).to_have_attribute("aria-expanded", "true")
+            assert await field.get_attribute("data-blurred") is None, "Unexpected blur during tap"
+            await expect(frame.get_by_role("option")).to_have_count(12)
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：南京（NKG）")
+            await page.keyboard.press("End")
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：青岛（TAO）")
+            await field.tap()
+            active = frame.locator("#list .active")
+            await expect(active).to_be_in_viewport(ratio=1)
+            await expect(active.locator(".code")).to_have_text("SHA")
+            await expect(field).to_have_attribute("aria-activedescendant", "opt-0")
+            await page.keyboard.press("Enter")
+            await expect(readout).to_have_text("当前选择：上海（SHA）")
+        finally:
+            await context.close()
+
+
+async def check_expandable_search_ime(page, field, results, live):
+    # Start at the end of an existing match. Chromium exposes the draft in the
+    # input, but only the IME can tell us whether to cancel or commit it.
+    async def expect_draft():
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("按钮候选")
+        await expect(results).to_have_text(["磁吸按钮"])
+        await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
+        await expect(page.locator("#searchToggle")).to_have_attribute("aria-expanded", "true")
+
+    await field.press("End")
+    cdp = await page.context.new_cdp_session(page)
+    draft = {"text": "候选", "selectionStart": 2, "selectionEnd": 2}
+    try:
+        await cdp.send("Input.imeSetComposition", draft)
+        await expect_draft()
+        await page.keyboard.press("Escape")
+        await expect_draft()
+        await cdp.send("Input.imeSetComposition", {"text": "", "selectionStart": 0, "selectionEnd": 0})
+        await expect(field).to_have_value("按钮")
+        await expect(field).to_be_focused()
+        await expect(results).to_have_text(["磁吸按钮"])
+        await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
+
+        await cdp.send("Input.imeSetComposition", draft)
+        await page.keyboard.press("Enter")
+        await expect_draft()
+        await cdp.send("Input.insertText", {"text": "候选"})
+        await expect(field).to_have_value("按钮候选")
+        await expect(field).to_be_focused()
+        await expect(results).to_have_count(0)
+        await expect(live).to_have_text("找到 0 条与「按钮候选」相关的演示条目")
+    finally:
+        await cdp.detach()
+
+
+async def check_expandable_search_reopen(page, field, form):
+    # At the first frame a zero-width editing area can cause Chromium to
+    # replace the entire query on commit. Hold the actual transition there.
+    await field.press("Escape")
+    await expect(form).to_have_css("width", "48px")
+    await page.emulate_media(reduced_motion="no-preference")
+    await form.evaluate("""form => {
+      form.getBoundingClientRect();
+      form.querySelector('#searchToggle').click();
+      const width = form.getAnimations().find(a => a.transitionProperty === 'width');
+      width.pause();
+      width.currentTime = 0;
+    }""")
+    await expect(field).to_be_focused()
+    await page.keyboard.insert_text("通知")
+    await page.keyboard.press("End")
+    cdp = await page.context.new_cdp_session(page)
+    try:
+        await cdp.send("Input.imeSetComposition", {"text": "临时", "selectionStart": 2, "selectionEnd": 2})
+        await expect(field).to_have_value("通知临时")
+        await expect(page.get_by_role("status")).to_have_text("找到 1 条与「通知」相关的演示条目")
+        await cdp.send("Input.insertText", {"text": "堆叠"})
+        await expect(field).to_have_value("通知堆叠")
+        await expect(page.get_by_role("status")).to_have_text("找到 1 条与「通知堆叠」相关的演示条目")
+        assert await form.evaluate("el => el.offsetWidth === 48 && el.scrollLeft === 0")
+    finally:
+        await form.evaluate("el => el.getAnimations().forEach(a => a.play())")
+        await cdp.detach()
+    await expect(form).to_have_css("width", "256px")
+    await expect(field).to_be_focused()
+    await expect(page.get_by_role("listitem")).to_have_text(["通知堆叠"])
+
+
 async def check_search_suggest(page):
     field = page.get_by_role("combobox", name="搜索资产")
-    popup = page.locator("#popup[role=listbox]")
-    options = popup.get_by_role("option")
-    selected = popup.locator("[role=option][aria-selected=true]")
+    popup = page.locator("#popup")
+    listbox = page.locator("#suggestions[role=listbox]")
+    options = listbox.get_by_role("option")
+    selected = listbox.locator("[role=option][aria-selected=true]")
     heading = page.locator("#result h2")
     latency = page.locator("#latency")
     recent = ["拖拽", "表格 公式", "光标"]
@@ -203,7 +515,7 @@ async def check_search_suggest(page):
         await expect(popup).to_be_visible()
         await expect(page.locator("#roState")).to_have_text("建议展开")
         # Check headings interleaved with options so a misplaced group boundary fails too.
-        await expect(popup.locator(".group-head span, [role=option] .main")).to_have_text(lines)
+        await expect(listbox.locator(".group-head span, [role=option] .main")).to_have_text(lines)
 
     async def expect_active(index):
         await expect(field).to_be_focused()
@@ -228,7 +540,7 @@ async def check_search_suggest(page):
         await expect(page.locator("#roSeq, #roStale")).to_have_text([str(sent), str(discarded)])
 
     assert await page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
-    await expect(field).to_have_attribute("aria-controls", "popup")
+    await expect(field).to_have_attribute("aria-controls", "suggestions")
     await page.locator("#jitter").uncheck()
     await latency.fill("900")
     await page.locator("#limit").fill("3")
@@ -285,7 +597,10 @@ async def check_search_suggest(page):
     await expect_groups(["匹配结果", "表格公式"])
     await expect(options.locator("mark")).to_have_text("表格公")
     await field.press("Tab")
-    await expect_closed("表格 格公", focused=False)
+    await expect(page.locator("#go")).to_be_focused()
+    await expect(popup).to_be_visible()
+    await page.keyboard.press("Shift+Tab")
+    await expect(field).to_be_focused()
     await field.focus()
     await page.clock.run_for(120)
     await expect_groups(["匹配结果", "表格公式"])
@@ -324,7 +639,7 @@ async def check_search_suggest(page):
     await expect_groups(["匹配结果", "看板拖拽", "表格公式", "虚拟滚动长列表"])
     await field.press("Enter")
     await expect_closed("组件")
-    await expect(heading).to_have_text("「组件」命中 24 条")
+    await expect(heading).to_have_text("「组件」命中 24 条，显示前 8 条")
     await expect(page.locator("#result li")).to_have_count(8)
     await search("火星邮局")
     await expect(options).to_have_count(0)
@@ -383,6 +698,97 @@ async def check_search_suggest(page):
     await page.clock.run_for(120)
     await expect_requests(seq + 3, 4)
     await expect_groups(["最近搜索", "时间轴", "匹配结果", "视频时间轴"])
+
+    # Regression: an active option from the previous query must be invalidated
+    # before a fast Enter, even when the next suggestion response is slow.
+    await latency.fill("900")
+    await page.locator("#debounce").fill("400")
+    await field.fill("光标")
+    await page.clock.run_for(400 + 900)
+    await expect_groups(["匹配结果", "代码编辑多光标", "协作文档光标", "弹簧光标跟随"])
+    previous_heading = await heading.inner_text()
+    previous_recent = await page.evaluate("state.recent")
+    stale_option = await options.nth(2).element_handle()
+    await field.fill("火星")
+    await stale_option.dispatch_event("click")
+    await expect(field).to_have_value("火星")
+    await expect(heading).to_have_text(previous_heading)
+    assert await page.evaluate("state.recent") == previous_recent
+    await expect(page.locator("#requestStatus")).to_have_text("正在更新建议…")
+    await field.fill("光标")
+    await page.clock.run_for(400 + 900)
+    await expect_groups(["匹配结果", "代码编辑多光标", "协作文档光标", "弹簧光标跟随"])
+    await page.keyboard.press("End")
+    await expect_active(2)
+    await field.fill("火星")
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await expect(selected).to_have_count(0)
+    await expect(options).to_have_count(0)
+    await field.press("Enter")
+    await expect_closed("火星")
+    await expect(heading).to_have_text("「火星」命中 0 条")
+    assert await page.evaluate("state.recent") == ["火星", *previous_recent[:7]]
+    await page.locator("h1").click()
+    await field.focus()
+    await expect_groups(["最近搜索", "火星", "火星邮局"])
+    await page.keyboard.press("Home")
+    await field.press("Delete")
+    await expect(page.locator("#roRecent")).to_have_text("7")
+    await expect(field).to_be_focused()
+    await field.press("Tab")
+    await expect(page.locator("#go")).to_be_focused()
+    await page.keyboard.press("Tab")
+    await expect(popup.get_by_role("button", name="清空最近搜索")).to_be_focused()
+    await page.keyboard.press("Enter")
+    await expect(page.locator("#roRecent")).to_have_text("0")
+    await expect(field).to_be_focused()
+
+    # Tab away while a request is in flight. Its response must not reopen suggestions.
+    await field.fill("组件")
+    await page.clock.run_for(400)
+    await field.press("Tab")
+    await page.clock.run_for(900)
+    await expect_closed("组件", focused=False)
+    await expect(page.locator("#go")).to_be_focused()
+    await expect_requests(seq + 6, 5)
+
+    # Check the text containers too. Root overflow clipping can hide a long query.
+    await page.set_viewport_size({"width": 320, "height": 591})
+    await page.keyboard.press("Shift+Tab")
+    long_query = "W" * 100
+    await field.fill(long_query)
+    await page.clock.run_for(400 + 900)
+    recovery = popup.get_by_role("button", name="清空输入看热门词")
+    await expect(recovery).to_be_in_viewport(ratio=1)
+    await expect(popup.locator(".empty")).to_contain_text(long_query)
+    assert await popup.evaluate("el => [el, ...el.querySelectorAll('*')].every(n => n.scrollWidth <= n.clientWidth)")
+    await field.press("Tab")
+    await page.keyboard.press("Tab")
+    message = popup.locator(".empty-message")
+    await expect(message).to_be_focused()
+    await expect(message).to_have_attribute("tabindex", "0")
+    assert await message.evaluate("el => el.scrollHeight > el.clientHeight")
+    await page.keyboard.press("Tab")
+    await expect(recovery).to_be_focused()
+    await page.keyboard.press("Tab")
+    await page.clock.run_for(120)
+    await expect(popup).to_be_hidden()
+    await field.focus()
+    await field.press("Enter")
+    await expect(heading).to_contain_text(long_query)
+    assert await heading.evaluate("el => [el, document.body, document.documentElement].every(n => n.scrollWidth <= n.clientWidth)")
+
+    # Replacing rows under a stationary pointer must not choose a new result.
+    await field.fill("组件")
+    await page.clock.run_for(1300)
+    await options.nth(1).hover()
+    await expect_active(1)
+    await field.fill("光标")
+    await page.clock.run_for(1300)
+    await expect(options).to_have_count(3)
+    await expect(field).to_have_attribute("aria-activedescendant", "")
+    await field.press("Enter")
+    await expect_closed("光标")
 
 
 async def audit(origin, paths, executable):
@@ -465,27 +871,37 @@ async def audit(origin, paths, executable):
                         result["interaction"] = "auto/manual/Tab reentry/disabled/roving tabindex/stable DOM"
                     elif path.parent.name == "combobox-search":
                         await check_combobox_search(page)
+                        await check_combobox_touch(browser, origin)
                         result["interaction"] = (
-                            "select/escape/tab/active-descendant/viewport flip/reopen/filter/aria-selected/"
-                            "empty/clear input/clear selection status/IME/320px/reduced motion"
+                            "select/escape/tab/visible active-descendant/viewport flip/reopen/filter/aria-selected/"
+                            "empty/keyboard clear/count/clear selection status/IME/320px/reduced motion/iframe touch"
                         )
                     elif path.parent.name == "search-suggest-lab":
                         await check_search_suggest(page)
                         result["interaction"] = (
                             "groups/limits/multi-keyword highlights/keyboard wrap/active-descendant/Enter/click/"
                             "recent/escape during debounce and in-flight/blur/reopen/out-of-order discard/"
-                            "empty/clear/IME/320px/reduced motion"
+                            "empty/clear/IME/320px/reduced motion/stale click/fast Enter/Tab/long query"
                         )
                     elif path.parent.name == "expandable-search":
                         form = page.locator("#searchForm")
                         toggle = page.locator("#searchToggle")
                         input_field = page.locator("#searchInput")
-                        clear = page.locator("#searchClear")
+                        clear = form.get_by_role("button", name="清空搜索", exact=True)
                         visible_results = page.locator("#resultList > li:not(:last-child):not(.hide):not([hidden])")
                         live = page.locator("#live")
 
+                        async def expect_target(button):
+                            await expect(button).to_be_in_viewport(ratio=1)
+                            assert await button.evaluate("""el => {
+                              const {x,y,width:w,height:h} = el.getBoundingClientRect();
+                              return w >= 44 && h >= 44 && [[w/2,h/2],[1,h/2],[w-1,h/2],[w/2,1],[w/2,h-1]]
+                                .every(([a,b]) => el.contains(document.elementFromPoint(x+a,y+b)));
+                            }"""), "Expected a reachable 44px search control"
+
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+                        await expect_target(toggle)
                         await expect(input_field).not_to_be_visible()
                         await expect(visible_results).to_have_count(6)
 
@@ -493,13 +909,17 @@ async def audit(origin, paths, executable):
                         await expect(toggle).to_have_attribute("aria-expanded", "true")
                         await expect(toggle).to_have_attribute("aria-label", "提交搜索")
                         await expect(input_field).to_be_focused()
+                        await expect(form.get_by_role("searchbox", name="搜索演示条目")).to_be_focused()
+                        await expect(input_field).to_have_attribute("type", "text")
 
                         await input_field.fill("按钮")
                         await expect(visible_results).to_have_count(1)
                         await expect(visible_results).to_have_text("磁吸按钮")
                         await expect(clear).to_be_visible()
+                        await expect_target(clear)
                         await expect(live).to_have_text("找到 1 条与「按钮」相关的演示条目")
 
+                        await check_expandable_search_ime(page, input_field, visible_results, live)
                         await input_field.fill("没有这个条目")
                         await expect(visible_results).to_have_count(0)
                         await expect(page.locator("#resultList > li").filter(has_text="没有匹配的演示条目")).to_be_visible()
@@ -528,9 +948,18 @@ async def audit(origin, paths, executable):
                         await expect(input_field).to_be_focused()
                         await expect(form).to_have_class("search open")
                         await page.locator("h1").focus()
-                        await expect(form).not_to_have_class("open")
+                        await expect(form).to_have_class("search")
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
+
+                        await toggle.press("Enter")
+                        await expect(input_field).to_be_focused()
+                        await input_field.fill("   ")
+                        await expect(visible_results).to_have_count(6)
+                        await expect(clear).to_be_hidden()
+                        await page.locator("h1").focus()
+                        await expect(form).to_have_class("search")
+                        await expect(input_field).to_have_value("")
 
                         await toggle.click()
                         await expect(input_field).to_be_focused()
@@ -538,14 +967,17 @@ async def audit(origin, paths, executable):
                         await input_field.press("Escape")
                         await expect(input_field).to_have_value("")
                         await expect(visible_results).to_have_count(6)
-                        await expect(form).not_to_have_class("open")
+                        await expect(form).to_have_class("search")
                         await expect(toggle).to_have_attribute("aria-expanded", "false")
                         await expect(toggle).to_have_attribute("aria-label", "展开搜索框")
                         await expect(toggle).to_be_focused()
                         await expect(live).to_have_text("已显示全部演示条目")
 
                         url = page.url
-                        await toggle.click()
+                        await page.keyboard.press("Enter")
+                        await page.keyboard.press("Escape")
+                        await expect(toggle).to_be_focused()
+                        await page.keyboard.press("Enter")
                         await expect(input_field).to_be_focused()
                         await input_field.fill("按钮")
                         await toggle.click()
@@ -578,7 +1010,10 @@ async def audit(origin, paths, executable):
                           };
                         }""")
                         assert geometry["overflow"] <= 1 and geometry["formInside"] and geometry["clearVisible"], geometry
-                        result["interaction"] = "expand/filter/empty/clear/blur/escape/submit/narrow/reduced motion"
+                        await expect_target(toggle)
+                        await expect_target(clear)
+                        await check_expandable_search_reopen(page, input_field, form)
+                        result["interaction"] = "expand/filter/IME cancel+commit/empty/clear/blur/whitespace/escape/quick reopen/first-frame IME/submit/44px/narrow/reduced motion"
                     elif path.parent.name == "modal-dialog-lab":
                         await page.locator("#triggerDelete").click()
                         await expect(page.locator("#confirmCancel")).to_be_focused()
@@ -896,31 +1331,12 @@ async def audit(origin, paths, executable):
                         assert await page.evaluate("localStorage.getItem('ui-vault-multi-step-form-draft-v1')") is None
                         result["interaction"]="validation/reload draft/restore/submit/reset timer isolation"
                     elif path.parent.name == "command-palette":
-                        q=page.locator("#q")
-                        labels=page.locator(".item .label")
-                        commands=["New project","New document","Invite teammate","New task",
-                                  "Release checklist — v2.4","Sprint board — Week 24","Workspace settings"]
-                        await expect(labels).to_have_text(commands)
-                        await q.fill("新建")
-                        await expect(labels).to_have_count(3)
-                        await expect(labels).to_contain_text(["New project","New document","New task"])
-                        await page.evaluate("window.__selected=[];document.querySelector('#q').addEventListener('palette:select',e=>window.__selected.push(e.detail.item.id))")
-                        await q.press("ArrowDown")
-                        await expect(page.locator('.item[aria-selected=true] .label')).to_contain_text("New document")
-                        await q.press("Enter")
-                        assert await page.evaluate("window.__selected")==["doc"]
-                        await q.evaluate("(e)=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true}))")
-                        assert await page.evaluate("window.__selected")==["doc"]
-                        await q.fill("不存在的命令")
-                        await expect(page.locator(".empty")).to_be_visible()
-                        assert await q.get_attribute("aria-activedescendant") is None
-                        await q.press("Escape")
-                        await expect(q).to_have_value("")
-                        await expect(labels).to_have_text([commands[1],commands[0],*commands[2:]])
-                        await page.evaluate("sessionStorage.setItem('pal:recent','{}')")
-                        await page.reload()
-                        await expect(labels).to_have_text(commands)
-                        result["interaction"]="Chinese alias/keyboard execution/repeat suppression/empty/Escape/storage validation"
+                        await check_command_palette(page)
+                        await check_command_palette_touch(browser, origin)
+                        result["interaction"] = (
+                            "subsequence/Chinese alias/pointer/sandbox tap/focus shortcut/selection detail/repeat suppression/"
+                            "recent ordering/empty recovery/long query/storage validation"
+                        )
                     elif path.parent.name == "drop-upload-lab":
                         await page.locator("#demo-btn").click()
                         await expect(page.locator(".item.is-uploading")).to_have_count(2)

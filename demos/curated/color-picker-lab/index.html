@@ -8,7 +8,7 @@
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--ok 通过（绿）、--warn 未达/拦截（橙红）、--line 分隔线、--hl 聚焦高亮底。
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台三条背景样例条整宽排列，样例条内含大文本与正文两档字号，对比结论以文字标签呈现、不只靠颜色区分。
-   数据口径：当前色只存一份 HSL（{h, s, l}，整数通道），RGB / HEX / 相对亮度 / 对比度 / 配色建议全部由纯函数派生，不另存第二份色值；色相 wrapHue 回绕到 [0, 360)，饱和度与明度钳制到 [0, 100] 并计 clamps。
+   数据口径：当前色只存一份 HSL（{h, s, l}，保留小数，读数最多显示两位小数），RGB / HEX / 相对亮度 / 对比度 / 配色建议全部由纯函数派生，不另存第二份色值；色相 wrapHue 回绕到 [0, 360)，饱和度与明度钳制到 [0, 100] 并计 clamps。
    改色口径：一切改色只经单入口 setColor（色板预设 applyPreset、HSL 步进 stepChannel / 滑杆 setChannel、HEX 解析 applyHex、最近使用 applyHistory 全部汇入）；通道缺失或非有限值记 bad-channel 拦截，HEX 文本不合格式族（只收可选 # 加 3 或 6 位十六进制）记 bad-hex 拦截，拦截不改当前色。
    对比度口径：contrastOf 按 WCAG 2.x 定义——通道先按 0.04045 阈值线性化，相对亮度 L = 0.2126R + 0.7152G + 0.0722B，对比度 = (L1 + 0.05) / (L2 + 0.05)（L1 为较亮者）；verdictOf 以未四舍五入的比值判定：正文 AA ≥ 4.5、大文本 AA ≥ 3、正文 AAA ≥ 7、大文本 AAA ≥ 4.5（WCAG 注明阈值比较不取整，4.499 不算通过 4.5）。三个候选背景（纸面白 / 墨色 / 品牌蓝）各存一份 HSL，结论逐背景派生，同一前景换背景可翻转。
    历史口径：最近使用由 setColor 成功改色时维护——按 h/s/l 精确去重、最新在前、封顶 HISTORY_MAX=8；滑杆拖动中（input 事件）只改色不记历史，松手（change 事件）经 commitHistory 记一次，避免拖动中间值灌满历史。
@@ -207,7 +207,7 @@ const CHANNELS=[
 {key:'l',name:'明度 L',min:0,max:100,step:2,unit:'%'}];
 const hooks={render:function(){},announce:function(){}};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
-function wrapHue(h){return ((h%360)+360)%360;}
+function wrapHue(h){return h>=0&&h<360?h:((h%360)+360)%360;}
 function channelByKey(key){for(let i=0;i<CHANNELS.length;i+=1){if(CHANNELS[i].key===key)return CHANNELS[i];}return null;}
 function rgbOf(hsl){const h=wrapHue(hsl.h)/360,s=clamp(hsl.s,0,100)/100,l=clamp(hsl.l,0,100)/100;
 const c=(1-Math.abs(2*l-1))*s;const x=c*(1-Math.abs((h*6)%2-1));const m=l-c/2;
@@ -220,13 +220,16 @@ function p2(v){const t=v.toString(16).toUpperCase();return t.length<2?'0'+t:t;}
 return '#'+p2(rgb.r)+p2(rgb.g)+p2(rgb.b);}
 function hslOfRgb(r,g,b){const rn=r/255,gn=g/255,bn=b/255;
 const max=Math.max(rn,gn,bn),min=Math.min(rn,gn,bn);const l=(max+min)/2;
-if(max===min)return{h:0,s:0,l:Math.round(l*100)};
+if(max===min)return{h:0,s:0,l:l*100};
 const d=max-min;const s=l>0.5?d/(2-max-min):d/(max+min);
 let h=0;
 if(max===rn)h=((gn-bn)/d+(gn<bn?6:0));
 else if(max===gn)h=(bn-rn)/d+2;
 else h=(rn-gn)/d+4;
-return{h:Math.round(h*60),s:Math.round(s*100),l:Math.round(l*100)};}
+// HEX 先保留完整的 HSL 通道，回到 8 位 RGB 时才量化。
+return{h:h*60,s:s*100,l:l*100};}
+function displayChannel(value){return Number(value.toFixed(2));}
+function hslText(color){return 'hsl('+displayChannel(color.h)+', '+displayChannel(color.s)+'%, '+displayChannel(color.l)+'%)';}
 function parseHex(text){if(typeof text!=='string')return null;
 let t=text.trim();if(t.charAt(0)==='#')t=t.slice(1);
 if(/^[0-9a-fA-F]{3}$/.test(t))t=t.charAt(0)+t.charAt(0)+t.charAt(1)+t.charAt(1)+t.charAt(2)+t.charAt(2);
@@ -257,14 +260,14 @@ if(!next||!isFinite(Number(next.h))||!isFinite(Number(next.s))||!isFinite(Number
 state.rejects.badChannel+=1;
 setFeedback('改色被拦截：HSL 三通道必须都是有限数值（bad-channel）。','warn',true);hooks.render();return false;}
 const rawS=Number(next.s),rawL=Number(next.l);
-const normalized={h:Math.round(wrapHue(Number(next.h))),s:Math.round(clamp(rawS,0,100)),l:Math.round(clamp(rawL,0,100))};
+const normalized={h:wrapHue(Number(next.h)),s:clamp(rawS,0,100),l:clamp(rawL,0,100)};
 if(rawS<0||rawS>100||rawL<0||rawL>100)state.counts.clamps+=1;
 if(sameColor(normalized,state.color)){
 setFeedback('已是当前色 '+hexOf(normalized)+'，不重复记数。','',false);hooks.render();return true;}
 state.color=normalized;state.counts.sets+=1;
 if(rec)pushHistory(normalized);
 const r=colorReadout();const best=r.backgrounds.reduce(function(a,b){return b.ratio>a.ratio?b:a;},r.backgrounds[0]);
-setFeedback('已改色为 '+r.hex+'（hsl('+r.h+', '+r.s+'%, '+r.l+'%)）：最佳背景是'+best.name+'，对比度 '+best.ratio.toFixed(2)+':1（'+best.level+'）。','ok',true);
+setFeedback('已改色为 '+r.hex+'（'+hslText(r)+'）：最佳背景是'+best.name+'，对比度 '+best.ratio.toFixed(2)+':1（'+best.level+'）。','ok',true);
 hooks.render();return true;}
 function setChannel(key,value){const ch=channelByKey(key);
 if(!ch){state.rejects.badChannel+=1;
@@ -291,10 +294,10 @@ setFeedback('历史被拦截：下标越界（bad-channel）。','warn',true);ho
 return setColor({h:c.h,s:c.s,l:c.l},true);}
 function colorReadout(){const c=state.color;const rgb=rgbOf(c);
 const bgs=BACKGROUNDS.map(function(bg){const ratio=contrastOf(c,bg.hsl);const v=verdictOf(ratio);
-return{id:bg.id,name:bg.name,bgHex:hexOf(bg.hsl),ratio:Math.round(ratio*100)/100,
+return{id:bg.id,name:bg.name,bgHex:hexOf(bg.hsl),ratio:ratio,
 aa:v.aa,aaa:v.aaa,aaLarge:v.aaLarge,aaaLarge:v.aaaLarge,level:v.level};});
 return{h:c.h,s:c.s,l:c.l,rgb:rgb,hex:hexOf(c),
-luminance:Math.round(luminanceOf(c)*10000)/10000,backgrounds:bgs};}
+luminance:luminanceOf(c),backgrounds:bgs};}
 function summary(){const r=colorReadout();
 return Object.assign({},r,{sets:state.counts.sets,clamps:state.counts.clamps,
 badHex:state.rejects.badHex,badChannel:state.rejects.badChannel,
@@ -324,7 +327,7 @@ function renderAll(){const s=summary();
 document.getElementById('bigswatch').style.background=s.hex;
 document.getElementById('bigswatch').style.color=readableInk(state.color);
 document.getElementById('big-hex').textContent=s.hex;
-document.getElementById('big-fmt').textContent='hsl('+s.h+', '+s.s+'%, '+s.l+'%) · rgb('+s.rgb.r+', '+s.rgb.g+', '+s.rgb.b+') · 相对亮度 '+s.luminance.toFixed(4);
+document.getElementById('big-fmt').textContent=hslText(s)+' · rgb('+s.rgb.r+', '+s.rgb.g+', '+s.rgb.b+') · 相对亮度 '+s.luminance.toFixed(4);
 document.getElementById('banners').innerHTML=s.backgrounds.map(function(b,i){
 const ink=readableInk(BACKGROUNDS[i].hsl);
 const big=rawSamples.checked||b.aaLarge?s.hex:ink;
@@ -341,14 +344,15 @@ document.getElementById('suggestions').innerHTML=suggestionsOf(state.color).map(
 return '<div class="cell"><span class="chip" style="background:'+hexOf(sg.hsl)+'"></span>'
 +'<span class="nm">'+escapeHtml(sg.name)+'</span><span class="hx">'+hexOf(sg.hsl)+'</span></div>';}).join('');
 CHANNELS.forEach(function(ch){const slider=document.getElementById('slider-'+ch.key);
-slider.value=String(state.color[ch.key]);
-document.getElementById('val-'+ch.key).textContent=state.color[ch.key]+ch.unit;});
+// 原生滑杆按整数步进，仅用户实际调整的通道会写回。
+slider.value=String(Math.round(s[ch.key]));
+document.getElementById('val-'+ch.key).textContent=displayChannel(s[ch.key])+ch.unit;});
 document.getElementById('history').innerHTML=state.history.map(function(c,i){
 return '<button type="button" data-history="'+i+'" style="background:'+hexOf(c)+'" aria-label="应用最近使用色 '+hexOf(c)+'" title="'+hexOf(c)+'"></button>';}).join('');
 document.getElementById('history-note').textContent=state.history.length?('最近使用 '+state.history.length+' 条（封顶 '+HISTORY_MAX+'）：点色块经同一入口改色。'):'尚无历史：成功改色后按最新在前记录，精确去重、封顶 8 条。';
 document.getElementById('stats').innerHTML='<div><b>'+s.hex+'</b><span>当前色 HEX（派生）</span></div><div><b>'+s.luminance.toFixed(4)+'</b><span>相对亮度（派生）</span></div><div><b>'+s.sets+' 次</b><span>成功改色</span></div><div><b>'+s.historyLen+' 条</b><span>最近使用历史</span></div>';
 document.getElementById('readout-table').innerHTML='<tr><th>量</th><th style="text-align:right">读数</th></tr>'
-+'<tr><td>HSL（唯一存储）</td><td class="num">'+s.h+'° / '+s.s+'% / '+s.l+'%</td></tr>'
++'<tr><td>HSL（唯一存储）</td><td class="num">'+displayChannel(s.h)+'° / '+displayChannel(s.s)+'% / '+displayChannel(s.l)+'%</td></tr>'
 +'<tr><td>RGB（派生）</td><td class="num">'+s.rgb.r+' / '+s.rgb.g+' / '+s.rgb.b+'</td></tr>'
 +s.backgrounds.map(function(b){return '<tr><td>对'+escapeHtml(b.name)+'结论</td><td class="num">'+b.ratio.toFixed(2)+':1 · '+escapeHtml(b.level)+'</td></tr>';}).join('')
 +'<tr><td>钳制 / 拦截（坏 HEX / 坏通道）</td><td class="num">'+s.clamps+' / '+s.badHex+' / '+s.badChannel+' 次</td></tr>';

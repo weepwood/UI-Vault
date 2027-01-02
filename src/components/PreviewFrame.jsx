@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { applyPreviewLayout, calculatePreviewLayout, normalizeCustomWidth, PREVIEW_WIDTHS, MIN_CUSTOM_WIDTH, MAX_CUSTOM_WIDTH } from '../../assets/core/preview.js';
 import { resolveAsset } from '../../assets/core/render.js';
 import { getPreviewPolicy } from '../../assets/core/preview-policy.js';
+import { externalIndexInfo } from '../../assets/core/workbench.js';
 import { Icon } from './WorkbenchSelect.jsx';
 import { supportsPreviewReady, readyRequest, isReadyReply, hasRecentEmbedBlock, previewRecoveryCopy } from '../../assets/core/preview-ready.js';
 function previewUrl(asset) {
@@ -274,14 +275,14 @@ function PreviewContent({ asset, mode, customWidth = 800, onCustomWidth, error, 
     if (asset.siteUrl) {
         return <><iframe key="external" ref={frame} className="live-frame" data-preview-frame="external" data-external-link-bridge={asset.externalLinkBridge === true ? 'true' : undefined} title={asset.title + ' 的外部网站'} src={asset.siteUrl} data-preview-status={status} onLoad={markLoaded} onErrorCapture={markError} sandbox={sandbox} referrerPolicy="no-referrer"/>{progress}{recovery}</>;
     }
-    const href = asset.url || asset.originRepo;
-    return <div className="preview-placeholder">
+    const info = externalIndexInfo(asset);
+    const href = info?.href || asset.url || asset.originRepo;
+    return <div className={info ? 'preview-placeholder preview-placeholder--external-index' : 'preview-placeholder'}>
     <Icon name="git-branch"/>
-    <strong>{asset.title}</strong>
-    <p>这是外部项目的设计资料记录，尚未纳入可独立运行的网页 Demo。
-      请通过原始仓库或关键源码研究设计；不会以伪造截图代替实际效果。</p>
+    <strong>{info?.title || asset.title}</strong>
+    <p>{info?.description || '这是外部项目的设计资料记录，尚未纳入可独立运行的网页 Demo。请通过原始仓库或关键源码研究设计；不会以伪造截图代替实际效果。'}</p>
     {href && <a href={href} target="_blank" rel="noopener noreferrer">
-      <Icon name="external-link"/>打开原始项目
+      <Icon name="external-link"/>{info?.label || '打开原始项目'}
     </a>}
   </div>;
 }

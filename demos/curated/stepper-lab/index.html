@@ -7,18 +7,18 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 交互强调（蓝）、--warn 钳制/库存提示（橙）、--line 分隔线、--soft 弱底。
-   布局阈值：>=900px 双栏（左控制/读数，右步进舞台），<900px 单栏；步进按钮 48px 见方，输入框宽 96px、字号 20px。
-   步进语义（按 W3C APG Spinbutton Pattern 复刻为逻辑状态机）：可聚焦的文本框即 spinbutton 本体（role="spinbutton"），加/减按钮不进 Tab 顺序（APG：文本框通常是唯一可聚焦部件，加减功能由方向键提供）；aria-valuemin/max/now/valuetext 同源更新，valuetext 写「N 张，合计 ¥X」的可读形式而非裸数字；输入越界时先置 aria-invalid="true" 再在提交时钳制并注明。
+   布局阈值：>=900px 双栏（左控制/读数，右步进舞台），<900px 购买区优先；步进按钮 52px 见方，输入框宽 104px、字号 22px。
+   步进语义（按 W3C APG Spinbutton Pattern 复刻为逻辑状态机）：可聚焦的文本框即 spinbutton 本体（role="spinbutton"），加/减按钮不进 Tab 顺序（APG：文本框通常是唯一可聚焦部件，加减功能由方向键提供）；aria-valuemin/max/now/valuetext 同源更新，valuetext 写「N 张，合计 ¥X」的可读形式而非裸数字；库存为零时禁用控件、撤下数值语义并暂停计价。
    单入口口径：一切改值都汇入 setValue(next, source)——按钮步进、键盘（↑/↓ 小步 step、PageUp/PageDown 大步 bigStep、Home/End 到边界）、直接输入提交、长按连发都只调它；setValue 统一做整数校验、[min, 有效上限] 钳制、钳制计数与同值拦截，调用方不得各自判界。
    有效上限口径：maxFor = min(硬上限 HARD_MAX, 当前库存 stock)——库存是会变的业务约束，库存调低到现值以下时现值立即被 setStock 经 setValue 收紧，并呈现原因（上限由库存决定/由硬上限决定）；这与静态 aria-valuemax 的常见实现不同，理由与取舍写在 DESIGN。
-   直接输入口径：输入框可自由编辑文本，Enter 或失焦提交（commitInput → parseInput）；解析只接受可选正负号 + 整数（全角数字先归一化），空串/小数/含其他字符一律解析失败——失败时回退到提交前的值、输入框标红（aria-invalid）并播报原因，不钳制不猜测；解析成功但超界时钳制落位并注明「已钳制到上限/下限」。
-   长按连发口径：按住加/减按钮（pointerdown）先立即步进一次，随后由逻辑时钟 stepFrame 推进——起步延迟 HOLD_DELAY_MS=400ms 后开始连发，间隔按已按时长分三段加速（HOLD_STAGES：0–1200ms 每 160ms、1200–3000ms 每 90ms、3000ms 后每 45ms），松开（pointerup/pointercancel/失焦）即停；连发步进仍走 setValue，到界后连发空转不计数。键盘触发按钮（click 且 detail===0）只步进一次不连发。
+   直接输入口径：输入框可自由编辑文本，Enter 留焦、失焦或步进前提交（commitInput → parseInput）；解析只接受可选正负号 + 整数（全角数字先归一化），空串/小数/含其他字符一律解析失败——失败时回退到提交前的值、输入框标红（aria-invalid）并播报原因，中止本次步进；解析成功但超界时钳制落位并注明「已钳制到上限/下限」。
+   长按连发口径：按住加/减按钮（pointerdown）先立即步进一次，随后由逻辑时钟 stepFrame 推进——起步延迟 HOLD_DELAY_MS=400ms 后开始连发，间隔按已按时长分三段加速（HOLD_STAGES：0–1200ms 每 160ms、1200–3000ms 每 90ms、3000ms 后每 45ms），捕获指针，松开、取消、失焦或丢失捕获即停；连发仍走 setValue，到界停帧不再计数。键盘触发按钮（click 且 detail===0）只步进一次不连发。
    金额口径：单价以整数分存（UNIT_PRICE_CENTS），总价 totalCents = value × 单价全程整数运算，formatYuan 只在呈现层除 100 格式化，杜绝浮点误差。
    可调交互：小步步长（1/2）、大步步长（5/10）、虚构库存（0–24，演示上限联动）、减少动效开关（与系统偏好叠加）。
    减少动效：prefers-reduced-motion 或页内开关开启时，长按连发整体禁用（按住只步进最初一次），改点按步进同一 setValue 状态机；过渡关停。
    与近邻区别：rating-lab 是离散档位单选（radiogroup、无任意数值输入），price-range-lab 是双拇指滑杆（连续范围、无文本输入），split-pane-lab 的 separator valuenow 是比例而非数量；本实验核心是 spinbutton 的文本输入解析 + 边界钳制 + 连发加速状态机。
    数据边界：商品、单价与库存均为本地虚构占位，状态只在页面内存，不联网、不保存、不下单。 */
-:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#b35c00;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
+:root{--ink:#1c1e21;--muted:#5b6068;--accent:#0f62fe;--warn:#984d00;--field-line:#767c85;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#f0f0ee}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
@@ -28,7 +28,14 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 @media(min-width:900px){.grid{grid-template-columns:320px 1fr}}
 .stack{display:grid;gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-@media(min-width:900px){.side{position:sticky;top:16px}}
+@media(min-width:900px){
+  .stack{grid-column:2;grid-row:1}
+  .side{grid-column:1;grid-row:1;position:sticky;top:16px}
+}
+@media(max-width:899px){
+  .stack{display:contents}
+  .guide{order:1}
+}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -36,25 +43,34 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
+.feedback{border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
 .warn{color:var(--warn)}
 .product{display:flex;gap:14px;align-items:flex-start}
 .product-badge{flex:none;width:64px;height:64px;border-radius:12px;background:hsl(160,40%,28%);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}
-.product h3{margin:0 0 2px;font-size:18px}
-.price{font-size:15px;color:var(--muted)}
+.product h2{margin:0 0 2px;font-size:18px}
+.price{margin:4px 0 0;font-size:15px;color:var(--muted)}
 .price b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
 .stepper{display:flex;align-items:stretch;gap:8px;margin:18px 0 6px}
 .step-btn{width:52px;height:52px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:24px;cursor:pointer;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}
 .step-btn:disabled{opacity:.38;cursor:not-allowed}
 .step-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.qty{width:104px;height:52px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink);background:#fff}
+.qty{width:104px;height:52px;border:1px solid var(--field-line);border-radius:10px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink);background:#fff}
 .qty:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .qty[aria-invalid="true"]{border-color:#c62f3b;background:#fdf1f1}
 .unit{font-size:15px;color:var(--muted);align-self:center}
 .total{font-size:17px;margin:8px 0}
 .total b{font-size:24px;font-variant-numeric:tabular-nums}
 .range-note{font-size:14px;margin:4px 0}
+#step-hint{margin:6px 0 12px}
+@media(max-width:540px){
+  h1{font-size:21px}
+  .product{gap:10px}
+  .product-badge{width:48px;height:48px;font-size:22px}
+  .total .muted{display:block}
+  .feedback{min-height:calc(3.1em + 20px)}
+  .stats b{font-size:16px}
+}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -102,11 +118,39 @@ body:has(#reduced-toggle[aria-pressed="true"]) .qty{transition:none}
 </head>
 <body>
 <main>
-<h1>在线步进器 · 数值步进、边界钳制与长按连发</h1>
-<p class="sub">虚构演示（组件实验）：为虚构商品选购数量。按钮步进、键盘、直接输入与长按连发全部汇入同一个 <code>setValue</code> 入口统一钳制；最大值与虚构库存联动收紧并呈现原因；总价以整数分同源派生。状态只在页面内存，不联网、不下单。</p>
+<h1>在线步进器 · 套票数量</h1>
+<p class="sub">选择张数，核对合计。可调整库存和键盘步长，观察数量变化。商品与库存均为虚构，操作不会下单。</p>
 <div class="grid">
+<div class="stack">
+<div class="card">
+<div class="product">
+<div class="product-badge" aria-hidden="true">票</div>
+<div>
+<h2>云岭观测站 · 星空露营双人套票</h2>
+<p class="price">单价 <b id="unit-price"></b> / 张 · 每单 1 张起，限购 20 张</p>
+</div>
+</div>
+<div class="stepper">
+<button class="step-btn" type="button" id="btn-dec" tabindex="-1" aria-label="减少数量">−</button>
+<input class="qty" id="qty" type="text" inputmode="numeric" autocomplete="off" role="spinbutton" aria-label="购买数量（张）" aria-describedby="range-note step-hint" aria-valuemin="1" aria-valuemax="8" aria-valuenow="2" aria-valuetext="">
+<button class="step-btn" type="button" id="btn-inc" tabindex="-1" aria-label="增加数量">＋</button>
+<span class="unit">张</span>
+</div>
+<p class="range-note" id="range-note"></p>
+<p class="muted" id="step-hint">按钮每次加减 1 张。直接输入整数后，按 Enter 或移开焦点确认。</p>
+<p class="total">合计 <b id="total"></b> <span class="muted" id="total-note"></span></p>
+<div class="feedback" id="feedback">正在载入步进器…</div>
+</div>
+<div class="card guide">
+<h2>数量与连发规则</h2>
+<p class="muted">可买上限取库存与每单限购 20 张中的较小值。库存下降时同步收紧数量，售罄时暂停计价。金额以整数分计算。</p>
+<p class="muted">直接输入后点加减或按步进键，会先校验输入。超出范围的整数先调整到边界。空白、小数、混入其他字符或数值过大时，恢复原数量并取消这次步进。</p>
+<p class="muted">按住加减按钮 400ms 后开始连发，每步间隔从 160ms 缩短到 90ms、45ms。松开或到界即停。减少动效时每次按下只走一步。</p>
+</div>
+</div>
 <div class="card side">
 <h2>步进参数</h2>
+<p class="muted">步长只用于键盘。↑ / ↓ 走小步，PageUp / PageDown 走大步，Home / End 到下限或上限。</p>
 <div class="row">
 <button class="act" type="button" id="step-toggle" aria-pressed="false">小步步长：1</button>
 <button class="act" type="button" id="bigstep-toggle" aria-pressed="false">大步步长：5</button>
@@ -118,34 +162,9 @@ body:has(#reduced-toggle[aria-pressed="true"]) .qty{transition:none}
 </div>
 <h2 style="margin-top:18px">步进读数</h2>
 <div class="stats" id="stats"></div>
-<div class="feedback" id="feedback">正在载入步进器…</div>
-<p class="muted">键盘（焦点在输入框）：↑/↓ 小步、PageUp/PageDown 大步、Home/End 到下限/上限；直接键入数字后 Enter 或移开焦点提交，非法输入回退并说明原因。按住 − / ＋ 按钮连发（先慢后快），减少动效时连发禁用、改点按步进。</p>
-</div>
-<div class="stack">
-<div class="card">
-<div class="product">
-<div class="product-badge" aria-hidden="true">票</div>
-<div>
-<h3>云岭观测站 · 星空露营双人套票</h3>
-<p class="price">单价 <b id="unit-price"></b> / 张 · 每单最少 1 张，硬上限 20 张</p>
 </div>
 </div>
-<div class="stepper">
-<button class="step-btn" type="button" id="btn-dec" tabindex="-1" aria-label="减少数量">−</button>
-<input class="qty" id="qty" type="text" inputmode="numeric" autocomplete="off" role="spinbutton" aria-label="购买数量（张）" aria-valuemin="1" aria-valuemax="8" aria-valuenow="2" aria-valuetext="">
-<button class="step-btn" type="button" id="btn-inc" tabindex="-1" aria-label="增加数量">＋</button>
-<span class="unit">张</span>
-</div>
-<p class="range-note" id="range-note"></p>
-<p class="total">合计 <b id="total"></b> <span class="muted" id="total-note"></span></p>
-</div>
-<div class="card">
-<h2>口径说明</h2>
-<p class="muted">有效上限 = min（硬上限 20，当前库存）。库存不足时上限由库存决定并在此注明；库存调到现值以下，现值会立即收紧到新上限。直接输入只接受整数：空、带小数或混入其他字符都会回退到原值并播报原因，超界则钳制落位并注明。长按连发分三段加速（400ms 起步延迟，之后 160 → 90 → 45ms 一步），到界后空转不再计数。</p>
-</div>
-</div>
-</div>
-<div class="sr" aria-live="polite" id="live"></div>
+<div class="sr" aria-live="polite" aria-atomic="true" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/">W3C APG · Spinbutton Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的 spinbutton 语义、方向键/PageUp/PageDown/Home/End 键盘口径与 aria-value* 条目；本页为独立重实现，未复制或移植 APG 示例源码。商品、单价与库存均为虚构占位。</footer>
 </main>
 <script>
@@ -167,6 +186,7 @@ function minFor(){return HARD_MIN}
 function clampValue(v,s){return Math.max(minFor(),Math.min(maxFor(s),v))}
 function maxReason(s){return s.stock<HARD_MAX?'库存':'硬上限'}
 function setValue(next,source){
+  if(!state.stock)return{ok:false,reason:'sold-out'};
   if(typeof next!=='number'||!Number.isFinite(next)||!Number.isInteger(next))return{ok:false,reason:'not-integer'};
   const clamped=clampValue(next,state);
   const wasClamped=clamped!==next;
@@ -196,17 +216,21 @@ function parseInput(text){
   return{ok:true,value};
 }
 function commitInput(text){
+  state.lastClamp='';
   const parsed=parseInput(text);
-  if(!parsed.ok){state.counts.reverts++;state.lastNote='输入无效（'+parsed.reason+'），已回退到 '+state.value;return{ok:false,reason:parsed.reason};}
+  if(!parsed.ok){state.counts.reverts++;state.lastNote='输入无效（'+parsed.reason+'），已回退';return{ok:false,reason:parsed.reason};}
   const r=setValue(parsed.value,'typed');
-  state.lastNote=r.clamped?state.lastClamp:'已输入 '+state.value;
+  state.lastNote=r.clamped?state.lastClamp:'已确认';
   return r;
 }
 function setStock(next){
   if(typeof next!=='number'||!Number.isInteger(next))return{ok:false,reason:'not-integer'};
   const clamped=Math.max(0,Math.min(STOCK_MAX,next));
   state.stock=clamped;
-  if(state.value>maxFor(state)){
+  state.lastClamp='';
+  if(!clamped){
+    state.lastNote=valueText(state);
+  }else if(state.value>maxFor(state)){
     const before=state.value;
     setValue(maxFor(state),'stock');
     state.lastNote='库存降至 '+clamped+'，数量由 '+before+' 收紧到 '+state.value;
@@ -233,6 +257,9 @@ function holdIntervalFor(heldMs){
   for(const stage of HOLD_STAGES)if(heldMs<stage.until)return stage.interval;
   return HOLD_STAGES[HOLD_STAGES.length-1].interval;
 }
+function canStep(dir){
+  return state.stock>0&&(dir>0?state.value<maxFor(state):state.value>minFor());
+}
 function holdStart(dir){
   if(dir!==1&&dir!==-1)return{ok:false,reason:'bad-dir'};
   state.hold.dir=dir;state.hold.heldMs=0;state.hold.acc=0;state.hold.fired=0;
@@ -253,55 +280,72 @@ function stepFrame(dtMs){
   if(state.hold.heldMs<=HOLD_DELAY_MS)return{ok:true,fired:0};
   state.hold.acc+=dt;
   let firedNow=0;
-  for(;;){
+  while(canStep(state.hold.dir)){
     const interval=holdIntervalFor(state.hold.heldMs);
     if(state.hold.acc<interval)break;
     state.hold.acc-=interval;
     const r=stepBy(state.hold.dir,state.hold.dir>0?'hold-inc':'hold-dec');
     if(r.changed){state.hold.fired++;state.counts.holdFires++;firedNow++;}
-    else{state.hold.acc=0;break;}
   }
   return{ok:true,fired:firedNow};
 }
-function totalCents(s){return s.value*UNIT_PRICE_CENTS}
+function totalCents(s){return s.stock?s.value*UNIT_PRICE_CENTS:null}
 function formatYuan(cents){
+  if(cents===null)return '—';
   const sign=cents<0?'-':'';
   const abs=Math.abs(cents);
   return sign+'¥'+Math.floor(abs/100)+'.'+String(abs%100).padStart(2,'0');
 }
-function valueText(s){return s.value+' '+PRODUCT.unit+'，合计 '+formatYuan(totalCents(s))}
+function valueText(s){return s.stock?s.value+' '+PRODUCT.unit+'，合计 '+formatYuan(totalCents(s)):'库存为 0，无可售区间，暂不计价。'}
 function summary(s){
-  return{value:s.value,stock:s.stock,max:maxFor(s),min:minFor(),maxReason:maxReason(s),
+  return{value:s.stock?s.value:'—',stock:s.stock,max:maxFor(s),min:s.stock?minFor():null,maxReason:maxReason(s),
     totalCents:totalCents(s),totalText:formatYuan(totalCents(s)),
-    canInc:s.value<maxFor(s),canDec:s.value>minFor(),
+    canInc:s.stock>0&&(s.editing||s.value<maxFor(s)),canDec:s.stock>0&&(s.editing||s.value>minFor()),
     counts:{inc:s.counts.inc,dec:s.counts.dec,typed:s.counts.typed,clamps:s.counts.clamps,holdFires:s.counts.holdFires,reverts:s.counts.reverts},
     holding:s.hold.dir!==0,holdStage:s.hold.dir===0?0:HOLD_STAGES.findIndex(st=>s.hold.heldMs<st.until)+1};
 }
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
 const qtyEl=$('qty'),liveEl=$('live'),feedbackEl=$('feedback');
-let lastAnnounce=0,rafId=0,lastTs=0;
+const systemMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let manualReduced=false,activePointer=null,rafId=0,lastTs=null;
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function announce(msg){
-  const now=Date.now();
-  if(now-lastAnnounce<600)return;
-  lastAnnounce=now;liveEl.textContent=msg;
+function announce(message){
+  if(liveEl.textContent!==message)liveEl.textContent=message;
 }
-function setFeedback(msg){feedbackEl.textContent=msg;state.lastNote=msg;}
-function renderAll(){
+function setFeedback(action){
+  const prefix=action?action+'。':'';
+  const message=state.stock?prefix+(state.editing?'已确认 ':'当前 ')+valueText(state):valueText(state);
+  state.lastNote=message;
+  feedbackEl.textContent=message;
+  announce(message);
+}
+function renderAll(action){
   const s=summary(state);
-  if(!state.editing)qtyEl.value=String(state.value);
-  qtyEl.setAttribute('aria-valuemin',String(s.min));
-  qtyEl.setAttribute('aria-valuemax',String(s.max));
-  qtyEl.setAttribute('aria-valuenow',String(state.value));
-  qtyEl.setAttribute('aria-valuetext',valueText(state));
+  qtyEl.disabled=!s.stock;
+  if(!state.editing)qtyEl.value=s.stock?String(s.value):'售罄';
+  if(s.stock){
+    qtyEl.setAttribute('role','spinbutton');
+    qtyEl.setAttribute('aria-valuemin',String(s.min));
+    qtyEl.setAttribute('aria-valuemax',String(s.max));
+    qtyEl.setAttribute('aria-valuenow',String(s.value));
+    qtyEl.setAttribute('aria-valuetext',valueText(state));
+  }else{
+    for(const attr of ['role','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext'])qtyEl.removeAttribute(attr);
+  }
   $('btn-dec').disabled=!s.canDec;
   $('btn-inc').disabled=!s.canInc;
   $('unit-price').textContent=formatYuan(UNIT_PRICE_CENTS);
   $('total').textContent=s.totalText;
-  $('total-note').textContent='（'+state.value+' × '+formatYuan(UNIT_PRICE_CENTS)+'，整数分计算）';
+  $('total-note').textContent=s.stock?'（'+s.value+' × '+formatYuan(UNIT_PRICE_CENTS)+'）':'暂不计价';
   const note=$('range-note');
-  note.innerHTML='当前可买 <b>'+s.min+'–'+s.max+' '+PRODUCT.unit+'</b>，库存 '+s.stock+' '+PRODUCT.unit+'；上限由<b>'+escapeHtml(s.maxReason)+'</b>决定。'+(state.lastClamp?' <span class="warn">'+escapeHtml(state.lastClamp)+'</span>':'');
+  if(s.stock){
+    note.innerHTML='当前可买 <b>'+s.min+'–'+s.max+' '+PRODUCT.unit+'</b>，库存 '+s.stock+' 张，上限由<b>'+escapeHtml(s.maxReason)+'</b>决定。';
+  }else{
+    note.textContent='库存为 0，无可售区间。增加库存后可选购。';
+  }
+  note.classList.toggle('warn',!s.stock);
+  $('step-hint').hidden=!s.stock;
   $('stats').innerHTML=
     '<div><b>'+s.value+'</b><span>当前数量</span></div>'+
     '<div><b>'+s.max+'</b><span>有效上限（'+escapeHtml(s.maxReason)+'）</span></div>'+
@@ -316,87 +360,134 @@ function renderAll(){
   $('step-toggle').textContent='小步步长：'+state.step;
   $('bigstep-toggle').setAttribute('aria-pressed',String(state.bigStep===10));
   $('bigstep-toggle').textContent='大步步长：'+state.bigStep;
+  $('reduced-toggle').disabled=systemMotion.matches;
   $('reduced-toggle').setAttribute('aria-pressed',String(state.reduced));
-  $('reduced-toggle').textContent='减少动效：'+(state.reduced?'开':'关');
+  $('reduced-toggle').textContent='减少动效：'+(systemMotion.matches?'系统已开':state.reduced?'开':'关');
+  setFeedback(action);
 }
-function afterChange(r,verb){
-  state.editing=false;
-  qtyEl.removeAttribute('data-valid');qtyEl.removeAttribute('aria-invalid');
-  renderAll();
-  if(r&&r.clamped)setFeedback(state.lastClamp);
-  else if(r&&r.changed){setFeedback(verb+'，当前 '+valueText(state));announce('数量 '+state.value+'，'+formatYuan(totalCents(state)));}
+function clearValidation(){
+  qtyEl.removeAttribute('data-valid');
+  qtyEl.removeAttribute('aria-invalid');
 }
-function loop(ts){
-  if(state.hold.dir===0){rafId=0;lastTs=0;return;}
-  if(lastTs)stepFrame(ts-lastTs);
-  lastTs=ts;
-  renderAll();
-  rafId=requestAnimationFrame(loop);
-}
-function startLoop(){if(!rafId)rafId=requestAnimationFrame(loop)}
-function bindHold(btn,dir){
-  btn.addEventListener('pointerdown',e=>{
-    e.preventDefault();
-    const hs=holdStart(dir);
-    afterChange(hs.first,dir>0?'增加':'减少');
-    if(!state.reduced)startLoop();
-  });
-  const stop=()=>{if(state.hold.dir!==0){holdEnd();renderAll();}};
-  btn.addEventListener('pointerup',stop);
-  btn.addEventListener('pointercancel',stop);
-  btn.addEventListener('lostpointercapture',stop);
-  btn.addEventListener('click',e=>{
-    if(e.detail===0){const r=stepBy(dir);afterChange(r,dir>0?'增加':'减少');}
-  });
-}
-bindHold($('btn-inc'),1);
-bindHold($('btn-dec'),-1);
-qtyEl.addEventListener('focus',()=>qtyEl.select());
-qtyEl.addEventListener('blur',()=>{
-  if(!state.editing)return;
+function commitDraft(){
+  if(!state.editing)return null;
   state.editing=false;
   const r=commitInput(qtyEl.value);
   qtyEl.toggleAttribute('data-valid',r.ok);
   qtyEl.setAttribute('aria-invalid',String(!r.ok));
-  renderAll();
-  if(!r.ok)setFeedback(state.lastNote);
-  else if(state.lastClamp)setFeedback(state.lastClamp);
-});
+  return r;
+}
+function submitDraft(){
+  if(commitDraft())renderAll(state.lastNote);
+}
+function afterChange(r,verb){
+  clearValidation();
+  if(!r)renderAll(state.lastClamp||'已到边界');
+  else renderAll(r.clamped?state.lastClamp:verb);
+}
+// 指针按下会阻止失焦。先处理同一份草稿，失败只回退，成功只呈现最终结果。
+function performStep(move,verb){
+  if(!state.stock)return;
+  const draft=commitDraft();
+  if(draft&&!draft.ok){
+    renderAll(state.lastNote+'，未步进');
+    return;
+  }
+  const prefix=draft?.clamped?state.lastClamp+'，再':'';
+  afterChange(move(),prefix+verb);
+}
+function stopHold(){
+  holdEnd();
+  activePointer=null;
+  if(rafId)cancelAnimationFrame(rafId);
+  rafId=0;
+  lastTs=null;
+}
+function loop(ts){
+  const dir=state.hold.dir;
+  if(!dir)return;
+  const fired=lastTs===null?0:stepFrame(ts-lastTs).fired;
+  lastTs=ts;
+  if(fired)renderAll(dir>0?'连续增加':'连续减少');
+  if(!canStep(dir)||state.reduced){stopHold();return;}
+  rafId=requestAnimationFrame(loop);
+}
+function bindHold(btn,dir){
+  const verb=dir>0?'增加 1 张':'减少 1 张';
+  function step(hold){
+    performStep(()=>{
+      if(!canStep(dir))return null;
+      return hold?holdStart(dir).first:stepBy(dir);
+    },verb);
+  }
+  btn.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||activePointer!==null||btn.disabled)return;
+    e.preventDefault();
+    step(true);
+    if(!state.hold.dir||state.reduced||!canStep(dir)){stopHold();return;}
+    activePointer=e.pointerId;
+    btn.setPointerCapture?.(activePointer);
+    rafId=requestAnimationFrame(loop);
+  });
+  btn.addEventListener('blur',stopHold);
+  btn.addEventListener('click',e=>{
+    // 触摸也可能产生 detail=0 的 click，指针已在按下时步进。
+    if(!e.pointerType&&e.detail===0){stopHold();step(false);}
+  });
+}
+bindHold($('btn-inc'),1);
+bindHold($('btn-dec'),-1);
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  window.addEventListener(type,e=>{if(e.pointerId===activePointer)stopHold();},true);
+}
+window.addEventListener('blur',stopHold);
+window.addEventListener('pagehide',stopHold);
+document.addEventListener('visibilitychange',stopHold);
+qtyEl.addEventListener('focus',()=>qtyEl.select());
+qtyEl.addEventListener('blur',()=>{stopHold();submitDraft();});
 qtyEl.addEventListener('keydown',e=>{
-  if(e.isComposing)return;
-  let r=null;
-  if(e.key==='ArrowUp'){r=stepBy(state.step,'key');e.preventDefault();}
-  else if(e.key==='ArrowDown'){r=stepBy(-state.step,'key');e.preventDefault();}
-  else if(e.key==='PageUp'){r=stepBy(state.bigStep,'key');e.preventDefault();}
-  else if(e.key==='PageDown'){r=stepBy(-state.bigStep,'key');e.preventDefault();}
-  else if(e.key==='Home'){r=goBoundary('min');e.preventDefault();}
-  else if(e.key==='End'){r=goBoundary('max');e.preventDefault();}
-  else if(e.key==='Enter'){qtyEl.blur();e.preventDefault();return;}
-  else return;
-  afterChange(r,'键盘步进');
+  if(e.isComposing||e.keyCode===229||qtyEl.disabled)return;
+  const moves={
+    ArrowUp:()=>stepBy(state.step,'key'),ArrowDown:()=>stepBy(-state.step,'key'),
+    PageUp:()=>stepBy(state.bigStep,'key'),PageDown:()=>stepBy(-state.bigStep,'key'),
+    Home:()=>goBoundary('min'),End:()=>goBoundary('max')
+  };
+  if(e.key!=='Enter'&&!Object.hasOwn(moves,e.key))return;
+  e.preventDefault();
+  stopHold();
+  if(e.key==='Enter'){
+    submitDraft();
+    qtyEl.select();
+  }else performStep(moves[e.key],'键盘步进');
 });
 qtyEl.addEventListener('input',()=>{
+  if(qtyEl.disabled)return;
+  stopHold();
+  clearValidation();
+  if(state.editing)return;
   state.editing=true;
-  qtyEl.removeAttribute('data-valid');
-  qtyEl.removeAttribute('aria-invalid');
+  renderAll('正在编辑');
 });
-$('step-toggle').addEventListener('click',()=>{setStep(state.step===1?2:1);renderAll();setFeedback('小步步长设为 '+state.step);});
-$('bigstep-toggle').addEventListener('click',()=>{setBigStep(state.bigStep===5?10:5);renderAll();setFeedback('大步步长设为 '+state.bigStep);});
+$('step-toggle').addEventListener('click',()=>{setStep(state.step===1?2:1);renderAll('方向键小步设为 '+state.step);});
+$('bigstep-toggle').addEventListener('click',()=>{setBigStep(state.bigStep===5?10:5);renderAll('翻页键大步设为 '+state.bigStep);});
 function adjustStock(delta){
+  stopHold();
+  commitDraft();
   setStock(state.stock+delta);
-  qtyEl.removeAttribute('data-valid');
-  qtyEl.removeAttribute('aria-invalid');
-  renderAll();setFeedback(state.lastNote);announce(state.lastNote);
+  clearValidation();
+  renderAll(state.lastNote);
 }
 $('stock-inc').addEventListener('click',()=>adjustStock(1));
 $('stock-dec').addEventListener('click',()=>adjustStock(-1));
-$('reduced-toggle').addEventListener('click',()=>{
-  const next=!state.reduced;setReduced(next);renderAll();
-  setFeedback(next?'减少动效已开：长按连发禁用，改点按步进':'减少动效已关：长按连发恢复');
-});
-if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)state.reduced=true;
+function syncMotion(){
+  stopHold();
+  setReduced(systemMotion.matches||manualReduced);
+  renderAll(state.reduced?'减少动效已开，按住只走一步':'减少动效已关，恢复连发');
+}
+$('reduced-toggle').addEventListener('click',()=>{manualReduced=!manualReduced;syncMotion();});
+systemMotion.addEventListener('change',syncMotion);
+setReduced(systemMotion.matches);
 renderAll();
-setFeedback('当前 '+valueText(state)+'；上限 '+maxFor(state)+'（'+maxReason(state)+'）');
 </script>
 </body>
 </html>

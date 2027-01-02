@@ -15,7 +15,7 @@
    输入：指针进入触发器先 pendingOpen，意图延迟后才打开，划过
    取消并计数；离开触发器/卡片时以安全三角判断是否仍在前往
    对方的路径上，离开走廊才 pendingClose。键盘聚焦直接打开，
-   Esc 关闭并恢复焦点；触摸点击切换。
+   Tab 进入本卡链接，Esc 关闭并恢复焦点；同一次触摸以 click 切换。
    布局阈值：<=860px 双栏堆叠；减少动效时关闭卡片淡入位移，
    意图/关闭延迟是功能口径，保留不变。
 */
@@ -36,16 +36,17 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-#hoverCardStage{position:relative;min-height:470px;border:1.5px dashed var(--line);border-radius:16px;background:#fff;padding:22px;overflow:hidden}
+#hoverCardStage{position:relative;display:flex;flex-direction:column;min-height:530px;border:1.5px dashed var(--line);border-radius:16px;background:#fff;padding:22px;overflow:clip}
 .article{max-width:520px;line-height:1.95;font-size:15.5px}
 .article p{margin:0 0 14px}
-.mention{border:0;background:transparent;color:var(--accent);font-weight:750;padding:1px 3px;border-radius:6px;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.mention{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-weight:750;padding:1px 3px;border-radius:6px;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .mention:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .mention[aria-expanded="true"]{background:var(--accent);color:#fff;text-decoration:none}
-.stage-foot{position:absolute;left:22px;right:22px;bottom:20px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;color:var(--muted);font-size:13px;line-height:1.7}
+.stage-foot{margin-top:auto;padding-top:12px;color:var(--muted);font-size:13px;line-height:1.7}
 #triangleLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#triangleLayer polygon[hidden]{display:none}
 #triangleLayer polygon{fill:var(--corridor);stroke:var(--corridor-line);stroke-width:1;stroke-dasharray:4 3}
-.hover-card{position:absolute;width:min(300px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 18px 40px rgba(28,43,42,.18);opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:3}
+.hover-card{position:absolute;font-size:16px;line-height:normal;width:min(300px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 18px 40px rgba(28,43,42,.18);opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:3}
 .hover-card[data-visible="true"]{opacity:1;transform:none;pointer-events:auto}
 .hover-card .arrow{position:absolute;width:12px;height:12px;background:var(--panel);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
 .hover-card[data-placement="below"] .arrow{top:-7px}
@@ -54,10 +55,10 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .hc-avatar{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}
 .hc-name{font-weight:800;font-size:16px;line-height:1.3}
 .hc-role{color:var(--muted);font-size:12.5px;line-height:1.5}
-.hc-bio{margin:0 0 11px;font-size:13.5px;line-height:1.75}
+.hc-bio{display:block;margin:0 0 11px;font-size:13.5px;line-height:1.75}
 .hc-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-bottom:12px}
 .hc-meta strong{color:var(--ink)}
-.hc-link{color:var(--accent);font-weight:700;font-size:13.5px;text-underline-offset:3px}
+.hc-link{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:var(--accent);font-weight:700;font-size:13.5px;text-underline-offset:3px}
 .hc-link:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 .controls{display:grid;gap:19px}
@@ -75,7 +76,16 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover,.hc-link:hover{text-decoration-thickness:2px}}
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active,.hc-link:active{color:var(--ink);text-decoration:underline double 1px}
-@media (max-width:860px){.layout{grid-template-columns:1fr}#hoverCardStage{min-height:520px}}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media(max-width:540px){
+  .page{width:calc(100% - 24px);padding-top:20px}
+  .intro{font-size:14px;margin:8px 0 14px}
+  .card,.side{padding:12px}
+  #hoverCardStage{padding:14px}
+  .hover-card{padding:12px 12px 6px}
+  .hc-meta{gap:4px 12px;margin-bottom:2px}
+  .hc-bio{margin-bottom:6px}
+}
 @media (prefers-reduced-motion:reduce){.hover-card{transition:none;transform:none}}
 
 /* 行内提及是卡片锚点，保持原位。操作键按下 120ms，松开 160ms。 */
@@ -112,36 +122,36 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <main class="page">
   <p class="eyebrow">Curated Lab · Hover Card</p>
-  <h1>在线悬停卡片 · 意图延迟与安全三角</h1>
-  <p class="intro">学 Ark UI 一类 HoverCard 的意图状态机：<strong>指针划过不误触，斜着移向卡片不掉卡</strong>。进入触发器先等意图延迟才打开；离开触发器后，安全三角判断你是否还在前往卡片的路上，离开走廊才开始关闭倒计时。可以打开右侧的三角可视化，亲眼看走廊怎么判定。</p>
+  <h1>悬停卡片</h1>
+  <p class="intro">停在名字上预览，斜移进卡继续阅读。也可以轻点名字，或按 Tab 依次进入提及和卡内链接，按 Esc 返回。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="hoverCardTitle">
-      <h2 class="card-title" id="hoverCardTitle">虚构专栏页</h2>
-      <p class="card-sub">以下作者、项目与数字均为本地虚构占位。把指针停在带虚线下划线的名字上，或用 Tab 聚焦它们；快速划过不会打开。</p>
+      <h2 class="card-title" id="hoverCardTitle">界面走查周报</h2>
+      <p class="card-sub">作者、项目和数字均为虚构。试试快速划过，再停留片刻。</p>
       <div id="hoverCardStage">
         <svg id="triangleLayer" aria-hidden="true"><polygon id="triangleShape" points="" hidden></polygon></svg>
         <div class="article">
-          <p>本周的界面走查由 <button type="button" class="mention" data-trigger="lin" aria-expanded="false" aria-controls="hoverCard">@林小满</button> 主持，她把三处容易误触的悬停入口改成了意图延迟，并记录了划过误触率的变化。</p>
-          <p>与此同时，<button type="button" class="mention" data-trigger="vault" aria-expanded="false" aria-controls="hoverCard">纸面工坊</button> 发布了新的组件走查清单，重点检查斜向移动时卡片是否会提前消失。</p>
-          <p>评审结论写在周报末尾，负责整理的是 <button type="button" class="mention" data-trigger="zhou" aria-expanded="false" aria-controls="hoverCard">@周既白</button>，他建议把关闭宽限和安全走廊分开调参，不要混成一个延迟。</p>
+          <p>本周的界面走查由 <button type="button" class="mention" id="mention-lin" data-trigger="lin" aria-expanded="false" aria-controls="hoverCard">@林小满</button> 主持，她把三处容易误触的悬停入口改成了意图延迟，并记录了划过误触率的变化。</p>
+          <p>与此同时，<button type="button" class="mention" id="mention-vault" data-trigger="vault" aria-expanded="false" aria-controls="hoverCard">纸面工坊</button> 发布了新的组件走查清单，重点检查斜向移动时卡片是否会提前消失。</p>
+          <p>评审结论写在周报末尾，负责整理的是 <button type="button" class="mention" id="mention-zhou" data-trigger="zhou" aria-expanded="false" aria-controls="hoverCard">@周既白</button>，他建议把关闭宽限和安全走廊分开调参，不要混成一个延迟。</p>
         </div>
         <div class="stage-foot">
-          <span>底部提及：<button type="button" class="mention" data-trigger="atlas" aria-expanded="false" aria-controls="hoverCard">潮汐图鉴</button> 的卡片会向上打开，箭头方向随位置派生。</span>
+          <span>本期项目<button type="button" class="mention" id="mention-atlas" data-trigger="atlas" aria-expanded="false" aria-controls="hoverCard">潮汐图鉴</button> 的卡片会向上打开。</span>
         </div>
-        <div class="hover-card" id="hoverCard" role="group" aria-label="悬停卡片" data-visible="false" data-placement="below" hidden>
+        <span class="hover-card" id="hoverCard" role="group" aria-label="悬停卡片" aria-describedby="cardName" data-visible="false" data-placement="below" hidden>
           <span class="arrow" id="cardArrow" aria-hidden="true"></span>
-          <div class="hc-head">
+          <span class="hc-head">
             <span class="hc-avatar" id="cardAvatar" aria-hidden="true">林</span>
             <span>
               <span class="hc-name" id="cardName"></span><br>
               <span class="hc-role" id="cardRole"></span>
             </span>
-          </div>
-          <p class="hc-bio" id="cardBio"></p>
-          <div class="hc-meta" id="cardMeta"></div>
-          <a class="hc-link" href="#hoverCardStage" id="cardLink">查看虚构主页</a>
-        </div>
+          </span>
+          <span class="hc-bio" id="cardBio"></span>
+          <span class="hc-meta" id="cardMeta"></span>
+          <a class="hc-link" href="#mention-lin" id="cardLink">返回周报中的提及</a>
+        </span>
       </div>
     </section>
 
@@ -220,7 +230,8 @@ const logEl = document.getElementById('log');
 const triggers = [...stage.querySelectorAll('[data-trigger]')];
 let deadlineTimer = null;
 let tickTimer = null;
-let focusFromPointer = false;
+const cardLink = document.getElementById('cardLink');
+let pressedTrigger = null;
 let geometry = null; // 打开时测量的 { placement, left, top, arrowLeft }
 
 function triggerEl(id) { return triggers.find(el => el.dataset.trigger === id) || null; }
@@ -244,7 +255,7 @@ function deriveHoverCardState(now = Date.now()) {
 
 function stagePoint(event) {
   const rect = stage.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  return { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop };
 }
 
 function pointInTriangle(p, a, b, c) {
@@ -259,8 +270,8 @@ function elementRect(el) {
   const stageRect = stage.getBoundingClientRect();
   const rect = el.getBoundingClientRect();
   return {
-    left: rect.left - stageRect.left, top: rect.top - stageRect.top,
-    right: rect.right - stageRect.left, bottom: rect.bottom - stageRect.top,
+    left: rect.left - stageRect.left - stage.clientLeft, top: rect.top - stageRect.top - stage.clientTop,
+    right: rect.right - stageRect.left - stage.clientLeft, bottom: rect.bottom - stageRect.top - stage.clientTop,
     width: rect.width, height: rect.height
   };
 }
@@ -272,13 +283,22 @@ function measureGeometry(id) {
   const cardWidth = Math.min(300, stageWidth - 16);
   const center = t.left + t.width / 2;
   const left = Math.max(8, Math.min(center - cardWidth / 2, stageWidth - cardWidth - 8));
-  const placement = t.top > stage.clientHeight * 0.55 ? 'above' : 'below';
   card.style.width = cardWidth + 'px';
   card.hidden = false;
-  card.style.visibility = 'hidden';
   const cardHeight = card.offsetHeight;
-  card.style.visibility = '';
+  const stageTop = stage.getBoundingClientRect().top + stage.clientTop;
+  const above = t.top - 10, below = stage.clientHeight - t.bottom - 10;
+  const fitsAbove = above >= cardHeight + 6;
+  const fitsBelow = below >= cardHeight + 6;
+  const visibleAbove = above + stageTop >= cardHeight + 6;
+  const visibleBelow = stageTop + t.bottom + 10 + cardHeight + 6 <= innerHeight;
+  const preferAbove = visibleAbove !== visibleBelow ? visibleAbove : above > below;
+  const placement = fitsAbove && (!fitsBelow || preferAbove) ? 'above' : 'below';
   const top = placement === 'below' ? t.bottom + 10 : t.top - 10 - cardHeight;
+  // 就近滚动时把对应提及也算进可见范围。
+  const reserve = t.height + 10;
+  card.style.scrollMarginTop = (placement === 'below' ? reserve + 8 : 8) + 'px';
+  card.style.scrollMarginBottom = (placement === 'above' ? reserve + 8 : 8) + 'px';
   const arrowLeft = Math.max(18, Math.min(center - left, cardWidth - 18));
   return { placement, left, top, arrowLeft, cardWidth, cardHeight };
 }
@@ -347,6 +367,11 @@ function fillCard(id) {
 }
 
 function openCard(id, via) {
+  const trigger = triggerEl(id);
+  // 共享卡片紧跟当前提及，直接使用浏览器双向 Tab 顺序。
+  if (trigger.nextElementSibling !== card) trigger.after(card);
+  cardLink.href = '#' + trigger.id;
+  cardLink.textContent = '返回周报中的「' + CARDS[id].name + '」';
   const wasSwitch = state.openValue !== null && state.openValue !== id;
   state.openValue = id;
   state.pendingOpen = null;
@@ -359,10 +384,12 @@ function openCard(id, via) {
   if (wasSwitch) state.counters.switchTotal += 1;
   logEl.textContent = via === 'keyboard' ? `键盘聚焦直接打开「${CARDS[id].name}」卡片。`
     : via === 'touch' ? `触摸点击打开「${CARDS[id].name}」卡片。`
+    : via === 'pointer' ? `点击打开「${CARDS[id].name}」卡片。`
     : wasSwitch ? `已切换到「${CARDS[id].name}」卡片。`
     : `意图延迟到期，打开「${CARDS[id].name}」卡片。`;
   scheduleDeadlines();
   render();
+  if (via === 'keyboard' || via === 'touch') card.scrollIntoView({ block: 'nearest' });
 }
 
 function closeCard(reason) {
@@ -378,6 +405,8 @@ function closeCard(reason) {
   if (reason === 'esc') state.counters.escCloseTotal += 1;
   logEl.textContent = reason === 'esc' ? `Esc 关闭「${name}」卡片，焦点已回到触发器。`
     : reason === 'touch' ? `触摸再次点击，关闭「${name}」卡片。`
+    : reason === 'return' ? `已返回周报中的「${name}」。`
+    : reason === 'focus-left' ? `焦点离开，关闭「${name}」卡片。`
     : `关闭宽限到期，关闭「${name}」卡片。`;
   scheduleDeadlines();
   render();
@@ -500,17 +529,30 @@ function buildControls() {
   });
 }
 
+function returnToMention(reason) {
+  const trigger = triggerEl(state.openValue);
+  if (!trigger) return;
+  trigger.focus();
+  closeCard(reason);
+}
+
+function ignoreHover(event) {
+  return event.pointerType === 'touch' || event.pointerType === 'pen' ||
+    card.contains(document.activeElement) ||
+    (state.inputMode === 'keyboard' && document.activeElement === triggerEl(state.openValue));
+}
+
 function bindStage() {
   triggers.forEach(trigger => {
     const id = trigger.dataset.trigger;
     trigger.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'touch') return;
+      if (ignoreHover(event)) return;
       state.inputMode = 'pointer';
       onEnterZone('trigger', id);
       if (state.openValue !== id) requestOpen(id);
     });
     trigger.addEventListener('pointerleave', event => {
-      if (event.pointerType === 'touch') return;
+      if (ignoreHover(event)) return;
       if (state.pendingOpen && state.pendingOpen.id === id && state.openValue !== id) {
         cancelPendingOpen(id);
         state.pointer.zone = 'outside';
@@ -520,38 +562,42 @@ function bindStage() {
       if (state.openValue === id) onLeaveElement(event, 'trigger');
     });
     trigger.addEventListener('focus', () => {
-      if (focusFromPointer) return;
+      // 从卡内返回已展开的提及时也会触发 focus，不能改写本次触摸来源。
+      if (pressedTrigger === trigger || state.openValue === id) return;
       state.inputMode = 'keyboard';
       state.pointer.zone = 'trigger';
-      if (state.openValue !== id) openCard(id, 'keyboard');
-      else { state.closeDeadline = null; scheduleDeadlines(); render(); }
+      openCard(id, 'keyboard');
     });
     trigger.addEventListener('click', event => {
-      if (state.inputMode === 'touch') {
-        state.counters.touchToggleTotal += 1;
-        if (state.openValue === id) closeCard('touch');
-        else openCard(id, 'touch');
-      } else if (event.detail > 0 && state.openValue !== id) {
-        openCard(id, 'intent');
-      }
+      const touch = event.pointerType === 'touch' || event.pointerType === 'pen' ||
+        (pressedTrigger === trigger && state.inputMode === 'touch');
+      pressedTrigger = null;
+      state.inputMode = touch ? 'touch' : event.detail === 0 ? 'keyboard' : 'pointer';
+      if (touch) state.counters.touchToggleTotal += 1;
+      if (touch && state.openValue === id) closeCard('touch');
+      else if (state.openValue !== id) openCard(id, state.inputMode);
     });
   });
 
+  cardLink.addEventListener('click', event => {
+    event.preventDefault();
+    returnToMention('return');
+  });
   card.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch') return;
+    if (ignoreHover(event)) return;
     onEnterZone('card', null);
   });
   card.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'touch') return;
+    if (ignoreHover(event)) return;
     if (state.openValue) onLeaveElement(event, 'card');
   });
 
   stage.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;
+    if (ignoreHover(event)) return;
     onStagePointerMove(event);
   });
   stage.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'touch') return;
+    if (ignoreHover(event)) return;
     state.pointer = { ...stagePoint(event), zone: 'outside' };
     if (state.pendingOpen && !state.openValue) cancelPendingOpen(state.pendingOpen.id);
     state.corridor = null;
@@ -559,29 +605,40 @@ function bindStage() {
     beginPendingClose();
     render();
   });
-  stage.addEventListener('pointerdown', event => {
-    focusFromPointer = true;
-    if (event.pointerType === 'touch' || event.pointerType === 'pen') state.inputMode = 'touch';
-    else state.inputMode = 'pointer';
-    window.setTimeout(() => { focusFromPointer = false; }, 0);
+  // 触摸产生的兼容鼠标事件和 focus 可能跨帧，直到 click 或取消才清除本次按下记录。
+  document.addEventListener('pointerdown', event => {
+    pressedTrigger = event.target.closest('[data-trigger]');
+    state.inputMode = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer';
+    if (!pressedTrigger && !card.contains(event.target)) beginPendingClose();
   });
-
+  document.addEventListener('pointercancel', () => { pressedTrigger = null; });
   document.addEventListener('keydown', event => {
+    pressedTrigger = null;
     if (event.key === 'Escape' && state.openValue) {
-      const trigger = triggerEl(state.openValue);
-      // 先归还焦点，避免触发器的 focus 在关闭后重新打开卡片。
-      if (trigger) trigger.focus();
-      closeCard('esc');
+      event.preventDefault();
+      returnToMention('esc');
     }
+    if (event.key === 'Tab') state.inputMode = 'keyboard';
   });
   document.addEventListener('focusin', event => {
     if (!state.openValue) return;
     const inside = card.contains(event.target) ||
       (event.target.dataset && event.target.dataset.trigger === state.openValue);
     if (!inside && state.inputMode === 'keyboard') closeCard('focus-left');
+    if (inside && state.inputMode === 'keyboard') {
+      state.pendingOpen = null;
+      state.closeDeadline = null;
+      state.corridor = null;
+      state.enteredCorridor = false;
+      scheduleDeadlines();
+      render();
+    }
   });
   window.addEventListener('resize', () => {
-    if (state.openValue) { geometry = measureGeometry(state.openValue); render(); }
+    if (!state.openValue) return;
+    geometry = measureGeometry(state.openValue);
+    render();
+    if (state.inputMode !== 'pointer') card.scrollIntoView({ block: 'nearest' });
   });
 }
 
@@ -606,23 +663,23 @@ function render() {
     const { apex, baseA, baseB } = state.corridor;
     triangleShape.setAttribute('points',
       `${apex.x},${apex.y} ${baseA.x},${baseA.y} ${baseB.x},${baseB.y}`);
-    triangleShape.hidden = false;
+    triangleShape.removeAttribute('hidden');
   } else {
-    triangleShape.hidden = true;
+    triangleShape.setAttribute('hidden', '');
   }
 
   const phaseLabel = {
-    closed: 'closed（未打开）', pendingOpen: 'pendingOpen（意图等待）',
-    open: 'open（已打开）', pendingClose: 'pendingClose（关闭宽限）',
-    switching: 'switching（等待切换）'
+    closed: '未打开', pendingOpen: '等待停留',
+    open: '已打开', pendingClose: '关闭宽限',
+    switching: '等待切换'
   }[derived.phase];
   const rows = [
     ['当前阶段', phaseLabel],
-    ['openValue', state.openValue ? CARDS[state.openValue].name : '（无）'],
+    ['当前提及', state.openValue ? CARDS[state.openValue].name : '（无）'],
     ['剩余延迟', derived.remainingMs ? `${derived.remainingMs} ms` : '—'],
-    ['指针区域', state.pointer.zone],
+    ['指针区域', { trigger: '提及', card: '卡片', corridor: '安全三角', outside: '外部' }[state.pointer.zone]],
     ['打开方向 / 箭头', derived.visible ? (derived.placement === 'below' ? '向下打开 · 箭头朝上' : '向上打开 · 箭头朝下') : '—'],
-    ['安全走廊', state.corridorEnabled ? (state.corridor ? `判定中 → ${state.corridor.target}` : '已启用') : '已关闭'],
+    ['安全走廊', state.corridorEnabled ? (state.corridor ? `判定中 → ${state.corridor.target === 'card' ? '卡片' : '提及'}` : '已启用') : '已关闭'],
     ['输入方式', state.inputMode],
     ['打开 / 切换', `${state.counters.openTotal} / ${state.counters.switchTotal}`],
     ['划过未打开', `${state.counters.flyByTotal} 次`],

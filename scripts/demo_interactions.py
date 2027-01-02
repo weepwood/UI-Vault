@@ -12,14 +12,14 @@ FAMILIES = ('focus', 'aria', 'reading', 'overflow', 'states', 'trap')
 # text must be visible in the result area, not just present in the script or a
 # visually hidden live region.
 SEARCH = {
-    'combobox-search': ('#input', '#list'),
+    'combobox-search': ('#input', '#empty'),
     'data-table-sortable': ('#q', 'tbody'),
     'expandable-search': ('#searchInput', '#resultList', '#searchToggle'),
     'multi-select-tags': ('#input', '#list'),
     'transfer-picker': ('input[type=search]', '.empty'),
     'cascade-tree-lab': ('#searchInput', '#treeRoot, #treeEmpty'),
     'combobox-lab': ('#comboInput', '#comboListbox'),
-    'command-palette': ('#q', '#list'),
+    'command-palette': ('#q', '#empty'),
     'desktop-shell-lab': ('#command-search', '#commands', '#open-commands'),
     'faceted-filter-lab': ('#keyword', '#empty-box'),
     'gr8r-task-workbench': ('#task-search', '#task-list'),
@@ -56,7 +56,7 @@ PROBE = r"""async ({name, theme, axeCheck}) => {
   }
   const scripts = [...document.scripts].map(el=>el.textContent).join('\n');
   if (/['"]Tab['"]/.test(scripts)) hit('trap', 'script', 'tab-handler');
-  if (document.querySelector('input[type=search],input[role=combobox]') ||
+  if (document.querySelector('input[type=search],input[role=searchbox],input[role=combobox]') ||
       /aria-busy|正在加载|加载中|\bfetch\(/.test(scripts) || document.querySelector('[aria-busy]')) {
     hit('states', 'document', /加载中|正在加载|\bfetch\(/.test(scripts) &&
       !document.querySelector('[aria-busy],[role=status],[aria-live],[role=progressbar]') && 'loading');

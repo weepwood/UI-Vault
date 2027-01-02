@@ -27,6 +27,117 @@ function openField(t, {width = 1024, prefersColorScheme = 'light', prefersReduce
     nick: get('#field-nickname'), invite: get('#field-invite'), note: get('#field-note')};
 }
 
+function imeEvents(input) {
+  const {CompositionEvent, KeyboardEvent} = input.ownerDocument.defaultView;
+  const compose = (type, data = '') => input.dispatchEvent(new CompositionEvent(type, {data, bubbles: true}));
+  const key = (type, options) => input.dispatchEvent(new KeyboardEvent(type, {
+    key: 'Enter', keyCode: 13, bubbles: true, cancelable: true, ...options
+  }));
+  return {compose, key};
+}
+
+test('field-lab 组词确认时忽略隐式点击与表单提交，下一次普通 Enter 只报名一次', t => {
+  const {document, nick, get, text, fill, click} = openField(t);
+  const {compose, key} = imeEvents(nick);
+  click('#submitButton');
+  click('#resetButton');
+  nick.focus();
+  compose('compositionstart');
+  fill(nick, '雾港');
+  // happy-dom 不会自动激活默认按钮，显式重放 Chromium 的 click 路径。
+  assert.ok(key('keydown', {isComposing: true}), '保留输入法的候选确认');
+  click('#submitButton');
+  assert.equal(text('#roSubmits'), '1 / 0 / 1');
+  assert.ok(get('#submitBanner').hidden && document.activeElement === nick);
+  const submit = new document.defaultView.SubmitEvent('submit', {bubbles: true, cancelable: true});
+  get('#fieldStage').dispatchEvent(submit);
+  assert.ok(submit.defaultPrevented);
+  assert.equal(text('#roSubmits'), '1 / 0 / 1');
+  assert.equal(text('#roAnnounces'), '2');
+  key('keyup');
+  compose('compositionend', '雾港之春');
+  fill(nick, '雾港之春');
+  assert.ok(!nick.closest('.is-success') && get('#submitBanner').hidden);
+  key('keydown');
+  click('#submitButton');
+  key('keyup');
+  assert.equal(text('#roSubmits'), '2 / 1 / 1');
+  assert.equal(text('#roAnnounces'), '3');
+  assert.ok(!get('#submitBanner').hidden && document.activeElement === nick);
+});
+
+test('field-lab 取消候选不触发拒绝，组合结束与按钮激活交错时仍可继续编辑', t => {
+  const {document, invite, get, text, fill, click} = openField(t);
+  const {compose, key} = imeEvents(invite);
+  invite.focus();
+  compose('compositionstart');
+  fill(invite, '雾');
+  click('#submitButton');
+  key('keydown', {key: 'Escape', keyCode: 27, isComposing: true});
+  compose('compositionend');
+  fill(invite, '');
+  key('keyup', {key: 'Escape', keyCode: 27});
+  assert.equal(text('#roSubmits'), '0 / 0 / 0');
+  assert.ok(document.activeElement === invite && !get('[aria-invalid]'));
+  for (const options of [{isComposing: true}, {keyCode: 229}]) {
+    key('keydown', options);
+    click('#submitButton');
+    key('keyup');
+  }
+  compose('compositionstart');
+  key('keydown');
+  compose('compositionend');
+  click('#submitButton');
+  key('keyup');
+  assert.equal(text('#roSubmits'), '0 / 0 / 0');
+  assert.equal(text('#roAnnounces'), '0');
+  assert.ok(document.activeElement === invite && get('#submitBanner').hidden);
+  click('#submitButton');
+  assert.equal(text('#roSubmits'), '1 / 0 / 1');
+  assert.equal(document.activeElement.id, 'field-nickname');
+});
+
+for (const timing of ['blur', 'live', 'submit']) {
+  test('field-lab ' + timing + ' 按可见变化计数，提交拒绝只播报汇总，改对和重置保留累计值', t => {
+    const {document, nick, get, text, click, fill} = openField(t);
+    const mode = '[value="' + timing + '"]';
+    const check = (visible, transitions, announces) => {
+      assert.equal(get('#field-nickname-error').hidden, !visible);
+      assert.equal(nick.getAttribute('aria-invalid'), visible ? 'true' : null);
+      assert.equal(nick.getAttribute('aria-describedby'), 'field-nickname-helper' + (visible ? ' field-nickname-error' : ''));
+      assert.equal(text('#roTransitions'), transitions);
+      assert.equal(text('#roAnnounces'), String(announces));
+    };
+    click(mode);
+    nick.focus();
+    fill(nick, '雾');
+    if (timing === 'live') check(true, '1 / 0', 1);
+    else check(false, '0 / 0', 0);
+    nick.blur();
+    const prior = timing === 'submit' ? 0 : 1;
+    check(Boolean(prior), prior + ' / 0', prior);
+    click('#submitButton');
+    check(true, '1 / 0', prior + 1);
+    assert.equal(text('#liveRegion'), '提交未完成，有 1 个字段需要修正');
+    assert.ok(document.activeElement === nick && get('#submitBanner').hidden);
+    fill(nick, '雾港');
+    check(false, '1 / 1', prior + 2);
+    assert.equal(text('#liveRegion'), '昵称的错误已清除');
+    click('#submitButton');
+    assert.ok(!get('#submitBanner').hidden);
+    click('#resetButton');
+    check(false, '1 / 1', prior + 4);
+    assert.equal(text('#roSubmits'), '2 / 1 / 1');
+    assert.equal(text('#liveRegion'), '表单已重置');
+    assert.ok(get(mode).checked && get('#submitBanner').hidden && !nick.value);
+    click('#submitButton');
+    click('#submitButton');
+    check(true, '2 / 1', prior + 6);
+    click('#resetButton');
+    check(false, '2 / 1', prior + 7);
+  });
+}
+
 test('field-lab 默认失焦校验，已填与通过分开，描述只引用可见的帮助和错误', t => {
   const {document, nick, get, text, fill, click} = openField(t);
   const field = nick.closest('.field');
@@ -115,9 +226,12 @@ test('field-lab 仅提交时汇总并聚焦首错，编辑、模拟服务端错�
   assert.ok(document.activeElement === nick);
   assert.match(text('#liveRegion'), /2 个字段/);
   assert.equal(text('#roAnnounces'), '1');
+  assert.equal(text('#roTransitions'), '2 / 0');
   assert.equal(text('#roSubmits'), '1 / 0 / 1');
   fill(nick, '雾港');
+  assert.equal(text('#roTransitions'), '2 / 1');
   fill(invite, 'MIST-2049');
+  assert.equal(text('#roTransitions'), '2 / 2');
   click('#submitButton');
   assert.equal(text('#roSubmits'), '2 / 1 / 1');
   assert.ok(!get('#submitBanner').hidden);

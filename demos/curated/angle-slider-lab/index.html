@@ -14,30 +14,31 @@
    只决定指针落点如何取整，切换档位不改当前 angle。键盘方向键
    精确 ±1°、Shift ±15°，不被吸附吞掉。跨过正北（359°↔0°）
    按方向分别计数；圆心死区内的指针不提交并计数。
-   布局阈值：<=860px 双栏堆叠；减少动效时关闭指针过渡。
+   布局阈值：<=860px 双栏堆叠，<=520px 优先展示圆盘和四个步进键。
+   减少动效时关闭指针过渡。
 */
 :root{
-  --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --ink:#21312f;
+  --bg:#eef3f1; --panel:#fffdf7; --panel-2:#f3efe4; --face:#f8f5ec; --ink:#21312f;
   --muted:#56645f; --line:#d8e0da; --accent:#0f766e; --accent-soft:#ccfbf1;
   --accent-ink:#ffffff; --focus:#2563eb; --warn:#9a5b13;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-button{font:inherit}
+button{font:inherit;min-width:44px;min-height:44px}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
 .eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:850px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
 .layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.card-title{margin:0 0 12px;font-size:19px;font-weight:700}
 .dial-wrap{display:grid;justify-items:center;gap:10px}
 #angleSliderStage{display:block;width:min(430px,100%);height:auto;touch-action:none;cursor:grab;border-radius:50%}
 #angleSliderStage:active{cursor:grabbing}
 #angleSliderStage:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
-.dial-face{fill:#f8f5ec;stroke:var(--line);stroke-width:1.5}
+.dial-face{fill:var(--face);stroke:var(--line);stroke-width:1.5}
+#angleSliderStage text{paint-order:stroke;stroke:var(--face);stroke-width:4px;stroke-linejoin:round}
 .dial-track{fill:none;stroke:#dbe5df;stroke-width:14;stroke-linecap:round}
 .dial-arc{fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round}
 .tick{stroke:#9fb3aa;stroke-width:2;stroke-linecap:round}
@@ -66,7 +67,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .readout div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .readout dt{color:var(--muted)}
 .readout dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right}
-.log{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;min-height:3.6em}
+.log,.notes{margin:14px 0 0;color:var(--muted);font-size:13px;line-height:1.7}
+.log{min-height:3.4em}
 footer{margin-top:22px;color:var(--muted);font-size:12.5px;line-height:1.8}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--focus);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
@@ -74,6 +76,18 @@ footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:520px){
+  .page{padding-top:20px}
+  .eyebrow,.title-detail{display:none}
+  .intro{font-size:15px;line-height:1.6;margin:10px 0 14px}
+  .card,.side{padding:12px}
+  .card-title{font-size:17px;margin-bottom:6px}
+  .tick-label{font-size:16px}
+  .cardinal-label{font-size:18px}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:8px}
+  .btn,.chip{padding-inline:8px}
+  #resetBtn{grid-column:2 / 4}
+}
 @media (prefers-reduced-motion:reduce){.needle-group{transition:none}}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
@@ -104,19 +118,18 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <main class="page">
   <p class="eyebrow">Curated Lab · Angle Slider</p>
-  <h1>在线角度滑杆 · 圆盘拖动与角度派生</h1>
-  <p class="intro">学 Ark UI 一类 AngleSlider 的状态模型：<strong>一个 angle 是唯一事实源</strong>，正北为 0°、顺时针为正；指针、弧线、八方位文案与读数全部现算派生。拖动圆盘任意位置试试，跨过正北会被单独计数；切换吸附档位只改变下一次指针落点，不会偷偷改掉当前角度。</p>
+  <h1>在线角度滑杆<span class="title-detail"> · 圆盘拖动与角度派生</span></h1>
+  <p class="intro">正北为 0°，顺时针增大。拖动圆盘调整朝向，圆心附近不响应。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="dialTitle">
       <h2 class="card-title" id="dialTitle">虚构展厅射灯 · 朝向</h2>
-      <p class="card-sub">本地虚构演示：角度只留在页面内存，不连接真实设备。圆心附近是死区，指针太靠近圆心时不提交。</p>
       <div class="dial-wrap">
         <svg id="angleSliderStage" viewBox="0 0 360 360" tabindex="0" role="slider"
              aria-label="射灯朝向角度" aria-valuemin="0" aria-valuemax="359"
              aria-valuenow="45" aria-valuetext="东北，45 度"
              aria-describedby="dialHelp">
-          <circle class="dial-face" cx="180" cy="180" r="158"></circle>
+          <circle class="dial-face" cx="180" cy="180" r="178"></circle>
           <circle class="dial-track" cx="180" cy="180" r="124"></circle>
           <path class="dial-arc" id="dialArc" d=""></path>
           <g id="tickLayer" aria-hidden="true"></g>
@@ -146,6 +159,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
         <div>
           <p class="group-label">指针吸附档位</p>
           <div class="chips" id="snapChips" role="group" aria-label="指针吸附档位"></div>
+          <p class="notes">切换档位只影响下次指针落点，当前角度保持不变。</p>
         </div>
         <div>
           <p class="group-label">八方位落点</p>
@@ -154,6 +168,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
         <dl class="readout" id="readout"></dl>
       </div>
       <p class="log" id="log" aria-live="polite"></p>
+      <p class="notes">指针、弧线、方位和读数都由当前角度计算。顺时针和逆时针跨过正北分别计数。</p>
     </aside>
   </div>
 
@@ -217,8 +232,9 @@ function arcPath(angle) {
 function deriveAngleState() {
   const angle = normalizeAngle(state.angle);
   const directionIndex = Math.floor(((angle + 22.5) % 360) / 45);
-  const sectorStart = normalizeAngle(directionIndex * 45 - 22.5);
-  const sectorEnd = normalizeAngle(directionIndex * 45 + 22.5);
+  // 整数读数含首尾，两侧各 22° 加中心共 45 个落点。
+  const sectorStart = normalizeAngle(directionIndex * 45 - 22);
+  const sectorEnd = normalizeAngle(directionIndex * 45 + 22);
   return {
     angle,
     radians: angle * Math.PI / 180,
@@ -247,7 +263,8 @@ function buildTicks() {
     line.setAttribute('class', major ? 'tick major' : 'tick');
     tickLayer.appendChild(line);
     if (major) {
-      const labelPoint = polar(angle, 145);
+      // 圆点外沿在半径 141.5，斜向三位数刻度需要更多间距。
+      const labelPoint = polar(angle, angle % 90 === 0 ? 160 : 165);
       const text = document.createElementNS(svgNs, 'text');
       text.setAttribute('x', labelPoint.x.toFixed(2));
       text.setAttribute('y', labelPoint.y.toFixed(2));
@@ -316,7 +333,7 @@ function render(message) {
     return row;
   }));
 
-  hint.innerHTML = `当前朝向 <strong>${derived.direction} ${derived.angle}°</strong>；拖动圆盘或用方向键调整。`;
+  hint.innerHTML = `<strong>${derived.direction} ${derived.angle}°</strong> · 方向键微调，按住 Shift 每次 15°`;
   if (message) logEl.textContent = message;
 }
 

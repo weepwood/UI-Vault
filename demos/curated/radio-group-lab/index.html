@@ -338,6 +338,8 @@ function commitSelection(value, source) {
     render(`「${option.name}」已经是当前选择，未重复变更。`);
     return { ok: true, reason: 'same' };
   }
+  // 确认只对这一次选择有效。改回原值也需再次按「确认配送方式」。
+  state.submittedValue = null;
   state.selectedValue = value;
   state.counters.selectionChangeTotal += 1;
   render(`已选中「${option.name}」（${source === 'keyboard' ? '键盘' : '点击'}，累计变更 ${state.counters.selectionChangeTotal} 次）。`);

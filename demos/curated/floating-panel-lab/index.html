@@ -20,12 +20,12 @@
    56px、标题栏纵向不出舞台）。网格吸附开启时落点吸附
    8px 网格、贴舞台边 6px 内吸附到边。手势中钳制真正改过
    数值才在手势结束计一次「钳制生效」。
-   层叠口径：点击或键盘聚焦非置顶面板即置顶（z 取当前最大
+   层叠口径：点击或聚焦面板及其后代即置顶（z 取当前最大
    +1，不重排其余面板的 z），已置顶不重复计数；z 只增不
    回收，排名由 z 排序派生。
    最小化：只翻 minimized 标记，显示高度派生为标题栏高，
    原 h 保留在状态里，还原即恢复，不另存 restoreRect。
-   布局阈值：<=860px 双栏堆叠、舞台变矮；减少动效（系统
+   布局阈值：<=860px 双栏堆叠，舞台内宽不足 420px 时初始窗口单列排列；减少动效（系统
    或手动）取消最小化/还原过渡，几何口径保留。
 */
 :root{
@@ -44,6 +44,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
 .layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card{container-type:inline-size}
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 
@@ -54,18 +55,18 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
     linear-gradient(var(--panel-2) 1px,transparent 1px),
     linear-gradient(90deg,var(--panel-2) 1px,transparent 1px),
     #fff;
-  background-size:24px 24px;overflow:hidden;touch-action:none;
+  background-size:24px 24px;overflow:hidden;
 }
 .fpanel{
   position:absolute;display:flex;flex-direction:column;background:#fff;
-  border:1.5px solid var(--line);border-radius:14px;
+  border:1px solid var(--line);border-radius:14px;
   box-shadow:0 10px 28px rgba(38,36,29,.14);overflow:hidden;
 }
 .fpanel.is-active{border-color:var(--accent);box-shadow:0 14px 34px rgba(15,118,110,.22)}
-.fpanel:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.fpanel:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .fpanel.animating{transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease}
 .fpanel-bar{
-  flex:0 0 38px;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;
+  flex:0 0 var(--bar-height);display:flex;align-items:center;gap:6px;padding:0 14px;
   background:var(--panel-2);border-bottom:1px solid var(--line);
   cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
 }
@@ -74,21 +75,22 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .fpanel-title{flex:1;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fpanel-z{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fpanel-min{
-  flex:0 0 auto;width:28px;height:28px;border:1.5px solid var(--line);border-radius:8px;
+  flex:0 0 auto;width:44px;height:44px;border:1.5px solid var(--line);border-radius:8px;
   background:#fff;cursor:pointer;font-size:15px;line-height:1;color:var(--ink);
 }
 .fpanel-min:hover{border-color:var(--accent);color:var(--accent)}
 .fpanel-min:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
-.fpanel-body{flex:1;padding:12px 14px;font-size:13.5px;line-height:1.75;color:var(--ink);overflow:auto}
+.fpanel-body{flex:1;padding:8px 12px;font-size:13.5px;line-height:1.6;color:var(--ink);overflow:auto}
+.fpanel-body:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .fpanel-body table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.fpanel-body td{padding:3px 0;border-bottom:1px dashed var(--line)}
+.fpanel-body td{padding:2px 0;border-bottom:1px dashed var(--line)}
 .fpanel-body td:last-child{text-align:right;font-weight:650}
 .fpanel-body p{margin:0 0 8px}
 .fpanel.is-minimized .fpanel-body{display:none}
 .fpanel.is-minimized .handle{display:none}
 /* 八向缩放手柄：边中段与四角，纯指针层，键盘走面板本体 */
 .handle{position:absolute;touch-action:none;z-index:2}
-.handle[data-dir="n"]{top:0;left:14px;right:14px;height:8px;cursor:ns-resize}
+.handle[data-dir="n"]{top:0;left:14px;right:60px;height:8px;cursor:ns-resize}
 .handle[data-dir="s"]{bottom:0;left:14px;right:14px;height:8px;cursor:ns-resize}
 .handle[data-dir="w"]{left:0;top:14px;bottom:14px;width:8px;cursor:ew-resize}
 .handle[data-dir="e"]{right:0;top:14px;bottom:14px;width:8px;cursor:ew-resize}
@@ -130,7 +132,19 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 
 @media (max-width:860px){
   .layout{grid-template-columns:1fr}
-  #panelStage{height:420px}
+  .page{padding-top:20px}
+}
+@media(max-width:520px){
+  .page{width:calc(100% - 24px);padding-top:14px}
+  .card,.side{padding:12px}
+  .intro{font-size:14px;margin:8px 0 12px}
+  .card-sub{margin-bottom:10px}
+}
+@container (width < 422px){
+  #panelStage{height:650px}
+  .fpanel-body{padding:5px 12px;font-size:13px;line-height:1.55}
+  .fpanel-body td{padding:0}
+  .fpanel-body p{margin-bottom:2px}
 }
 @media (prefers-reduced-motion:reduce){
   .fpanel.animating{transition:none}
@@ -164,15 +178,14 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <p class="eyebrow">Curated Lab · Floating Panel</p>
-  <h1>在线浮动面板 · 拖拽缩放与层叠次序</h1>
-  <p class="intro">四个面板各存一份矩形与 z 序，显示位置、最小化高度、层叠排名全部同源派生。拖标题栏移动、拖八个方向的边缘缩放、点任意面板置顶；关掉边界钳制可以把面板拖出舞台一半——但标题栏永远留得住。内容为虚构值班台，不保存。</p>
+  <h1>浮动面板</h1>
+  <p class="intro">拖标题移动，拉边角缩放。点击或聚焦窗口置顶，按「−」最小化。</p>
 
   <div class="layout">
     <section class="card" aria-label="浮动面板舞台">
       <h2 class="card-title">雾港值班台（虚构）</h2>
-      <p class="card-sub">试着把「潮汐观测」拖到右下角顶住边界，看右侧「钳制生效」计数；再关掉边界钳制拖一次，对比两种口径。</p>
 
       <div id="panelStage"></div>
       <div class="controls">
@@ -183,7 +196,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
     </section>
 
     <aside class="side" aria-label="状态读数与调节">
-      <h2>派生读数</h2>
+      <h2>窗口读数</h2>
+      <p class="card-sub">显示矩形随舞台和最小化状态调整。拖到边界时，可对照状态矩形与钳制次数。</p>
       <dl class="readout">
         <dt>激活面板</dt><dd id="readActive">—</dd>
         <dt>显示矩形</dt><dd id="readRect">—</dd>
@@ -213,14 +227,14 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   </div>
 
   <p class="footer">灵感来自 Ark UI 的 FloatingPanel 组件（<a href="https://ark-ui.com/docs/components/floating-panel">ark-ui.com/docs/components/floating-panel</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，矩形与层叠模型、钳制与吸附口径、计数规则与文案均为原创，值班台与全部数据均为虚构。状态只在页面内存，不联网、不保存。</p>
-</div>
 <div class="sr-only" aria-live="polite" id="liveRegion"></div>
+</main>
 
 <script>
 'use strict';
 /*PURE-BEGIN*/
 /* 纯几何层：不读 DOM，stage 尺寸作为输入，Node 可直接断言 */
-const TITLE_H=38, MIN_W=180, MIN_H=120, GRID=8, EDGE_SNAP=6, KEEP_VISIBLE=56;
+const TITLE_H=56, MIN_W=180, MIN_H=120, GRID=8, EDGE_SNAP=6, KEEP_VISIBLE=56;
 const clampNum=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 
 /* 钳制矩形：先钳尺寸（最小尺寸与舞台上限），再钳位置。
@@ -270,19 +284,36 @@ function resizeRect(start,dir,dx,dy){
   return{x,y,w,h};
 }
 
+/* 默认位置按舞台排列。操作过的窗口使用自由矩形，不随置顶、最小化或缩放视口重新排队。 */
+function initialRect(p,index,stage){
+  const gap=8;
+  if(stage.w<420){
+    const h=Math.floor((stage.h-5*gap)/4);
+    return {x:gap,y:gap+index*(h+gap),w:stage.w-2*gap,h};
+  }
+  const margin=16;
+  const available=stage.w-2*margin-gap;
+  const firstWidth=Math.min(300,Math.floor(available*.55),available-MIN_W);
+  const second=index%2===1;
+  const w=Math.min(p.w,second?available-firstWidth:firstWidth);
+  return {x:second?stage.w-margin-w:margin,y:index<2?margin:stage.h-margin-p.h,w,h:p.h};
+}
+
 /* 派生：显示矩形、最小化高度、z 排名、层叠顺序全部同源推出 */
 function deriveFloatingPanelState(s,stage){
   const opts={clampBounds:s.clampBounds,snap:false};
   const sorted=[...s.panels].sort((a,b)=>b.z-a.z);
   const rank=new Map(sorted.map((p,i)=>[p.id,i+1]));
-  const panels=s.panels.map(p=>{
-    const displayH=p.minimized?TITLE_H:p.h;
-    const {rect,clamped}=clampRect({x:p.x,y:p.y,w:p.w,h:displayH},stage,{...opts,minH:displayH});
+  const panels=s.panels.map((p,index)=>{
+    const source=p.autoLayout?initialRect(p,index,stage):p;
+    const displayH=p.minimized?TITLE_H:source.h;
+    const {rect,clamped}=clampRect({x:source.x,y:source.y,w:source.w,h:displayH},stage,
+      {...opts,minH:p.minimized?TITLE_H:MIN_H});
     return{
       id:p.id,title:p.title,z:p.z,rank:rank.get(p.id),
       isTop:rank.get(p.id)===1,isActive:p.id===s.activeId,
       minimized:p.minimized,displayRect:rect,clamped,
-      stateRect:{x:p.x,y:p.y,w:p.w,h:p.h},
+      stateRect:{x:source.x,y:source.y,w:source.w,h:source.h},
     };
   });
   const active=panels.find(p=>p.id===s.activeId)||null;
@@ -296,10 +327,10 @@ function deriveFloatingPanelState(s,stage){
 /*PURE-END*/
 
 const INITIAL_PANELS=[
-  {id:'tide',title:'潮汐观测',x:16,y:16,w:300,h:216,z:1,minimized:false},
-  {id:'weather',title:'雾港天气',x:252,y:64,w:292,h:204,z:2,minimized:false},
-  {id:'notes',title:'值班笔记',x:64,y:248,w:284,h:196,z:3,minimized:false},
-  {id:'devices',title:'设备清单',x:368,y:252,w:236,h:188,z:4,minimized:false},
+  {id:'tide',title:'潮汐观测',w:300,h:216,z:1},
+  {id:'weather',title:'雾港天气',w:292,h:204,z:2},
+  {id:'notes',title:'值班笔记',w:284,h:196,z:3},
+  {id:'devices',title:'设备清单',w:236,h:188,z:4},
 ];
 const PANEL_BODY={
   tide:'<table><tr><td>高潮（虚构）</td><td>03:42 · 4.6m</td></tr><tr><td>低潮（虚构）</td><td>09:58 · 1.2m</td></tr><tr><td>潮差</td><td>3.4m</td></tr><tr><td>流速</td><td>1.8 节</td></tr></table>',
@@ -308,8 +339,12 @@ const PANEL_BODY={
   devices:'<table><tr><td>雾笛 A</td><td>运行中</td></tr><tr><td>潮位计</td><td>运行中</td></tr><tr><td>能见度仪</td><td>待校准</td></tr><tr><td>备用电源</td><td>92%</td></tr></table>',
 };
 
+function defaultPanels(){
+  return INITIAL_PANELS.map(p=>({...p,autoLayout:true,minimized:false}));
+}
+
 const state={
-  panels:INITIAL_PANELS.map(p=>({...p})),
+  panels:defaultPanels(),
   activeId:'devices',
   clampBounds:true,
   snap:false,
@@ -322,6 +357,7 @@ const state={
 };
 
 const stageEl=document.getElementById('panelStage');
+stageEl.style.setProperty('--bar-height',(TITLE_H-2)+'px'); // 窗口上下各 1px 边框
 const liveRegion=document.getElementById('liveRegion');
 const panelEls=new Map();
 
@@ -343,6 +379,13 @@ function raisePanel(id,announceIt){
   return false;
 }
 
+// 缩小窗口后，只有确实需要滚动的正文增加一个键盘停靠点。
+const bodyObserver=new ResizeObserver(entries=>{
+  for(const {target} of entries){
+    if(target.scrollHeight>target.clientHeight)target.tabIndex=0;
+    else target.removeAttribute('tabindex');
+  }
+});
 function buildPanels(){
   for(const p of state.panels){
     const el=document.createElement('section');
@@ -371,6 +414,7 @@ function buildPanels(){
     const body=document.createElement('div');
     body.className='fpanel-body';
     body.innerHTML=PANEL_BODY[p.id];
+    bodyObserver.observe(body);
 
     el.append(bar,body);
     for(const dir of['n','s','e','w','nw','ne','sw','se']){
@@ -383,8 +427,10 @@ function buildPanels(){
     }
     attachGesture(bar,p.id,'drag',null);
     el.addEventListener('pointerdown',()=>{raisePanel(p.id,true);render();});
-    el.addEventListener('focus',()=>{if(raisePanel(p.id,true))render();else{state.activeId=p.id;render();}});
-    el.addEventListener('keydown',ev=>onPanelKeydown(ev,p.id));
+    el.addEventListener('focusin',()=>{if(raisePanel(p.id,true))render();});
+    el.addEventListener('keydown',ev=>{
+      if(ev.target!==body)onPanelKeydown(ev,p.id);
+    });
     stageEl.append(el);
     panelEls.set(p.id,{el,bar,zLabel,minBtn});
   }
@@ -413,7 +459,8 @@ function attachGesture(target,id,kind,dir){
     raisePanel(id,true);
     const stage=stageSize();
     const derived=deriveFloatingPanelState(state,stage);
-    const startRect={...derived.panels.find(p=>p.id===id).displayRect};
+    const panel=derived.panels.find(p=>p.id===id);
+    const startRect={...panel.displayRect};
     const startX=ev.clientX,startY=ev.clientY;
     let moved=false,clampEngaged=false;
     target.setPointerCapture(ev.pointerId);
@@ -428,8 +475,7 @@ function attachGesture(target,id,kind,dir){
       const {rect,clamped}=clampRect(next,stage,{clampBounds:state.clampBounds,minH:panelById(id).minimized?TITLE_H:MIN_H});
       if(clamped) clampEngaged=true;
       const p=panelById(id);
-      p.x=rect.x;p.y=rect.y;p.w=rect.w;
-      if(!p.minimized) p.h=rect.h;
+      Object.assign(p,rect,{autoLayout:false,h:p.minimized?panel.stateRect.h:rect.h});
       render();
     };
     const onUp=()=>{
@@ -459,11 +505,12 @@ function onPanelKeydown(ev,id){
   ev.preventDefault();
   const stage=stageSize();
   const derived=deriveFloatingPanelState(state,stage);
-  const cur=derived.panels.find(q=>q.id===id).displayRect;
+  const panel=derived.panels.find(q=>q.id===id);
+  const cur=panel.displayRect;
   let next,newStoredH=null;
   if(ev.shiftKey){
     const step=8;
-    newStoredH=Math.max(MIN_H,p.h+d[1]*step);
+    newStoredH=Math.max(MIN_H,panel.stateRect.h+d[1]*step);
     next={...cur,w:cur.w+d[0]*step,h:p.minimized?TITLE_H:newStoredH};
     state.counters.keyboardResizeTotal++;
   }else{
@@ -473,9 +520,8 @@ function onPanelKeydown(ev,id){
   }
   const {rect,clamped}=clampRect(next,stage,{clampBounds:state.clampBounds,minH:p.minimized?TITLE_H:MIN_H});
   if(clamped) state.counters.clampTotal++;
-  p.x=rect.x;p.y=rect.y;p.w=rect.w;
-  if(newStoredH!==null) p.h=newStoredH;
-  else if(!p.minimized) p.h=rect.h;
+  const h=newStoredH??(p.minimized?panel.stateRect.h:rect.h);
+  Object.assign(p,rect,{autoLayout:false,h});
   render();
 }
 
@@ -533,7 +579,7 @@ function render(){
     el.classList.toggle('is-active',dp.isActive);
     el.classList.toggle('is-minimized',dp.minimized);
     el.setAttribute('aria-label','浮动面板：'+dp.title+(dp.minimized?'（已最小化）':'')+'，层叠第 '+dp.rank+' 位');
-    zLabel.textContent='z '+dp.z+' · 第 '+dp.rank+' 位';
+    zLabel.textContent=(dp.displayRect.w>=230?'z '+dp.z+' · ':'')+'第 '+dp.rank+' 位';
     minBtn.textContent=dp.minimized?'▢':'—';
     minBtn.setAttribute('aria-expanded',String(!dp.minimized));
     minBtn.setAttribute('aria-label',(dp.minimized?'还原':'最小化')+'面板 '+dp.title);
@@ -553,7 +599,7 @@ function render(){
 }
 
 document.getElementById('resetLayoutBtn').addEventListener('click',()=>{
-  state.panels=INITIAL_PANELS.map(p=>({...p}));
+  state.panels=defaultPanels();
   state.activeId='devices';
   announce('布局已重置');
   render();

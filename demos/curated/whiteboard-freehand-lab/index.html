@@ -158,8 +158,8 @@ aria-label="虚构白板画布：用指针或触摸绘制，P 笔、E 橡皮、L
 <span>当前工具 <b id="toolName">笔</b> · 压感来源 <b id="pressureSource">—</b></span>
 <span>上一笔 <b id="lastStroke">—</b></span>
 </div>
-<label>导出 SVG（与画布同源生成）
-<textarea id="svgOut" readonly aria-label="导出的 SVG 文本"></textarea></label>
+<label>上次生成的 SVG（复制时自动更新）
+<textarea id="svgOut" readonly></textarea></label>
 <div class="row">
 <button type="button" id="exportBtn">生成 SVG</button>
 <button type="button" id="copySvgBtn">复制 SVG</button>
@@ -358,8 +358,12 @@ function renderBoard(){
   for(const s of state.strokes)drawStroke(ctx,s);
   if(state.drawing)drawStroke(ctx,state.drawing);
   const pts=state.strokes.reduce((n,s)=>n+(s.kind==='free'?s.points.length:0),0);
+  const last=state.strokes.at(-1);
   $('strokeCount').textContent=state.strokes.length;
   $('pointCount').textContent=pts;
+  $('lastStroke').textContent=last
+    ?(last.kind==='free'?'自由笔触 '+last.points.length+' 点':TOOL_NAMES[last.kind])+' · 线宽 '+last.size
+    :'—';
   $('toolName').textContent=TOOL_NAMES[state.tool];
   $('pressureSource').textContent=state.pressure?state.lastPressureSource:'已关闭';
   $('undoBtn').disabled=!state.undoStack.length;
@@ -378,8 +382,6 @@ function finishStroke(stroke){
   }
   pushHistory();
   state.strokes.push(stroke);
-  $('lastStroke').textContent=(stroke.kind==='free'
-    ?'自由笔触 '+stroke.points.length+' 点':TOOL_NAMES[stroke.kind])+' · 线宽 '+stroke.size;
   renderBoard();
   announce('已添加一条笔触'+note+'，共 '+state.strokes.length+' 条');
 }
@@ -547,13 +549,18 @@ function exportSvg(){
   parts.push('</svg>');
   return parts.join('\n');
 }
+function refreshSvgOutput(){
+  const svg=exportSvg();
+  $('svgOut').value=svg;
+  return svg;
+}
 $('exportBtn').addEventListener('click',()=>{
-  $('svgOut').value=exportSvg();
+  refreshSvgOutput();
   announce('已生成 SVG，共 '+state.strokes.length+' 条笔触');});
 $('copySvgBtn').addEventListener('click',async()=>{
-  if(!$('svgOut').value)$('svgOut').value=exportSvg();
-  try{await navigator.clipboard.writeText($('svgOut').value);announce('SVG 已复制到剪贴板');}
-  catch(err){$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
+  const svg=refreshSvgOutput();
+  try{await navigator.clipboard.writeText(svg);announce('SVG 已复制到剪贴板');}
+  catch(err){$('svgOut').focus();$('svgOut').select();announce('复制失败，已选中 SVG 文本，可手动复制');}
 });
 
 document.addEventListener('keydown',e=>{

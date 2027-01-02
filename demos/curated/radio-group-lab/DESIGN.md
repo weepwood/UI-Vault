@@ -10,7 +10,8 @@
 
 - `state.selectedValue` 是唯一选中事实源，`null` 表示未选；选中态圆点、描边、表单读数（`delivery=<value>`）、提交可用性全部由 `deriveRadioState` 派生，不回存。
 - `state.focusIndex` 是漫游焦点位置，与选中值刻意分离。焦点项是组内唯一 `tabindex=0` 的落点；焦点与选中分离时 Tab 回到组内仍落在焦点项，而不是选中项——这是本实验选定的口径，读数面板实时标示「合流 / 分离」。
-- `state.selectionMode` 是键盘口径（`follow` / `manual`），`state.counters` 只做审计；`submittedValue` 是提交快照，「已确认」呈现由它与当前选中值相等派生，改选后自动失效。
+- `state.selectionMode` 是键盘口径（`follow` / `manual`），`state.counters` 只做审计。只有按「确认配送方式」且已有选择时，才把当前值写入 `submittedValue`。快照非空且仍与选中值相等时，摘要显示「已确认（虚构）」。
+- `commitSelection` 接受新值时先清除快照，清空选择也清除快照。例如确认次日达后改选标准快递，再选回次日达，摘要只显示「当前选择」，需要重新提交。重复选同项、拒绝禁用项、切换模式、手动模式只移动焦点都保留原确认。空格 / 回车选中另一项时同样使原确认失效。
 
 ## 输入口径
 

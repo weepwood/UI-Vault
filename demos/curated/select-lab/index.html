@@ -485,6 +485,9 @@ trigger.addEventListener("keydown", (event) => {
 });
 
 listbox.addEventListener("pointermove", (event) => {
+  // 触屏上的 pointermove 属于滚动手势，不把手指经过的行变成高亮，
+  // 也不重绘列表，避免干扰原生滚动位置。
+  if (event.pointerType === "touch") return;
   const item = event.target.closest(".select-option");
   if (!item) return;
   const index = Number(item.dataset.index);
@@ -493,15 +496,15 @@ listbox.addEventListener("pointermove", (event) => {
     render();
   }
 });
-listbox.addEventListener("pointerdown", (event) => {
+listbox.addEventListener("click", (event) => {
   const item = event.target.closest(".select-option");
   if (!item) return;
-  event.preventDefault(); // 保住触发器焦点，关闭路径口径统一
   const index = Number(item.dataset.index);
   if (PORTS[index].disabled) {
     state.disabledRejectedTotal++;
     announce(PORTS[index].name + " 停航，不可选");
     render();
+    trigger.focus({ preventScroll: true });
     return;
   }
   commitSelection(index, false);

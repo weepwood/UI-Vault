@@ -17,25 +17,26 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .banner.leaving{animation:bout .3s ease forwards}
 @keyframes bin{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes bout{to{opacity:0;transform:translateY(-6px) scale(.98)}}
-.banner .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:#fff;margin-top:1px}
+.banner .ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:light-dark(#fff,#141a16);margin-top:1px}
 .banner .tx{flex:1;min-width:0;font-size:13.5px}
 .banner .tx b{display:block;font-size:14px;margin-bottom:1px}
-.banner .x{flex:none;border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 5px;cursor:pointer;border-radius:6px;opacity:.75}
+.banner .x{flex:none;min-width:32px;min-height:32px;border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 5px;cursor:pointer;border-radius:6px;opacity:.85}
+.banner .x:focus-visible{opacity:1}
 .b-info{background:light-dark(#e8f0fb,#22344d);border-color:light-dark(#b9cfe9,#3d5a80);color:light-dark(#1d3f6e,#cfe2f7)}
 .b-info .ic{background:light-dark(#2f6fb4,#5b93d6)}
 .b-success{background:light-dark(#e6f3e4,#22392a);border-color:light-dark(#b3d9ae,#3f6b4c);color:light-dark(#1e5631,#cdf0d2)}
 .b-success .ic{background:light-dark(#2e7d3f,#57a773)}
 .b-warning{background:light-dark(#fbf0d3,#453a1c);border-color:light-dark(#e6cf8f,#7a652f);color:light-dark(#6b4e10,#f5e3ae)}
-.b-warning .ic{background:light-dark(#a97b12,#c9a227)}
+.b-warning .ic{background:light-dark(#90670c,#c9a227)}
 .b-error{background:light-dark(#fbe7e4,#472723);border-color:light-dark(#efa89f,#7c443c);color:light-dark(#7c2115,#f8d2cc)}
 .b-error .ic{background:light-dark(#c03a2a,#d96a58)}
 .article{border-top:1px solid var(--rule);padding-top:16px}
 .article h2{font-size:16.5px;margin:0 0 6px}
 .article p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
-.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;border-top:1px solid var(--rule);padding-top:16px}
+.controls{display:flex;flex-wrap:wrap;gap:8px}
 .btn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;border-radius:9px;padding:7px 13px;cursor:pointer}
 .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#12291d);font-weight:600}
-.status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:12px 0 0}
+.status{font-size:13.5px;color:var(--accent);font-weight:600;min-height:1.6em;margin:12px 0 16px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 .btn{
@@ -58,7 +59,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .banner .x:not(:disabled):active{opacity:1;box-shadow:inset 0 0 0 2px currentColor}
 .banner .x:disabled,.btn:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  button{min-width:44px;min-height:44px;--press-scale:1}
+  button,.banner .x{min-width:44px;min-height:44px;--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -68,16 +69,10 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 <body><main>
 <header>
   <h1>动效警告横幅</h1>
-  <p class="muted">选择通知类型。页面最多显示三条横幅，关闭一条后，排队的通知会补上。</p>
+  <p class="muted">推送样例通知。最多显示三条，关闭后按排队顺序补位。</p>
 </header>
 <section class="panel">
-  <div class="stack" id="stack" role="group" aria-label="通知横幅区"></div>
-  <div class="article">
-    <h2>本周工作区动态</h2>
-    <p>横幅出现时会把正文自然推下、收起时正文回位——这是内嵌横幅与浮层通知最直观的区别：它不遮挡内容，也不要求用户先处理完才能继续阅读。</p>
-    <p>信息与成功横幅 8 秒后自动收起，警告 12 秒，错误不自动消失、必须手动关闭；悬停或键盘聚焦到横幅区时，全部自动计时冻结。</p>
-  </div>
-  <div class="controls">
+  <div class="controls" role="group" aria-label="推送样例通知">
     <button class="btn" type="button" data-fire="info">信息</button>
     <button class="btn" type="button" data-fire="success">成功</button>
     <button class="btn" type="button" data-fire="warning">警告</button>
@@ -85,49 +80,55 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
     <button class="btn" type="button" id="rotateBtn" aria-pressed="false">自动轮换：关</button>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
+  <div class="stack" id="stack" role="group" aria-label="通知横幅区"></div>
+  <div class="article">
+    <h2>本周工作区动态</h2>
+    <p>样例正文随通知上下移动。信息和成功通知显示 8 秒，警告显示 12 秒，错误需手动关闭。</p>
+    <p>悬停、聚焦通知或切到后台时暂停计时与轮换。</p>
+  </div>
 </section>
 </main>
 <script>
 "use strict";
 const TYPES={
-info:{icon:'i',label:'信息',ttl:8000,title:'新版本说明已发布',body:'工作台新增了按来源筛选，点右上角「项目说明」可以查看这次更新的完整清单。'},
-success:{icon:'✓',label:'成功',ttl:8000,title:'保存成功',body:'当前视图的筛选与排序已经保存，下次打开会自动恢复到这个状态。'},
-warning:{icon:'!',label:'警告',ttl:12000,title:'存储空间即将用满',body:'附件空间已使用 92%，建议清理过期导出文件，或联系管理员扩容。'},
-error:{icon:'×',label:'错误',ttl:0,title:'同步失败',body:'与源仓库的同步在第 3 步中断，已保留本地修改；请检查网络后手动重试，错误横幅不会自动消失。'}
+info:{icon:'i',label:'信息',ttl:8000,title:'版本更新',body:'本周更新新增了按来源筛选项目的功能。'},
+success:{icon:'✓',label:'成功',ttl:8000,title:'保存成功',body:'模拟保存了当前视图的筛选和排序。'},
+warning:{icon:'!',label:'警告',ttl:12000,title:'存储空间即将用满',body:'附件空间已用 92%，建议清理过期的导出文件。'},
+error:{icon:'×',label:'错误',ttl:0,title:'同步失败',body:'模拟同步在第 3 步中断。关闭此条后，点「错误」可再次演示。'}
 };
 const ORDER=['info','success','warning','error'];
 const MAXV=3;
 const stack=document.getElementById('stack'),status=document.getElementById('status');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let queue=[],rotateTimer=null,rotateIdx=0,seq=0;
+const queue=[],timers=new Set();
+let hovered=false,rotateTimer=null,rotateIdx=0,seq=0;
 function visible(){return stack.querySelectorAll('.banner').length;}
-function announce(msg){status.textContent=msg;}
-function armTimer(el,type){
-  const ttl=TYPES[type].ttl;
-  if(!ttl)return;
-  el._remain=ttl;el._stamp=null;el._timer=null;
-  const step=()=>{
-    if(el._paused||!el.isConnected)return;
-    el._stamp=performance.now();
-    el._timer=setTimeout(()=>dismiss(el),el._remain);
-  };
-  el._start=step;
-  el._freeze=()=>{
-    if(el._timer){clearTimeout(el._timer);el._timer=null;el._remain-=performance.now()-el._stamp;}
-  };
-  step();
+function announce(msg){status.textContent=msg+(queue.length?'，排队 '+queue.length+' 条':'');}
+function paused(){return hovered||stack.contains(document.activeElement)||document.hidden;}
+// 每个倒计时只在运行与暂停的交界处扣时。新补位的通知也先检查区域状态。
+function countdown(remaining,run){
+  let id=null,started;
+  function cancel(){clearTimeout(id);timers.delete(sync);}
+  function sync(){
+    if(paused()){
+      if(id===null)return;
+      clearTimeout(id);id=null;
+      remaining=Math.max(0,remaining-(performance.now()-started));
+    }else if(id===null){
+      started=performance.now();
+      id=setTimeout(()=>{cancel();run();},remaining);
+    }
+  }
+  timers.add(sync);
+  sync();
+  return cancel;
 }
-function setPausedAll(v){
-  stack.querySelectorAll('.banner').forEach(el=>{
-    if(!el._start)return;
-    if(v&&!el._paused){el._paused=true;el._freeze&&el._freeze();}
-    else if(!v&&el._paused){el._paused=false;el._start();}
-  });
-}
-stack.addEventListener('pointerenter',()=>setPausedAll(true));
-stack.addEventListener('pointerleave',()=>setPausedAll(false));
-stack.addEventListener('focusin',()=>setPausedAll(true));
-stack.addEventListener('focusout',e=>{if(!stack.contains(e.relatedTarget))setPausedAll(false);});
+function syncTimers(){timers.forEach(sync=>sync());}
+stack.addEventListener('pointerenter',()=>{hovered=true;syncTimers();});
+stack.addEventListener('pointerleave',()=>{hovered=false;syncTimers();});
+stack.addEventListener('focusin',syncTimers);
+stack.addEventListener('focusout',e=>{if(!stack.contains(e.relatedTarget))syncTimers();});
+document.addEventListener('visibilitychange',syncTimers);
 function show(type){
   const T=TYPES[type];seq+=1;
   const el=document.createElement('div');
@@ -143,24 +144,44 @@ function show(type){
   x.addEventListener('click',()=>dismiss(el,true));
   el.append(ic,tx,x);
   stack.appendChild(el);
-  armTimer(el,type);
-  announce('已显示一条'+T.label+'通知：'+T.title+(queue.length?'（队列中还有 '+queue.length+' 条）':''));
+  if(T.ttl)el.cancelTimer=countdown(T.ttl,()=>dismiss(el));
 }
 function dismiss(el,manual){
   if(!el.isConnected||el.classList.contains('leaving'))return;
-  if(el._timer)clearTimeout(el._timer);
+  el.cancelTimer?.();
+  const type=el.dataset.type;
+  if(el.contains(document.activeElement)){
+    const items=[...stack.querySelectorAll('.banner:not(.leaving)')];
+    const index=items.indexOf(el);
+    const next=items[index+1]||items[index-1];
+    (next?.querySelector('.x')||document.querySelector('[data-fire="'+type+'"]')).focus();
+  }
+  el.inert=true;
+  let fallback;
   const done=()=>{
+    if(!el.isConnected)return;
+    clearTimeout(fallback);
     el.remove();
-    if(queue.length&&visible()<MAXV)show(queue.shift());
+    const refill=queue.shift();
+    if(refill)show(refill);
+    announce((manual?'已关闭':'已自动收起')+TYPES[type].label+'通知'+
+      (refill?'，'+TYPES[refill].label+'通知已补位':visible()?'，还剩 '+visible()+' 条':'，暂无通知'));
   };
   if(reduced){done();return;}
   el.classList.add('leaving');
   el.addEventListener('animationend',done,{once:true});
-  setTimeout(done,340);
+  fallback=setTimeout(done,340);
 }
 function fire(type){
-  if(visible()<MAXV)show(type);
-  else{queue.push(type);announce('显示区已满，这条'+TYPES[type].label+'通知已排队（队列 '+queue.length+' 条）');}
+  if(visible()<MAXV){show(type);announce('已显示'+TYPES[type].label+'通知');}
+  else{queue.push(type);announce('显示区已满，'+TYPES[type].label+'通知已排队');}
+}
+function scheduleRotation(){
+  rotateTimer=countdown(4000,()=>{
+    fire(ORDER[rotateIdx%ORDER.length]);
+    rotateIdx+=1;
+    scheduleRotation();
+  });
 }
 document.querySelectorAll('[data-fire]').forEach(btn=>{
   btn.addEventListener('click',()=>fire(btn.dataset.fire));
@@ -170,10 +191,9 @@ rotateBtn.addEventListener('click',()=>{
   const on=rotateBtn.getAttribute('aria-pressed')!=='true';
   rotateBtn.setAttribute('aria-pressed',String(on));
   rotateBtn.textContent='自动轮换：'+(on?'开':'关');
-  if(on){rotateTimer=setInterval(()=>{fire(ORDER[rotateIdx%ORDER.length]);rotateIdx+=1;},4000);announce('自动轮换已开启，每 4 秒依次推送一条通知');}
-  else{clearInterval(rotateTimer);rotateTimer=null;announce('自动轮换已关闭');}
+  if(on){scheduleRotation();announce('自动轮换已开启，每 4 秒推送一条');}
+  else{rotateTimer();rotateTimer=null;announce('自动轮换已关闭');}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPausedAll(true);else if(!stack.matches(':hover'))setPausedAll(false);});
-show('info');
+fire('info');
 </script>
 </body></html>

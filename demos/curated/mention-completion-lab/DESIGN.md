@@ -10,10 +10,11 @@
 
 - 触发检测是纯函数式扫描：`detectTrigger` 取光标所在文本节点中光标前的文本，用正则找「行首/空白/标点 + 触发字符 + 查询词（字母、数字、下划线、连字符，最长 24）」结尾；触发符紧贴普通文字（如邮箱 `a@b`）不触发。中文输入法组合期间（`compositionstart`/`compositionend`）暂停检测，避免拼音串被误判为查询词。
 - 过滤排序在 `filterMembers`：名称前缀 > 名称包含 > 拼音首字母前缀 > 首字母包含，同分按姓名中文排序，截取候选上限；命中段在名称与首字母处用 `<mark>` 高亮。默认已提及成员不再出现在候选中（去重），控制栏可打开重复提及对照。
-- 浮层定位在 `positionPopup`：取触发词 Range 的矩形，相对评论框容器定位在光标下方并横向夹取不出界；窗口缩放时重定位。焦点不离开编辑区，↑↓ 循环移动 `activeIndex` 并同步 `aria-selected` 与 `aria-activedescendant`，鼠标悬停同步当前项、按下（`mousedown` 阻止默认）直接确认。
+- `positionPopup` 根据触发词 Range 的矩形比较视口上下余量，把浮层放在空间较大的一侧，等高时放在下方。浮层横向限制在评论框内，高度随可用空间调整，窗口缩放时重新定位。
+- 焦点留在编辑区。↑↓ 循环移动 `activeIndex`，`syncActive` 同步 `aria-selected` 与 `aria-activedescendant`，必要时滚动浮层让当前候选完整可见。鼠标悬停同步当前项，按下时阻止 `mousedown` 的默认行为并确认。
 - Esc 关闭并记住 `suppressedKey`（触发位置+查询词），同一触发词不自动重开，继续输入改变查询词后恢复补全；已输入文本原样保留。失焦、光标移出触发词时自动关闭。
 - 确认走 `insertMention`：用 Range 删掉触发词、插入 `contenteditable=false` 的芯片（带 `data-mention-id`）并补一个不换行空格，光标落到空格之后。芯片不可拆分编辑；光标紧贴芯片时退格/删除由 `adjacentChip` + `deleteChip` 整删并播报。
-- 汇总与序列化都以 DOM 中的芯片为唯一真相：`refreshSummary` 扫描芯片去重展示已提及成员，`serializeEditor` 输出纯文本正文与去重成员 ID 列表，模拟发送时一并展示，方便对照真实接口需要的结构。
+- `refreshSummary` 扫描芯片并去重展示已提及成员。模拟发送时，`serializeEditor` 识别块级段落和 `BR`，保留正文内部的换行、空行及芯片文字，将不换行空格转为普通空格并去掉首尾空白。成员 ID 只从芯片读取，按第一次出现的顺序去重。
 
 ## 与近邻资产的区别
 

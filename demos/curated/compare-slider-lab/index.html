@@ -7,20 +7,19 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
-   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一幅本地绘制的同景双版本
+   布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏，次要读数跟在图后。舞台为同景双版本
    （上层「雪后」盖在「晴日」之上），竖直分割线把上层裁出左半，拖动分割线即对比——
    两版本同构图是前提：同景不同时，差异才全部来自版本本身，这条是对比图的第一纪律。
    位置口径：pos（0–1）是唯一状态；上层裁剪 = clip-path: inset(0 (1−pos)×100% 0 0)，把手 left = pos，
    两者同源派生、不单独存。输入双路：舞台任意处指针按下即拖（不必瞄准把手，把手只是位置的广告），
    把手本体可聚焦、←/→ 步进（1%、Shift 10%）——瞄不准把手不是用户的错，输入面要宽容。
-   跟随口径：呈现位置 dispPos 向 pos 轻逼近（ease 0.35，近乎直达但不跳变）；跳点输入（点舞台右侧）
-   时 pos 直达、dispPos 一帧内追上，禁止长距离滑行表演——对比工具求即时，滑行只许藏在亚帧级。
+   跟随口径：呈现位置 dispPos 每帧追赶剩余距离的 35%，距离小于 0.001 时贴合目标并停帧。
    标注口径：左右上角固定标签（晴日 / 雪后）随分割显隐（标签在被裁掉的一侧时淡出，由 pos 与标签位派生）；
-   中线把手带双向箭头符号；舞台底部有位置刻度读数（百分比），与左侧读数同源。
-   参数口径：初始位置可调（20%–80% 预设按钮三档）、版本对可切换（晴日/雪后、昼/夜——同景重绘，
+   中线把手带双向箭头符号；舞台上方有百分比读数。
+   参数口径：位置可调（25% / 50% / 75% 三档）、版本对可切换（晴日/雪后、昼/夜——同景重绘，
    切换只换绘制不换 pos）；暂停不适用于本实验（无时钟动画），自动摆动明确不做（对比是用户驱动的检查动作）。
-   读数口径：当前 pos 百分比、把手像素位、累计拖动次数（按下到抬起计一次）在读数区呈现，均可核对。
-   减少动效口径：dispPos 直达 pos（本就近乎直达，差异仅亚帧）；CSS 侧 @media (prefers-reduced-motion: reduce)
+   读数口径：当前分割位置百分比、像素位、累计拖动次数（按下计一次）均可核对。
+   减少动效口径：dispPos 直达 pos；CSS 侧 @media (prefers-reduced-motion: reduce)
    关掉标签淡入淡出过渡。
    与 lens-lab 的区别：放大镜是局部放大看细节；对比滑杆是全局分版本看差异，一个查「是什么」、一个查「差在哪」。
    与 parallax-gallery 的区别：对方三层异速造景深；本实验两层同位只裁剪，层间没有相对运动。
@@ -32,9 +31,22 @@ main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+@media(min-width:900px){
+  .grid{grid-template-columns:340px 1fr;grid-template-rows:auto 1fr;align-items:start}
+  .scene{grid-column:2;grid-row:1/3}
+}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row:last-child{margin-bottom:0}
+.scene h2{display:flex;justify-content:space-between}
+.scene p{margin:10px 0 0}
+@media(max-width:480px){
+  main{padding:14px 10px 28px}
+  .card{padding:12px}
+  .grid{gap:12px}
+  .row{gap:6px}
+  .row button.act{padding-inline:10px}
+}
 button.act{
   border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -57,17 +69,19 @@ button.act:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--moti
 }
 button.act[aria-pressed="true"]{--hover-fill:#dbe9ff;--press-fill:#cbdefd;background:var(--hl);border-color:var(--accent);--selected-ink:#094dbd;color:var(--selected-ink);font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
 @media (prefers-color-scheme:dark){button.act[aria-pressed="true"]{--selected-ink:#a7caff;--hl:#1b365a;--hover-fill:#213f65;--press-fill:#284971}}
-button:focus-visible,.handle:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
+button:focus-visible{outline:2px solid;outline-color:var(--accent);outline-offset:2px}
+.handle:focus-visible{outline:none}
+.handle:focus-visible .knob{outline:3px solid #073e91;outline-offset:-6px}
 .rval{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
 .stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.stage{position:relative;border:1px solid var(--line);border-radius:12px;height:360px;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;height:clamp(180px,50vw,360px);overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none}
 .layer{position:absolute;inset:0}
 .layer svg{display:block;width:100%;height:100%}
-.tag{position:absolute;top:12px;z-index:4;background:rgba(16,24,32,.62);color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;transition:opacity 200ms ease;pointer-events:none}
+.tag{position:absolute;top:12px;z-index:4;background:#46596b;color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;transition:opacity 200ms ease;pointer-events:none}
 .tag.left{left:12px}.tag.right{right:12px}
 .handle{position:absolute;top:0;bottom:0;width:44px;z-index:5;cursor:ew-resize}
 .handle::before{content:"";position:absolute;inset:0 auto 0 clamp(1.5px,var(--line-x,50%),100% - 1.5px);transform:translateX(-50%);width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
@@ -82,32 +96,24 @@ footer a{color:var(--accent)}
 </head>
 <body>
 <main>
-  <h1>对比滑杆 · 分割位置状态、裁剪派生与双路输入口径</h1>
-  <p class="sub">前后对比（before/after）通用技法的独立实验：同一幅景的两个版本同构叠放，分割位置是唯一状态，裁剪与把手都由它派生。舞台任意处可拖，不必瞄准把手——输入面宽容，是对比工具的基本礼貌。</p>
+  <h1>对比滑杆</h1>
+  <p class="sub">在图上任意位置拖动分割线，看看信号塔在两幅图中能否对齐。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
+    <section class="card" aria-label="对比设置">
       <div class="row">
-        <span class="muted">初始位置</span>
+        <span class="muted">分割位置</span>
         <button class="act" type="button" data-pos="0.25">25%</button>
         <button class="act" type="button" data-pos="0.5">50%</button>
         <button class="act" type="button" data-pos="0.75">75%</button>
       </div>
       <div class="row">
-        <span class="muted">版本对</span>
+        <span class="muted">对比场景</span>
         <button class="act" type="button" id="pairSnow" aria-pressed="true">晴日 / 雪后</button>
         <button class="act" type="button" id="pairNight" aria-pressed="false">昼 / 夜</button>
       </div>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statPos">50%</b><span>分割位置 pos</span></div>
-        <div><b id="statPx">0px</b><span>把手像素位（派生）</span></div>
-        <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
-        <div><b id="statPair">晴日/雪后</b><span>当前版本对</span></div>
-      </div>
-      <div class="feedback" id="feedback">把分割线拖到信号塔的位置对齐看：两版本的塔必须严丝合缝地接上——同景同构图，差异才只来自季节。点舞台最右侧，分割会直达（不滑行表演），对比工具求的是即时。</div>
     </section>
-    <section class="card" aria-label="舞台">
-      <h2>舞台</h2>
+    <section class="card scene" aria-label="舞台">
+      <h2><span id="statPair">晴日/雪后</span><span class="rval" id="statPos">50%</span></h2>
       <div class="stage" id="compareStage" role="group" aria-label="对比舞台，按下任意处拖动分割线">
         <div class="layer" id="layerBottom"></div>
         <div class="layer" id="layerTop"></div>
@@ -115,7 +121,14 @@ footer a{color:var(--accent)}
         <span class="tag right" id="tagRight">晴日</span>
         <div class="handle" id="compareHandle" tabindex="0" role="slider" aria-label="对比分割位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="knob">↔</div></div>
       </div>
-      <p class="muted" style="margin-top:10px">键盘：把手可聚焦，←/→ 步进 1%，Shift+方向键 10%。</p>
+      <p class="muted">聚焦把手后，← / → 移动 1%，按住 Shift 移动 10%。Home / End 移至两端。</p>
+    </section>
+    <section class="card" aria-label="读数">
+      <div class="stats">
+        <div><b id="statPx">0px</b><span>分割线距左边缘</span></div>
+        <div><b id="statDrag">0</b><span>累计拖动次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">两幅图共用同一套坐标。切换场景会保留分割比例，方便在同一位置比较雪线和夜色。</div>
     </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
@@ -158,23 +171,34 @@ function render(){
   const left=clampNum(split-22,0,W-44);
   handle.style.left=left+'px';
   handle.style.setProperty('--line-x',(split-left)+'px');
-  handle.setAttribute('aria-valuenow',String(Math.round(state.dispPos*100)));
+  const percent=String(Math.round(state.dispPos*100));
+  if(handle.getAttribute('aria-valuenow')!==percent){
+    handle.setAttribute('aria-valuenow',percent);
+    el('statPos').textContent=percent+'%';
+  }
   el('tagLeft').style.opacity=state.dispPos>0.14?'1':'0';
   el('tagRight').style.opacity=state.dispPos<0.86?'1':'0';
-  el('statPos').textContent=Math.round(state.dispPos*100)+'%';
-  el('statPx').textContent=Math.round(state.dispPos*W)+'px';
-  el('statDrag').textContent=String(state.dragCount);
+  const px=Math.round(split)+'px';
+  if(el('statPx').textContent!==px)el('statPx').textContent=px;
 }
+let frame=null;
 function stepFrame(){
+  frame=null;
   state.dispPos=state.reduced?state.pos:state.dispPos+(state.pos-state.dispPos)*0.35;
   if(Math.abs(state.pos-state.dispPos)<0.001)state.dispPos=state.pos;
   render();
-  requestAnimationFrame(stepFrame);
+  if(state.dispPos!==state.pos)frame=requestAnimationFrame(stepFrame);
 }
 function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):lo;}
-function setPos(v,fromDrag){
+function setPos(v){
   state.pos=clampNum(v,0,1);
-  if(!fromDrag)render();
+  if(state.reduced){
+    if(frame!==null)cancelAnimationFrame(frame);
+    frame=null;
+    if(state.dispPos!==state.pos)stepFrame();
+  }else if(frame===null&&state.dispPos!==state.pos){
+    frame=requestAnimationFrame(stepFrame);
+  }
 }
 function announce(text){el('live').textContent=text;}
 function posFromEvent(e){
@@ -183,33 +207,37 @@ function posFromEvent(e){
 }
 stage.addEventListener('pointerdown',e=>{
   state.dragging=true;state.dragCount++;
+  el('statDrag').textContent=String(state.dragCount);
   stage.setPointerCapture(e.pointerId);
-  setPos(posFromEvent(e),true);render();
+  setPos(posFromEvent(e));
 });
-stage.addEventListener('pointermove',e=>{if(state.dragging){setPos(posFromEvent(e),true);}});
+stage.addEventListener('pointermove',e=>{if(state.dragging)setPos(posFromEvent(e));});
 stage.addEventListener('pointerup',()=>{state.dragging=false;});
 stage.addEventListener('pointercancel',()=>{state.dragging=false;});
 handle.addEventListener('keydown',e=>{
   const step=e.shiftKey?0.1:0.01;
-  if(e.key==='ArrowLeft'){e.preventDefault();setPos(state.pos-step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
-  else if(e.key==='ArrowRight'){e.preventDefault();setPos(state.pos+step,false);announce('分割位置 '+Math.round(state.pos*100)+'%');}
+  const targets={ArrowLeft:state.pos-step,ArrowRight:state.pos+step,Home:0,End:1};
+  if(!Object.hasOwn(targets,e.key))return;
+  e.preventDefault();
+  setPos(targets[e.key]);
+  announce('分割位置 '+Math.round(state.pos*100)+'%');
 });
-document.querySelectorAll('[data-pos]').forEach(b=>b.addEventListener('click',()=>{setPos(Number(b.dataset.pos),false);announce('分割位置已设为 '+b.dataset.pos*100+'%');}));
+document.querySelectorAll('[data-pos]').forEach(b=>b.addEventListener('click',()=>{setPos(Number(b.dataset.pos));announce('分割位置已设为 '+b.dataset.pos*100+'%');}));
 function setPair(p){
   state.pair=p;
   el('pairSnow').setAttribute('aria-pressed',String(p==='snow'));
   el('pairNight').setAttribute('aria-pressed',String(p==='night'));
-  paintPair();render();
+  paintPair();
 }
 el('pairSnow').addEventListener('click',()=>setPair('snow'));
 el('pairNight').addEventListener('click',()=>setPair('night'));
-function setReduced(on){state.reduced=!!on;}
+function setReduced(on){state.reduced=!!on;if(on)setPos(state.pos);}
 const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
 paintPair();
 setReduced(mq.matches);
 if(mq.addEventListener)mq.addEventListener('change',e=>setReduced(e.matches));
 render();
-requestAnimationFrame(stepFrame);
+new ResizeObserver(render).observe(stage);
 </script>
 </body>
 </html>

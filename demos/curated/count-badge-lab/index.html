@@ -10,9 +10,9 @@
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台顶部为总徽章头部，下方三个来源行纵向排列。
    状态口径：唯一数据源是各来源的真实计数 counts 与静音标记 muted；任何徽章都不单独存——来源徽章与顶部总徽章全部由 badgeFor 按「真实计数 + 封顶档位 cap + 呈现模式 mode」纯函数派生：计数 0 不渲染；数字模式下计数大于 cap 显示「cap+」；圆点模式下只显圆点、不显数字，但读数仍给真实计数。总计数 totalCount 只汇总未静音来源，静音来源的计数不进总徽章、其来源徽章保留并标「静音」。
    入口口径：一切计数变化只经 applyEvent(sourceId, delta)（增减事件，负增量钳制到 0）与 clearSource(sourceId)（点开清零）两个入口，统一校验并分别计数 bad-source / bad-delta / already-zero 拦截；静音只经 setMuted、模式只经 setMode（number/dot）、封顶只经 setCap（仅 9 或 99 两档）修改，非法值分别以 bad-value / bad-mode / bad-cap 拦截。
-   播报口径：aria-live 只播报清零、封顶状态变化（某徽章首次进入或离开封顶）与拦截原因；普通增减只更新读数不刷屏。总徽章的无障碍名称由真实总计数派生（圆点模式下同样报真实数）。
-   可调交互：封顶档位单选（9+ / 99+）、呈现模式单选（数字 / 圆点）、每来源 +1 / +10 / +120 / 清零 / 静音开关、全部复位。
-   减少动效口径：本页无逻辑时钟，prefers-reduced-motion 只关停徽章的缩放过渡，计数与派生口径完全不变。
+   播报口径：一个 aria-live 播报清零、静音变化、增减引起的封顶变化、复位和拦截原因。普通增减只更新本行和读数。
+   可调交互：封顶档位单选（9+ / 99+）、呈现模式单选（数字 / 圆点）、每来源 +1 / +10 / +120 / −1 / 清零 / 静音开关、全部复位。
+   减少动效口径：本页无逻辑时钟，prefers-reduced-motion 关停徽章和按钮过渡，计数与派生口径完全不变。
    与 notification-center-lab 的区别：对方是通知列表级的未读管理（逐条标记已读、删除、撤销）；本实验不列消息，只研究多来源计数如何聚合、封顶与清零。与 avatar-group-lab 的 badgeLabelFor 的区别：对方是名单溢出折叠的静态计数（总数减显示数），本实验是多来源事件聚合与清零的状态机。与普通资产 notification-badge-pop 的区别：对方是单个徽章的弹出动效成品，本实验把聚合/封顶/静音/清零口径摊开成可调实验台。
    数据边界：消息中心与计数均为本地虚构占位，状态只在页面内存，不联网、不保存。 */
 :root{--ink:#1c1e21;--muted:#5b6068;--accent:#1059cf;--badge:#da1e28;--ok:#137333;--warn:#c5221f;--line:#c9ccd1;--card:#fff;--bg:#f4f4f2;--soft:#ececea;--hl:#e8f0fe}
@@ -21,19 +21,21 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:900px){
+  .grid{grid-template-columns:340px minmax(0,1fr);grid-template-rows:auto 1fr}
+  .stage{grid-column:2;grid-row:1/3}
+}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.readout #reset-all{margin-top:14px}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act:hover{background:var(--hl)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
-legend{font-size:13px;color:var(--muted);padding:0 4px}
-label.radio{display:inline-flex;min-height:44px;gap:6px;align-items:center;margin-right:14px;cursor:pointer;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;margin-top:6px}
-.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
+fieldset{min-inline-size:0;border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap}
+legend{font-size:13px;color:var(--muted);padding:0}
+label.radio{display:inline-flex;min-width:48px;min-height:44px;gap:5px;align-items:center;cursor:pointer;font-size:14px}
+label.radio input{margin:0;width:16px;height:16px}
+.stats{font-size:13px;color:var(--muted);margin-top:12px}
 table.items{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;font-variant-numeric:tabular-nums}
 table.items td.num{text-align:right;font-weight:600}
@@ -41,10 +43,9 @@ table.items td.num{text-align:right;font-weight:600}
 .tag.live{background:var(--hl);color:var(--accent)}
 .tag.armed{background:#e6f4ea;color:var(--ok)}
 .tag.bad{background:#fce8e6;color:#a50e0e}
-.feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
-.feedback.ok{background:#e6f4ea;color:#137333}
-.feedback.warn{background:#fce8e6;color:#a50e0e}
-.muted{color:var(--muted);font-size:13px}
+.feedback,.result{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+.ok{color:var(--ok)}
+.warn{color:var(--warn);font-weight:600}
 .headbar{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff;margin-bottom:14px}
 .bell{position:relative;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
 .badge{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--badge);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;transition:transform .18s ease}
@@ -57,7 +58,7 @@ table.items td.num{text-align:right;font-weight:600}
 .src .sicon{position:relative;width:44px;height:44px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
 .src .sicon .badge{top:-7px;right:-9px}
 .src .sname{font-size:16px;font-weight:600}
-.src .sdesc{color:var(--muted);font-size:13px}
+.src:last-child{margin-bottom:0}
 .src .ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .src .ops label.sw{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer;margin-left:auto}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
@@ -68,7 +69,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .bell{flex:none}
-.src .shead>div:nth-child(2){flex:1 1 130px}
+.src .shead .tag{margin-left:auto}
 .src .ops label.sw{min-height:44px}
 .src .ops input{width:18px;height:18px}
 label input{accent-color:var(--accent);cursor:inherit}
@@ -113,43 +114,56 @@ button.act[aria-pressed="true"]{--rest-fill:var(--hl);--disabled-fill:var(--hl)}
 @media (any-pointer: coarse){
   button.act:not(:disabled):hover:not([data-active]){background:var(--rest-fill);transform:none}
 }
+@media(max-width:899px){
+  main{padding:14px 12px 30px}
+  .sub{margin-bottom:12px}
+  .card,.headbar,.src{padding:12px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .controls fieldset{gap:6px}
+  .feedback{grid-column:1/-1;margin:0}
+  .headbar .htext b{font-size:16px}
+}
+@media(max-width:540px){
+  .src .ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 6px}
+  .src .ops .act{min-height:44px;padding-inline:2px;font-size:13px}
+  .src .ops .act:last-of-type,.src .ops label.sw{grid-column:span 2}
+  .src .ops label.sw{margin-left:0;justify-content:center}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>在线计数徽章 · 聚合口径、溢出封顶与已读清零</h1>
-<p class="sub">虚构演示（组件实验）：右侧是虚构消息中心——顶部总徽章与三个来源（私信 / 提及 / 待办）各自的徽章。来源计数是唯一数据源，所有徽章都由同一纯函数按封顶档位与呈现模式派生：计数为 0 不显示、超过封顶显示「9+ / 99+」、圆点模式只显点但读数仍给真实数。静音某个来源后它不再计入总徽章，但自己的徽章保留并标静音；点开来源即清零该来源，总徽章随之重新派生。状态只在页面内存，不联网。</p>
+<h1>消息未读徽章</h1>
+<p class="sub">模拟消息中心。静音保留未读，但不计入总数。</p>
 <div class="grid">
-<section class="card" aria-label="控制与读数">
-<h2>徽章口径</h2>
+<section class="card controls" aria-label="徽章设置">
 <fieldset>
-<legend>封顶档位（数字模式）</legend>
-<label class="radio"><input type="radio" name="cap" value="9"> 9+（超过 9 显示 9+）</label>
-<label class="radio"><input type="radio" name="cap" value="99" checked> 99+（超过 99 显示 99+）</label>
+<legend>数字封顶</legend>
+<label class="radio"><input type="radio" name="cap" value="9">9+</label>
+<label class="radio"><input type="radio" name="cap" value="99" checked>99+</label>
 </fieldset>
 <fieldset>
-<legend>呈现模式</legend>
-<label class="radio"><input type="radio" name="mode" value="number" checked> 数字（显示真实计数或封顶）</label>
-<label class="radio"><input type="radio" name="mode" value="dot"> 圆点（只显点，读数仍给真实数）</label>
+<legend>显示方式</legend>
+<label class="radio"><input type="radio" name="mode" value="number" checked>数字</label>
+<label class="radio"><input type="radio" name="mode" value="dot">圆点</label>
 </fieldset>
-<div class="row">
-<button class="act" type="button" id="reset-all">全部复位</button>
-</div>
-<p class="muted">试法：给「提及」连点 +120，在 99+ 档下徽章变 99+、切到 9+ 档立刻变 9+（同一真实计数、不同封顶派生）；切圆点模式，徽章只剩红点但读数表仍写真实数；静音「私信」后总徽章减少它的份；点开任一来源清零，总徽章随之重算。</p>
-<h2 style="margin-top:18px">聚合读数</h2>
-<div class="stats" id="stats"></div>
-<table class="items" id="item-table" aria-label="各来源徽章读数"></table>
-<div class="feedback" id="feedback">正在初始化消息中心…</div>
+<p class="feedback" id="feedback"></p>
 </section>
-<section aria-label="消息中心舞台">
+<section class="stage" aria-label="消息中心舞台">
 <div class="headbar">
 <div class="bell" id="total-bell" role="img" aria-label="消息中心总未读 22 条"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge" id="total-badge">22</span></div>
-<div class="htext"><b>消息中心 · 云岭观测站</b><span id="total-note">总徽章 = 未静音来源计数之和，同源派生</span></div>
+<div class="htext"><b>云岭观测站 · 消息中心</b><span id="total-note"></span></div>
 </div>
 <div id="sources"></div>
 </section>
+<section class="card readout" aria-label="读数与复位">
+<h2>各来源读数</h2>
+<table class="items" id="item-table" aria-label="各来源徽章读数"></table>
+<div class="stats" id="stats"></div>
+<button class="act" type="button" id="reset-all">全部复位</button>
+</section>
 </div>
-<footer>徽章口径参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators">Carbon Design System · Status indicators 模式</a>的 Badge indicator 小节（带数字徽章用于确知新条目计数时、最常出现在头部通知区并与图标或头像并用、用户确认后清零；无数字圆点徽章用于计数未知或不重要时）与 Carbon 官方 Svelte 组件库的 <a href="https://svelte.carbondesignsystem.com/components/BadgeIndicator">BadgeIndicator 文档</a>（省略 count 或为 0 时呈现空圆点、数值大于 999 显示「999+」、字符串可覆盖封顶），上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a>（Apache-2.0），独立重实现，未复制其源码或依赖；多来源聚合、静音不计入总数、点开清零与 9+/99+ 两档封顶对照为本实验自定口径（Carbon 的封顶为三位数上限，本实验为便于小计数对照改作两档实验变量）。消息中心与计数均为自写虚构。</footer>
+<footer>参考 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators">Carbon Design System · Status indicators</a> 与 Svelte <a href="https://svelte.carbondesignsystem.com/components/BadgeIndicator">BadgeIndicator 文档</a>。上游 <a href="https://github.com/carbon-design-system/carbon">IBM Carbon Design System</a> 采用 Apache-2.0。这里独立实现，将 999+ 改为 9+ / 99+ 方便对照。多来源汇总、静音和清零规则为本实验自定。数据虚构，仅在本页生效。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
 </main>
 <script>
@@ -165,9 +179,12 @@ function sourceById(id){return SOURCES.find(function(s){return s.id===id;})||nul
 const state={counts:{},muted:{},mode:'number',cap:99,
 events:0,clears:0,clearedTotal:0,cappings:0,
 rejects:{badSource:0,badDelta:0,alreadyZero:0,badValue:0,badMode:0,badCap:0},
-feedback:'',feedbackKind:''};
+feedback:'',feedbackKind:'',feedbackSource:null};
 SOURCES.forEach(function(s){state.counts[s.id]=s.initial;state.muted[s.id]=false;});
-function setFeedback(msg,kind,announceIt){state.feedback=msg;state.feedbackKind=kind||'';if(announceIt)hooks.announce(msg);}
+function setFeedback(msg,kind,announceIt,sourceId=null){
+ state.feedback=msg;state.feedbackKind=kind;state.feedbackSource=sourceId;
+ if(announceIt)hooks.announce(msg);
+}
 function badgeFor(count,cap,mode){const c=Math.max(0,Math.floor(Number(count)||0));
 const cp=(cap==null?state.cap:cap),md=(mode==null?state.mode:mode);
 if(c<=0)return{visible:false,text:'',capped:false,dot:false,count:0};
@@ -177,36 +194,37 @@ function totalCount(){let t=0;SOURCES.forEach(function(s){if(!state.muted[s.id])
 function cappedIds(){const out=[];SOURCES.forEach(function(s){if(badgeFor(state.counts[s.id]).capped)out.push(s.id);});
 if(badgeFor(totalCount()).capped)out.push('total');return out;}
 function applyEvent(sourceId,delta){if(typeof sourceId!=='string'||!sourceById(sourceId)){state.rejects.badSource+=1;
-setFeedback('计数事件被拦截：来源 id 无效（bad-source）。','warn',true);hooks.render();return false;}
+setFeedback('找不到消息来源。','warn',true);hooks.render();return false;}
 const d=Number(delta);if(!isFinite(d)||Math.floor(d)!==d||d===0){state.rejects.badDelta+=1;
-setFeedback('计数事件被拦截：增量必须是 非零整数（bad-delta）。','warn',true);hooks.render();return false;}
+setFeedback('请用非零整数调整未读数。','warn',true);hooks.render();return false;}
 const before=cappedIds();const beforeCount=state.counts[sourceId];
 state.counts[sourceId]=Math.max(0,beforeCount+d);state.events+=1;
 const after=cappedIds();const src=sourceById(sourceId);
 const entered=after.filter(function(x){return before.indexOf(x)<0;});
 const left=before.filter(function(x){return after.indexOf(x)<0;});
-if(entered.length||left.length){state.cappings+=entered.length;
-setFeedback('「'+src.name+'」计数 '+beforeCount+' → '+state.counts[sourceId]+'：'+(entered.length?'徽章进入封顶呈现（显示 '+badgeFor(state.counts[sourceId]).text+'，真实计数不变）。':'徽章离开封顶呈现。'),'ok',true);}
-else setFeedback('「'+src.name+'」计数 '+(d>0?'增加 '+d:'减少 '+(-d))+'，现为 '+state.counts[sourceId]+' 条；总徽章已按未静音来源重新派生。','',false);
+state.cappings+=entered.length;
+const changes=(entered.length?entered:left).map(id=>id==='total'?'总数':sourceById(id).name);
+const note=changes.length?'，'+changes.join('和')+(entered.length?'已封顶':'不再封顶'):'';
+setFeedback(src.name+'现有 '+state.counts[sourceId]+' 条'+note+'。',note?'ok':'',!!note,sourceId);
 hooks.render();return true;}
 function clearSource(sourceId){if(typeof sourceId!=='string'||!sourceById(sourceId)){state.rejects.badSource+=1;
-setFeedback('清零被拦截：来源 id 无效（bad-source）。','warn',true);hooks.render();return false;}
+setFeedback('找不到要清零的来源。','warn',true);hooks.render();return false;}
 if(state.counts[sourceId]<=0){state.rejects.alreadyZero+=1;
-setFeedback('清零「'+sourceById(sourceId).name+'」被拦截：该来源计数已是 0（already-zero）。','warn',true);hooks.render();return false;}
+setFeedback(sourceById(sourceId).name+'已是 0 条，无需再清零。','warn',true,sourceId);hooks.render();return false;}
 const n=state.counts[sourceId];state.counts[sourceId]=0;state.clears+=1;state.clearedTotal+=n;
-setFeedback('已点开「'+sourceById(sourceId).name+'」：清零 '+n+' 条，该来源徽章消失，总徽章随之重新派生（真实总计数 '+totalCount()+' 条）。','ok',true);hooks.render();return true;}
+setFeedback(sourceById(sourceId).name+'已清零，共 '+n+' 条。','ok',true,sourceId);hooks.render();return true;}
 function setMuted(sourceId,on){if(typeof sourceId!=='string'||!sourceById(sourceId)){state.rejects.badSource+=1;
-setFeedback('静音设置被拦截：来源 id 无效（bad-source）。','warn',true);hooks.render();return false;}
+setFeedback('找不到要静音的来源。','warn',true);hooks.render();return false;}
 if(typeof on!=='boolean'){state.rejects.badValue+=1;
-setFeedback('静音设置被拦截：开关值必须是布尔（bad-value）。','warn',true);hooks.render();return false;}
+setFeedback('请选择静音或取消静音。','warn',true);hooks.render();return false;}
 state.muted[sourceId]=on;const src=sourceById(sourceId);
-setFeedback(on?'已静音「'+src.name+'」：它的 '+state.counts[sourceId]+' 条不再计入总徽章，但来源徽章保留并标静音。':'已取消静音「'+src.name+'」：它的 '+state.counts[sourceId]+' 条重新计入总徽章。','',true);hooks.render();return true;}
+setFeedback(src.name+(on?'已静音，未读不计入总数。':'已取消静音，未读计入总数。'),'',true,sourceId);hooks.render();return true;}
 function setMode(mode){if(MODES.indexOf(mode)<0){state.rejects.badMode+=1;
-setFeedback('呈现模式被拦截：只接受 number 或 dot（bad-mode）。','warn',true);hooks.render();return false;}
-state.mode=mode;setFeedback(mode==='dot'?'呈现模式切为圆点：所有徽章只显点、不显数字，读数仍给真实计数。':'呈现模式切为数字：徽章显示真实计数，超过封顶档位显示封顶文本。','',false);hooks.render();return true;}
+setFeedback('请选择数字或圆点。','warn',true);hooks.render();return false;}
+state.mode=mode;setFeedback('','',false);hooks.render();return true;}
 function setCap(v){const n=Number(v);if(CAPS.indexOf(n)<0){state.rejects.badCap+=1;
-setFeedback('封顶档位被拦截：只接受 9 或 99（bad-cap）。','warn',true);hooks.render();return false;}
-state.cap=n;setFeedback('封顶档位设为 '+n+'+：真实计数不变，各徽章按新档位重新派生呈现。','',false);hooks.render();return true;}
+setFeedback('请选择 9+ 或 99+。','warn',true);hooks.render();return false;}
+state.cap=n;setFeedback('','',false);hooks.render();return true;}
 function sourceReadout(){return SOURCES.map(function(s){const c=state.counts[s.id];const b=badgeFor(c);
 return{id:s.id,name:s.name,count:c,muted:state.muted[s.id],counted:!state.muted[s.id],
 visible:b.visible,text:b.text,capped:b.capped,dot:b.dot};});}
@@ -221,7 +239,7 @@ badSource:j.badSource,badDelta:j.badDelta,alreadyZero:j.alreadyZero,badValue:j.b
 function resetAll(){SOURCES.forEach(function(s){state.counts[s.id]=s.initial;state.muted[s.id]=false;});
 state.mode='number';state.cap=99;state.events=0;state.clears=0;state.clearedTotal=0;state.cappings=0;
 state.rejects={badSource:0,badDelta:0,alreadyZero:0,badValue:0,badMode:0,badCap:0};
-setFeedback('已全部复位：三来源计数回到初始（私信 7 / 提及 12 / 待办 3），静音清除，模式与封顶回到数字 / 99+，统计清零。','ok',true);hooks.render();}
+setFeedback('已复位，未读总数恢复为 22 条。','ok',true);hooks.render();}
 // === LOGIC END ===
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const srcWrap=document.getElementById('sources');
@@ -230,12 +248,10 @@ SOURCES.forEach(function(s){const box=document.createElement('div');box.classNam
 const head=document.createElement('div');head.className='shead';
 const icon=document.createElement('div');icon.className='sicon';icon.innerHTML=s.icon;icon.setAttribute('role','img');
 const badge=document.createElement('span');badge.className='badge';icon.appendChild(badge);
-const nm=document.createElement('div');
 const nameEl=document.createElement('div');nameEl.className='sname';nameEl.textContent=s.name;
-const desc=document.createElement('div');desc.className='sdesc';desc.textContent=s.desc;
-nm.appendChild(nameEl);nm.appendChild(desc);
+const result=document.createElement('p');result.className='result';
 const stateTag=document.createElement('span');stateTag.className='tag';
-head.appendChild(icon);head.appendChild(nm);head.appendChild(stateTag);
+head.appendChild(icon);head.appendChild(nameEl);head.appendChild(stateTag);
 const ops=document.createElement('div');ops.className='ops';
 function mkBtn(label,fn){const b=document.createElement('button');b.type='button';b.className='act';b.textContent=label;b.setAttribute('aria-label',label+' · '+s.name);b.addEventListener('click',fn);return b;}
 ops.appendChild(mkBtn('+1 条',function(){applyEvent(s.id,1);}));
@@ -246,11 +262,11 @@ ops.appendChild(mkBtn('点开清零',function(){clearSource(s.id);}));
 const sw=document.createElement('label');sw.className='sw';
 const cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('aria-label','静音'+s.name);
 cb.addEventListener('change',function(){setMuted(s.id,cb.checked);});
-sw.appendChild(cb);sw.appendChild(document.createTextNode('静音（不计入总徽章）'));
+sw.appendChild(cb);sw.appendChild(document.createTextNode('静音'));
 ops.appendChild(sw);
-box.appendChild(head);box.appendChild(ops);
+box.append(head,result,ops);
 srcWrap.appendChild(box);
-srcEls[s.id]={badge:badge,tag:stateTag,cb:cb,icon:icon};});
+srcEls[s.id]={badge:badge,tag:stateTag,cb:cb,icon:icon,result:result};});
 let announceTimer;
 function announce(msg){
   const live=document.getElementById('live');
@@ -266,25 +282,35 @@ el.classList.toggle('mutedb',!!muted);}
 function renderAll(){const s=summary();const r=sourceReadout();
 const tb=badgeFor(s.total);paintBadge(document.getElementById('total-badge'),tb,false);
 document.getElementById('total-bell').setAttribute('aria-label','消息中心总未读 '+s.total+' 条'+(s.mutedCount?'（其中静音来源不计入总徽章）':''));
-document.getElementById('total-note').textContent='总徽章显示「'+(tb.visible?(tb.dot?'圆点':tb.text):'无')+'」= 未静音来源计数之和 '+s.total+' 条（全部来源真实合计 '+s.grandTotal+' 条）';
+document.getElementById('total-note').textContent='计入 '+s.total+' 条 · 全部未读 '+s.grandTotal+' 条';
 r.forEach(function(o){const els=srcEls[o.id];paintBadge(els.badge,badgeFor(o.count),o.muted);
 els.icon.setAttribute('aria-label',o.name+'未读 '+o.count+' 条'+(o.muted?'，已静音':''));
 els.cb.checked=o.muted;
-els.tag.textContent=o.count<=0?'已清零':(o.muted?'静音中 · 不计入总徽章':(o.capped?'已封顶 · 真实 '+o.count+' 条':'计入总徽章'));
+els.tag.textContent=o.count<=0?'已清零':o.count+' 条'+(o.muted?' · 静音':(o.capped?' · 封顶':''));
+const current=state.feedbackSource===o.id;
+els.result.textContent=current?state.feedback:sourceById(o.id).desc;
+els.result.className=current?'result '+state.feedbackKind:'result';
 els.tag.className='tag'+(o.count<=0?' armed':(o.muted?'':(o.capped?' bad':' live')));});
-document.getElementById('stats').innerHTML='<div><b>'+s.total+' 条</b><span>总徽章真实计数（未静音）</span></div><div><b>'+s.visibleBadges+' / 3</b><span>有徽章的来源</span></div><div><b>'+s.clearedTotal+' 条</b><span>累计已清零（'+s.clears+' 次）</span></div><div><b>'+s.rejects+' 次</b><span>拦截（坏来源/坏增量/已零/坏值/坏模式/坏封顶）</span></div>';
-document.getElementById('item-table').innerHTML='<tr><th>来源</th><th>呈现</th><th style="text-align:right">真实计数</th><th>计入总徽章</th></tr>'+r.map(function(o){
-return '<tr><td>'+escapeHtml(o.name)+'</td><td>'+(o.visible?(o.dot?'圆点':'「'+escapeHtml(o.text)+'」'+(o.capped?'（封顶）':'')):'不显示')+'</td><td class="num">'+o.count+'</td><td>'+(o.counted?'是':'否（静音）')+'</td></tr>';}).join('');
+document.getElementById('stats').textContent='共清零 '+s.clears+' 次（'+s.clearedTotal+' 条） · 拒绝 '+s.rejects+' 次';
+document.getElementById('item-table').innerHTML='<tr><th>来源</th><th>徽章</th><th>未读数</th><th>计入总数</th></tr>'+r.map(function(o){
+return '<tr><td>'+escapeHtml(o.name)+'</td><td>'+(o.visible?(o.dot?'圆点':escapeHtml(o.text)):'无')+'</td><td class="num">'+o.count+'</td><td>'+(o.counted?'是':'否（静音）')+'</td></tr>';}).join('');
 document.querySelectorAll('input[name="cap"]').forEach(function(el){el.checked=Number(el.value)===state.cap;});
 document.querySelectorAll('input[name="mode"]').forEach(function(el){el.checked=el.value===state.mode;});
-const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind==='ok'?' ok':(state.feedbackKind==='warn'?' warn':''));}
+const fb=document.getElementById('feedback');
+const hint=s.mode==='dot'?'有未读就显示圆点，读数仍保留。':'超过 '+s.cap+' 条显示 '+s.cap+'+，读数仍保留。';
+fb.textContent=state.feedbackSource?hint:state.feedback||hint;
+fb.className=state.feedbackSource?'feedback':'feedback '+state.feedbackKind;
+if(state.feedbackSource){
+ const result=srcEls[state.feedbackSource].result;
+ const rect=result.getBoundingClientRect();
+ if(rect.top<0||rect.bottom>innerHeight)result.closest('.src').scrollIntoView({block:'nearest'});
+}
+}
 hooks.render=renderAll;
 document.querySelectorAll('input[name="cap"]').forEach(function(el){el.addEventListener('change',function(){setCap(Number(el.value));});});
 document.querySelectorAll('input[name="mode"]').forEach(function(el){el.addEventListener('change',function(){setMode(el.value);});});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});
-setFeedback('消息中心就绪：私信 7、提及 12、待办 3，总徽章 22。试着把提及加到 100 以上看封顶，或静音一个来源看总徽章如何重算。','',false);
 renderAll();
 </script>
-</main>
 </body>
 </html>

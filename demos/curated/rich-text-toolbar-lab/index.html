@@ -186,6 +186,9 @@ let pendingMarks=new Set();
 let lastRange=null;
 let historyStack=[];let historyIndex=-1;let applyingHistory=false;let typingTimer=null;
 let announceTimer=null;let rovingId='bold';
+let composing=false;
+let compositionStart=null;
+let compositionMarks=new Set();
 
 function announce(message){
  clearTimeout(announceTimer);
@@ -313,7 +316,7 @@ function syncToolbarState(){
 document.addEventListener('selectionchange',()=>{
  const range=selectionInEditor();
  if(!range)return;
- if(!range.collapsed||range.startContainer!==lastRange?.startContainer||range.startOffset!==lastRange?.startOffset)pendingMarks.clear();
+ if(!composing&&(!range.collapsed||range.startContainer!==lastRange?.startContainer||range.startOffset!==lastRange?.startOffset))pendingMarks.clear();
  syncToolbarState();
 });
 function textOffsets(range){
@@ -420,17 +423,67 @@ function splitUnwrap(mark,range){
  if(!mark.textContent)mark.remove();
  parent.normalize();
 }
-function wrapRange(range,tag){
+function textNodesInEditor(){
+ const walker=document.createTreeWalker(editor,NodeFilter.SHOW_TEXT);
+ const nodes=[];let node;
+ while((node=walker.nextNode()))nodes.push(node);
+ return nodes;
+}
+function rangeAtOffsets(start,end){
+ const nodes=textNodesInEditor();
+ let seen=0,startNode=null,startOffset=0,endNode=null,endOffset=0;
+ for(const node of nodes){
+  const length=node.textContent.length;
+  if(!startNode&&(seen+length>start||(start===end&&seen+length===start))){
+   startNode=node;startOffset=Math.max(0,start-seen);
+  }
+  if(startNode&&seen+length>=end){
+   endNode=node;endOffset=Math.max(0,end-seen);break;
+  }
+  seen+=length;
+ }
+ if(!startNode)return null;
+ if(!endNode){endNode=startNode;endOffset=startNode.textContent.length;}
+ const next=document.createRange();
+ next.setStart(startNode,startOffset);next.setEnd(endNode,endOffset);
+ return next;
+}
+function wrapTextRange(range,tag){
+ if(!range||range.collapsed)return null;
  const frag=range.extractContents();
  frag.querySelectorAll(tag).forEach(unwrapElement);
  const el=document.createElement(tag);
  if(tag==='a'){el.href='#';el.dataset.placeholder='true';el.title='占位链接（演示）';}
  el.appendChild(frag);
  range.insertNode(el);
- const sel=window.getSelection();const next=document.createRange();
- next.selectNodeContents(el);sel.removeAllRanges();sel.addRange(next);
- lastRange=next.cloneRange();
  return el;
+}
+function wrapRange(range,tag){
+ // Range 不能跨块直接包裹。按全文偏移拆成文本节点范围，始终把标记留在
+ // 原来的段落、标题或列表项内部，避免浏览器自动创建空块。
+ const off=textOffsets(range);
+ if(off.start===off.end)return null;
+ const nodes=textNodesInEditor();
+ let seen=0;const parts=[];
+ for(const node of nodes){
+  const nodeStart=seen;const nodeEnd=seen+node.textContent.length;
+  const start=Math.max(off.start,nodeStart);const end=Math.min(off.end,nodeEnd);
+  if(end>start)parts.push({node,start:start-nodeStart,end:end-nodeStart});
+  seen=nodeEnd;
+ }
+ let first=null;
+ for(let i=parts.length-1;i>=0;i--){
+  const part=parts[i];
+  // Mixed selections may already contain this mark. Preserve that part instead
+  // of producing nested identical tags.
+  if(markAncestor(part.node,tag))continue;
+  const local=document.createRange();
+  local.setStart(part.node,part.start);local.setEnd(part.node,part.end);
+  const el=wrapTextRange(local,tag);
+  if(el)first=el;
+ }
+ restoreOffsets(off.start,off.end);
+ return first;
 }
 // 在已有标记内部关闭格式时，把光标放到两段标记之间，保留其余嵌套格式。
 function leaveMark(range,mark){
@@ -558,6 +611,44 @@ function runCommand(id){
  if(id==='undo')return undoEdit();
  if(id==='redo')return redoEdit();
 }
+
+function applyMarksToOffsets(start,end,marks){
+ if(end<=start)return false;
+ for(const id of marks){
+  const mark=INLINE_MARKS.find(item=>item.id===id);
+  if(!mark||mark.tag==='a')continue;
+  const range=rangeAtOffsets(start,end);
+  if(range)wrapRange(range,mark.tag);
+ }
+ restoreOffsets(start,end);
+ return true;
+}
+
+editor.addEventListener('compositionstart',()=>{
+ const range=selectionInEditor();
+ if(!range)return;
+ saveSelection();
+ compositionStart=textOffsets(range).start;
+ compositionMarks=new Set(pendingMarks);
+ composing=true;
+});
+editor.addEventListener('compositionend',()=>{
+ if(compositionStart===null){composing=false;return;}
+ // Some engines insert the committed string before compositionend, while
+ // others emit a final insertText immediately afterwards. Handle the first
+ // case here and leave the second to beforeinput below.
+ const current=selectionInEditor();
+ const end=current?Math.max(textOffsets(current).start,textOffsets(current).end):compositionStart;
+ if(end>compositionStart&&compositionMarks.size){
+  applyMarksToOffsets(compositionStart,end,compositionMarks);
+  restoreOffsets(end,end);
+  scheduleTypingHistory();
+  syncToolbarState();
+ }
+ compositionStart=null;
+ compositionMarks.clear();
+ composing=false;
+});
 
 editor.addEventListener('beforeinput',event=>{
  if(event.isComposing)return;

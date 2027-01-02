@@ -23,6 +23,34 @@ test('未登记的多文件 Demo 和外部项目不暴露源码',()=>{
   assert.deepEqual(getSourceFiles(asset('remote',{source:'external',code:undefined})),[]);
 });
 
+test('NexaDesk 源码页优先关键 XAML，完整 ZIP 仍与复制下载分开',async t=>{
+  const nexadesk=asset('nexadesk-command-ui',{title:'NexaDesk WinUI 命令启动器',source:'external',code:undefined,
+    url:'https://github.com/weepwood/NexaDesk',originRepo:'https://github.com/weepwood/NexaDesk',
+    sourceUrl:'https://github.com/weepwood/NexaDesk/blob/main/src/NexaDesk/Views/CommandPaletteWindow.xaml',
+    license:'作者及各项许可待核实'});
+  const {get,click}=await mountLibrary(t,{items:[nexadesk]});
+  const preview=get('#preview-stage .preview-placeholder');
+  assert.equal(preview.querySelector('strong').textContent,'Windows 原生应用');
+  const message=preview.querySelector('p').textContent;
+  assert.match(message,/本站仅提供资料和源文件链接/);
+  assert.match(message,/不提供独立网页预览/);
+  assert.equal(preview.querySelector('a').href,nexadesk.sourceUrl);
+  await click('#preview-info');
+  await click('#tab-page-info');
+  assert.equal(get('#dialog-page-info .page-info-empty strong').textContent,'Windows 原生应用');
+  assert.equal(get('#dialog-page-info .page-info-empty p').textContent,message);
+  assert.doesNotMatch(get('#dialog-page-info').textContent,/可在预览中查看交互与视觉效果/);
+  await click('#tab-source');
+  assert.match(get('.source-compact-toggle').textContent,/XAML 与仓库 ZIP/);
+  assert.match(get('#source-code').textContent,/关键 XAML 源码/);
+  assert.equal(get('#source-repo').textContent.trim(),'关键 XAML 源码');
+  assert.equal(get('#source-repo').href,nexadesk.sourceUrl);
+  assert.equal(get('#source-repo-archive').href,'https://api.github.com/repos/weepwood/NexaDesk/zipball');
+  assert.equal(get('#source-copy').disabled,true);
+  assert.equal(get('#source-download').disabled,true);
+  assert.match(get('.source-delivery-note').textContent,/不是本站可复制资产/);
+});
+
 test('页签指示线不拦截指针，静止边框保留选中态',()=>{
   const css=readFileSync(new URL('../assets/ui/dialog.css',import.meta.url),'utf8');
   assert.match(css,/\.dialog-tab-indicator\{[^}]*pointer-events:none/);

@@ -251,6 +251,17 @@ test('otp-input-lab 重发和输入法开始均撤销旧结果，倒计时刷新
   assert.match(status(), /待验证/);
 });
 
+test('otp-input-lab 重发后把键盘焦点送回当前可编辑格，粘贴起点在操作前可见', t => {
+  const {window, get, current, paste} = openOtp(t);
+  assert.match(get('#pasteHint').textContent, /从当前格开始/);
+  assert.match(get('#pasteHint').textContent, /先回首格/);
+  paste('123');
+  get('#resendBtn').focus();
+  get('#resendBtn').click();
+  assert.equal(window.document.activeElement, current());
+  assert.notEqual(window.document.activeElement, window.document.body);
+});
+
 test('otp-input-lab 减少动效时不触发完成脉冲，窄屏八位分组，数字与结果色满足 AA', t => {
   for (const prefersReducedMotion of ['no-preference', 'reduce']) {
     const {window, get, stage, paste} = openOtp(t, {width: 320, prefersReducedMotion});

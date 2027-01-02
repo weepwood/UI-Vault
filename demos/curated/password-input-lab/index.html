@@ -135,10 +135,11 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 <p class="warnbox"><strong>演示页，请勿输入真实密码。</strong>本页为虚构实验：密码只存在页面内存中，读数与播报只呈现长度、字符类构成、规则结果与强度分，绝不回显、不记录明文；不联网、不保存、不发送。</p>
 <label for="pw-input">新密码</label>
 <div class="pwfield">
-<input id="pw-input" type="password" placeholder="输入一段虚构密码试试" aria-describedby="pw-help validation-status" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+<input id="pw-input" type="password" placeholder="输入一段虚构密码试试" aria-describedby="pw-help pw-units validation-status" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 <button class="act" type="button" id="visibility-toggle" aria-pressed="false" aria-label="显示密码" aria-controls="pw-input">显示</button>
 </div>
 <p class="muted" id="pw-help">键盘：直接键入或粘贴（粘贴不拦截、整段走同一校验入口）；可见性按钮可 Tab 到达、Enter/Space 切换显示与隐藏，切换不改变密码值。规则与强度随输入实时派生，下方逐条呈现。</p>
+<p class="muted" id="pw-units">计量口径：长度按 JavaScript UTF-16 码元计数；构成按字符分类，只把 ASCII 的 A–Z、a–z、0–9 分别计入字母和数字，其余字符（含空格、标点、中文与 emoji）计入符号类。</p>
 <p class="muted" id="validation-status">请输入演示密码。</p>
 <ul class="rules" id="rules-list" aria-label="规则校验结果"></ul>
 <h2 style="margin-top:18px">强度（与规则独立）</h2>
@@ -175,8 +176,8 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 </div>
 <h2 style="margin-top:18px">密码读数（不含明文）</h2>
 <div class="stats">
-<div><b id="stat-length">—</b><span>密码长度</span></div>
-<div><b id="stat-distinct">—</b><span>字符类种数</span></div>
+<div><b id="stat-length">—</b><span>长度（UTF-16 码元）</span></div>
+<div><b id="stat-distinct">—</b><span>字符类种数（ASCII 分类）</span></div>
 <div><b id="stat-rules">—</b><span>规则通过</span></div>
 <div><b id="stat-strength">—</b><span>强度分（0–4）</span></div>
 <div><b id="stat-edits">—</b><span>累计输入变更</span></div>
@@ -187,7 +188,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 </div>
 <div class="card">
 <h2>口径说明</h2>
-<p class="muted">规则：长度下限三档可调、四个字符类要求可开关，规则集按当前配置由 checkRules 现算；改配置只改规则不改密码。强度：strengthOf 独立派生——长度分（≥8/≥12/≥20 得 1/2/3）+ 多样性分（3 类 1 分、4 类 2 分）− 惩罚（相同字符连续重复 ≥3 扣 1、升/降序序列 ≥4 扣 1)，钳制 0–4。两个预置示例是对照组：「Password1234」满足默认规则、强度 2（中等）；长口令「yunling station morning fog」强度 3（较强）却不满足默认规则（缺大写与数字）——这正是 NIST SP 800-63B 长度优先、组合规则不被推荐的直观演示。可见性切换只改呈现：不改值、不重建输入框、焦点与光标保持。</p>
+<p class="muted">规则：长度下限三档可调、四个字符类要求可开关，规则集按当前配置由 checkRules 现算；长度按 UTF-16 码元，构成按 ASCII 范围分类，其余字符计入符号类。改配置只改规则不改密码。强度：strengthOf 独立派生——长度分（≥8/≥12/≥20 得 1/2/3）+ 多样性分（3 类 1 分、4 类 2 分）− 惩罚（相同字符连续重复 ≥3 扣 1、升/降序序列 ≥4 扣 1)，钳制 0–4。两个预置示例是对照组：「Password1234」满足默认规则、强度 2（中等）；长口令「yunling station morning fog」强度 3（较强）却不满足默认规则（缺大写与数字）——这正是 NIST SP 800-63B 长度优先、组合规则不被推荐的直观演示。可见性切换只改呈现：不改值、不重建输入框、焦点与光标保持。</p>
 </div>
 </div></details>
 <div class="sr" aria-live="polite" id="live"></div>
@@ -199,7 +200,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 const MIN_LEN_OPTIONS=[8,12,16];
 const DEFAULT_MIN_LEN=12;
 const CLASS_KEYS=['upper','lower','digit','symbol'];
-const CLASS_LABELS={upper:'大写字母',lower:'小写字母',digit:'数字',symbol:'符号（含空格与标点）'};
+const CLASS_LABELS={upper:'大写字母（ASCII A–Z）',lower:'小写字母（ASCII a–z）',digit:'数字（ASCII 0–9）',symbol:'符号类（其余字符，含空格与标点）'};
 const STRENGTH_LABELS=['很弱','较弱','中等','较强','很强'];
 const EXAMPLE_COMPLIANT='Password1234';
 const EXAMPLE_PASSPHRASE='yunling station morning fog';
@@ -229,7 +230,7 @@ function distinctClasses(c){return CLASS_KEYS.filter(k=>c[k]>0).length;}
 function checkRules(pw,cfg){
 const c=classCounts(pw);
 const len=typeof pw==='string'?pw.length:0;
-const rules=[{key:'length',label:'长度至少 '+cfg.minLen+' 个字符',required:true,pass:len>=cfg.minLen,detail:'当前 '+len+' 个'}];
+const rules=[{key:'length',label:'长度至少 '+cfg.minLen+' 个 UTF-16 码元',required:true,pass:len>=cfg.minLen,detail:'当前 '+len+' 个 UTF-16 码元'}];
 for(const k of CLASS_KEYS){
 rules.push({key:'class-'+k,label:'包含'+CLASS_LABELS[k],required:!!cfg.require[k],pass:c[k]>0,detail:'当前 '+c[k]+' 个'});
 }
@@ -306,6 +307,7 @@ state.lastNote='已确认设置（演示口径：第 '+state.counts.confirms+' �
 return{ok:true,confirms:state.counts.confirms};
 }
 function resetAll(){
+cancelAnnouncement(true);
 state.password='';state.minLen=DEFAULT_MIN_LEN;state.require={...DEFAULT_REQUIRE};state.visible=false;
 state.counts={edits:0,toggles:0,confirms:0,blocked:0,badType:0,badValue:0,rulesUnmet:0};
 state.lastNote='已恢复默认：长度下限 '+DEFAULT_MIN_LEN+'、要求大写/小写/数字、密码已清空';
@@ -323,12 +325,28 @@ counts:{edits:s.counts.edits,toggles:s.counts.toggles,confirms:s.counts.confirms
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
 const inputEl=$('pw-input'),toggleEl=$('visibility-toggle'),liveEl=$('live'),feedbackEl=$('feedback');
-let lastAnnounce=0;
+let lastAnnounce=Number.NEGATIVE_INFINITY;
+let announceTimer=null;
+let pendingAnnouncement='';
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function cancelAnnouncement(resetClock=false){
+if(announceTimer!==null){clearTimeout(announceTimer);announceTimer=null;}
+pendingAnnouncement='';
+if(resetClock)lastAnnounce=Number.NEGATIVE_INFINITY;
+}
+function flushAnnouncement(){
+announceTimer=null;
+const msg=pendingAnnouncement;pendingAnnouncement='';
+if(!msg)return;
+lastAnnounce=Date.now();liveEl.textContent=msg;
+}
 function announce(msg){
 const now=Date.now();
-if(now-lastAnnounce<900)return;
-lastAnnounce=now;liveEl.textContent=msg;
+if(announceTimer!==null){pendingAnnouncement=msg;return;}
+const wait=900-(now-lastAnnounce);
+if(wait<=0){lastAnnounce=now;liveEl.textContent=msg;return;}
+pendingAnnouncement=msg;
+announceTimer=setTimeout(flushAnnouncement,wait);
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
 function renderRules(s){
@@ -355,11 +373,11 @@ const segs=$('strength-segs').children;
 const segClass=s.strength.score>=3?'on-strong':s.strength.score===2?'on-mid':'on-weak';
 for(let i=0;i<segs.length;i++)segs[i].className=i<s.strength.score?segClass:'';
 $('strength-label').textContent='强度：'+s.strength.label+(s.strength.empty?'':'（'+s.strength.score+'/4）');
-$('strength-detail').textContent=s.strength.empty?'输入后由长度、多样性与惩罚同源派生':'长度分 '+s.strength.lengthPoints+' + 多样性分 '+s.strength.classPoints+(s.strength.penalty?' − 惩罚 '+s.strength.penalty+'（'+s.strength.penaltyNotes.join('；')+'）':'')+'；构成 大写 '+s.classes.upper+' · 小写 '+s.classes.lower+' · 数字 '+s.classes.digit+' · 符号 '+s.classes.symbol;
+$('strength-detail').textContent=s.strength.empty?'输入后由 UTF-16 长度、多样性与惩罚同源派生':'长度分 '+s.strength.lengthPoints+' + 多样性分 '+s.strength.classPoints+(s.strength.penalty?' − 惩罚 '+s.strength.penalty+'（'+s.strength.penaltyNotes.join('；')+'）':'')+'；构成（ASCII 分类，其余计入符号类） 大写 '+s.classes.upper+' · 小写 '+s.classes.lower+' · 数字 '+s.classes.digit+' · 符号类 '+s.classes.symbol;
 document.querySelectorAll('#minlen-group [data-minlen]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.getAttribute('data-minlen'))===s.minLen)));
 document.querySelectorAll('#require-group [data-require]').forEach(cb=>{cb.checked=!!s.require[cb.getAttribute('data-require')];});
 $('confirm-button').disabled=!s.allPass;
-$('stat-length').textContent=String(s.length);
+$('stat-length').textContent=String(s.length)+' 码元';
 $('stat-distinct').textContent=String(s.distinct)+' 类';
 $('stat-rules').textContent=s.passedCount+'/'+s.requiredCount;
 $('stat-strength').textContent=s.strength.empty?'—':String(s.strength.score);
@@ -393,7 +411,7 @@ document.querySelectorAll('#minlen-group [data-minlen]').forEach(b=>b.addEventLi
 document.querySelectorAll('#require-group [data-require]').forEach(cb=>cb.addEventListener('change',()=>{setRequire(cb.getAttribute('data-require'),cb.checked,'checkbox');afterChange();}));
 $('example-compliant').addEventListener('click',()=>{setPassword(EXAMPLE_COMPLIANT,'example');inputEl.value=EXAMPLE_COMPLIANT;afterChange();inputEl.focus();});
 $('example-passphrase').addEventListener('click',()=>{setPassword(EXAMPLE_PASSPHRASE,'example');inputEl.value=EXAMPLE_PASSPHRASE;afterChange();inputEl.focus();});
-$('clear-button').addEventListener('click',()=>{setPassword('','button');inputEl.value='';afterChange();inputEl.focus();});
+$('clear-button').addEventListener('click',()=>{cancelAnnouncement(true);setPassword('','button');inputEl.value='';afterChange();inputEl.focus();});
 $('confirm-button').addEventListener('click',()=>{confirmPassword('button');afterChange();});
 $('reset-button').addEventListener('click',()=>{resetAll();inputEl.value='';afterChange();inputEl.focus();});
 renderAll();

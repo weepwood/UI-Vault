@@ -16,23 +16,27 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .field:focus-within{border-color:var(--accent)}
 .field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;padding:12px 14px;outline:none;min-height:44px;font-size:16px}
 .field input::placeholder{color:var(--muted);opacity:1}
+.count{flex:none;font-variant-numeric:tabular-nums}
+.field input:placeholder-shown + .count{position:absolute;clip-path:inset(50%)}
 .field:has(input:enabled:hover){border-color:var(--accent)}
 .field:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .field:has(input:disabled){border:1px dashed var(--muted);cursor:not-allowed}
 .field input:disabled{color:var(--muted);opacity:1;cursor:not-allowed}
 .chev{flex:none;border:0;background:none;color:var(--muted);font-size:17px;padding:10px 14px;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.4,.4,1)}
 .field.open .chev{transform:rotate(180deg)}
-.list{position:fixed;left:var(--list-x,0px);top:var(--list-y,0px);width:var(--list-width,280px);max-height:var(--list-height,280px);background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:5px;box-shadow:0 8px 28px rgb(0 0 0/.13);z-index:5;overflow:auto;transform-origin:var(--origin,top);opacity:1;transform:scale(1);transition:opacity 140ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete}
-.list[hidden]{display:none;opacity:0;transform:scale(.97);pointer-events:none}
-@starting-style{.list:not([hidden]){opacity:0;transform:scale(.97)}}
-.opt{display:flex;width:100%;align-items:baseline;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer}
+.popup{position:fixed;left:var(--list-x,0px);top:var(--list-y,0px);width:var(--list-width,280px);max-height:var(--list-height,280px);z-index:5;transform-origin:var(--origin,top);opacity:1;transform:scale(1);transition:opacity 140ms ease,transform 170ms cubic-bezier(.2,.75,.25,1),display 170ms allow-discrete}
+.popup[hidden]{display:none;opacity:0;transform:scale(.97);pointer-events:none}
+@starting-style{.popup:not([hidden]){opacity:0;transform:scale(.97)}}
+.list,.empty{position:relative;max-height:inherit;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:5px;box-shadow:0 8px 28px rgb(0 0 0/.13)}
+.opt{position:relative;display:flex;width:100%;min-height:44px;align-items:baseline;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer}
 .opt .code{font:600 12px/1 ui-monospace,monospace;color:var(--muted);letter-spacing:.04em}
 .opt .tick{margin-left:auto;color:var(--accent);font-weight:700;visibility:hidden}
 .opt[aria-selected="true"] .tick{visibility:visible}
 .opt.active{background:light-dark(#e9f1ea,#31453a)}
-.opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px;padding:0 1px}
-.empty{padding:16px 10px;color:var(--muted);font-size:13.5px;text-align:center}
-.empty button{margin-top:8px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
+.opt.active::before{content:"";position:absolute;left:4px;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+.opt mark{background:light-dark(#ffe9a8,#7a5c14);color:inherit;border-radius:2px}
+.empty{padding:21px 15px;color:var(--muted);font-size:13.5px;text-align:center}
+.empty button{min-height:44px;margin-top:8px;border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;cursor:pointer}
 .readout{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;font-size:13.5px;color:var(--muted)}
 .readout b{color:var(--ink);font-variant-numeric:tabular-nums}
 .status{min-height:1.6em;color:var(--accent);font-weight:600;margin:8px 0 0;font-size:13.5px}
@@ -76,107 +80,193 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
   <div class="box">
     <div class="field" id="field">
       <input id="input" type="text" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-label="选择城市，可输入关键词过滤" placeholder="选择城市，输入如「南」过滤…" autocomplete="off">
+      <span class="count muted" id="count" aria-live="polite" aria-atomic="true"></span>
       <button class="chev" id="chev" type="button" tabindex="-1" aria-hidden="true">⌄</button>
     </div>
-    <div class="list" id="list" role="listbox" aria-label="城市候选" hidden></div>
+    <div class="popup" id="popup" hidden inert>
+      <div class="list" id="list" role="listbox" aria-label="城市候选"></div>
+      <div class="empty" id="empty" hidden>
+        没有匹配的城市，换个关键词试试<br>
+        <button id="clear" type="button">清空输入</button>
+      </div>
+    </div>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <p class="readout" id="readout">当前选择：<b>未选择</b></p>
-  <p class="kbd">↑↓ 移动 · Enter 选定 · Esc 收起（再按一次清空输入）· Home / End 跳到首尾</p>
+  <p class="kbd">↑↓ 移动 · Home / End 跳到首尾 · Enter 选定 · Esc 收起，再按一次清除已选城市</p>
 </section>
 </main>
 <script>
 "use strict";
 const CITIES=[['上海','SHA'],['北京','PEK'],['广州','CAN'],['深圳','SZX'],['成都','CTU'],['杭州','HGH'],['南京','NKG'],['武汉','WUH'],['西安','XIY'],['重庆','CKG'],['长沙','CSX'],['青岛','TAO']];
-const field=document.getElementById('field'),input=document.getElementById('input'),
-list=document.getElementById('list'),status=document.getElementById('status'),readout=document.getElementById('readout');
-let value=null, activeIdx=-1, open=false;
-function filtered(){
-const q=input.value.trim().toLowerCase();
-if(value&&input.value===value[0])return CITIES;
-return CITIES.filter(([n,c])=>!q||n.toLowerCase().includes(q)||c.toLowerCase().includes(q));
-}
-function renderList(){
-const items=filtered();list.innerHTML='';
-if(!items.length){
-const d=document.createElement('div');d.className='empty';
-d.append(document.createTextNode('没有匹配的城市，换个关键词试试'));
-const clr=document.createElement('button');clr.type='button';clr.textContent='清空输入';
-clr.tabIndex=-1;clr.addEventListener('pointerdown',e=>e.preventDefault());
-clr.addEventListener('click',()=>{input.value='';activeIdx=-1;renderList();placeList();input.focus();});
-d.append(document.createElement('br'),clr);list.appendChild(d);activeIdx=-1;syncActive();return;
-}
-items.forEach(([name,code],i)=>{
-const o=document.createElement('button');o.type='button';o.tabIndex=-1;o.className='opt'+(i===activeIdx?' active':'');
-o.setAttribute('role','option');o.id='opt-'+i;
-o.setAttribute('aria-selected',value&&value[0]===name?'true':'false');
-const q=input.value.trim();
-if(q&&!(value&&input.value===value[0])){
-const idx=name.toLowerCase().indexOf(q.toLowerCase());
-if(idx>=0){const a=document.createElement('span');a.textContent=name.slice(0,idx);
-const mk=document.createElement('mark');mk.textContent=name.slice(idx,idx+q.length);
-const c=document.createElement('span');c.textContent=name.slice(idx+q.length);o.append(a,mk,c);}
-else o.textContent=name;
-}else o.textContent=name;
-const cd=document.createElement('span');cd.className='code';cd.textContent=code;o.appendChild(cd);
-const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';o.appendChild(tick);
-o.addEventListener('pointerdown',e=>e.preventDefault());
-o.addEventListener('click',()=>choose([name,code]));
-o.addEventListener('mousemove',()=>{if(activeIdx!==i){activeIdx=i;paint();}});
-list.appendChild(o);
-});
-syncActive();
-}
-function syncActive(){const option=open&&activeIdx>=0?list.querySelector('#opt-'+activeIdx):null;if(option)input.setAttribute('aria-activedescendant',option.id);else input.removeAttribute('aria-activedescendant');}
-function paint(){[...list.querySelectorAll('.opt')].forEach((o,i)=>o.classList.toggle('active',i===activeIdx));syncActive();}
-function placeList(){
- if(!open)return;
- const r=field.getBoundingClientRect(),gap=6,margin=10;
- const below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
- const desired=Math.min(280,list.scrollHeight+2);
- const up=below<desired&&above>below;
- const height=Math.max(0,Math.min(280,up?above:below));
- list.style.setProperty('--list-x',Math.max(margin,Math.min(r.left,innerWidth-margin-r.width))+'px');
- list.style.setProperty('--list-width',Math.min(r.width,innerWidth-margin*2)+'px');
- list.style.setProperty('--list-height',height+'px');
- list.style.setProperty('--origin',up?'bottom':'top');
- list.style.setProperty('--list-y',(up?r.top-gap-Math.min(desired,height):r.bottom+gap)+'px');
-}
-function setOpen(v){
- open=v;list.hidden=!v;list.inert=!v;field.classList.toggle('open',v);
- input.setAttribute('aria-expanded',String(v));
- if(v){const items=filtered();activeIdx=items.length?Math.min(Math.max(activeIdx,0),items.length-1):-1;renderList();placeList();}
- else{activeIdx=-1;syncActive();}
-}
-function restoreSelection(){input.value=value?value[0]:'';}
-function closeUncommitted(){setOpen(false);restoreSelection();}
-function navigateOption(){paint();list.querySelector('.opt.active')?.scrollIntoView({block:'nearest'});}
+const field=document.getElementById('field'), input=document.getElementById('input');
+const box=field.closest('.box'), popup=document.getElementById('popup'), list=document.getElementById('list');
+const empty=document.getElementById('empty'), clear=document.getElementById('clear'), count=document.getElementById('count');
+const status=document.getElementById('status'), readout=document.querySelector('#readout b');
+let value=null, items=[], activeIdx=-1, open=false;
 
-function choose(city){
-value=city;input.value=city[0];setOpen(false);
-readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent=`${city[0]}（${city[1]}）`;readout.appendChild(b);
-status.textContent=`已选择 ${city[0]}`;
-input.focus();
+function renderList(query){
+  list.replaceChildren();
+  list.hidden=!items.length;
+  empty.hidden=!!items.length;
+  count.textContent=`共 ${items.length} 项`;
+  items.forEach(([name,code],i)=>{
+    const o=document.createElement('button');
+    o.type='button';o.tabIndex=-1;o.className='opt';o.id='opt-'+i;
+    o.setAttribute('role','option');
+    o.setAttribute('aria-selected',String(value?.[0]===name));
+    const label=document.createElement('span');
+    label.className='name';
+    const idx=query?name.toLowerCase().indexOf(query):-1;
+    if(idx>=0){
+      const mark=document.createElement('mark');
+      mark.textContent=name.slice(idx,idx+query.length);
+      label.append(name.slice(0,idx),mark,name.slice(idx+query.length));
+    }else label.textContent=name;
+    const cd=document.createElement('span');cd.className='code';cd.textContent=code;
+    const tick=document.createElement('span');tick.className='tick';tick.textContent='✓';
+    tick.setAttribute('aria-hidden','true');
+    o.append(label,cd,tick);
+    o.addEventListener('click',()=>choose(items[i]));
+    o.addEventListener('pointermove',e=>{
+      if(e.pointerType==='mouse'&&activeIdx!==i)navigateOption(i);
+    });
+    list.appendChild(o);
+  });
+  list.scrollTop=0;
 }
-input.addEventListener('focus',()=>setOpen(true));
-input.addEventListener('click',()=>{if(!open)setOpen(true);});
-input.addEventListener('blur',()=>{closeUncommitted();});
-window.addEventListener('resize',placeList);window.addEventListener('scroll',placeList,true);
-input.addEventListener('input',e=>{if(e.isComposing)return;activeIdx=0;setOpen(true);});
-input.addEventListener('compositionend',()=>{activeIdx=0;setOpen(true);});
+
+function setActive(index){
+  activeIdx=index;
+  const option=list.children[index];
+  list.querySelector('.active')?.classList.remove('active');
+  if(option){
+    option.classList.add('active');
+    input.setAttribute('aria-activedescendant',option.id);
+  }else input.removeAttribute('aria-activedescendant');
+}
+
+function activeOverflow(){
+  // 使用列表内坐标，避免开合缩放影响读数或带动宿主页面滚动。
+  const option=list.children[activeIdx];
+  if(!option)return 0;
+  const top=option.offsetTop-list.scrollTop;
+  return top<0?top:Math.max(0,top+option.offsetHeight-list.clientHeight);
+}
+function revealActive(){
+  const delta=activeOverflow();
+  if(!delta)return;
+  const padding=list.firstElementChild.offsetTop;
+  const room=list.clientHeight-list.children[activeIdx].offsetHeight;
+  list.scrollTop+=delta+Math.sign(delta)*Math.max(0,Math.min(padding,room));
+}
+function navigateOption(index){
+  setActive(index);
+  revealActive();
+}
+function placeList(){
+  if(!open)return;
+  const r=field.getBoundingClientRect(),gap=6,margin=10;
+  const below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
+  const width=Math.min(r.width,innerWidth-margin*2);
+  popup.style.setProperty('--list-x',Math.max(margin,Math.min(r.left,innerWidth-margin-width))+'px');
+  popup.style.setProperty('--list-width',width+'px');
+  const desired=Math.min(280,(items.length?list:empty).scrollHeight+2);
+  const up=below<desired&&above>below;
+  // clientHeight 取整，限高向下取整以免末行被裁掉不足 1px。
+  const height=Math.max(0,Math.min(280,Math.floor(up?above:below)));
+  popup.style.setProperty('--list-height',height+'px');
+  popup.style.setProperty('--origin',up?'bottom':'top');
+  popup.style.setProperty('--list-y',(up?r.top-gap-Math.min(desired,height):r.bottom+gap)+'px');
+  revealActive();
+}
+
+function showList(activateFirst=true){
+  const query=value&&input.value===value[0]?'':input.value.trim().toLowerCase();
+  items=CITIES.filter(([name,code])=>name.toLowerCase().includes(query)||code.toLowerCase().includes(query));
+  open=true;popup.hidden=false;popup.inert=false;field.classList.add('open');
+  input.setAttribute('aria-expanded','true');
+  renderList(query);
+  setActive(activateFirst&&items.length?0:-1);
+  placeList();
+}
+function closeList(){
+  open=false;popup.hidden=true;popup.inert=true;field.classList.remove('open');
+  input.setAttribute('aria-expanded','false');
+  count.textContent='';
+  setActive(-1);
+  input.value=value?.[0]??'';
+}
+function choose(city){
+  value=city;
+  input.focus({preventScroll:true});
+  closeList();
+  readout.textContent=`${city[0]}（${city[1]}）`;
+  status.textContent=`已选择 ${city[0]}`;
+}
+
+input.addEventListener('focus',()=>{if(!open)showList();});
+input.addEventListener('click',()=>{if(!open)showList();});
+input.addEventListener('input',e=>{if(!e.isComposing)showList();});
+input.addEventListener('compositionend',()=>showList());
 input.addEventListener('keydown',e=>{
-if(e.isComposing||e.keyCode===229)return;
-const items=filtered();
-if(e.key==='ArrowDown'){e.preventDefault();if(!open)setOpen(true);else activeIdx=Math.min(items.length-1,activeIdx+1);navigateOption();}
-else if(e.key==='ArrowUp'){e.preventDefault();if(!open){setOpen(true);activeIdx=items.length-1;}else activeIdx=items.length?Math.max(0,activeIdx-1):-1;navigateOption();}
-else if(e.key==='Home'&&open){e.preventDefault();activeIdx=items.length?0:-1;navigateOption();}
-else if(e.key==='End'&&open){e.preventDefault();activeIdx=items.length-1;navigateOption();}
-else if(e.key==='Enter'){e.preventDefault();if(open&&activeIdx>=0&&items[activeIdx])choose(items[activeIdx]);}
-else if(e.key==='Escape'){if(open){e.preventDefault();closeUncommitted();}else{input.value='';value=null;readout.innerHTML='当前选择：';const b=document.createElement('b');b.textContent='未选择';readout.appendChild(b);status.textContent='已清除选择';}}
+  if(e.isComposing||e.keyCode===229)return;
+  const last=items.length-1;
+  if(e.key==='ArrowDown'){
+    e.preventDefault();
+    if(!open)showList();
+    else navigateOption(Math.min(last,activeIdx+1));
+  }else if(e.key==='ArrowUp'){
+    e.preventDefault();
+    if(!open){showList();navigateOption(items.length-1);}
+    else navigateOption(items.length?Math.max(0,activeIdx-1):-1);
+  }else if(e.key==='Home'&&open){e.preventDefault();navigateOption(items.length?0:-1);}
+  else if(e.key==='End'&&open){e.preventDefault();navigateOption(last);}
+  else if(e.key==='Enter'){
+    e.preventDefault();
+    if(open&&items[activeIdx]&&!activeOverflow())choose(items[activeIdx]);
+  }else if(e.key==='Escape'){
+    e.preventDefault();
+    if(!open){
+      value=null;
+      readout.textContent='未选择';
+      status.textContent='已清除选择';
+    }
+    closeList();
+  }
 });
-document.getElementById('chev').addEventListener('pointerdown',e=>e.preventDefault());
-document.getElementById('chev').addEventListener('click',()=>{const was=open;input.focus();if(was)closeUncommitted();else setOpen(true);});
-// 点击冒泡到 document 时，「清空输入」按钮已被重绘移除，需按原始事件路径判断内外。
-document.addEventListener('click',e=>{if(!e.composedPath().includes(field.closest('.box')))closeUncommitted();});
+
+// 主站触屏 iframe 在 pointerdown 被取消后仍可能派发 mousedown。只阻止抢焦，等 click 再提交。
+function keepInputFocus(e){
+  if(e.target.closest('button'))e.preventDefault();
+}
+box.addEventListener('pointerdown',keepInputFocus);
+box.addEventListener('mousedown',keepInputFocus);
+box.addEventListener('focusout',e=>{
+  if(!box.contains(e.relatedTarget))closeList();
+});
+clear.addEventListener('click',()=>{
+  input.focus({preventScroll:true});
+  input.value='';
+  showList(false);
+});
+clear.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    e.preventDefault();
+    input.focus({preventScroll:true});
+    closeList();
+  }
+});
+document.getElementById('chev').addEventListener('click',()=>{
+  const wasOpen=open;
+  input.focus();
+  if(wasOpen)closeList();
+  else if(!open)showList();
+});
+document.addEventListener('click',e=>{if(open&&!e.composedPath().includes(box))closeList();});
+// 手动滚开活动行时不要抢回滚动位置，也不要让 Enter 提交屏外项。
+list.addEventListener('scroll',()=>{if(open&&activeOverflow())setActive(-1);});
+window.addEventListener('resize',placeList);
+window.addEventListener('scroll',e=>{if(!popup.contains(e.target))placeList();},true);
 </script>
 </body></html>

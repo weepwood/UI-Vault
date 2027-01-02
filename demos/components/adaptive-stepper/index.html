@@ -12,7 +12,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .panel{position:relative;padding-block:clamp(16px,4vw,28px);margin-top:8px;overflow:hidden}
 button{
   font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--rule);border-radius:8px;
-  min-height:42px;padding:5px 14px;font-size:13px;font-weight:650;
+  min-height:44px;padding:5px 14px;font-size:13px;font-weight:650;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),background-color var(--motion-fast),opacity var(--motion-slow);
@@ -44,8 +44,8 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .step-panel{margin-top:20px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
 .step-panel.swap{animation:swap .3s ease}
 @keyframes swap{from{opacity:0;transform:translateY(8px)}}
-.step-panel h2{margin:0 0 4px;font-size:18px}
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.step-panel h2{margin:0 0 4px;font-size:18px;outline-offset:1px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @media (any-pointer: coarse){
   .step,button{--press-scale:1;min-width:44px;min-height:44px}
 }
@@ -60,7 +60,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
     <span class="line-fill" id="lineFill" aria-hidden="true"></span>
   </div>
   <div class="step-panel" id="stepPanel">
-    <h2 id="stepTitle"></h2>
+    <h2 id="stepTitle" tabindex="-1"></h2>
     <p class="muted" id="stepBody" style="margin:0"></p>
   </div>
   <div class="controls" style="margin-top:16px">
@@ -86,21 +86,26 @@ STEPS.forEach(([name],i)=>{
 });
 function go(n){
   cur=Math.max(0,Math.min(STEPS.length-1,n));
+  const first=cur===0,last=cur===STEPS.length-1;
   stepEls.forEach((el,i)=>{
-    el.classList.toggle('done',i<cur||(cur===STEPS.length-1));
-    el.classList.toggle('current',i===cur&&cur!==STEPS.length-1);
-    el.querySelector('.dot').textContent=(i<cur||cur===STEPS.length-1)?'✓':String(i+1);
+    const done=i<cur||last;
+    el.classList.toggle('done',done);
+    el.classList.toggle('current',i===cur&&!last);
+    el.querySelector('.dot').textContent=done?'✓':String(i+1);
     if(i===cur)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
     el.disabled=i>cur;
   });
   fill.style.transform=`scaleX(${cur/(STEPS.length-1)})`;
   title.textContent=`第 ${cur+1} 步 · ${STEPS[cur][0]}`;
   body.textContent=STEPS[cur][1];
-  panel.classList.remove('swap');void panel.offsetWidth;panel.classList.add('swap');
-  backBtn.disabled=cur===0;
-  nextBtn.textContent=cur===STEPS.length-1?'已完成':(cur===STEPS.length-2?'完成':'下一步');
-  nextBtn.disabled=cur===STEPS.length-1;
-  live.textContent=cur===STEPS.length-1?'流程已完成':`当前第 ${cur+1} 步：${STEPS[cur][0]}`;
+  panel.classList.remove('swap');
+  // 在按钮禁用前转移焦点，避免淡入期间隐藏键盘焦点环。
+  if((first&&document.activeElement===backBtn)||(last&&document.activeElement===nextBtn))title.focus();
+  if(!title.matches(':focus-visible')){void panel.offsetWidth;panel.classList.add('swap');}
+  backBtn.disabled=first;
+  nextBtn.textContent=last?'已完成':(cur===STEPS.length-2?'完成':'下一步');
+  nextBtn.disabled=last;
+  live.textContent=last?'流程已完成':`当前第 ${cur+1} 步：${STEPS[cur][0]}`;
 }
 backBtn.addEventListener('click',()=>go(cur-1));
 nextBtn.addEventListener('click',()=>go(cur+1));

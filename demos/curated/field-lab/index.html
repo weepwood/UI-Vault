@@ -16,7 +16,8 @@
    本地校验默认失焦后显示，也可选输入即时或仅提交时。提交尝试后全部实时校验。
    模拟服务端错误立即显示，编辑清除。aria-invalid 只跟随已显示错误。
    field-<key> 关联 -label；aria-describedby 按 -helper、-error 排序，隐藏即移除。
-   aria-live 只报错误出现、来源切换与清除；提交被拒只报汇总并聚焦首个错误。
+   错误显现与清除按可见变化计数。提交被拒只播报汇总并聚焦首个错误。
+   组词按键交给输入法，忽略同次按键引发的默认按钮激活和表单提交。
 */
 :root{
   color-scheme:light;
@@ -293,7 +294,7 @@ const state = {
     touched: false,            // 失焦过
     dirty: false,              // 改过
     externalError: null,       // 模拟服务端错误，不受触碰门控
-    announcedSource: null,     // 已显示错误的来源，字数变化不触发重复播报
+    visibleSource: null,       // 上次渲染的可见错误来源，静默时也更新
   }])),
   submitTotal: 0,
   submitSuccessTotal: 0,
@@ -407,9 +408,7 @@ function deriveFieldState(def, s) {
   };
 }
 
-let suppressFieldAnnounce = false; // 提交/重置时逐字段静默，只播报汇总
-
-function render() {
+function render({announceFields = true} = {}) {
   const derived = FIELD_DEFS.map(def => deriveFieldState(def, state));
 
   FIELD_DEFS.forEach((def, i) => {
@@ -438,19 +437,15 @@ function render() {
     els.errorText.textContent = d.visibleError;
     els.error.hidden = !d.errorVisible;
 
-    // 显现/清除跳变播报：逐字输入不播报，只报状态跳变
+    // 可见性改变才计数。来源切换只更新播报，提交时由汇总代替逐项播报。
     const source = d.errorVisible ? d.errorSource : null;
-    if (source !== field.announcedSource) {
-      if (!suppressFieldAnnounce) {
-        if (d.visibleError) {
-          if (!field.announcedSource) state.errorShownTotal++;
-          announce(def.label + "：" + d.visibleError);
-        } else {
-          state.errorClearedTotal++;
-          announce(def.label + " 的错误已清除");
-        }
+    if (source !== field.visibleSource) {
+      if (!field.visibleSource) state.errorShownTotal++;
+      else if (!source) state.errorClearedTotal++;
+      field.visibleSource = source;
+      if (announceFields) {
+        announce(source ? def.label + "：" + d.visibleError : def.label + "的错误已清除");
       }
-      field.announcedSource = source;
     }
   });
 
@@ -486,10 +481,19 @@ function render() {
   }).join("");
 }
 
-// 字段事件：输入改事实，失焦置 touched；编辑清除服务端错误
+// compositionend 可能早于同一次按键的隐式点击。保留按键标记到松键，
+// 让输入法自行确认或取消候选，下一次普通按键无需等待。
+let composing = false;
+let imeKeyDown = false;
 for (const def of FIELD_DEFS) {
   const els = fieldEls[def.key];
   const field = state.fields[def.key];
+  els.input.addEventListener("compositionstart", () => { composing = true; });
+  els.input.addEventListener("compositionend", () => { composing = false; });
+  els.input.addEventListener("keydown", event => {
+    imeKeyDown = composing || event.isComposing || event.keyCode === 229;
+  });
+  els.input.addEventListener("keyup", () => { imeKeyDown = false; });
   els.input.addEventListener("input", () => {
     if (els.input.disabled || els.input.readOnly) {
       els.input.value = field.value;
@@ -504,10 +508,14 @@ for (const def of FIELD_DEFS) {
     }
     render();
   });
-  els.input.addEventListener("blur", () => {
+  els.input.addEventListener("blur", event => {
+    composing = false;
+    imeKeyDown = false;
     if (!field.touched) {
       field.touched = true;
-      render();
+      // 指针按下按钮先触发失焦，随后由提交或重置播报结果。Tab 失焦照常播报。
+      const pendingAction = event.relatedTarget?.matches("#submitButton:active, #resetButton:active");
+      render({announceFields: !pendingAction});
     }
   });
 }
@@ -515,26 +523,22 @@ for (const def of FIELD_DEFS) {
 // 提交：尝试后全部显现；被拒只播报汇总并聚焦首个错误字段
 function submitRegistration(event) {
   event.preventDefault();
+  if (composing || imeKeyDown) return;
   state.submitTotal++;
   state.submitAttempted = true;
-  suppressFieldAnnounce = true;
-  render();
-  suppressFieldAnnounce = false;
 
-  const invalid = FIELD_DEFS
-    .map(def => ({ def, d: deriveFieldState(def, state) }))
-    .filter(({ d }) => d.errorVisible);
+  const invalid = FIELD_DEFS.filter(def => deriveFieldState(def, state).errorVisible);
   if (invalid.length > 0) {
     state.submitRejectedTotal++;
     state.submittedOk = false;
     announce("提交未完成，有 " + invalid.length + " 个字段需要修正");
-    fieldEls[invalid[0].def.key].input.focus();
   } else {
     state.submitSuccessTotal++;
     state.submittedOk = true;
     announce("报名已提交（虚构演示）");
   }
-  render();
+  render({announceFields: false});
+  if (invalid.length) fieldEls[invalid[0].key].input.focus();
 }
 form.addEventListener("submit", submitRegistration);
 document.getElementById("submitButton").addEventListener("click", submitRegistration);
@@ -554,13 +558,11 @@ document.getElementById("resetButton").addEventListener("click", () => {
     field.touched = false;
     field.dirty = false;
     field.externalError = null;
+    field.visibleSource = null; // 重置保留累计值，下一次显现重新计数
     fieldEls[def.key].input.value = "";
   }
   state.submitAttempted = false;
   state.submittedOk = false;
-  suppressFieldAnnounce = true;
-  render();
-  suppressFieldAnnounce = false;
   announce("表单已重置");
   render();
 });

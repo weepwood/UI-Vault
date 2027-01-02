@@ -18,7 +18,7 @@
    用 aria-activedescendant 指向当前候选，Esc 关闭保留已输入文本，Enter/Tab 接受建议。
    中文输入法组合期间（compositionstart/end）不触发补全，避免拼音上屏被误判。 */
 :root{color-scheme:light;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
---bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#d8e0e6;
+--bg:#eef1f4;--surface:#fff;--panel:#f7f9fa;--ink:#1e2b34;--muted:#526671;--line:#81929d;
 --accent:#1059db;--accent-soft:#e3eff8;--chip-bg:#e3eff8;--chip-ink:#0b4bc4;--mark:#fff0b3;
 --ok:#137333;--radius:16px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
@@ -43,7 +43,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .chip{display:inline-flex;align-items:center;gap:2px;background:var(--chip-bg);color:var(--chip-ink);
 border-radius:999px;padding:0 8px;margin:0 1px;font-weight:600;line-height:1.7;user-select:none;white-space:nowrap}
 .popup{position:absolute;z-index:20;width:min(300px,100%);background:var(--surface);border:1px solid var(--line);
-border-radius:12px;box-shadow:0 12px 32px rgba(20,40,60,.18);padding:6px;display:none}
+border-radius:12px;box-shadow:0 12px 32px rgba(20,40,60,.18);padding:6px;display:none;overflow-y:auto}
 .popup.open{display:block;animation:pop .12s ease}
 @keyframes pop{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .popup .hint{font-size:13px;line-height:1.5;color:var(--muted);padding:4px 8px 6px}
@@ -283,8 +283,21 @@ function positionPopup(){
   const width=Math.min(300,composer.clientWidth);
   let left=rect.left-host.left;
   left=Math.max(0,Math.min(left,composer.clientWidth-width));
+  const margin=10;
+  const below=Math.max(0,window.innerHeight-rect.bottom-margin);
+  const above=Math.max(0,rect.top-margin);
+  popup.style.maxHeight='none';
+  const placeBelow=below>=above;
+  const available=placeBelow?below:above;
+  popup.style.maxHeight=Math.max(44,available)+'px';
   popup.style.left=left+'px';
-  popup.style.top=(rect.bottom-host.top+6)+'px';
+  if(placeBelow){
+    popup.style.top=(rect.bottom-host.top+6)+'px';
+    popup.style.bottom='auto';
+  }else{
+    popup.style.top='auto';
+    popup.style.bottom=(host.bottom-rect.top+6)+'px';
+  }
 }
 function renderPopup(){
   popup.textContent='';
@@ -327,10 +340,18 @@ function syncActive(){
   const cur=candidates[activeIndex];
   if(cur)editor.setAttribute('aria-activedescendant','mention-opt-'+cur.id);
   else editor.removeAttribute('aria-activedescendant');
+  const active=popup.querySelector('.opt[aria-selected="true"]');
+  if(active&&popup.clientHeight){
+    const top=active.offsetTop;
+    const bottom=top+active.offsetHeight;
+    if(top<popup.scrollTop)popup.scrollTop=top;
+    else if(bottom>popup.scrollTop+popup.clientHeight)popup.scrollTop=bottom-popup.clientHeight;
+  }
 }
 function openPopup(){
   popup.classList.add('open');
   positionPopup();
+  syncActive();
 }
 function closePopup(reason){
   if(reason==='escape'&&triggerCtx)suppressedKey=triggerKey(triggerCtx);
@@ -439,6 +460,7 @@ function refreshSummary(){
   }
   updateReadout();
 }
+const BLOCK_TAGS=new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DD','DIV','DL','DT','FIELDSET','FIGCAPTION','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','HR','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TBODY','TD','TFOOT','TH','THEAD','TR','UL']);
 function serializeEditor(){
   let text='';const ids=[];
   const walk=node=>{
@@ -447,7 +469,14 @@ function serializeEditor(){
       else if(child.classList&&child.classList.contains('chip')){
         text+=child.textContent;ids.push(child.dataset.mentionId);
       }else if(child.tagName==='BR')text+='\n';
-      else walk(child);
+      else if(child.nodeType===Node.ELEMENT_NODE){
+        const block=BLOCK_TAGS.has(child.tagName);
+        if(block&&text&&!text.endsWith('\n'))text+='\n';
+        const before=text.length;
+        walk(child);
+        if(block&&text.length===before)text+='\n';
+        else if(block&&!text.endsWith('\n'))text+='\n';
+      }else walk(child);
     }
   };
   walk(editor);

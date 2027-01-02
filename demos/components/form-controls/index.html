@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>表单控件 · 日期、时间与数值</title>
 <style>
-:root{color-scheme:light;--canvas:#f4f5f3;--surface:#fff;--ink:#242c29;--muted:#596660;--line:#d9dfdb;--accent:#376b58;--accent-ink:#fff;--soft:#e5eee9;--error:#a53630;--focus:#376b58;--radius:8px;--duration:140ms;font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{color-scheme:light;--canvas:#f4f5f3;--surface:#fff;--ink:#242c29;--muted:#596660;--line:#d9dfdb;--field-line:#829188;--accent:#376b58;--accent-ink:#fff;--soft:#e5eee9;--error:#a53630;--focus:#376b58;--radius:8px;--duration:140ms;font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#171b19;--surface:#222825;--ink:#eef2ef;--muted:#adb9b1;--line:#435047;--accent:#a4d3ba;--accent-ink:#162d20;--soft:#304039;--error:#ffaaa4;--focus:#a4d3ba}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);padding:clamp(16px,5vw,48px);display:grid;place-items:center}
 main{width:min(100%,440px);min-width:0}h1{font-size:21px;font-weight:650;letter-spacing:-.025em;margin:0 0 6px}
@@ -14,7 +14,7 @@ main{width:min(100%,440px);min-width:0}h1{font-size:21px;font-weight:650;letter-
 fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-size:12px;font-weight:600;color:var(--muted);padding:0;margin:0 0 16px}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.field{display:grid;align-content:start;gap:6px;min-width:0}.wide{grid-column:1/-1}
 label{font-size:13px;font-weight:550}.hint{font-size:12px;color:var(--muted);margin:0;overflow-wrap:anywhere}
-input,button{font:inherit;min-width:0}input:is([type=date],[type=time],[type=number]){width:100%;max-width:100%;height:44px;padding:0 10px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);font-variant-numeric:tabular-nums;transition:border-color var(--duration) ease}
+input,button{font:inherit;min-width:0}input:is([type=date],[type=time],[type=number]){width:100%;max-width:100%;height:44px;padding:0 10px;color:var(--ink);background:var(--surface);border:1px solid var(--field-line);border-radius:var(--radius);font-variant-numeric:tabular-nums;transition:border-color var(--duration) ease}
 input[aria-invalid=true]{border-color:var(--error)}.error{font-size:12px;color:var(--error);margin:0}.error:empty{display:none}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:16px 0;margin-top:16px;border-top:1px solid var(--line);cursor:pointer}
@@ -25,6 +25,7 @@ input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)
 .actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}button{min-height:44px;border-radius:var(--radius);padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .result{margin:14px 0 0;padding:13px 0 0;border-top:1px solid var(--line);color:var(--muted);font-size:12px;overflow-wrap:anywhere;min-height:32px}
+#receipt{display:block}
 @media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}.actions button{flex:1}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 
@@ -81,7 +82,7 @@ input[type=checkbox]:disabled{opacity:.65;cursor:not-allowed}
 </fieldset>
 <div class="actions"><button type="button" id="reset">恢复默认</button><button type="submit" class="primary" id="apply">应用设置</button></div>
 </form>
-<p class="result" id="result" role="status">尚未应用设置。</p>
+<p class="result" id="result" role="status"><span id="draft">尚未应用设置。</span><span id="receipt"></span></p>
 </section>
 </main>
 <script>
@@ -101,17 +102,27 @@ function defaults(){
  $('date').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  $('time').value='09:00';$('minutes').value='15';$('enabled').checked=true;
  attempted=false;fields.forEach(f=>{f.removeAttribute('data-valid');f.removeAttribute('aria-invalid');$(f.id+'-error').textContent=''});
- $('result').textContent='尚未应用设置。';
+ $('draft').textContent='尚未应用设置。';
+ $('receipt').textContent='';
+}
+function showDraft(hasErrors){
+ const message=hasErrors?'请修正标记的字段。':'当前草稿尚未应用。';
+ if($('draft').textContent!==message)$('draft').textContent=message;
 }
 function apply(){
  attempted=true;
  const invalid=fields.filter(f=>!validation(f));
- if(invalid.length){$('result').textContent='请修正标记的字段。';invalid[0].focus();return;}
- $('result').textContent='上次应用：'+$('date').value+' '+$('time').value+' · 提前 '+$('minutes').valueAsNumber+' 分钟 · '+($('enabled').checked?'开启':'关闭')+'（仅演示）';
+ if(invalid.length){showDraft(true);invalid[0].focus();return;}
+ $('draft').textContent='';
+ $('receipt').textContent='上次应用：'+$('date').value+' '+$('time').value+' · 提前 '+$('minutes').valueAsNumber+' 分钟 · '+($('enabled').checked?'开启':'关闭')+'（仅演示）';
 }
 $('settings').addEventListener('submit',e=>{e.preventDefault();apply()});
 $('apply').addEventListener('click',e=>{e.preventDefault();apply()});
-fields.forEach(f=>f.addEventListener('input',()=>{if(attempted)validation(f)}));
+$('settings').addEventListener('input',event=>{
+ if(!attempted)return;
+ if(fields.includes(event.target))validation(event.target);
+ showDraft(fields.some(f=>!f.validity.valid));
+});
 $('reset').addEventListener('click',defaults);
 defaults();
 </script>

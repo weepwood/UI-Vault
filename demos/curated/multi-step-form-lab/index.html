@@ -81,13 +81,14 @@ fieldset.field{border:0;margin-left:0;margin-right:0;padding:0}
 .choice{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;background:var(--panel)}
 .choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
 .choice input{accent-color:var(--accent);margin:0}
-.summary{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
-.summary-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:var(--panel)}
-.summary-row+.summary-row{border-top:1px solid var(--line)}
-.summary-row dt{color:var(--muted);font-size:12px}
-.summary-row dd{margin:0;word-break:break-word}
-.summary-row .empty{color:var(--danger)}
-.link-btn{background:none;border:0;color:var(--accent);padding:4px 2px;font-size:12px;text-decoration:underline}
+.summary{display:grid;grid-template-columns:110px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.summary>dt,.summary>dd{padding:10px 12px;background:var(--panel)}
+.summary>dt{color:var(--muted);font-size:12px}
+.summary>dd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:0}
+.summary>dt:nth-of-type(n+2),.summary>dd:nth-of-type(n+2){border-top:1px solid var(--line)}
+.summary>dd>span{min-width:0;word-break:break-word}
+.summary>dd>.empty{color:var(--danger)}
+.link-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;background:none;border:0;color:var(--accent);padding:8px 6px;font-size:12px;text-decoration:underline}
 .nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
 .nav .right{display:flex;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 16px;font-size:13px}
@@ -120,7 +121,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:560px){
   .step-label{display:none}
   li.is-current .step-label{display:block}
-  .summary-row{grid-template-columns:84px minmax(0,1fr) auto}
+  .summary{grid-template-columns:84px minmax(0,1fr)}
   .nav .btn{flex:1}
 }
 @media (prefers-reduced-motion: reduce){
@@ -180,7 +181,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
 <header>
   <div>
     <h1>分步表单 · 逐步校验、回退保留与草稿恢复</h1>
@@ -324,7 +325,7 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
   <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>。
   本页为独立重实现，未复制或移植 Carbon 源码，未引入依赖；表单数据为虚构演示，草稿只存本机浏览器，不真提交。
 </footer>
-</div>
+</main>
 <script>
 "use strict";
 /* PARAMS：运行时可调参数，控制栏只改这里的副本 */
@@ -351,6 +352,8 @@ let saveTimer = null;
 let submitting = false;
 let completed = false;
 let submitTimer = null;
+let agreementSnapshot = null;
+const substantiveFields = new Set(["name", "email", "phone", "plan", "interests", "frequency", "notes"]);
 
 function announce(msg) { live.textContent = ""; requestAnimationFrame(() => { live.textContent = msg; }); }
 function field(name) { return form.elements[name]; }
@@ -365,6 +368,20 @@ function collectValues() {
     notes: field("notes").value.trim(),
     agree: field("agree").checked
   };
+}
+function confirmationSignature(v = collectValues()) {
+  return JSON.stringify({
+    name: v.name, email: v.email, phone: v.phone, plan: v.plan,
+    interests: v.interests, frequency: v.frequency, notes: v.notes
+  });
+}
+function invalidateAgreementIfChanged(name) {
+  if (!substantiveFields.has(name) || !field("agree").checked || agreementSnapshot === null) return;
+  if (confirmationSignature() === agreementSnapshot) return;
+  field("agree").checked = false;
+  agreementSnapshot = null;
+  setError("agree", "");
+  announce("资料已修改，确认已取消，请在第 3 步重新勾选");
 }
 function applyValues(v) {
   field("name").value = v.name || "";
@@ -472,17 +489,16 @@ function renderSummary() {
   const dl = document.getElementById("summary");
   dl.innerHTML = "";
   for (const [k, val, step] of rows) {
-    const row = document.createElement("div");
-    row.className = "summary-row";
     const dt = document.createElement("dt"); dt.textContent = k;
     const dd = document.createElement("dd");
-    if (val) dd.textContent = val; else { dd.textContent = "尚未填写"; dd.className = "empty"; }
+    const value = document.createElement("span");
+    if (val) value.textContent = val; else { value.textContent = "尚未填写"; value.className = "empty"; }
     const edit = document.createElement("button");
     edit.type = "button"; edit.className = "link-btn"; edit.textContent = "修改";
     edit.setAttribute("aria-label", "修改" + k + "，跳回第 " + (step + 1) + " 步");
     edit.addEventListener("click", () => jumpToStep(step));
-    row.append(dt, dd, edit);
-    dl.appendChild(row);
+    dd.append(value, edit);
+    dl.append(dt, dd);
   }
 }
 function showStep(step, focusHeading) {
@@ -563,6 +579,7 @@ function restoreDraft() {
   cancelSave();
   const draft=pendingDraft;pendingDraft=null;form.inert=false;
   applyValues(draft.values);
+  agreementSnapshot = draft.values.agree ? confirmationSignature() : null;
   maxReached = Math.min(Math.max(draft.maxReached || 0, 0), STEPS.length - 1);
   invalidSteps.clear();
   STEP_FIELDS.flat().forEach((k) => setError(k, ""));
@@ -622,6 +639,7 @@ function resetForm() {
   cancelSave();clearTimeout(submitTimer);submitTimer=null;submitting=false;completed=false;
   document.querySelectorAll(".panel").forEach(p=>p.inert=false);
   form.reset();
+  agreementSnapshot = null;
   field("frequency").value = "每周";
   invalidSteps.clear();
   STEP_FIELDS.flat().forEach((k) => setError(k, ""));
@@ -649,10 +667,16 @@ document.getElementById("restoreBtn").addEventListener("click", restoreDraft);
 document.getElementById("discardBtn").addEventListener("click", discardDraft);
 form.addEventListener("input", (e) => {
   const name = e.target.name;
+  invalidateAgreementIfChanged(name);
   if (name && STEP_FIELDS[currentStep].includes(name)) setError(name, "");
   scheduleSaveDraft();
 });
-form.addEventListener("change", scheduleSaveDraft);
+form.addEventListener("change", (e) => {
+  const name = e.target.name;
+  if (name === "agree") agreementSnapshot = e.target.checked ? confirmationSignature() : null;
+  else invalidateAgreementIfChanged(name);
+  scheduleSaveDraft();
+});
 
 document.getElementById("ctlStrict").addEventListener("change", (e) => {
   PARAMS.strictness = e.target.value;

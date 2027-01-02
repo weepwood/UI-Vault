@@ -15,7 +15,7 @@
    笔宽并在读数中明示口径。坐标归一化存储，尺寸变化只重绘。
    处置：空签提交拒绝并计数；清空两段确认（先武装、再执行），
    撤销/重做走笔画栈，新笔画清空重做栈；提交后改动自动撤销提交态。
-   布局阈值：<=860px 双栏堆叠；减少动效时关拒绝抖动与过渡。
+   布局阈值：<=860px 双栏堆叠，<=520px 操作键分两列；减少动效时关拒绝抖动与过渡。
 */
 :root{
   --bg:#f3efe7; --panel:#fffdf8; --panel-2:#f7f2e7; --ink:#2b2620;
@@ -44,6 +44,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
+#clearBtn{min-width:7em}
+#submitBtn{min-width:10em}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .btn.armed{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
 .group-label{margin:0 0 8px;font-size:13px;font-weight:750;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
@@ -66,6 +68,11 @@ footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
+@media (max-width:520px){
+  .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .actions .btn{padding-inline:6px;min-height:44px}
+  #clearBtn,#submitBtn{min-width:44px}
+}
 @media (prefers-reduced-motion:reduce){.pad-wrap.shake{animation:none}}
 button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -95,14 +102,14 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
 <main class="page">
   <p class="eyebrow">Curated Lab · Signature Pad</p>
   <h1>在线签名板 · 笔画模型与撤销派生</h1>
-  <p class="intro">学 Ark UI 一类 SignaturePad 的状态模型：<strong>笔画列表是唯一事实源</strong>，空/已签、撤销与重做可用性、导出预览全部现算派生。在框内用鼠标、手指或触控笔写几笔试试——空着点提交会被拒绝并计数，清空需要二次确认，提交后再改动会自动撤销提交态。</p>
+  <p class="intro">用鼠标、手指或触控笔画几笔，看看撤销和重做如何同步更新预览。提交后再改动笔画，需要重新提交。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="padTitle">
       <h2 class="card-title" id="padTitle">虚构服务确认单 · 签名区</h2>
-      <p class="card-sub">本地虚构演示：签名只留在页面内存，不上传、不保存，请勿签真实姓名。</p>
+      <p class="card-sub" id="padHelp">请勿签真实姓名。<strong>点一下也算一笔</strong>，有笔画即可提交演示。笔画只留在本页，不上传、不保存。</p>
       <div class="pad-wrap" id="padWrap">
-        <canvas id="signaturePadStage" tabindex="0" role="img" aria-label="签名画布：用指针书写，键盘可用 Ctrl+Z 撤销、Ctrl+Shift+Z 重做"></canvas>
+        <canvas id="signaturePadStage" tabindex="0" role="img" aria-describedby="padHelp" aria-label="签名画布：用指针书写，键盘可用 Ctrl+Z 撤销、Ctrl+Shift+Z 重做"></canvas>
       </div>
       <p class="hint" id="hint" aria-live="polite"></p>
       <div class="actions">
@@ -257,7 +264,7 @@ function render(message) {
   undoBtn.disabled = !d.canUndo;
   redoBtn.disabled = !d.canRedo;
   clearBtn.disabled = d.isEmpty && !state.clearArmed;
-  clearBtn.textContent = state.clearArmed ? '确认清空全部笔画？' : '清空';
+  clearBtn.textContent = state.clearArmed ? '确认清空' : '清空';
   clearBtn.classList.toggle('armed', state.clearArmed);
   submitBtn.disabled = state.submitted;
   submitBtn.textContent = state.submitted ? '已提交（演示）' : '提交签名';
@@ -310,6 +317,10 @@ stage.addEventListener('pointerdown', (event) => {
   commitStrokes([...strokes, { points }]);
   render();
 });
+// 仅在画布书写期间阻止原生拖动手势，避免快速收笔后紧接的按钮轻触丢失 click。
+stage.addEventListener('touchmove', event => {
+  if (activeStroke && event.cancelable) event.preventDefault();
+}, { passive: false });
 stage.addEventListener('pointermove', (event) => {
   if (event.pointerId !== activeStroke?.id) return;
   const rect = stage.getBoundingClientRect();
@@ -375,14 +386,15 @@ function clearStrokes() {
   if (!state.strokes.length) return;
   if (!state.clearArmed) {
     state.clearArmed = true;
-    render('清空需确认：再点一次「确认清空全部笔画？」执行，书写或撤销可取消武装。');
-    announce('清空已武装，请确认。');
+    render('再按一次「确认清空」会清除全部笔画。继续书写或撤销可取消清空。');
+    announce('再按一次清空全部笔画。');
     return;
   }
   commitStrokes([]);
   state.counters.cleared++;
   render('已清空全部笔画，重做栈一并清除。');
   announce('已清空，请重新签名。');
+  stage.focus();
 }
 function submitSignature() {
   if (activeStroke) return;
@@ -405,6 +417,7 @@ function submitSignature() {
   state.counters.submitted++;
   render(`提交成功（演示）：${d.strokeCount} 笔、${d.pointCount} 个采样点，未上传、未保存。`);
   announce('签名已提交（本地演示）。');
+  stage.focus();
 }
 
 undoBtn.addEventListener('click', undoStroke);

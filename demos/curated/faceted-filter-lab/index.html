@@ -9,7 +9,7 @@
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --chip（条件芯片色）/ --zero（零结果提示色）
    与圆角 --radius 可调。
-   布局阈值：920px 以下筛选栏移到结果上方并横向排布；芯片行保留最小高度，条件清空时结果不跳位。
+   布局阈值：700px 以下分面改为横排，空态紧跟条件，实验参数移到结果之后。短窗取消搜索栏吸顶。
    交互参数：JS 顶部 PARAMS（showFacetCounts 分面计数开关、tagMode 标签组合 any/all、
    keywordDebounceMs 关键词防抖、historyLimit 撤销栈上限）。
    组合语义：同维度多选为「或」，跨维度为「与」（标签维度可切「且」）；分面计数按
@@ -22,23 +22,29 @@
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select{font:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1160px;margin:0 auto;padding:20px clamp(12px,3vw,28px) 28px}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.6;max-width:74ch}
-.source{flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px}
-.layout{display:grid;grid-template-columns:264px minmax(0,1fr);gap:14px;align-items:start}
-.rail,.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.rail h2,.stage h2{font-size:13px;margin:0 0 4px}
-.note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.facet{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 4px}
-.facet legend{font-size:13px;font-weight:650;padding:0;float:left;width:100%;margin-bottom:8px}
-.facet .clear-one{float:right;border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.wrap{max-width:1160px;margin:0 auto;padding:16px clamp(12px,3vw,28px) 28px}
+header,.searchbar,.actions{display:flex;align-items:center;gap:10px}
+header{flex-wrap:wrap;justify-content:space-between}
+h1{font-size:20px;margin:0}.sub{font-size:13px;color:var(--muted);margin:0}
+html{scroll-padding-block:72px 10px}
+.searchbar{position:sticky;top:0;z-index:1;padding:10px 0;background:var(--bg)}
+.searchbar .kw{min-width:0;flex:1;background:var(--surface)}
+#jump-results{display:none}
+.actions{flex-wrap:wrap;margin-bottom:14px}
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);grid-template-rows:auto 1fr;gap:14px;align-items:start}
+.layout>*{min-width:0}
+.rail,.tuning{grid-column:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.rail h2,.tuning h2{font-size:15px;margin:0 0 4px}
+.note{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 8px}
+.facet{border:0;border-top:1px solid var(--line);margin:0;padding:0 0 4px;min-inline-size:0}
+.facet legend{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;padding:0;float:left;width:100%}
+.facet .clear-one{min-width:44px;min-height:44px;border:0;border-radius:8px;background:none;color:var(--accent);font-size:12px;padding:0 6px}
 .facet .clear-one:disabled{color:var(--muted);cursor:not-allowed}
 .checkrow{clear:both;display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px;min-height:44px}
 .checkrow input{width:16px;height:16px;accent-color:var(--accent);flex:none}
 .checkrow .cnt{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .checkrow.is-zero{color:var(--muted)}
-.tagcloud{display:flex;flex-wrap:wrap;gap:6px;clear:both;padding-bottom:8px}
+.tagcloud{display:flex;flex-wrap:wrap;gap:6px;clear:both;padding:8px 0}
 .tagbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12px}
 .tagbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .tagbtn .cnt{opacity:.75;font-variant-numeric:tabular-nums;margin-left:4px}
@@ -51,8 +57,6 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .heatrow{display:flex;align-items:center;gap:10px;clear:both;padding-bottom:8px}
 .heatrow input[type="range"]{flex:1;min-width:0}
 .heatval{font-variant-numeric:tabular-nums;font-size:13px;min-width:64px;text-align:right}
-.tuning{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
-.tuning h3{font-size:13px;margin:0 0 8px}
 .tuning .field{margin-bottom:12px}
 .tuning label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:6px}
 .tuning .hint{color:var(--muted);font-size:12px;line-height:1.6;margin:4px 0 0}
@@ -62,24 +66,29 @@ input[type=range]{min-height:44px;margin-inline:0;accent-color:var(--accent)}
 label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)),
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input:is([type=range],[type=checkbox]):disabled{opacity:.6;cursor:not-allowed}
-.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg{display:flex;clear:both;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{flex:1;border:0;background:var(--surface);color:var(--muted);padding:7px 0;font-size:13px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:650}
-.readout{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}
-.readout div{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel)}
+.seg button:focus-visible{outline-offset:-4px}
+.seg button[aria-pressed="true"]:focus-visible{outline-color:white}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.readout div{border-radius:8px;padding:6px;background:var(--panel);overflow-wrap:anywhere}
 .readout b{display:block;font-size:16px}.readout span{font-size:12px;line-height:1.5;color:var(--muted)}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn,.tagbtn,.seg button{min-width:44px;min-height:44px}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
-.count{font-size:13px;color:var(--muted)}.count b{display:inline-block;min-width:2ch;text-align:right;color:var(--ink);font-size:15px}
+.count{font-size:14px;color:var(--muted);margin:0;white-space:nowrap;font-weight:500}
+.count b{display:inline-block;min-width:2ch;text-align:right;color:var(--ink);font-size:20px}
 .count,.readout b,#debounce-val{font-variant-numeric:tabular-nums}
-.chiprow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;padding:6px 8px;border:1px dashed var(--line);border-radius:12px;background:var(--panel);margin-bottom:12px}
+.chiprow{display:flex;flex:1 1 300px;min-width:0;flex-wrap:wrap;gap:6px;align-items:center;min-height:46px}
 .chiprow .none{color:var(--muted);font-size:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip-soft);color:var(--chip);border:1px solid var(--chip);border-radius:999px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600}
-.chip button{border:0;background:var(--chip);color:#fff;width:18px;height:18px;border-radius:50%;line-height:1;font-size:12px;padding:0;display:grid;place-items:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(208px,1fr));gap:10px}
-.card{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);animation:rise .22s ease both}
-@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.chip{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:anywhere;background:var(--chip-soft);color:var(--chip);border:1px solid var(--chip);border-radius:14px;padding-left:11px;font-size:13px;font-weight:600}
+.chip button{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--chip);border-radius:12px;line-height:1;font-size:20px;padding:0}
+.grid,.empty{grid-column:2;grid-row:1/3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(208px,100%),1fr));gap:10px}
+.grid[hidden]{display:none}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
 .card h3{font-size:14px;margin:0 0 6px;line-height:1.45}
 .card .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:9px}
 .badge{font-size:12px;line-height:1.5;font-weight:650;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent)}
@@ -88,24 +97,40 @@ input:is([type=range],[type=checkbox]):disabled{opacity:.6;cursor:not-allowed}
 .heatbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}
 .heatbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .card .foot{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;color:var(--muted);font-size:12px;line-height:1.5;margin-top:6px;font-variant-numeric:tabular-nums}
-.empty{border:1px solid var(--zero);background:var(--zero-soft);border-radius:14px;padding:16px}
-.empty h3{margin:0 0 6px;font-size:15px}
+.empty{border:1px solid var(--zero);background:var(--zero-soft);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+.empty h2{margin:0 0 6px;font-size:15px;color:var(--zero)}
 .empty p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.7}
-.empty ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}
-.empty li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.empty ul{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.empty li button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;text-align:left;gap:4px 10px;width:100%;overflow-wrap:anywhere}
+.empty li strong{color:var(--accent)}
 footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.7}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:920px){.layout{grid-template-columns:1fr}.rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 18px}.rail h2,.rail .note{grid-column:1/-1}}
+@media (max-width:700px){
+  .searchbar{gap:6px}
+  .count{font-size:13px}.count b{font-size:17px}
+  #jump-results{display:block;padding-inline:8px}
+  .actions{gap:8px;margin-bottom:10px}
+  .actions .toolbar{width:100%;gap:6px}
+  .actions .btn{padding-inline:4px;flex:auto}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px}
+  .grid,.empty{grid-area:auto}
+  .rail,.tuning,.empty{padding:10px}
+  #cat-list,.tagcloud{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));clear:both;gap:6px}
+  #cat-list{row-gap:0}
+  #cat-list .checkrow{gap:4px}
+  .tagbtn{padding-inline:4px}
+}
+@media (max-height:400px){
+  html{scroll-padding-top:8px}
+  .searchbar{position:static}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
-.rail fieldset{min-inline-size:0}
 .tagbtn[aria-pressed="true"] .cnt{opacity:1}
-.chip{max-width:100%;overflow-wrap:anywhere}
-.chip button{flex:none;width:24px;height:24px}
 #share-fallback:not([hidden]){display:block;margin:10px 0;line-height:1.8}
 
 /* 操作键按下 120ms，松开 160ms。文字与底色同步切换。 */
@@ -132,7 +157,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .clear-one:not(:disabled):active{background:#ccdef4;color:var(--ink);box-shadow:inset 0 -2px var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .btn,.tagbtn,.seg button{min-width:44px;min-height:44px;--press-scale:1}
+  .btn,.tagbtn,.seg button{--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -143,30 +168,48 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>组合筛选 · 条件芯片、结果计数与撤销恢复</h1>
-      <p class="sub">虚构的 60 条资产列表，四个维度即时组合：分类与标签同维度多选为「或」、跨维度为「与」（标签可切「且」）。已选条件以芯片呈现可逐个移除，每次变更都可撤销/重做，零结果时逐条试算「移除哪个条件能恢复多少条」，筛选状态同步进 URL hash，复制链接打开即可恢复。</p>
-    </div>
-    <span class="source">手工精选 · draft</span>
+    <h1>组合筛选</h1>
+    <p class="sub">60 条虚构资产 · 即时筛选</p>
   </header>
 
+  <div class="searchbar">
+    <input class="kw" id="keyword" type="search" maxlength="40" placeholder="关键词" aria-label="关键词" autocomplete="off" aria-keyshortcuts="/">
+    <h2 class="count" id="result-count" tabindex="-1">显示 <b>60</b> / 60 条</h2>
+    <button type="button" class="btn primary" id="jump-results">查看结果</button>
+  </div>
+  <div class="actions">
+    <div class="chiprow" id="chip-row" role="group" aria-label="已选筛选条件"></div>
+    <div class="toolbar">
+      <button class="btn" id="undo-btn" type="button" disabled>撤销</button>
+      <button class="btn" id="redo-btn" type="button" disabled>重做</button>
+      <button class="btn" id="clear-all-btn" type="button" disabled>清除全部</button>
+      <button class="btn" id="copy-link-btn" type="button">复制链接</button>
+    </div>
+  </div>
+  <label id="share-fallback" hidden>复制受限，请手动复制筛选链接<input id="share-value" class="kw" readonly></label>
+
   <div class="layout">
+    <section class="empty" id="empty-box" tabindex="-1" aria-label="放宽筛选条件" hidden></section>
     <section class="rail" aria-labelledby="rail-title">
       <h2 id="rail-title">筛选条件</h2>
-      <p class="note">键盘：Tab 依次经过各控件，空格勾选；按 <kbd>/</kbd> 跳到关键词框，Esc 清空关键词；Ctrl/⌘+Z 撤销上一步筛选，Ctrl/⌘+Shift+Z 重做。每个维度右上角可单独清除本维度。</p>
+      <p class="note">数字表示本组只选该项、保留其他维度时的结果数。</p>
 
       <fieldset class="facet" id="facet-cats">
-        <legend>分类 <button class="clear-one" type="button" data-clear="cats" disabled>清除</button></legend>
+        <legend>分类（任一）<button class="clear-one" type="button" data-clear="cats" disabled>清除分类</button></legend>
         <div id="cat-list"></div>
       </fieldset>
 
       <fieldset class="facet" id="facet-tags">
-        <legend>标签 <button class="clear-one" type="button" data-clear="tags" disabled>清除</button></legend>
+        <legend>标签<button class="clear-one" type="button" data-clear="tags" disabled>清除标签</button></legend>
+        <div class="seg" role="group" aria-label="标签组合方式">
+          <button type="button" id="tagmode-any" aria-pressed="true">任一（或）</button>
+          <button type="button" id="tagmode-all" aria-pressed="false">全部（且）</button>
+        </div>
         <div class="tagcloud" id="tag-list"></div>
       </fieldset>
 
       <fieldset class="facet" id="facet-heat">
-        <legend>热度下限 <button class="clear-one" type="button" data-clear="heat" disabled>清除</button></legend>
+        <legend>热度下限<button class="clear-one" type="button" data-clear="heat" disabled>清除热度</button></legend>
         <div class="heatrow">
           <input type="range" id="heat-range" min="0" max="100" step="10" value="0" aria-label="热度下限">
           <span class="heatval" id="heat-val">不限</span>
@@ -174,58 +217,34 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
       </fieldset>
 
       <fieldset class="facet" id="facet-more">
-        <legend>更多 <button class="clear-one" type="button" data-clear="more" disabled>清除</button></legend>
+        <legend>更多条件<button class="clear-one" type="button" data-clear="more" disabled>清除精选和关键词</button></legend>
         <label class="checkrow"><input type="checkbox" id="curated-only"> 仅手工精选 <span class="cnt" id="curated-cnt"></span></label>
-        <input class="kw" id="keyword" type="search" maxlength="40" placeholder="关键词，如：拖拽 / 表单" aria-label="关键词" autocomplete="off">
       </fieldset>
-
-      <div class="tuning">
-        <h3>实验参数</h3>
-        <div class="field">
-          <label class="switch"><input type="checkbox" id="opt-counts" checked> 显示分面计数</label>
-          <p class="hint">计数口径：其他维度约束下，该值单独能命中的条数；关掉可对照「选了才知道剩多少」的盲选感。</p>
-        </div>
-        <div class="field">
-          <label>标签组合方式</label>
-          <div class="seg" role="group" aria-label="标签组合方式">
-            <button type="button" id="tagmode-any" aria-pressed="true">任一（或）</button>
-            <button type="button" id="tagmode-all" aria-pressed="false">全部（且）</button>
-          </div>
-          <p class="hint">切到「且」后必须同时带全部已选标签，结果收窄更快，也更容易零结果。</p>
-        </div>
-        <div class="field">
-          <label for="opt-debounce">关键词防抖 <span id="debounce-val">250ms</span></label>
-          <input type="range" id="opt-debounce" min="0" max="600" step="50" value="250">
-          <p class="hint">防抖期间不入撤销栈；停顿后整词作为一步入栈。</p>
-        </div>
-        <div class="readout" role="group" aria-label="状态读数">
-          <div><b id="ro-conds">0</b><span>已选条件</span></div>
-          <div><b id="ro-history">0</b><span>可撤销步数</span></div>
-          <div><b id="ro-hash">0</b><span>hash 字符</span></div>
-        </div>
-      </div>
     </section>
 
-    <section class="stage" aria-labelledby="stage-title">
-      <h2 id="stage-title">资产结果</h2>
-      <p class="note">数据为虚构演示数据，不会真正请求或保存。条件芯片按维度固定顺序排列，移除邻居时其余芯片不换位；芯片行保留最小高度，清空条件时结果区不跳位。</p>
-      <div class="toolbar">
-        <span class="count" id="result-count">显示 <b>60</b> / 60 条</span>
-        <button class="btn" id="undo-btn" type="button" disabled>撤销上一步</button>
-        <button class="btn" id="redo-btn" type="button" disabled>重做</button>
-        <button class="btn" id="clear-all-btn" type="button" disabled>清除全部条件</button>
-        <button class="btn primary" id="copy-link-btn" type="button">复制筛选链接</button>
+    <section class="grid" id="result-grid" tabindex="-1" aria-labelledby="result-count"></section>
+
+    <section class="tuning" aria-labelledby="tuning-title">
+      <h2 id="tuning-title">实验参数</h2>
+      <label class="switch"><input type="checkbox" id="opt-counts" checked> 显示分面计数</label>
+      <div class="field">
+        <label for="opt-debounce">关键词防抖 <span id="debounce-val">250ms</span></label>
+        <input type="range" id="opt-debounce" min="0" max="600" step="50" value="250">
+        <p class="hint">停顿或按回车后，整次输入记为一步。</p>
       </div>
-      <label id="share-fallback" hidden>复制受限，请手动复制筛选链接<input id="share-value" class="kw" readonly></label>
-      <div class="chiprow" id="chip-row" role="group" aria-label="已选筛选条件"></div>
-      <div class="grid" id="result-grid"></div>
-      <div class="empty" id="empty-box" hidden></div>
+      <div class="readout" role="group" aria-label="状态读数">
+        <div><b id="ro-conds">0</b><span>已选条件</span></div>
+        <div><b id="ro-history">0</b><span>可撤销步数</span></div>
+        <div><b id="ro-hash">0</b><span>hash 字符</span></div>
+      </div>
+      <p class="hint"><kbd>/</kbd> 聚焦关键词，<kbd>Esc</kbd> 清空输入。<br>Ctrl/⌘+Z 撤销，加 Shift 重做。</p>
     </section>
   </div>
 
   <p class="sr-only" id="live" aria-live="polite"></p>
 
   <footer>
+    手工精选 · draft ·
     来源：交互方向参考 <a href="https://carbondesignsystem.com/patterns/filtering/">Carbon Design System · Filtering 模式</a>（多类别筛选、即时更新、已应用筛选指示与计数、逐类清除与全部清除）；上游 <a href="https://github.com/carbon-design-system/carbon">carbon-design-system/carbon</a>（IBM）为 Apache-2.0 许可证。本实验为独立重实现，未复制或移植 Carbon 源码，未引入依赖；资产为虚构演示数据，hash 只写当前页面地址，不发送到任何服务器。
   </footer>
 </div>
@@ -360,7 +379,13 @@ function writeHash(){
 
 /* ---- 变更入口：入栈、清重做、写 hash、渲染、播报 ---- */
 const live=document.getElementById('live');
-function announce(msg){live.textContent='';requestAnimationFrame(()=>{live.textContent=msg;});}
+function announce(msg){live.textContent=msg;}
+function updateResults(what){
+  syncControls();
+  const count=renderAll();
+  writeHash();
+  if(what)announce(what+'，显示 '+count+' / '+ITEMS.length+' 条'+(count===0?'。没有结果，请放宽筛选条件。':''));
+}
 function commitFilters(next,what){
   // 键入后立刻勾选时，保留尚未到期的搜索词，避免回写旧值。
   if(keywordTimer!==null){
@@ -372,25 +397,21 @@ function commitFilters(next,what){
   if(undoStack.length>PARAMS.historyLimit)undoStack.shift();
   redoStack=[];
   state=next;
-  syncControls();renderAll();writeHash();
-  const n=applyFilters(state).length;
-  announce(what+'，显示 '+n+' / '+ITEMS.length+' 条'+(n===0?'。没有结果，可按放宽建议移除条件，或撤销上一步。':''));
+  updateResults(what);
 }
 function undoFilters(){
   flushKeyword();
   if(!undoStack.length)return;
   redoStack.push(cloneState(state));
   state=undoStack.pop();
-  syncControls();renderAll();writeHash();
-  announce('已撤销上一步筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
+  updateResults('已撤销上一步筛选');
 }
 function redoFilters(){
   flushKeyword();
   if(!redoStack.length)return;
   undoStack.push(cloneState(state));
   state=redoStack.pop();
-  syncControls();renderAll();writeHash();
-  announce('已重做筛选，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
+  updateResults('已重做筛选');
 }
 function removeCondition(cond){
   if(cond.dim==='keyword')cancelKeyword();
@@ -461,8 +482,12 @@ function renderChips(){
   }
 }
 
+const resultCount=document.getElementById('result-count');
+const grid=document.getElementById('result-grid');
+const emptyBox=document.getElementById('empty-box');
+const jumpResults=document.getElementById('jump-results');
 function renderResults(results){
-  const grid=document.getElementById('result-grid');grid.textContent='';
+  grid.replaceChildren();
   for(const item of results){
     const card=el('article','card');
     card.append(el('h3',null,item.name));
@@ -481,24 +506,24 @@ function renderResults(results){
   }
 }
 
-function renderEmpty(){
-  const box=document.getElementById('empty-box');box.textContent='';
-  box.append(el('h3',null,'没有符合全部条件的结果'));
+function renderEmpty(box){
+  box.append(el('h2',null,'没有符合全部条件的结果'));
   const suggestions=relaxSuggestions();
   const helpful=suggestions.filter(s=>s.recovered>0);
   if(helpful.length){
-    box.append(el('p',null,'逐条试算过：单独移除下面某个条件就能恢复结果，恢复条数已标出。也可以撤销上一步，回到刚才还有结果的状态。'));
+    box.append(el('p',null,'选择一项移除，保留其余条件。'));
     const list=el('ul');
     for(const {cond,recovered} of helpful){
       const li=el('li');
       const btn=el('button','btn','移除「'+cond.label+'」');btn.type='button';
+      btn.append(el('strong',null,'可恢复 '+recovered+' 条'));
       btn.addEventListener('click',()=>removeCondition(cond));
-      li.append(btn,el('span',null,'可恢复 '+recovered+' 条'));
+      li.append(btn);
       list.append(li);
     }
     box.append(list);
   }else{
-    box.append(el('p',null,'单独移除任何一个条件都恢复不了结果，说明至少两个条件互相冲突。建议撤销上一步，或清除全部条件重新组合。'));
+    box.append(el('p',null,'只移除一项仍然没有结果。请移除多项条件，或清除全部后重新筛选。'));
   }
   const actions=el('div','toolbar');
   const undoBtn=el('button','btn primary','撤销上一步筛选');undoBtn.type='button';
@@ -511,6 +536,7 @@ function renderEmpty(){
 }
 
 function renderAll(){
+  const fromEmpty=emptyBox.contains(document.activeElement);
   document.getElementById('share-fallback').hidden=true;
   const chips=[...document.querySelectorAll('#chip-row button')];
   const focused=chips.indexOf(document.activeElement);
@@ -520,15 +546,24 @@ function renderAll(){
     const next=document.querySelectorAll('#chip-row button');
     (next[Math.min(focused,next.length-1)]||document.getElementById('copy-link-btn')).focus();
   }
-  document.getElementById('result-count').innerHTML='显示 <b>'+results.length+'</b> / '+ITEMS.length+' 条';
-  document.getElementById('result-grid').hidden=results.length===0;
-  document.getElementById('empty-box').hidden=results.length!==0;
-  if(results.length)renderResults(results);else renderEmpty();
+  const empty=results.length===0;
+  resultCount.querySelector('b').textContent=String(results.length);
+  grid.hidden=empty;
+  emptyBox.hidden=!empty;
+  renderResults(results);
+  emptyBox.replaceChildren();
+  if(empty)renderEmpty(emptyBox);
+  jumpResults.textContent=empty?'放宽条件':'查看结果';
   document.getElementById('undo-btn').disabled=!undoStack.length;
   document.getElementById('redo-btn').disabled=!redoStack.length;
   document.getElementById('clear-all-btn').disabled=!activeConditions(state).length;
   document.getElementById('ro-conds').textContent=String(activeConditions(state).length);
   document.getElementById('ro-history').textContent=String(undoStack.length);
+  // 空态插到窄屏分面之前时保持当前控件可见，恢复后回到摘要。
+  if(fromEmpty)resultCount.focus({preventScroll:true});
+  if(fromEmpty||(empty&&document.activeElement===keywordInput))window.scrollTo(0,0);
+  else if(document.activeElement.closest('.rail'))document.activeElement.scrollIntoView({block:'nearest'});
+  return results.length;
 }
 
 /* 控件与 state 对齐（撤销/恢复/芯片移除后回写勾选状态） */
@@ -601,6 +636,12 @@ document.querySelectorAll('[data-clear]').forEach(btn=>{
 document.getElementById('undo-btn').addEventListener('click',undoFilters);
 document.getElementById('redo-btn').addEventListener('click',redoFilters);
 document.getElementById('clear-all-btn').addEventListener('click',clearAllFilters);
+jumpResults.addEventListener('click',()=>{
+  flushKeyword();
+  const target=grid.hidden?emptyBox:grid;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+});
 
 async function copyShareLink(){
   flushKeyword();
@@ -644,9 +685,10 @@ for(const mode of ['any','all']){
 
 document.addEventListener('keydown',e=>{
   if(e.isComposing)return;
-  const tag=(e.target&&e.target.tagName)||'';
-  const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
-  if(e.key==='/'&&!typing){e.preventDefault();keywordInput.focus();keywordInput.select();return;}
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(e.target.isContentEditable||e.target.matches?.('textarea,select,input:not([type="checkbox"],[type="range"])'))return;
+    e.preventDefault();keywordInput.focus();keywordInput.select();return;
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();
     if(e.shiftKey)redoFilters();else undoFilters();
@@ -656,13 +698,8 @@ document.addEventListener('keydown',e=>{
 /* ---- 初始化：优先从 hash 恢复（分享链接），恢复本身不入撤销栈 ---- */
 (function init(){
   const restored=restoreFromHash();
-  if(restored){
-    state=restored;
-    syncControls();renderAll();writeHash();
-    announce('已从链接恢复筛选条件，显示 '+applyFilters(state).length+' / '+ITEMS.length+' 条');
-  }else{
-    syncControls();renderAll();writeHash();
-  }
+  if(restored)state=restored;
+  updateResults(restored?'已从链接恢复筛选条件':'');
 })();
 </script>
 </body>
