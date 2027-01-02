@@ -6,7 +6,7 @@
 <title>在线剪贴板 · 复制反馈与回退口径</title>
 <style>
 /* TUNING
-   主题：纸面米白 + 深蓝强调；--accent 控制复制按钮与成功反馈，
+   主题：纸面米白 + 深蓝强调；--accent 控制复制按钮，--success-ink 用于浅绿底文字，
    --warn 只用于手动复制回退，不把失败伪装成成功。
    状态：state.copiedValue 是唯一“已复制”事实，state.resetAt 是
    唯一回退期限；按钮文案、图标、剩余时间与当前反馈全部由
@@ -20,22 +20,21 @@
 :root{
   --bg:#edf1f5; --panel:#fffdf8; --panel-2:#eef3f7; --ink:#1d2a38;
   --muted:#546174; --line:#d5dee7; --accent:#2457c5; --accent-soft:#dbeafe;
-  --success:#087f5b; --success-soft:#d3f9e5; --warn:#9a5b13; --warn-soft:#fff3d6;
+  --success:#087f5b; --success-ink:#066e4e; --success-soft:#d3f9e5; --warn:#9a5b13; --warn-soft:#fff3d6;
   --focus:#7c3aed; color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button,input{font:inherit}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:860px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
 .layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.card-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.card-title{margin:0;font-size:19px;font-weight:700}
 #clipboardStage{display:grid;gap:11px}
-.copy-row{border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fff;transition:border-color .16s ease,background .16s ease}
+.copy-row{border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fff;scroll-margin-block:8px;transition:border-color .16s ease,background .16s ease}
 .copy-row[data-state="copied"]{border-color:var(--success);background:var(--success-soft)}
 .copy-row[data-state="fallback"]{border-color:var(--warn);background:var(--warn-soft)}
 .copy-row[data-state="pending"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -53,7 +52,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .copy-row[data-state="fallback"] .copy-btn{background:#fff;color:var(--warn);border-color:var(--warn)}
 .copy-btn[aria-disabled="true"]{background:var(--accent-soft);color:#173674;cursor:wait;transform:none}
 .feedback-line{display:flex;justify-content:space-between;gap:12px;min-height:1.55em;margin-top:8px;color:var(--muted);font-size:12.5px;line-height:1.55}
-.feedback-line strong{color:var(--success)}
+.feedback-line strong{color:var(--success-ink)}
+.feedback-line span:empty{display:none}
 .copy-row[data-state="fallback"] .feedback-line strong{color:var(--warn)}
 .progress{height:4px;margin-top:7px;border-radius:999px;background:rgba(29,42,56,.1);overflow:hidden}
 .progress-bar{height:100%;width:0;background:var(--success);transition:width .12s linear}
@@ -74,6 +74,7 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.value-line{grid-template-columns:1fr}.copy-btn{width:100%}}
+@media (max-width:480px){.page{padding-top:20px}.intro{font-size:14px;margin:10px 0 14px}.card,.side{padding:12px}.copy-row{padding:12px}}
 @media (prefers-reduced-motion:reduce){.copy-row,.copy-btn,.progress-bar{transition:none}}
 
 /* 复制中保留等待光标，成功与重试保留各自配色。按下 120ms，松开 160ms。 */
@@ -107,16 +108,17 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main class="page">
-  <p class="eyebrow">Curated Lab · Clipboard</p>
-  <h1>在线剪贴板 · 复制反馈与回退口径</h1>
-  <p class="intro">学 Ark UI 一类 Clipboard 的反馈状态机：<strong>单个 copiedValue 与回退期限是事实源</strong>。重复复制会重置计时，复制另一个值时旧反馈立即让位；真实写入失败则选中文本请你手动复制，绝不把失败显示成“已复制”。</p>
+  <h1>在线剪贴板</h1>
+  <p class="intro">复制会写入系统剪贴板。浏览器未授权时，可手动复制。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="clipboardTitle">
-      <h2 class="card-title" id="clipboardTitle">虚构分享面板</h2>
-      <p class="card-sub">以下邀请码、链接、色值与命令均为本地虚构占位。点击会真实调用浏览器剪贴板；页面本身不保存复制历史，刷新即清空计数。</p>
+      <div class="card-head">
+        <h2 class="card-title" id="clipboardTitle">虚构样例</h2>
+        <button class="toggle" type="button" id="forceFallbackBtn" aria-pressed="false">模拟拒绝写入</button>
+      </div>
       <div id="clipboardStage"></div>
-      <p class="notice" id="fallbackNotice">回退口径：权限拒绝、非安全上下文或浏览器不支持 Clipboard API 时，页面会选中对应文本并提示按 Ctrl/⌘+C；这只是一次手动选择，不代表已经复制。</p>
+      <p class="notice" id="fallbackNotice">重复复制会重新计时，换一项会清除上次反馈。若浏览器限制写入，请长按文本选择「复制」，或选中文本后按 Ctrl/⌘+C。页面不保存复制历史。</p>
     </section>
 
     <aside class="side">
@@ -124,10 +126,6 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
         <div>
           <p class="group-label">反馈停留时间</p>
           <div class="chips" id="durationChips" role="group" aria-label="反馈停留时间"></div>
-        </div>
-        <div>
-          <p class="group-label">失败路径演示</p>
-          <button class="toggle" type="button" id="forceFallbackBtn" aria-pressed="false">模拟剪贴板拒绝</button>
         </div>
         <dl class="readout" id="readout"></dl>
       </div>
@@ -152,6 +150,7 @@ const ITEMS = [
   { id: 'command', name: '安装命令', kind: '虚构命令', value: 'npm install @example/vault-demo' }
 ];
 const DURATIONS = [1200, 2000, 3500];
+const manualSteps = '长按文本选择「复制」，或选中后按 Ctrl/⌘+C。';
 const state = {
   copiedValue: null,
   resetAt: null,
@@ -242,6 +241,7 @@ function buildRows() {
     const feedback = document.createElement('div');
     feedback.className = 'feedback-line';
     const message = document.createElement('span');
+    message.id = 'feedback-' + item.id;
     const remaining = document.createElement('span');
     feedback.append(message, remaining);
 
@@ -361,11 +361,12 @@ async function commitCopy(item) {
     state.fallbackValue = item.value;
     state.counters.fallbackTotal += 1;
     clearTimers();
-    logEl.textContent = `未能自动复制「${item.name}」：文本已选中，请按 Ctrl/⌘+C 手动复制。页面没有保存这段文本。`;
+    logEl.textContent = `未自动复制「${item.name}」，剪贴板写入失败。${manualSteps}`;
     render();
     const refs = rowByValue.get(item.value);
-    refs.input.focus();
+    refs.input.focus({preventScroll: true});
     refs.input.select();
+    refs.row.scrollIntoView({block: 'nearest', inline: 'nearest'});
     return;
   }
   render();
@@ -397,10 +398,12 @@ function render() {
       : phase === 'fallback' ? '↻ 重试复制' : '⧉ 复制';
     refs.button.setAttribute('aria-label', phase === 'copied'
       ? `${item.name}已复制，再次点击可重新复制`
-      : `复制${item.name}`);
+      : phase === 'fallback' ? `重试复制${item.name}` : `复制${item.name}`);
+    if (phase === 'fallback') refs.input.setAttribute('aria-describedby', refs.message.id);
+    else refs.input.removeAttribute('aria-describedby');
     refs.message.innerHTML = phase === 'copied' ? '<strong>已复制到剪贴板</strong>'
       : phase === 'pending' ? '正在请求浏览器写入…'
-      : phase === 'fallback' ? '<strong>未自动复制</strong> · 文本已选中，请手动复制'
+      : phase === 'fallback' ? '<strong>未自动复制</strong> · 写入失败。' + manualSteps
       : '尚未复制';
     refs.remaining.textContent = phase === 'copied'
       ? `${(derived.remainingMs / 1000).toFixed(1)} 秒后复位` : '';
