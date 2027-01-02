@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日期范围选择 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--band:light-dark(#dcebe0,#31463a);--past:light-dark(#a9b3a6,#5c6a60)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d);--band:light-dark(#729685,#6c937c);--band-ink:#0b1910;--past:light-dark(#a9b3a6,#5c6a60)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(820px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
@@ -10,7 +10,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .muted{color:var(--muted);font-size:13px}
 .panel{background:var(--surface);border-radius:10px;padding:clamp(16px,4vw,28px);margin-top:20px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.presets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .preset{border:1px solid var(--rule);background:none;color:var(--ink);font:inherit;font-size:13.5px;border-radius:99px;padding:6px 14px;cursor:pointer}
 .preset.on{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
 .months{display:flex;gap:clamp(16px,4vw,36px);justify-content:center;flex-wrap:wrap}
@@ -19,16 +19,25 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .mhead h2{font-size:17px;margin:0;font-variant-numeric:tabular-nums}
 .navbtn{border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;width:34px;height:34px;cursor:pointer;flex:none}
 .navbtn.ghost{visibility:hidden}
-.grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.grid{display:grid;gap:2px}.calendar-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .wday{text-align:center;font-size:12px;color:var(--muted);padding:5px 0}
-.day{aspect-ratio:1;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums;padding:0;position:relative}
+.day{height:44px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums;padding:0;position:relative}
+.day:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
 .day.other{color:var(--past)}
 .day.past{color:var(--past);cursor:not-allowed;text-decoration:line-through;text-decoration-color:light-dark(#c3cbc0,#46544a)}
-.day.today{--today-ring:inset 0 0 0 1.5px var(--accent);box-shadow:var(--today-ring);font-weight:700}
-.day.inrange{background:var(--band);border-radius:5px}
-.day.endpoint{background:var(--accent);color:var(--on);font-weight:700;border-radius:8px}
-.readout{margin-top:18px;text-align:center;font-size:15.5px;min-height:1.7em}
-.readout b{font-variant-numeric:tabular-nums}
+.day.today{--today-ring:inset 0 0 0 1.5px var(--today-color,var(--accent));box-shadow:var(--today-ring);font-weight:700}
+.day.inrange{background:var(--band);color:var(--band-ink);border-radius:0}
+.day.endpoint{--today-color:var(--on);background:var(--accent);color:var(--on);font-weight:700;border:2px solid var(--surface);border-radius:8px}
+.readout{margin:12px 0 16px;text-align:center;font-size:15px;min-height:3.1em;align-content:center}
+.readout b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout span{display:block}
+/* 320px 下给七列留出 308px，焦点画在格内，列间不留空隙。 */
+@media(max-width:375px){
+  main{width:100%}
+  header{padding-inline:16px}
+  .panel{padding-inline:clamp(6px,(100% - 308px)/2,16px)}
+  .readout{font-size:14px}
+}
 .kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted);text-align:center;margin-top:6px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
@@ -39,7 +48,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 }
 .preset.on{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
 .day{--hover-fill:light-dark(#eef2e8,#313b34);--press-fill:light-dark(#d6e6da,#374d41);transition:box-shadow 120ms,opacity 220ms}
-.day.inrange{--hover-fill:light-dark(#d1e4d6,#375041);--press-fill:light-dark(#c1dcc9,#42624e)}
+.day.inrange{--hover-fill:light-dark(#6c937c,#729685);--press-fill:light-dark(#688e76,#789681)}
 .day.endpoint{--hover-fill:light-dark(#1c4e3a,#b6e2c9);--press-fill:light-dark(#143e2d,#c8eed8)}
 @media (hover: hover){
   .navbtn:not(:disabled):hover,.preset:not(:disabled):hover{
@@ -76,8 +85,8 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
     <button class="preset" type="button" data-preset="month">本月剩余</button>
     <button class="preset" type="button" data-preset="clear">清除</button>
   </div>
-  <div class="months" id="months"></div>
   <p class="readout" role="status" id="readout">先点一个日期作为开始。</p>
+  <div class="months" id="months"></div>
   <p class="kbd">方向键移动日期（跨月自动翻页）· PgUp / PgDn 切换月份 · Enter 选定</p>
 </section>
 </main>
@@ -137,7 +146,7 @@ function render(){
       const inMonth=d.getMonth()===m, past=d<today;
       if(!inMonth)b.classList.add('other');
       if(past)b.classList.add('past');
-      if(sameDay(d,today))b.classList.add('today');
+      if(inMonth&&sameDay(d,today))b.classList.add('today');
       if(inMonth&&start&&effEnd&&d>start&&d<effEnd)b.classList.add('inrange');
       if(inMonth&&(sameDay(d,start)||sameDay(d,effEnd)))b.classList.add('endpoint');
       b.tabIndex=inMonth&&!past&&sameDay(d,focusDate)?0:-1;
@@ -146,10 +155,10 @@ function render(){
       b.setAttribute('aria-selected',String(inMonth&&!!(start&&(sameDay(d,start)||(end&&d>=start&&d<=end)))));
       if(inMonth&&sameDay(d,today))b.setAttribute('aria-current','date');
       let label=fmt(d)+' 星期'+WD[d.getDay()];
-      if(sameDay(d,today))label+='，今天';
+      if(inMonth&&sameDay(d,today))label+='，今天';
       if(past)label+='，已过去';
-      if(sameDay(d,start))label+='，开始日期';
-      if(end&&sameDay(d,end))label+='，结束日期';
+      if(inMonth&&sameDay(d,start))label+='，开始日期';
+      if(inMonth&&sameDay(d,end))label+='，结束日期';
       b.setAttribute('aria-label',label);
       b.dataset.key=key(d);
       b.addEventListener('click',()=>{focusDate=d;pick(d);refocus();});
@@ -183,9 +192,9 @@ function readoutUpdate(){
   document.querySelectorAll('.preset').forEach(p=>{p.classList.remove('on');p.setAttribute('aria-pressed','false');});
   if(start&&end){
     const days=ordinal(end)-ordinal(start)+1;
-    readout.innerHTML='已选 <b>'+fmt(start)+'</b> — <b>'+fmt(end)+'</b> · 共 <b>'+days+' 天</b>（含起止日）';
+    readout.innerHTML='<b>'+fmt(start)+'</b> 至 <b>'+fmt(end)+'</b><span>共 <b>'+days+' 天</b>（含起止日）</span>';
   }else if(start){
-    readout.innerHTML='开始：<b>'+fmt(start)+'</b>，再点一个日期作为结束（点更早的日期会改起点）。';
+    readout.innerHTML='开始：<b>'+fmt(start)+'</b><span>请选择结束日期，选更早的日期可改起点。</span>';
   }else{
     readout.textContent='先点一个日期作为开始。';
   }
