@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>弹性范围滑杆 · UI Vault</title>
 <style>
-:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--on-ink:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
+:root{color-scheme:light dark;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;--bg:light-dark(#eef2ec,#1a201c);--on-ink:light-dark(#f3f1ea,#1d211f);--surface:light-dark(#fdfcf6,#262c29);--ink:light-dark(#242b25,#eef3ee);--muted:light-dark(#515e56,#bac8bf);--rule:light-dark(#d4dcd3,#526359);--track:light-dark(#77877d,#aab8ad);--accent:light-dark(#245944,#a6d8bd);--on:light-dark(#fff,#12291d)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{width:min(720px,100% - 32px);margin:auto;padding:clamp(24px,6vw,52px) 0}
@@ -13,7 +13,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 button:focus-visible{border-radius:8px}
 .stage{padding:64px 10px 0}
 .hit{position:relative;height:44px;cursor:pointer;touch-action:none}
-.track{position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);border-radius:99px;background:var(--rule)}
+.track{position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);border-radius:99px;background:var(--track)}
 .fill{position:absolute;left:0;top:0;height:100%;border-radius:99px;background:var(--accent);width:40%}
 .thumb{position:absolute;top:50%;left:40%;width:44px;height:44px;transform:translate(-50%,-50%);cursor:grab;z-index:2}
 .thumb::before{content:"";position:absolute;inset:8.5px;border-radius:50%;background:var(--surface);border:2.5px solid var(--accent);pointer-events:none}
@@ -42,14 +42,14 @@ button:focus-visible{border-radius:8px}
     </div>
     <div class="ticks" id="ticks" aria-hidden="true"></div>
   </div>
-  <p class="readout" role="status" id="readout">当前值 <b>40</b></p>
+  <p class="readout" role="status" id="readout"><span>当前值</span> <b id="value-text">40</b><span id="snap"></span></p>
   <p class="kbd">拖拽拇指或轨道 · 方向键 ±1 · PgUp / PgDn ±10 · Home / End 到两端 · Esc 取消拖拽</p>
 </section>
 </main>
 <script>
 const hit=document.getElementById('hit'),thumb=document.getElementById('thumb'),
 fill=document.getElementById('fill'),bubble=document.getElementById('bubble'),
-readout=document.getElementById('readout'),ticksEl=document.getElementById('ticks');
+ readout=document.getElementById('readout'),valueText=document.getElementById('value-text'),snap=document.getElementById('snap'),ticksEl=document.getElementById('ticks');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 for(let v=0;v<=100;v+=10){
   const t=document.createElement('i');t.style.left=v+'%';ticksEl.appendChild(t);
@@ -59,11 +59,13 @@ let value=40,drag=null,stretch=1,bubbleX=null,rafId=null,bubbleTime=0;
 let releaseAnimations=[];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function pct(){return value;}
+function valueLabel(){const rounded=Math.round(value*10)/10;return String(rounded);}
 function paint(){
  thumb.style.left=pct()+'%';fill.style.width=pct()+'%';
- bubble.textContent=Math.round(value);
- thumb.setAttribute('aria-valuenow',Math.round(value));
- thumb.setAttribute('aria-valuetext',String(Math.round(value)));
+ const label=valueLabel();
+ bubble.textContent=label;valueText.textContent=label;
+ thumb.setAttribute('aria-valuenow',label);
+ thumb.setAttribute('aria-valuetext',label);
 }
 function bubbleTarget(){return hit.clientWidth*pct()/100;}
 function bubbleLoop(now){
@@ -77,7 +79,7 @@ function bubbleLoop(now){
 }
 function kickBubble(){if(rafId===null)rafId=requestAnimationFrame(bubbleLoop);}
 function readoutUpdate(snapped){
- readout.innerHTML='当前值 <b>'+Math.round(value)+'</b>'+(snapped?' · 已吸附到刻度 '+Math.round(value):'');
+ snap.textContent=snapped?' · 已吸附到刻度 '+valueLabel():'';
 }
 function setStretch(s){
  stretch=s;

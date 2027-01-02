@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;padding:clamp(12px,4vw,36px);background:var(--bg);color:var(--ink)}main{max-width:780px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(21px,3vw,28px);letter-spacing:-.035em}h2{font-size:14px}.hint{font-size:12px;color:var(--muted);margin-top:6px}button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .panel{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}.toolbar{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dock{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;background:var(--soft);border:1px solid var(--line);border-radius:12px}.magnet{position:relative;isolation:isolate;width:76px;height:56px;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;overflow:hidden;padding:0;touch-action:manipulation}.face{position:absolute;inset:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;border-radius:7px;background:var(--surface);color:var(--muted);border:1px solid var(--line);transform:translate(var(--x,0px),var(--y,0px));font-size:12px;line-height:1.4}.face svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.magnet[aria-pressed=true] .face{background:var(--selected);border-color:var(--accent);color:var(--accent)}.dock[data-bounds=true] .magnet{outline:1px dashed var(--accent);outline-offset:-1px}.dock[data-bounds=true] .magnet:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .preview{padding:18px;min-height:270px;background:var(--soft)}.preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.items{display:grid;gap:10px}.item{min-width:0;display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);padding:9px;border-radius:9px}.art{height:54px;border-radius:5px;position:relative;overflow:hidden;color:#456b64;background:#cbded8}.item:nth-child(2) .art{color:#89563d;background:#eac6b2}.item:nth-child(3) .art{color:#62547b;background:#ded5ec}.art::before,.art::after{content:"";position:absolute;background:currentColor;opacity:.38}.art::before{width:72%;height:125%;border-radius:50%;top:-35%;left:35%;transform:rotate(-22deg)}.art::after{width:36%;aspect-ratio:1;left:12%;top:20%;border-radius:50%}.item:nth-child(2) .art::before{border-radius:6px}.item strong{display:block;font-size:13px}.item small{display:block;color:var(--muted);font-size:12px;line-height:1.5}.items[data-view=grid]{grid-template-columns:repeat(3,minmax(0,1fr))}.items[data-view=grid] .item,.items[data-view=gallery] .item{grid-template-columns:1fr;gap:9px;align-content:start}.items[data-view=grid] .art{height:90px}.items[data-view=gallery]{grid-template-columns:2fr 1fr}.items[data-view=gallery] .item:first-child{grid-row:span 2}.items[data-view=gallery] .item:first-child .art{height:152px}
-.controls{padding:14px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line)}.field{display:grid;gap:5px;flex:1;min-width:140px;font-size:12px;font-weight:600}.field div{display:flex;justify-content:space-between}.field output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}.field input{width:100%;min-height:44px;margin:0;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:7px;min-height:44px;font-size:12px}.check input{accent-color:var(--accent)}.status{padding:11px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.controls{padding:14px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line)}.field{display:grid;gap:5px;flex:1;min-width:140px;font-size:12px;font-weight:600}.field div{display:flex;justify-content:space-between}.field output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}.field input{width:100%;min-height:44px;margin:0;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:7px;min-height:44px;font-size:12px}.check input{accent-color:var(--accent)}.magnetic-state{flex-basis:100%;margin:0;color:var(--muted);font-size:12px}.magnetic-state[data-active=true]{color:var(--accent);font-weight:650}.status{padding:11px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .check{cursor:pointer}
 label:has(input:disabled){cursor:not-allowed}
 label:hover input[type=checkbox]:where(:enabled:not(:focus-visible)){outline:1px solid var(--accent);outline-offset:2px}
@@ -33,13 +33,28 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <button class="magnet" data-view="gallery" aria-pressed="false" aria-label="画廊"><span class="face" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="16" rx="1"/><rect x="17" y="4" width="3" height="7" rx="1"/><rect x="17" y="14" width="3" height="6" rx="1"/></svg>画廊</span></button></div></div>
 <div class="preview"><div class="preview-head"><h2 id="view-title">列表视图</h2><span class="hint">3 项资源</span></div><div id="items" class="items" data-view="list">
 <article class="item"><div class="art" aria-hidden="true"></div><div><strong>海盐</strong><small>色彩研究 · 01</small></div></article><article class="item"><div class="art" aria-hidden="true"></div><div><strong>暖陶</strong><small>构成研究 · 02</small></div></article><article class="item"><div class="art" aria-hidden="true"></div><div><strong>薄雾</strong><small>版式研究 · 03</small></div></article></div></div>
-<div class="controls"><div class="field"><div><label for="strength">磁吸强度</label><output id="strength-value" for="strength">60%</output></div><input id="strength" type="range" min="0" max="100" value="60"></div><label class="check"><input type="checkbox" id="bounds">显示命中区</label><label class="check"><input type="checkbox" id="motion" checked>启用磁吸</label></div>
+<div class="controls"><div class="field"><div><label for="strength">磁吸强度</label><output id="strength-value" for="strength">60%</output></div><input id="strength" type="range" min="0" max="100" value="60"></div><label class="check"><input type="checkbox" id="bounds">显示命中区</label><label class="check"><input type="checkbox" id="motion" checked>启用磁吸</label><p class="magnetic-state" id="magnetic-state" data-active="true">磁吸已启用 · 鼠标悬停时轻微跟随</p></div>
 <p id="status" class="status" role="status">已选择列表视图。</p></section><p class="hint">鼠标悬停有界跟随，触屏与键盘使用原生按钮；减少动效时不产生磁吸位移。</p>
 </main><script>
 const $=id=>document.getElementById(id),buttons=[...document.querySelectorAll('.magnet')],reduce=matchMedia('(prefers-reduced-motion: reduce)'),hover=matchMedia('(any-hover: hover)'),omega=22;
 const states=new Map(buttons.map(b=>[b,{x:0,y:0,vx:0,vy:0,tx:0,ty:0}]));
 let raf=0,last=performance.now();
 const enabled=()=>!reduce.matches&&hover.matches&&$('motion').checked&&Number($('strength').value)>0;
+let lastStatus=$('status').textContent,lastMagneticState='';
+function announce(text){if(text!==lastStatus){$('status').textContent=text;lastStatus=text;}}
+function magneticState(){
+ if(reduce.matches)return ['磁吸未生效 · 系统减少动效',false];
+ if(!hover.matches)return ['磁吸未生效 · 当前设备无鼠标悬停',false];
+ if(!$('motion').checked)return ['磁吸未生效 · 已关闭',false];
+ if(Number($('strength').value)<=0)return ['磁吸未生效 · 强度为 0%',false];
+ return ['磁吸已启用 · 鼠标悬停时轻微跟随',true];
+}
+function updateMagneticState(announceChange=false){
+ const [text,active]=magneticState(),node=$('magnetic-state');
+ node.textContent=text;node.dataset.active=String(active);
+ if(announceChange&&text!==lastMagneticState)announce(text);
+ lastMagneticState=text;
+}
 function axis(x,v,t,dt){const d=x-t,b=v+omega*d,e=Math.exp(-omega*dt);return [t+(d+b*dt)*e,(v-omega*b*dt)*e];}
 function paint(b,s){b.style.setProperty('--x',s.x.toFixed(3)+'px');b.style.setProperty('--y',s.y.toFixed(3)+'px');}
 function advance(now){const dt=Math.max(0,(now-last)/1000);last=Math.max(last,now);let active=false;
@@ -52,10 +67,13 @@ function retarget(b,x,y,now=performance.now()){advance(now);const s=states.get(b
 function reset(){if(raf)cancelAnimationFrame(raf);raf=0;last=performance.now();for(const [b,s] of states){Object.assign(s,{x:0,y:0,vx:0,vy:0,tx:0,ty:0});paint(b,s);}}
 function follow(b,e){if(!enabled()||e.pointerType!=='mouse'||!e.isPrimary||e.buttons){return;}const r=b.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width/2),dy=(e.clientY-r.top-r.height/2)/(r.height/2),length=Math.max(1,Math.hypot(dx,dy)),amount=5*Number($('strength').value)/100;retarget(b,dx/length*amount,dy/length*amount);}
 function leave(b){if(enabled())retarget(b,0,0);else reset();}
-function choose(b){const view=b.dataset.view,name=b.getAttribute('aria-label');for(const n of buttons)n.setAttribute('aria-pressed',String(n===b));$('items').dataset.view=view;$('view-title').textContent=name+'视图';$('status').textContent='已选择'+name+'视图。';}
+function choose(b){const view=b.dataset.view,name=b.getAttribute('aria-label');if(b.getAttribute('aria-pressed')==='true')return;for(const n of buttons)n.setAttribute('aria-pressed',String(n===b));$('items').dataset.view=view;$('view-title').textContent=name+'视图';announce('已选择'+name+'视图。');}
 for(const b of buttons){b.addEventListener('pointermove',e=>follow(b,e));b.addEventListener('pointerleave',()=>leave(b));b.addEventListener('pointercancel',reset);b.addEventListener('pointerdown',()=>leave(b));b.addEventListener('keydown',reset);b.addEventListener('click',()=>choose(b));}
-$('strength').addEventListener('input',()=>{$('strength-value').textContent=$('strength').value+'%';reset();});
+$('strength').addEventListener('input',()=>{$('strength-value').textContent=$('strength').value+'%';reset();updateMagneticState();});
 $('bounds').addEventListener('change',()=>{$('dock').dataset.bounds=String($('bounds').checked);});
-$('motion').addEventListener('change',reset);reduce.addEventListener('change',reset);hover.addEventListener('change',reset);window.addEventListener('blur',reset);window.addEventListener('resize',reset);document.addEventListener('visibilitychange',reset);
-reset();
+$('motion').addEventListener('change',()=>{reset();updateMagneticState(true);});
+reduce.addEventListener('change',()=>{reset();updateMagneticState(true);});
+hover.addEventListener('change',()=>{reset();updateMagneticState(true);});
+window.addEventListener('blur',reset);window.addEventListener('resize',reset);document.addEventListener('visibilitychange',reset);
+reset();updateMagneticState();
 </script></body></html>
