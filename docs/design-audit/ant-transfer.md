@@ -1,18 +1,28 @@
 # 35 · Ant Design 穿梭框
 
-11D 第一轮 · 2027-01-02 UTC · `5bdb8cf7` · `ant-transfer` 外部索引，无本地网页版本 · `?asset=ant-transfer` · [资产登记](../../catalog/assets/ant-transfer.json) · [来源项目](../../catalog/projects/ref-ant-design-ant-design.json)。建议 `critiqued`，队列仍为 `pending`。
+11D 第一轮 · 2027-01-02 UTC · `5bdb8cf7` · `ant-transfer` 外部索引，无本地网页版本 · `?asset=ant-transfer` · [资产登记](../../catalog/assets/ant-transfer.json) · [来源项目](../../catalog/projects/ref-ant-design-ant-design.json)。整合后[队列](../design-audit-queue.json)为 `critiqued`。
 
 **任务与保留项**　读者应能在 UI Vault 判断穿梭框适合什么任务、从哪里看组件文档、本站提供哪些资料。保留索引身份、来源仓库、原站组件入口和「归属与勾选分开」的复用说明。仅检查本站呈现与 href，拦截外部网络请求，未访问原站或运行第三方组件。
 
-## P1 · 三个入口给出了不同的预期
+## 整合第一轮 · 2027-01-02 · 基线 `b62a3f53`
+
+- **本站范围**　副标题和项目说明均明确本站仅收录资料，无交互预览。说明以团队成员分配为例，保留筛选后全选、锁定项和移动回焦的复用建议。未登记 `siteUrl`、本地预览或源码文件，`copyable` 保持 `false`。
+- **文档与仓库**　「关键源码」与弹窗「GitHub 源码」共用 `sourceUrl`，指向 [Transfer 组件文档](https://ant.design/components/transfer/)。条目现已说明这两个入口的实际去向。`url` 和 `originRepo` 保留[来源仓库](https://github.com/ant-design/ant-design)，整仓 ZIP 由上游提供，使用前需核对许可与依赖。
+- **许可边界**　MIT 仅为仓库的既有登记。作者、权利人及适用版本待核实，代码、文档和素材的再分发授权须另行核实。未据此扩大本站复制或下载范围。
+
+**本站自测**　Chromium 140，浅色 1440 × 900、768 × 1024、320 × 700，深色偏好并减少动效 390 × 844。通过深链接进入，实测桌面键盘切页、触屏展开工具和关闭回焦。四档均无预览 iframe 或整页横向溢出。核对项目说明和弹窗源码中的文档链接、主栏「查看来源」的仓库链接，复制源码和下载文件均禁用。AI 参考含两条来源、许可及复用说明，无附带源码。源码模式的可选 `content/preview-health.json` 返回 404，未影响上述操作。未访问外站或下载 ZIP。Git 外脚本、截图和读数保存在 `/tmp/ui-vault-integration-20270102-rzIS5nhV/`。
+
+**仍待处理**　[顶栏样式](../../assets/ui/preview-toolbar.css)隐藏副标题。[页面信息](../../src/typed/components/ProjectDialog.tsx)仍显示「可在预览中查看交互与视觉效果」，[源码按钮](../../src/typed/components/SourceDeliveryActions.tsx)及[阅读提示](../../src/typed/components/SourceReader.tsx)仍称「GitHub 源码」。这些固定文案无法通过资产条目覆盖。后续需在共享组件中区分文档和源码链接，并在无网页预览时统一说明。本轮仅改登记与记录，保留 `critiqued`。
+
+## 11D 改前记录 · P1 · 三个入口给出了不同的预期
 
 1. 主预览写明尚未收录独立 Demo，iframe 数为 0。「打开原始项目」、顶栏单独打开、主栏源码中的「查看来源」都到 [Ant Design 仓库](https://github.com/ant-design/ant-design)。项目说明的「页面信息」却写「可在预览中查看交互与视觉效果」。应统一为本站仅有资料索引。没有证据判断原站是否限制嵌入。
 2. 项目说明的「关键源码」和弹窗源码的「GitHub 源码」实际都指向 [Transfer 组件文档](https://ant.design/components/transfer/)。这是登记的 `sourceUrl`，地址并非 GitHub 文件。建议主入口直接写「查看 Transfer 文档」，另留「来源仓库」。同步校正弹窗内要求去 GitHub 看源码的提示。
 3. 320 宽时，组件入口藏在「交付与阅读工具」下，展开后旁边还有 [上游整仓 ZIP](https://api.github.com/repos/ant-design/ant-design/zipball)。保留整仓范围、许可和依赖提示，优先露出组件文档。本站复制源码、下载文件均禁用，未触发外链或下载。
 
-## 来源、许可与本地演绎
+### 11D 初审时的来源、许可与本地演绎
 
-本站列出项目名 Ant Design、仓库账户与项目 `ant-design/ant-design`，许可栏为「MIT · ant-design/ant-design，仅收录来源和设计解读」。未单列作者或权利人，未核实上游版本、许可原文、文档及各项素材授权。建议把仓库许可登记与作者、素材待核实状态分开说明。公开链接、整仓 ZIP 和本站根许可均不足以推定可以再分发。
+初审时本站列出项目名 Ant Design、仓库账户与项目 `ant-design/ant-design`，许可栏为「MIT · ant-design/ant-design，仅收录来源和设计解读」。未单列作者或权利人，未核实上游版本、许可原文、文档及各项素材授权。建议把仓库许可登记与作者、素材待核实状态分开说明。公开链接、整仓 ZIP 和本站根许可均不足以推定可以再分发。
 
 **暂缓本地 curated 演绎。** [32 策展清单](transfer-picker.md)已有筛选、三态全选、固定项、双向移动和撤销。若以后需要树形层级或跨页勾选，先明确跨页全选边界、失效项处理和回焦规则，核实来源后再考虑单独原创实验。
 
