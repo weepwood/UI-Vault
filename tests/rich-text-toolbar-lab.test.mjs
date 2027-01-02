@@ -166,6 +166,46 @@ test('rich-text-toolbar-lab 清除格式仅释放选中片段，保留相邻加�
   assert.deepEqual([...editor.querySelectorAll('strong')].map(el => el.textContent), ['选','字']);
 });
 
+test('rich-text-toolbar-lab 跨标题、段落和列表应用行内格式时保留块边界，不创建空标题', t => {
+  const {get, editor, select, click, selection} = openEditor(t);
+  editor.innerHTML = '<h2>标题甲</h2><p>段落乙丙</p><ul><li>列表丁戊</li></ul>';
+  const start = get('h2').firstChild;
+  const end = get('li').firstChild;
+  select(start, 1, 3, end);
+  const selected = selection.toString();
+  click('bold');
+  assert.equal(selection.toString(), selected);
+  assert.deepEqual([...editor.children].map(node => node.tagName), ['H2', 'P', 'UL']);
+  assert.deepEqual([...editor.children].map(node => node.textContent), ['标题甲', '段落乙丙', '列表丁戊']);
+  assert.equal(editor.querySelectorAll(':scope > strong, :scope > em, :scope > u, :scope > code, :scope > a').length, 0);
+  assert.equal(editor.querySelectorAll('h2:empty, p:empty, li:empty').length, 0);
+  assert.equal(editor.querySelectorAll('strong').length, 3);
+  assert.equal(editor.querySelector('h2 strong').textContent, '题甲');
+  assert.equal(editor.querySelector('p strong').textContent, '段落乙丙');
+  assert.equal(editor.querySelector('li strong').textContent, '列表丁');
+});
+
+test('rich-text-toolbar-lab 待输入标记覆盖中文组合结果并保留组合文字一次', t => {
+  const {window, get, editor, select, key, selection} = openEditor(t);
+  const paragraph = get('#editor p');
+  const paragraphText = paragraph.firstChild;
+  select(paragraphText, 0, 0);
+  assert.ok(key('b', {ctrlKey:true}));
+  assert.deepEqual(get('[data-cmd="bold"]').getAttribute('aria-pressed'), 'true');
+  editor.dispatchEvent(new window.Event('compositionstart', {bubbles:true}));
+  const range = window.document.createRange();
+  range.setStart(paragraphText, 0);range.setEnd(paragraphText, 0);
+  range.insertNode(window.document.createTextNode('样稿'));
+  const caret = window.document.createRange();
+  caret.setStart(paragraph.childNodes[1], 2);caret.collapse(true);
+  selection.removeAllRanges();selection.addRange(caret);
+  editor.dispatchEvent(new window.Event('compositionend', {bubbles:true}));
+  assert.equal(editor.textContent.includes('样稿'), true);
+  assert.equal(editor.textContent.indexOf('样稿'), editor.textContent.lastIndexOf('样稿'));
+  assert.ok([...editor.querySelectorAll('p > strong')].some(node => node.textContent === '样稿'));
+  assert.deepEqual(selection.toString(), '');
+});
+
 test('rich-text-toolbar-lab 光标处开启输入标记、移走光标及选中后清空，已有标记可在中间退出', t => {
   const {editor, get, select, key, pressed, type, click, selection} = openEditor(t);
   const p = get('#editor p').firstChild;

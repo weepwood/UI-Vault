@@ -25,3 +25,12 @@
 | 性能 | 未验证。未用长文测历史上限和持续编辑。 |
 
 **实施与验收 · 精选单页。** 先验证跨标题、正文、列表的局部应用、取消、重做。另测中文待输入格式。初测在组合中发 Enter 再送入同文触发了分段，不据此判断系统候选确认会重复上屏。P1 采用未另发 Enter 的定向对照。
+
+## 第一轮实施记录 · 2027-01-02 UTC
+
+- `demos/curated/rich-text-toolbar-lab/index.html`：行内格式改为按全文偏移拆分文本节点，在各自的块级容器内部包裹，避免跨标题、段落或列表项时拆段、创建空标题或把标记提升到段落外；中文组合输入在 `compositionstart` 保存待输入标记，`compositionend` 为已提交结果补齐标记并把光标留在结果末尾。
+- `demos/curated/rich-text-toolbar-lab/DESIGN.md`：补充局部 Range 与组合输入的实现边界。
+- `tests/rich-text-toolbar-lab.test.mjs`：新增跨标题/段落/列表行内格式和中文组合结果两项回归测试。
+- 定向测试：`node --test tests/rich-text-toolbar-lab.test.mjs`，15 项通过。
+- Chromium 单脚本服务器 + Playwright：1440×900、390×844、320×844 均通过跨块加粗、块边界保持、撤销/重做和中文组合输入，三个视口均无 `pageerror`；组合结果只出现一次、带 `<strong>` 且光标保持折叠在结果末尾。
+- 截图：`/tmp/ui-vault-stage10k/rich-text-toolbar-lab-desktop.png`、`/tmp/ui-vault-stage10k/rich-text-toolbar-lab-390.png`、`/tmp/ui-vault-stage10k/rich-text-toolbar-lab-320.png`。

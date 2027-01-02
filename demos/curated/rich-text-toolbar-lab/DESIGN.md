@@ -5,7 +5,7 @@
 - 工具栏键盘与焦点方向参考 W3C WAI-ARIA Authoring Practices Guide 的 [Toolbar Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)（实施前实际打开核实）：工具栏是控件分组容器，用焦点管理把 Tab 序列收敛为一个停靠点、方向键在控件间移动，Home/End 可选，禁用控件通常不可聚焦；模式说明还特别建议为「从编辑区快速进入对应工具栏」提供有文档说明的快捷键，本实验用 Alt+F10 进入、Esc 返回。
 - 上游 [w3c/aria-practices](https://github.com/w3c/aria-practices) 对应已注册参考项目 `ref-w3c-apg`。APG 以 W3C Software and Document License 发布（署名复用）。
 - 本实验为独立重实现，未复制或移植 APG 示例源码，未引入依赖；页面页脚保留显著署名与原链接，文档为虚构演示数据。
-- 格式化实现取舍：不用已弃用的 `document.execCommand`（各浏览器生成标记不一致、行为不可控）。行内标记用自写 Range 操作——`wrapRange` 提取选区内容、去掉同类嵌套后包裹，`splitUnwrap` 在取消标记时把标记拆成头/选中/尾三段只释放选中段；块级格式换标签并用全文文本偏移保存/恢复选区。生产环境建议评估 ProseMirror / Tiptap 等文档模型方案（选区与标记都是模型数据，而非直接改 DOM），本实验的价值是把状态同步机制摊开可读。
+- 格式化实现取舍：不用已弃用的 `document.execCommand`（各浏览器生成标记不一致、行为不可控）。行内标记用自写 Range 操作——`wrapRange` 先按全文偏移拆成文本节点范围，再在各自的段落、标题或列表项内部包裹，避免跨块 Range 产生空块或让标记包住整个段落；`splitUnwrap` 在取消标记时把标记拆成头/选中/尾三段只释放选中段。块级格式换标签并用全文文本偏移保存/恢复选区。组合输入在 `compositionstart` 保存待输入标记，`compositionend` 为已提交的中文结果补上标记。生产环境建议评估 ProseMirror / Tiptap 等文档模型方案（选区与标记都是模型数据，而非直接改 DOM），本实验的价值是把状态同步机制摊开可读。
 
 ## 第二阶段第 17 批 · 工具栏与编辑区
 
