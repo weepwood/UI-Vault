@@ -11,7 +11,8 @@
    --focus 是键盘焦点环。
    状态：state 只存事实输入——inputValue、open、highlightIntent
    （方向键/悬停给出的高亮意图索引）、selectedId、generation
-   （最新请求代次）、pendingGeneration（在途请求代次，0 表示无）、
+   （最新请求代次）、pendingGeneration（仍有效的在途代次）、
+   debounceTimer（防抖等待）、composing（输入法组词）、
    appliedQuery/appliedResults（最近一次被应用的响应及其查询词）、
    与发/应/废三类计数及开关设置。有效高亮、aria-activedescendant、
    列表状态（就绪/加载中/空结果）、「已修改未选定」全部由
@@ -20,7 +21,8 @@
    带单调递增代次，响应回来时若代次不是最新，一律作废并计数，
    绝不覆盖较新的结果——这是本实验的核心口径。模拟延迟可调，
    「乱序响应」打开后短查询更慢，专门用来复现旧响应晚到。
-   加载中保留上一批结果并降透明度、标「上一批」，不闪空。
+   输入变化立即撤销旧请求和高亮；防抖和加载期间保留上一批，
+   降低行的透明度并标明不可选。组词期间由输入法处理按键。
    高亮口径：新结果应用时高亮重置（自动高亮首项开则 0，关则
    无高亮）；方向键在有效高亮基础上移动，可选循环或钳制；
    高亮意图越界时派生层钳制，不写回 state。
@@ -41,14 +43,12 @@ button,input{font:inherit}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
 .eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
-.intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start;margin-top:22px}
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 
 #comboboxStage{max-width:520px}
-.combo-label{display:block;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
 .combo-box{position:relative}
 .combo-input-row{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .combo-input-row:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -61,7 +61,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 #comboInput:disabled{background:var(--panel-2);color:var(--muted);opacity:1;cursor:not-allowed}
 .combo-clear,.combo-toggle{
   border:0;background:transparent;cursor:pointer;color:var(--muted);
-  padding:0 12px;font-size:14px;display:flex;align-items:center;
+  min-width:44px;min-height:44px;padding:0 12px;font-size:14px;display:flex;align-items:center;justify-content:center;
 }
 .combo-clear:focus-visible,.combo-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .combo-clear[hidden]{display:none}
@@ -75,20 +75,22 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   transition:opacity .14s ease,transform .14s ease;
 }
 #comboListbox[hidden]{display:none}
-#comboListbox.is-stale{opacity:.55}
+#comboListbox.is-stale .combo-option{opacity:.88}
+.combo-notice{position:sticky;top:0;background:var(--panel-2);color:var(--ink);padding:8px 11px;font-size:13px;z-index:1}
 .combo-option{
-  display:flex;align-items:baseline;gap:10px;padding:9px 11px;border-radius:9px;cursor:pointer;
+  display:flex;align-items:center;gap:10px;padding:9px 11px;min-height:44px;border-radius:9px;cursor:pointer;
 }
+.combo-option[aria-disabled="true"]{cursor:not-allowed}
 .combo-option .opt-name{font-size:14.5px;font-weight:600}
 .combo-option .opt-code{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .combo-option .opt-group{margin-left:auto;font-size:12px;color:var(--muted)}
 .combo-option mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 1px}
 .combo-option.is-highlighted{background:var(--accent);color:#fff}
 .combo-option.is-highlighted .opt-code,.combo-option.is-highlighted .opt-group{color:var(--accent-soft)}
-.combo-option.is-highlighted mark{background:rgba(255,255,255,.28)}
+.combo-option.is-highlighted mark{background:transparent;color:#ffffff;text-decoration:underline;text-underline-offset:3px}
 .combo-option[aria-selected="true"] .opt-name::after{content:" ✓";color:var(--accent)}
 .combo-option.is-highlighted[aria-selected="true"] .opt-name::after{color:#fff}
-.combo-empty,.combo-loading{padding:14px 11px;font-size:13.5px;color:var(--muted)}
+.combo-empty,.combo-loading{padding:14px 11px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
 .combo-loading .dots::after{content:"";animation:comboDots 1.2s steps(4) infinite}
 @keyframes comboDots{0%{content:""}25%{content:"·"}50%{content:"··"}75%{content:"···"}}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
@@ -119,7 +121,18 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  #comboListbox{position:static;margin-top:6px;box-shadow:none}
+}
+@media (max-width:600px){
+  .page{padding-top:20px}
+  .eyebrow,h1 span{display:none}
+  .layout{margin-top:16px}
+  .card,.side{padding:16px}
+  .readouts li{flex-wrap:wrap;gap:4px 12px}
+  .readouts li b{margin-left:auto}
+}
 @media (prefers-reduced-motion:reduce){#comboListbox{transition:none}.combo-loading .dots::after{animation:none;content:"…"}}
 body.reduce-motion #comboListbox{transition:none}
 body.reduce-motion .combo-loading .dots::after{animation:none;content:"…"}
@@ -131,9 +144,6 @@ button{transition:box-shadow 120ms,opacity 220ms}
 }
 button:not(:disabled):active{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px currentColor}
 button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
-@media (any-pointer: coarse){
-  button{min-width:44px;min-height:44px}
-}
 body.reduce-motion button{transition:none!important}
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -141,21 +151,19 @@ body.reduce-motion button{transition:none!important}
 </style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <p class="eyebrow">Curated Lab · Combobox</p>
-  <h1>在线组合框 · 输入过滤、高亮派生与异步竞态</h1>
-  <p class="intro">组合框的难点不在过滤，而在异步：连打几个字就发出几个请求，响应乱序回来时旧结果绝不能覆盖新结果。这里用本地延时模拟「服务器」过滤（不联网，选项为虚构观测站），每个请求带单调递增代次，晚到的旧响应一律作废并计数。打开「乱序响应」再快速输入，就能亲眼看到作废发生。</p>
+  <h1>在线组合框<span> · 输入过滤、高亮派生与异步竞态</span></h1>
 
   <div class="layout">
     <section class="card" aria-labelledby="stageTitle">
-      <h2 class="card-title" id="stageTitle">舞台</h2>
-      <p class="card-sub">输入名称、代码或分区过滤；方向键移动高亮，回车选中，Esc 先关列表、再按清空。加载中保留上一批结果并降透明度。</p>
       <div id="comboboxStage">
-        <label class="combo-label" for="comboInput">选择观测站（虚构数据）</label>
+        <h2 class="card-title" id="stageTitle"><label for="comboInput">选择观测站（虚构数据）</label></h2>
+        <p class="card-sub">输入站名、代码或分区。上下键切换，回车选中。Esc 先关列表，再按清空。</p>
         <div class="combo-box">
           <div class="combo-input-row">
             <input id="comboInput" type="text" role="combobox" aria-expanded="false"
-              aria-controls="comboListbox" aria-autocomplete="list" aria-activedescendant=""
+              aria-controls="comboListbox" aria-autocomplete="list"
               autocomplete="off" spellcheck="false" placeholder="试试输入「岚」或代码 SN">
             <button class="combo-clear" id="comboClear" type="button" aria-label="清除输入与选定" hidden>✕</button>
             <button class="combo-toggle" id="comboToggle" type="button" aria-label="展开或收起选项列表" tabindex="-1">▾</button>
@@ -163,7 +171,7 @@ body.reduce-motion button{transition:none!important}
           <ul id="comboListbox" role="listbox" aria-label="观测站候选" hidden></ul>
         </div>
         <p class="combo-status" id="comboStatus">尚未选定。</p>
-        <p class="stage-hint">竞态复现：打开右侧「乱序响应」、把延迟拉到 600ms 以上，然后快速输入再删改——短查询的响应更慢，回来时已被更新的请求取代，右侧「作废旧响应」计数随之增加。</p>
+        <p class="stage-hint">开启「乱序响应」，把模拟延迟调到 600ms，快速输入「岚山站」。短查询较晚返回，留意读数中的作废次数。</p>
       </div>
     </section>
 
@@ -200,7 +208,7 @@ body.reduce-motion button{transition:none!important}
         <li><span>选定状态</span><b id="roSelection">未选定</b></li>
       </ul>
 
-      <p class="degrade-note"><b>竞态口径：</b>响应只认代次不认到达顺序——代次不是最新的响应一律作废计数，永不覆盖新结果；加载中保留上一批并明示「上一批」，不闪空、不假装是当前查询的结果。防抖只减少发出数，不改变作废口径。</p>
+      <p class="degrade-note">每次请求都有递增的代次。输入一变，上一批候选就暂停选择，旧响应返回时计入作废。防抖会合并连续输入，只有实际发出的请求才计数。</p>
     </aside>
   </div>
 
@@ -209,7 +217,7 @@ body.reduce-motion button{transition:none!important}
   <footer>
     灵感来自 Ark UI 的 Combobox 组件（<a href="https://ark-ui.com/docs/components/combobox" target="_blank" rel="noreferrer">ark-ui.com/docs/components/combobox</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，过滤与竞态口径、状态模型与文案均为原创；选项为虚构演示，异步为本地延时模拟、不联网、不保存。单文件可整份复制，复制时保留本署名。
   </footer>
-</div>
+</main>
 
 <script>
 "use strict";
@@ -242,7 +250,9 @@ const state = {
   highlightIntent: -1,        // 方向键/悬停给出的意图索引，-1 表示无高亮
   selectedId: null,
   generation: 0,              // 最新请求代次（单调递增）
-  pendingGeneration: 0,       // 在途请求代次，0 表示无在途
+  pendingGeneration: 0,       // 仍有资格应用的在途代次，0 表示无
+  debounceTimer: 0,
+  composing: false,
   appliedQuery: null,         // 最近一次被应用的响应对应的查询词
   appliedResults: [],         // 最近一次被应用的响应结果
   sentTotal: 0,
@@ -254,8 +264,6 @@ const state = {
   autoHighlight: true,
   wrapEnabled: true,
 };
-
-let debounceTimer = 0;
 
 // 模拟「服务器」过滤：名称/代码/分区子串匹配，大小写不敏感
 function filterStations(query) {
@@ -281,7 +289,7 @@ function issueRequest(query) {
   state.sentTotal++;
   const delay = simulatedLatency(query);
   window.setTimeout(() => {
-    if (generation !== state.generation) {
+    if (generation !== state.pendingGeneration) {
       // 旧响应晚到：作废计数，绝不覆盖较新的结果
       state.staleDiscardedTotal++;
       render();
@@ -301,9 +309,20 @@ function issueRequest(query) {
 }
 
 function requestForInput() {
+  // 一改输入就撤销上一代的应用资格，不能等到防抖结束才作废。
+  state.pendingGeneration = 0;
+  state.highlightIntent = -1;
+  window.clearTimeout(state.debounceTimer);
+  state.debounceTimer = 0;
+  if (!state.open) {
+    render();
+    return;
+  }
   if (state.debounceEnabled) {
-    window.clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => issueRequest(state.inputValue), DEBOUNCE_MS);
+    state.debounceTimer = window.setTimeout(() => {
+      state.debounceTimer = 0;
+      issueRequest(state.inputValue);
+    }, DEBOUNCE_MS);
     render();
   } else {
     issueRequest(state.inputValue);
@@ -313,10 +332,11 @@ function requestForInput() {
 // 派生：有效高亮、列表状态、选定状态全部同源计算，不回存
 function deriveComboboxState(s) {
   const results = s.appliedResults;
-  const loading = s.pendingGeneration !== 0;
-  const showingStale = loading && s.appliedQuery !== null && s.appliedQuery !== s.inputValue;
+  const loading = s.debounceTimer !== 0 || s.pendingGeneration !== 0;
+  const showingStale = loading && results.length > 0;
+  const canSelect = s.open && !s.composing && !loading && s.appliedQuery === s.inputValue && results.length > 0;
   let highlight = -1;
-  if (s.open && results.length && s.highlightIntent >= 0) {
+  if (canSelect && s.highlightIntent >= 0) {
     highlight = Math.min(s.highlightIntent, results.length - 1);
   }
   const selected = STATIONS.find(st => st.id === s.selectedId) || null;
@@ -325,11 +345,12 @@ function deriveComboboxState(s) {
   if (s.open) {
     if (loading && s.appliedQuery === null) listStatus = "首次加载中";
     else if (loading) listStatus = showingStale ? "加载中（显示上一批）" : "加载中";
+    else if (s.composing) listStatus = "组词中";
     else if (!results.length) listStatus = "空结果";
     else listStatus = "就绪";
   }
   return {
-    results, loading, showingStale, highlight, selected, dirtySelection, listStatus,
+    results, loading, showingStale, canSelect, highlight, selected, dirtySelection, listStatus,
     activeDescendant: highlight >= 0 ? "combo-option-" + results[highlight].id : "",
   };
 }
@@ -353,30 +374,34 @@ function markMatch(text, query) {
 
 function render() {
   const d = deriveComboboxState(state);
-  input.value = state.inputValue;
+  if (!state.composing && input.value !== state.inputValue) input.value = state.inputValue;
   input.setAttribute("aria-expanded", String(state.open));
-  input.setAttribute("aria-activedescendant", d.activeDescendant);
+  if (d.activeDescendant) input.setAttribute("aria-activedescendant", d.activeDescendant);
+  else input.removeAttribute("aria-activedescendant");
   clearButton.hidden = !(state.inputValue || state.selectedId);
   listbox.hidden = !state.open;
   listbox.classList.toggle("is-stale", d.showingStale);
   listbox.setAttribute("aria-busy", String(d.loading));
 
   if (state.open) {
-    if (d.loading && state.appliedQuery === null) {
+    if (d.loading && !d.results.length) {
       listbox.innerHTML = '<li class="combo-loading" role="presentation">正在加载候选<span class="dots"></span>（本地模拟）</li>';
     } else if (!d.results.length) {
       listbox.innerHTML = '<li class="combo-empty" role="presentation">没有匹配「' +
         escapeHtml(state.appliedQuery ?? "") + '」的观测站，换个关键词试试。</li>';
     } else {
-      listbox.innerHTML = d.results.map((s, i) =>
+      const notice = d.showingStale ? "正在加载，上一批暂不可选" : state.composing ? "组词中，请先确认输入" : "";
+      const options = d.results.map((s, i) =>
         '<li class="combo-option' + (i === d.highlight ? " is-highlighted" : "") + '"' +
         ' id="combo-option-' + s.id + '" role="option" data-index="' + i + '"' +
+        ' aria-disabled="' + String(!d.canSelect) + '"' +
         ' aria-selected="' + String(s.id === state.selectedId) + '">' +
         '<span class="opt-name">' + markMatch(s.name, state.appliedQuery ?? "") + "</span>" +
         '<span class="opt-code">' + markMatch(s.code, state.appliedQuery ?? "") + "</span>" +
         '<span class="opt-group">' + escapeHtml(s.group) + "</span></li>"
       ).join("");
-      const active = listbox.children[d.highlight];
+      listbox.innerHTML = (notice ? '<li class="combo-notice" role="presentation">' + notice + '</li>' : "") + options;
+      const active = listbox.querySelector(".is-highlighted");
       if (active) active.scrollIntoView({ block: "nearest" });
     }
   }
@@ -415,7 +440,7 @@ function openList() {
   if (state.open) return;
   state.open = true;
   // 打开即按当前输入发请求；已有同查询结果时不重复发
-  if (state.appliedQuery !== state.inputValue && !state.pendingGeneration) {
+  if (state.appliedQuery !== state.inputValue && !state.pendingGeneration && !state.debounceTimer) {
     issueRequest(state.inputValue);
   } else {
     render();
@@ -431,7 +456,7 @@ function closeList() {
 function selectOption(index) {
   const d = deriveComboboxState(state);
   const option = d.results[index];
-  if (!option) return;
+  if (!d.canSelect || !option) return;
   state.selectedId = option.id;
   state.inputValue = option.name;
   state.open = false;
@@ -443,33 +468,46 @@ function selectOption(index) {
 function clearAll() {
   state.inputValue = "";
   state.selectedId = null;
-  state.highlightIntent = -1;
-  if (state.open) requestForInput(); else render();
+  requestForInput();
 }
 
 input.addEventListener("focus", openList);
+input.addEventListener("compositionstart", () => {
+  state.composing = true;
+  render();
+});
+input.addEventListener("compositionend", () => {
+  state.composing = false;
+  if (state.inputValue !== input.value) {
+    state.inputValue = input.value;
+    requestForInput();
+  } else {
+    render();
+  }
+});
 input.addEventListener("input", () => {
   state.inputValue = input.value;
   state.open = true;
   requestForInput();
 });
 input.addEventListener("keydown", (event) => {
+  if (state.composing || event.isComposing || event.keyCode === 229) return;
   const d = deriveComboboxState(state);
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     if (!state.open) { openList(); return; }
-    if (!d.results.length) return;
+    if (!d.canSelect) return;
     const step = event.key === "ArrowDown" ? 1 : -1;
     let next = d.highlight < 0 ? (step > 0 ? 0 : d.results.length - 1) : d.highlight + step;
     if (state.wrapEnabled) next = (next + d.results.length) % d.results.length;
     else next = Math.max(0, Math.min(d.results.length - 1, next));
     state.highlightIntent = next;
     render();
-  } else if (event.key === "Home" && state.open) {
+  } else if (event.key === "Home" && d.canSelect) {
     event.preventDefault();
-    state.highlightIntent = d.results.length ? 0 : -1;
+    state.highlightIntent = 0;
     render();
-  } else if (event.key === "End" && state.open) {
+  } else if (event.key === "End" && d.canSelect) {
     event.preventDefault();
     state.highlightIntent = d.results.length - 1;
     render();
@@ -490,7 +528,7 @@ input.addEventListener("keydown", (event) => {
 
 listbox.addEventListener("pointermove", (event) => {
   const item = event.target.closest(".combo-option");
-  if (!item) return;
+  if (!item || !deriveComboboxState(state).canSelect) return;
   const index = Number(item.dataset.index);
   if (index !== state.highlightIntent) {
     state.highlightIntent = index;
@@ -504,8 +542,13 @@ listbox.addEventListener("pointerdown", (event) => {
   selectOption(Number(item.dataset.index));
   input.focus();
 });
+// 嵌入页触摸结束后可能再合成鼠标事件，列表若已关闭，点击会落到下方控件。
+listbox.addEventListener("touchend", (event) => {
+  if (event.cancelable && event.target.closest(".combo-option")) event.preventDefault();
+}, { passive: false });
 
-document.addEventListener("pointerdown", (event) => {
+// 窄屏列表占据文档流，按下时收起会让下方的开关在抬手前移位。
+document.addEventListener("click", (event) => {
   if (state.open && !event.target.closest("#comboboxStage")) closeList();
 });
 
