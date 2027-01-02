@@ -9,17 +9,9 @@
    主题 Token：--ink 正文、--muted 次级文字、--accent 强调（蓝）、--line 分隔线、--hl 聚焦高亮底。
    布局阈值：>=900px 双栏（左控制/读数，右舞台），<900px 单栏；舞台是一张虚构的四步申请表
    （选岗位 → 填资料 → 选班次 → 确认提交），顶部步骤条与内容区同处一卡。
-   步进口径：step 是唯一位置状态（0–3），一切前进必须过当前步的校验门（validate(step) 纯函数，
-   返回错误列表），校验不过：停在原步、错误就地标红、rejectCount 计数——不许「先过去再说」；
-   后退永远自由（不校验），这是向导的体贴：回头改东西不该被门拦。
-   可达口径：步骤条可点击，但只能到达「已完成步 + 当前步」（maxReached 之内），点未达步被拒并计数——
-   步骤条是地图不是传送门；maxReached 只增不减（回退修改已完成步不撤销后续可达性，但重新前进时
-   被改步要重新过门，因为它的校验状态已被改动作废，dirty 标记处理，写明）。
-   进度口径：顶部进度线宽度 = (已完成步数 / 总步数) 派生，步骤点状态（done/current/todo）由 step 与
-   doneSet 派生，不单独存；完成提交后进入 done 终态（整表只读 + 完成面板），重开按钮复位全部状态。
-   参数口径：本实验不设手感滑杆——向导的「参数」是规则：校验门开关（演示模式可关门看全程，关门状态
-   在界面明示且提交时强制开门复检，演示开关不能污染终局，写明）、严格回退复检开关。
-   读数口径：当前步、已完成步数、校验拒绝次数、跳步拒绝次数在读数区呈现，均可核对。
+   步进：下一步默认校验当前步，关闭校验门只放行浏览。返回不校验。已访问的步骤可直接回看。
+   可达范围由 maxReached 记录。修改已校验的值会撤下该步勾选，直到下次校验通过。跳步拒绝与校验拒绝分开计数。
+   进度线按三个资料步骤的有效校验数及最终提交计算。提交始终复检三步，失败回到首错，成功进入只读回执。
    减少动效口径：步骤切换无位移动画（只有显隐），天然 reduced-motion 友好；
    CSS 侧 @media (prefers-reduced-motion: reduce) 关掉进度线宽度过渡。
    与 stepper 类的区别：步进器是「量的增减控件」或单步指示；向导是带校验门与状态保存的多步流程，
@@ -31,8 +23,8 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:340px 1fr}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr)}.controls{grid-area:1/1}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
@@ -44,16 +36,21 @@ button:focus-visible,input:focus-visible,.step-dot:focus-visible{outline:2px sol
 .stats span{font-size:12px;color:var(--muted)}
 .feedback{border-radius:10px;padding:12px;margin-top:12px;font-size:15px;background:var(--soft)}
 .muted{color:var(--muted);font-size:13px}
-.stage-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:20px}
+.stage-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:20px;overflow-wrap:anywhere}
+@media(max-width:480px){.stage-card{padding:12px}}
 .steps-bar{display:flex;align-items:flex-start;gap:0;margin-bottom:6px}
 .step-dot{flex:1;background:none;border:0;cursor:pointer;text-align:center;padding:0;font-size:13px;color:var(--muted)}
 .step-dot .n{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);margin:0 auto 4px;background:#fff;font-weight:700}
 .step-dot.done .n{background:var(--accent);border-color:var(--accent);color:#fff}
-.step-dot.current .n{border-color:var(--accent);color:var(--accent)}
+.step-dot.current{color:var(--accent);font-weight:700}
+.step-dot.current .n{border-color:var(--accent);box-shadow:0 0 0 3px var(--hl)}
+.step-dot:disabled{cursor:default;color:var(--ink)}
+#progressText{margin:12px 0 0;text-align:center;font-variant-numeric:tabular-nums}
+[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .step-dot.locked{cursor:not-allowed;color:var(--muted)}.step-dot.locked .n{border-style:dashed}
 .progress-line{height:4px;background:var(--soft);border-radius:99px;margin:8px 0 18px;overflow:hidden}
 .progress-line i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width 300ms ease}
-fieldset{border:0;padding:0;margin:0}
+fieldset{border:0;padding:0;margin:0;min-width:0}
 legend{font-weight:700;margin-bottom:10px;font-size:16px}
 .choices{display:grid;gap:8px}
 .choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;min-height:44px}
@@ -65,18 +62,17 @@ legend{font-weight:700;margin-bottom:10px;font-size:16px}
 .choice:has(input:checked){border-color:var(--accent);background:var(--hl)}
 .field{margin-bottom:12px}
 .field label{display:block;font-weight:600;margin-bottom:4px;font-size:14px}
-.field input[type="text"]{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;color:var(--ink);background:var(--card)}
+.field input[type="text"]{width:100%;border:1px solid var(--muted);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;color:var(--ink);background:var(--card)}
 .field input[type="text"]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .field input[type="text"]:disabled{border:1px dashed var(--muted);background:var(--soft);color:var(--muted);opacity:1;-webkit-text-fill-color:currentColor;cursor:not-allowed}
 .field:not(.invalid) input:enabled:hover{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
 .field.invalid input:enabled:hover{box-shadow:inset 0 -1px var(--bad)}
-.field .err{display:none;color:var(--bad);font-size:13px;margin-top:4px}
-.field.invalid input{border-color:var(--bad)}
-.field.invalid .err{display:block}
-.nav-row{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.err{color:var(--bad);font-size:14px;margin:4px 0 0}
+.field.invalid input,.invalid .choice{border-color:var(--bad)}
+.nav-row:not([hidden]){display:flex;justify-content:space-between;gap:8px;margin-top:16px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .done-panel{text-align:center;padding:26px 10px}
-.done-panel .big{font-size:22px;font-weight:800;margin-bottom:6px}
+.done-panel .big{font-size:22px;font-weight:800;margin:0 0 6px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{margin-top:20px;color:var(--muted);font-size:13px}
 footer a{color:var(--accent)}
@@ -114,55 +110,55 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main>
-  <h1>多步向导 · 步进状态、校验门与可达性口径</h1>
-  <p class="sub">多步表单向导的独立实验：前进必须过当前步的校验门，后退永远自由；步骤条是地图不是传送门——只能点已到达的步。改已完成的步会让它重新过门，因为校验状态已被改动作废。</p>
+  <h1>多步向导 · 值班申请</h1>
+  <p class="sub">请用虚构资料填写。点已到达的步骤可返回修改，提交前会重新检查全部资料。</p>
   <div class="grid">
-    <section class="card" aria-label="控制与读数">
-      <h2>控制</h2>
-      <div class="row">
-        <button class="act" type="button" id="gateBtn" aria-pressed="true">校验门开</button>
-        <button class="act" type="button" id="resetBtn">整表重开</button>
-      </div>
-      <p class="muted">校验门关 = 演示模式（可看全程），但提交时强制开门复检，演示开关不污染终局。</p>
-      <div class="stats" role="group" aria-label="读数">
-        <div><b id="statStep">1 / 4</b><span>当前步</span></div>
-        <div><b id="statDone">0</b><span>已完成步数</span></div>
-        <div><b id="statReject">0</b><span>校验拒绝次数</span></div>
-        <div><b id="statJump">0</b><span>跳步拒绝次数</span></div>
-      </div>
-      <div class="feedback" id="feedback">第一步直接点「下一步」试试：不选岗位会被门拦下、拒绝计数 +1。回头改第一步的岗位后，它要重新过门（完成标记会暂时收起），但后面步的可达性不会被收回。</div>
-    </section>
     <section class="card" aria-label="舞台">
-      <h2>舞台 · 云岭观测站值班申请（虚构）</h2>
+      <h2>云岭观测站值班申请（虚构）</h2>
       <div class="stage-card" id="wizardCard">
         <div class="steps-bar" id="stepsBar" role="group" aria-label="申请步骤"></div>
-        <div class="progress-line"><i id="progressFill"></i></div>
+        <p id="progressText" class="muted"></p>
+        <div class="progress-line" aria-hidden="true"><i id="progressFill"></i></div>
         <div id="stepPanels"></div>
         <div class="nav-row" id="navRow">
           <button class="act" type="button" id="backBtn">上一步</button>
           <button class="act primary" type="button" id="nextBtn">下一步</button>
         </div>
         <div class="done-panel" id="donePanel" hidden>
-          <p class="big">申请已记录（演示）</p>
+          <h3 class="big" id="doneTitle" tabindex="-1">申请已记录（演示）</h3>
           <p class="muted" id="doneSummary"></p>
           <button class="act" type="button" id="againBtn">再填一份</button>
         </div>
       </div>
       <p class="muted" style="margin-top:10px">本表为虚构演示：不收集真实信息，不联网，不提交到任何地方。</p>
     </section>
+    <section class="card controls" aria-label="控制与读数">
+      <h2>控制</h2>
+      <div class="row">
+        <button class="act" type="button" id="gateBtn" aria-pressed="true">校验门开</button>
+        <button class="act" type="button" id="resetBtn">整表重开</button>
+      </div>
+      <p class="muted">关闭校验门后可逐步浏览，跳过的步骤不会打勾。提交时仍须通过全部校验。</p>
+      <div class="stats" role="group" aria-label="读数">
+        <div><b id="statStep">1 / 4</b><span>当前步</span></div>
+        <div><b id="statDone">0</b><span>完成步数（含提交）</span></div>
+        <div><b id="statReject">0</b><span>校验拒绝次数</span></div>
+        <div><b id="statJump">0</b><span>跳步拒绝次数</span></div>
+      </div>
+      <div class="feedback" id="feedback">虚线圈表示还没到达。修改资料后，该步需要重新校验。重开保留校验门设置和累计拒绝次数。</div>
+    </section>
   </div>
   <div class="sr-only" aria-live="polite" id="live"></div>
   <footer>
-    来源与授权：多步向导（wizard / multi-step form）为通用交互模式，无单一上游组件；本实验由 UI-Vault 独立实现（单步进状态、校验门与可达性口径均为自定），登记在 ui-vault 项目下，代码原创、无第三方素材。表单内容为本地虚构占位，状态只在页面内存，不联网、不保存。curationStage 保持 draft，待人工评审。
+    本页由 UI-Vault 独立实现，采用通用的多步表单模式。内容仅在本页保留，刷新后清空。
   </footer>
 </main>
 <script>
 'use strict';
-/* 状态：step 当前步 / maxReached 最远到达 / doneSet 已过门步 / dirtySet 已改动作废步 /
-   gateOn 校验门 / rejectCount / jumpRejectCount / finished 终态 / data{} 各步数据。
-   前进过门、后退自由、跳步只许 maxReached 内。 */
 const STEP_TITLES=['选岗位','填资料','选班次','确认'];
-const state={step:0,maxReached:0,done:new Set(),dirty:new Set(),gateOn:true,rejectCount:0,jumpRejectCount:0,finished:false,data:{job:'',name:'',years:'',shift:''}};
+const CONFIRM=STEP_TITLES.length-1;
+const state={step:0,maxReached:0,done:new Set(),dirty:new Set(),failed:new Set(),
+  gateOn:true,rejectCount:0,jumpRejectCount:0,finished:false,data:{job:'',name:'',years:'',shift:''}};
 const el=id=>document.getElementById(id);
 function validate(step){
   const errs=[];
@@ -174,43 +170,70 @@ function validate(step){
   if(step===2&&!state.data.shift)errs.push('shift');
   return errs;
 }
+// 步骤按钮保持原节点，浏览、校验及最终提交分别计数。
+STEP_TITLES.forEach((title,i)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.innerHTML='<span class="n"></span>'+title;
+  button.addEventListener('click',()=>jumpTo(i));
+  el('stepsBar').appendChild(button);
+});
 function renderBar(){
-  const bar=el('stepsBar');bar.innerHTML='';
-  STEP_TITLES.forEach((t,i)=>{
-    const b=document.createElement('button');
-    b.type='button';b.className='step-dot';
-    const done=state.done.has(i)&&!state.dirty.has(i);
-    if(done)b.classList.add('done');
-    if(i===state.step)b.classList.add('current');
-    if(i>state.maxReached){b.classList.add('locked');b.setAttribute('aria-disabled','true');}
-    b.innerHTML='<span class="n">'+(done?'✓':(i+1))+'</span>'+t;
-    b.setAttribute('aria-current',i===state.step?'step':'false');
-    b.addEventListener('click',()=>jumpTo(i));
-    bar.appendChild(b);
+  [...el('stepsBar').children].forEach((b,i)=>{
+    const done=state.done.has(i);
+    const locked=i>state.maxReached;
+    const current=!state.finished && i===state.step;
+    b.className='step-dot';
+    b.classList.toggle('done',done);
+    b.classList.toggle('current',current);
+    b.classList.toggle('locked',locked);
+    b.disabled=state.finished;
+    b.setAttribute('aria-disabled',String(locked||state.finished));
+    b.setAttribute('aria-current',current?'step':'false');
+    b.firstElementChild.textContent=done?'✓':String(i+1);
+    const status=locked?'未到达':i===CONFIRM?(state.finished?'已提交':'待提交'):
+      done?'已校验':state.failed.has(i)?'待修正':state.dirty.has(i)?'待复检':'待校验';
+    b.setAttribute('aria-label',STEP_TITLES[i]+'，'+status);
   });
+  const checked=state.done.size-(state.finished?1:0);
+  el('progressText').textContent='已浏览 '+(state.maxReached+1)+' / 4 · 已校验 '+checked+' / 3 · '+(state.finished?'已提交':'未提交');
   el('progressFill').style.width=(state.done.size/STEP_TITLES.length*100)+'%';
 }
 function panelHTML(step){
-  if(step===0)return '<fieldset><legend>想申请哪个岗位？</legend><div class="choices">'
-    +['观测员','记录员','设备维护'].map(j=>'<label class="choice"><input type="radio" name="job" value="'+j+'"'+(state.data.job===j?' checked':'')+'><span><b>'+j+'</b><br><span class="muted">虚构岗位说明：'+j+'的日常是读数、记录与巡检。</span></span></label>').join('')
-    +'</div><p class="err" data-err="job" style="display:none;color:var(--bad);font-size:13px">请先选择一个岗位</p></fieldset>';
+  if(step===0 || step===2){
+    const job=step===0;
+    const key=job?'job':'shift';
+    const options=job?
+      [['观测员','读取仪表，核对天气变化'],['记录员','整理读数，填写交接日志'],['设备维护','巡检传感器与供电设备']]:
+      [['白班','06:00–18:00'],['夜班','18:00–次日 06:00'],['轮班','白班与夜班交替']];
+    return '<fieldset data-field="'+key+'"><legend>'+(job?'想申请哪个岗位？':'选一个班次')+'</legend><div class="choices">'
+      +options.map(([value,note])=>'<label class="choice"><input type="radio" name="'+key+'" value="'+value+'"'+(state.data[key]===value?' checked':'')+'><span><b>'+value+'</b><br><span class="muted">'+note+'</span></span></label>').join('')
+      +'</div><p class="err" hidden id="'+key+'-error" data-err="'+key+'">'+(job?'请先选择一个岗位':'请先选择班次')+'</p></fieldset>';
+  }
   if(step===1)return '<fieldset><legend>填两项资料</legend>'
-    +'<div class="field" data-field="name"><label for="fName">代号（随便填个称呼）</label><input id="fName" type="text" value="'+state.data.name.replace(/"/g,'&quot;')+'" autocomplete="off"><p class="err">代号不能为空</p></div>'
-    +'<div class="field" data-field="years"><label for="fYears">相关经验年数（数字）</label><input id="fYears" type="text" inputmode="numeric" value="'+state.data.years.replace(/"/g,'&quot;')+'" autocomplete="off"><p class="err">请填数字</p></div></fieldset>';
-  if(step===2)return '<fieldset><legend>选一个班次</legend><div class="choices">'
-    +['白班','夜班','轮班'].map(s=>'<label class="choice"><input type="radio" name="shift" value="'+s+'"'+(state.data.shift===s?' checked':'')+'><span><b>'+s+'</b><br><span class="muted">虚构班次说明：'+s+'的作息与交接安排。</span></span></label>').join('')
-    +'</div><p class="err" data-err="shift" style="display:none;color:var(--bad);font-size:13px">请先选择班次</p></fieldset>';
-  return '<fieldset><legend>确认一下</legend><p>岗位：<b>'+(state.data.job||'未选')+'</b></p><p>代号：<b>'+(state.data.name||'未填')+'</b> · 经验：<b>'+(state.data.years||'未填')+'</b> 年</p><p>班次：<b>'+(state.data.shift||'未选')+'</b></p><p class="muted">点「提交」会逐项复检全部步（演示模式关门时亦然）。</p></fieldset>';
+    +'<div class="field" data-field="name"><label for="fName">代号（虚构称呼）</label><input id="fName" type="text" autocomplete="off"><p class="err" id="name-error" hidden>代号不能为空</p></div>'
+    +'<div class="field" data-field="years"><label for="fYears">相关经验年数（整数）</label><input id="fYears" type="text" inputmode="numeric" autocomplete="off"><p class="err" id="years-error" hidden>请填非负整数，如 0 或 2</p></div></fieldset>';
+  return '<fieldset><legend tabindex="-1">确认申请资料</legend><p>岗位：<b data-review="job"></b></p><p>代号：<b data-review="name"></b></p><p>经验：<b data-review="years"></b> 年</p><p>班次：<b data-review="shift"></b></p><p class="muted">提交时会重新检查前三步的资料。</p></fieldset>';
 }
 function render(){
   el('stepPanels').innerHTML=state.finished?'':panelHTML(state.step);
   el('donePanel').hidden=!state.finished;
-  el('navRow').style.display=state.finished?'none':'flex';
+  el('navRow').hidden=state.finished;
   el('backBtn').disabled=state.step===0;
-  el('nextBtn').textContent=state.step===3?'提交':'下一步';
-  if(state.finished)el('doneSummary').textContent='岗位 '+state.data.job+' · 代号 '+state.data.name+' · 班次 '+state.data.shift+'（演示记录，未发送到任何地方）';
+  el('nextBtn').textContent=state.step===CONFIRM?'提交':'下一步';
+  el('gateBtn').disabled=state.finished;
+  if(state.finished){
+    const {job,name,years,shift}=state.data;
+    el('doneSummary').textContent='岗位 '+job+' · 代号 '+name+' · 经验 '+years+' 年 · 班次 '+shift;
+  }
+  // 自由输入只赋给值或文本节点，回访和确认时均按原文保留。
+  el('stepPanels').querySelectorAll('[data-review]').forEach(node=>{
+    node.textContent=state.data[node.dataset.review].trim()||'未填写';
+  });
   bindPanel();
-  renderBar();renderStats();
+  showErrors();
+  renderBar();
+  renderStats();
 }
 function renderStats(){
   el('statStep').textContent=(state.step+1)+' / 4';
@@ -218,53 +241,110 @@ function renderStats(){
   el('statReject').textContent=String(state.rejectCount);
   el('statJump').textContent=String(state.jumpRejectCount);
 }
-function markInvalid(errs){
-  errs.forEach(k=>{
-    const f=el('stepPanels').querySelector('[data-field="'+k+'"]');
-    if(f)f.classList.add('invalid');
-    const e=el('stepPanels').querySelector('[data-err="'+k+'"]');
-    if(e)e.style.display='block';
+function showErrors(errors=state.failed.has(state.step)?validate(state.step):[]){
+  el('stepPanels').querySelectorAll('[data-field]').forEach(field=>{
+    const invalid=errors.includes(field.dataset.field);
+    field.classList.toggle('invalid',invalid);
+    const message=field.querySelector('.err');
+    message.hidden=!invalid;
+    field.querySelectorAll('input').forEach(input=>{
+      input.setAttribute('aria-invalid',String(invalid));
+      if(invalid)input.setAttribute('aria-describedby',message.id);
+      else input.removeAttribute('aria-describedby');
+    });
   });
 }
 function bindPanel(){
-  el('stepPanels').querySelectorAll('input[name="job"]').forEach(r=>r.addEventListener('change',()=>{state.data.job=r.value;touchStep(0);}));
-  el('stepPanels').querySelectorAll('input[name="shift"]').forEach(r=>r.addEventListener('change',()=>{state.data.shift=r.value;touchStep(2);}));
-  const n=el('fName'),y=el('fYears');
-  if(n)n.addEventListener('input',()=>{state.data.name=n.value;touchStep(1);});
-  if(y)y.addEventListener('input',()=>{state.data.years=y.value;touchStep(1);});
+  el('stepPanels').querySelectorAll('[data-field]').forEach(field=>{
+    const key=field.dataset.field;
+    field.querySelectorAll('input').forEach(input=>{
+      const radio=input.type==='radio';
+      if(!radio)input.value=state.data[key];
+      input.addEventListener(radio?'change':'input',()=>{
+        if(state.data[key]===input.value)return;
+        state.data[key]=input.value;
+        const changed=state.done.delete(state.step);
+        if(changed)state.dirty.add(state.step);
+        if(state.failed.has(state.step)){
+          const errors=validate(state.step);
+          showErrors(errors);
+          if(errors.length)return;
+          state.failed.delete(state.step);
+          announce('本步错误已修正，等待校验');
+        }else if(!changed)return;
+        renderBar();
+        renderStats();
+      });
+    });
+  });
 }
-function touchStep(step){
-  if(state.done.has(step)){state.dirty.add(step);state.done.delete(step);renderBar();renderStats();}
+function visit(step,message){
+  state.step=step;
+  state.maxReached=Math.max(state.maxReached,step);
+  render();
+  const panel=el('stepPanels');
+  const target=panel.querySelector('[aria-invalid="true"]')||panel.querySelector('input:checked')||panel.querySelector('input,legend[tabindex]');
+  target.focus();
+  announce((message||'已到')+'第 '+(step+1)+' 步：'+STEP_TITLES[step]);
+}
+function checkStep(step){
+  if(validate(step).length){
+    state.done.delete(step);
+    state.failed.add(step);
+    return false;
+  }
+  state.failed.delete(step);
+  state.dirty.delete(step);
+  state.done.add(step);
+  return true;
 }
 function goNext(){
-  if(state.step===3){submitAll();return;}
-  if(state.gateOn){
-    const errs=validate(state.step);
-    if(errs.length){state.rejectCount++;markInvalid(errs);renderStats();announce('本步未通过校验：请补齐标红项');return;}
+  if(state.finished)return;
+  if(state.step===CONFIRM){submitAll();return;}
+  if(state.gateOn && !checkStep(state.step)){
+    state.rejectCount++;
+    showErrors();
+    renderBar();
+    renderStats();
+    el('stepPanels').querySelector('[aria-invalid="true"]').focus();
+    announce('请修正第 '+(state.step+1)+' 步标出的资料');
+    return;
   }
-  state.done.add(state.step);state.dirty.delete(state.step);
-  state.step++;state.maxReached=Math.max(state.maxReached,state.step);
-  render();announce('已到第 '+(state.step+1)+' 步：'+STEP_TITLES[state.step]);
+  visit(state.step+1);
 }
 function goBack(){
-  if(state.step>0){state.step--;render();announce('回到第 '+(state.step+1)+' 步（后退不校验）');}
+  if(!state.finished && state.step>0)visit(state.step-1,'回到');
 }
 function jumpTo(i){
+  if(state.finished)return;
   if(i>state.maxReached){state.jumpRejectCount++;renderStats();announce('该步尚未到达，不能跳步');return;}
-  state.step=i;render();
+  visit(i);
 }
 function submitAll(){
-  for(let s=0;s<3;s++){
-    const errs=validate(s);
-    if(errs.length){state.step=s;state.rejectCount++;render();markInvalid(errs);announce('复检未过：已跳回第 '+(s+1)+' 步补齐');return;}
-    state.done.add(s);
+  // 复检所有步骤后再定位首错，不能在首错处提前保留后面步骤的旧标记。
+  let firstError=null;
+  for(let step=0;step<CONFIRM;step++){
+    if(!checkStep(step) && firstError===null)firstError=step;
   }
-  state.finished=true;render();announce('演示申请已记录');
+  if(firstError!==null){
+    state.rejectCount++;
+    visit(firstError,'复检未通过，回到');
+    return;
+  }
+  state.done.add(CONFIRM);
+  state.finished=true;
+  render();
+  el('doneTitle').focus();
+  announce('演示申请已记录');
 }
 function resetAll(){
-  state.step=0;state.maxReached=0;state.done=new Set();state.dirty=new Set();state.finished=false;
+  state.maxReached=0;
+  state.done.clear();
+  state.dirty.clear();
+  state.failed.clear();
+  state.finished=false;
   state.data={job:'',name:'',years:'',shift:''};
-  render();announce('已重开整表');
+  visit(0,'已重开，回到');
 }
 function announce(text){el('live').textContent=text;}
 el('nextBtn').addEventListener('click',goNext);
