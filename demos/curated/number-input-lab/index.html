@@ -37,7 +37,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .step-btn{flex:none;width:clamp(40px,11vw,56px);border:1.5px solid var(--line);background:var(--panel-2);color:var(--ink);font-size:24px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
 .step-btn:first-child{border-radius:14px 0 0 14px}
 .step-btn:last-child{border-radius:0 14px 14px 0}
-.step-btn.at-bound{opacity:.4}
+.step-btn.at-bound{color:var(--muted)}
 .field{flex:1;min-width:0;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);background:#fff;display:flex;align-items:center}
 .field input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);text-align:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;padding:14px 6px;caret-color:var(--accent)}
 .field input:focus{outline:none}
@@ -52,6 +52,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .range-track{max-width:460px;height:6px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line);margin-top:14px;overflow:hidden}
 .range-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .15s ease}
 .hint{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.7;min-height:1.7em}
+.hint,.log{overflow-wrap:anywhere}
 .hint strong{color:var(--warn);font-variant-numeric:tabular-nums}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer;font-size:14px}
@@ -72,6 +73,7 @@ footer a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.field input{font-size:25px}}
+@media (max-width:520px){.hint{min-height:3.4em}}
 @media (prefers-reduced-motion:reduce){.range-fill{transition:none}.stepper.shake{animation:none}}
 button{
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
@@ -101,7 +103,7 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
 <main class="page">
   <p class="eyebrow">Curated Lab · Number Input</p>
   <h1>在线数字输入 · 步进钳制与格式化派生</h1>
-  <p class="intro">学 Ark UI 一类 NumberInput 的状态模型：<strong>一个数值是唯一事实源</strong>，千分位、小数位、单位拼出的显示文本全部现算派生，绝不回存。试着长按加号加速、滚轮微调，或者直接打字输入——编辑时是草稿，失焦才解析提交，非法输入会回滚并计数。</p>
+  <p class="intro">学 Ark UI 一类 NumberInput 的状态模型：<strong>一个数值是唯一事实源</strong>，千分位、小数位、单位拼出的显示文本全部现算派生，绝不回存。试着长按加号加速、滚轮微调，或者直接输入 12.75 或 1,000 件，观察精度和单位如何影响显示。</p>
 
   <div class="layout">
     <section class="card" aria-labelledby="cardTitle">
@@ -166,7 +168,7 @@ button:disabled{opacity:.48;cursor:not-allowed;transition:opacity var(--motion-s
 "use strict";
 /* 状态单源：value 是唯一事实（数值）；显示文本、有效步长、区间
    位置、按钮边界态全部派生。draft 只在编辑态存在，是未提交的
-   原始字符串，永不直接写进 value——失焦解析后才走 commitValue。 */
+   原始字符串，校验通过后才走 commitValue。 */
 const MIN = 0, MAX = 1000, INITIAL = 128;
 const DECIMALS = [0, 1, 2];
 const STEP_MULTS = [1, 10, 100];
@@ -255,73 +257,92 @@ function applyOutcome(outcome, okNote) {
 /* 步进唯一入口：按钮、键盘、滚轮、长按加速都汇到这里。
    times 是本次步进的步数倍率（长按加速时 >1）。 */
 function stepBy(dir, times, sourceLabel) {
-  const wasEditing = state.draft !== null;
-  if (wasEditing) commitDraft("步进前先提交草稿");
+  if (state.draft !== null && !commitDraft("步进前先提交草稿", true)) {
+    field.select();
+    return false;
+  }
   const d = deriveNumberState(state);
   const delta = dir * d.step * (times || 1);
   const outcome = commitValue(state.value + delta);
+  if (state.draft !== null) state.draft = deriveNumberState(state).rawText;
   applyOutcome(outcome, sourceLabel + "：" + (dir > 0 ? "+" : "−") +
     Math.abs(roundTo(delta, state.decimals)) + " → " + deriveNumberState(state).display + "。");
-  if (wasEditing && document.activeElement === field) {
-    state.draft = deriveNumberState(state).rawText; // 步进后仍在编辑，草稿换新原始串
-    field.value = state.draft;
-    render();
-  }
+  return true;
 }
 
-/* 草稿两段：聚焦进草稿（原始数字串），失焦/回车解析提交。
-   解析口径：去掉千分位逗号、空格与当前单位后缀后用 Number 解析；
-   空串或非有限值为非法 → 回滚到原 value 并计数；越界走 commitValue
-   的钳制/拒绝口径。Esc 直接取消草稿，不计数。 */
+/* 只允许当前单位后缀。先核对完整数字，再移除合法千分位；
+   精度和边界均由 commitValue 处理。 */
+function parseDraft(text, unit) {
+  const numeric = unit && text.endsWith(unit) ? text.slice(0, -unit.length).trimEnd() : text;
+  if (!numeric) return {error: "请输入数量。"};
+  if (UNITS.some(suffix => suffix && numeric.endsWith(suffix))) {
+    return {error: unit ? "只能附加一次当前单位「" + unit + "」。" : "请去掉单位。"};
+  }
+  if (/\s/.test(numeric)) return {error: "数字中间不能有空格。"};
+  if (!/^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/.test(numeric)) {
+    return {error: numeric.includes(",")
+      ? "千分位分组有误，请按 1,000 的格式输入。"
+      : "请输入十进制数字，例如 12.75。"};
+  }
+  const value = Number(numeric.replace(/,/g, ""));
+  return Number.isFinite(value) ? {value} : {error: "数字过长，无法解析。"};
+}
+
 function beginDraft() {
   if (state.draft !== null) return;
   state.draft = deriveNumberState(state).rawText;
-  field.value = state.draft;
   render();
   field.select();
   log("进入草稿态：显示原始数字串，格式化文本已卸下；失焦或回车提交，Esc 取消。");
 }
 
-function commitDraft(note) {
-  if (state.draft === null) return;
-  const text = state.draft.trim().replace(/,/g, "").replace(/\s+/g, "");
-  const stripped = state.unit && text.endsWith(state.unit)
-    ? text.slice(0, -state.unit.length) : text;
-  state.draft = null;
-  if (stripped === "" || !Number.isFinite(Number(stripped))) {
+function commitDraft(note, keepEditing = false) {
+  if (state.draft === null) return true;
+  const text = state.draft.trim();
+  const {value, error} = parseDraft(text, state.unit);
+  const outcome = error ? null : commitValue(value);
+  const d = deriveNumberState(state);
+  state.draft = keepEditing ? d.rawText : null;
+  if (error) {
     state.invalidTotal += 1;
-    render();
-    log("草稿「" + (text || "（空）") + "」无法解析为数字，已回滚到 " +
-        deriveNumberState(state).display + "（累计回滚 " + state.invalidTotal + " 次）。");
-    return;
+    const reason = error + "已回滚到 " + d.display + "。";
+    render(reason);
+    log("草稿「" + (text || "（空）") + "」" + reason + "累计回滚 " + state.invalidTotal + " 次。");
+    return false;
   }
-  const outcome = commitValue(Number(stripped));
-  applyOutcome(outcome, (note || "草稿提交") + "：" + stripped + " → " +
-    deriveNumberState(state).display + "（显示文本重新派生）。");
+  applyOutcome(outcome, note + "：" + text + " → " + d.display + "（显示文本重新派生）。");
+  return true;
 }
 
 function cancelDraft() {
-  if (state.draft === null) return;
-  state.draft = null;
+  state.draft = deriveNumberState(state).rawText;
   render();
   log("草稿已取消（Esc），value 未变，不计入非法回滚。");
 }
 
+let composing = false;
+field.addEventListener("compositionstart", () => { composing = true; });
+field.addEventListener("compositionend", () => { composing = false; });
 field.addEventListener("focus", beginDraft);
 field.addEventListener("input", () => { state.draft = field.value; render(); });
-field.addEventListener("blur", () => commitDraft());
+field.addEventListener("blur", () => { composing = false; commitDraft("草稿提交"); });
 function goToBound(value, note) {
-  state.draft = null;
-  applyOutcome(commitValue(value), note);
+  const outcome = commitValue(value);
   state.draft = deriveNumberState(state).rawText;
-  field.value = state.draft;
-  render();
+  applyOutcome(outcome, note);
 }
 field.addEventListener("keydown", (event) => {
-  if (event.isComposing) return;
-  if (event.key === "Enter") { event.preventDefault(); commitDraft(); field.blur(); }
-  else if (event.key === "Escape") { event.preventDefault(); cancelDraft(); field.blur(); }
-  else if (event.key === "ArrowUp") { event.preventDefault(); stepBy(1, event.shiftKey ? 10 : 1, "键盘 ↑"); }
+  if (composing || event.isComposing || event.keyCode === 229) return;
+  if (event.key === "Enter" || event.key === "Escape") {
+    event.preventDefault();
+    if (event.key === "Enter") commitDraft("草稿提交", true);
+    else cancelDraft();
+    field.select();
+    // 窄屏从下方参数区返回时，让焦点框和处置提示一起可见。
+    const card = field.closest(".card");
+    const target = card.offsetHeight <= window.innerHeight ? card : fieldBox;
+    target.scrollIntoView({block: "nearest"});
+  } else if (event.key === "ArrowUp") { event.preventDefault(); stepBy(1, event.shiftKey ? 10 : 1, "键盘 ↑"); }
   else if (event.key === "ArrowDown") { event.preventDefault(); stepBy(-1, event.shiftKey ? 10 : 1, "键盘 ↓"); }
   else if (event.key === "PageUp") { event.preventDefault(); stepBy(1, 100, "键盘 PageUp"); }
   else if (event.key === "PageDown") { event.preventDefault(); stepBy(-1, 100, "键盘 PageDown"); }
@@ -347,7 +368,7 @@ function bindHold(btn, dir) {
     event.preventDefault();
     btn.setPointerCapture(event.pointerId);
     repeats = 0;
-    stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
+    if (!stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −")) return;
     delayTimer = setTimeout(() => {
       repeatTimer = setInterval(() => {
         repeats += 1;
@@ -367,7 +388,8 @@ function bindHold(btn, dir) {
   btn.addEventListener("pointercancel", stop);
   btn.addEventListener("lostpointercapture", stop);
   btn.addEventListener("click", (event) => {
-    if (event.detail === 0) stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
+    // 首次触摸也可能产生 detail=0 的 click，指针已在按下时步进。
+    if (!event.pointerType && event.detail === 0) stepBy(dir, 1, dir > 0 ? "按钮 +" : "按钮 −");
   });
 }
 bindHold(decBtn, -1);
@@ -412,28 +434,39 @@ const syncUnitChips = buildChips("unitChips", UNITS, () => state.unit, (u) => {
   log(u ? "单位切到「" + u + "」：只改派生显示文本，value 不变。" : "单位已去掉：只改派生显示文本，value 不变。");
 }, (u) => u || "无单位");
 
-document.getElementById("toMinBtn").addEventListener("click", () =>
-  applyOutcome(commitValue(MIN), "跳到下限 0。"));
-document.getElementById("toMaxBtn").addEventListener("click", () =>
-  applyOutcome(commitValue(MAX), "跳到上限 1,000。"));
-document.getElementById("resetBtn").addEventListener("click", () =>
-  applyOutcome(commitValue(INITIAL), "已重置为 128（计数不清零，保留处置记录）。"));
+function bindValueButton(id, value, note) {
+  const button = document.getElementById(id);
+  // 长草稿失焦会收起多行提示。等点击命中后再转移焦点，避免按钮在按下与松开之间移走。
+  button.addEventListener("mousedown", event => {
+    if (event.button === 0 && document.activeElement === field) event.preventDefault();
+  });
+  button.addEventListener("click", () => {
+    if (document.activeElement === field) button.focus({preventScroll: true});
+    applyOutcome(commitValue(value), note);
+  });
+}
+bindValueButton("toMinBtn", MIN, "跳到下限 0。");
+bindValueButton("toMaxBtn", MAX, "跳到上限 1,000。");
+bindValueButton("resetBtn", INITIAL, "已重置为 128（计数不清零，保留处置记录）。");
 
-function render() {
+function render(feedback) {
   const d = deriveNumberState(state);
-  if (document.activeElement !== field || state.draft === null) {
-    field.value = d.editing ? state.draft : d.display;
-  }
+  const text = d.editing ? state.draft : d.display;
+  if (field.value !== text) field.value = text;
   fieldBox.classList.toggle("editing", d.editing);
   field.setAttribute("aria-valuenow", String(state.value));
   field.setAttribute("aria-valuetext", d.display);
   decBtn.classList.toggle("at-bound", d.atMin);
   incBtn.classList.toggle("at-bound", d.atMax);
   document.getElementById("rangeFill").style.width = (d.position * 100).toFixed(1) + "%";
-  if (d.editing) {
+  if (feedback) {
+    hintEl.textContent = feedback;
+  } else if (state.draft === d.rawText) {
+    hintEl.textContent = "当前数量 " + d.display + "。可直接输入新数量，回车提交，Esc 取消。";
+  } else if (d.editing) {
     hintEl.textContent = "编辑态：草稿「" + (state.draft || "（空）") + "」尚未提交，value 仍是 " + d.display + "。";
   } else {
-    hintEl.textContent = "展示态：显示文本由数值派生。点输入框开始编辑草稿，长按 ± 加速，聚焦后滚轮可微调。";
+    hintEl.textContent = "点数字编辑，长按加减按钮加速，聚焦后滚轮可微调。";
   }
   document.getElementById("roValue").textContent = String(state.value);
   document.getElementById("roDisplay").textContent = d.display;
