@@ -148,6 +148,48 @@ test('pagination-lab 指示线可中断，同页不重播，减少动效时立�
   assert.equal(reduced.style('.pg').transition, 'none');
 });
 
+test('pagination-lab 跳转在输入旁说明范围和结果，回填后全选，每次提交只写一次播报', t => {
+  const {get, all, input, current, document, key, style} = openPager(t, {width: 320});
+  const feedback = get('#feedback');
+  assert.ok(get('.pagination-bar').contains(feedback));
+  assert.equal(input.getAttribute('aria-describedby'), feedback.id);
+  assert.match(feedback.textContent, /1–24/);
+  assert.equal(all('[aria-live]').length, 1);
+  const live = get('#live');
+  get('#size-20').click();
+  const observer = new document.defaultView.MutationObserver(() => {});
+  observer.observe(live, {childList: true, characterData: true, subtree: true});
+  t.after(() => observer.disconnect());
+  function submit(value, page, pattern, warning, button = false) {
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new document.defaultView.Event('input'));
+    assert.ok(!feedback.classList.contains('warning'));
+    assert.match(feedback.textContent, /1–12/);
+    if (button) get('#jump-button').click();
+    else assert.ok(key(input, 'Enter'));
+    // Happy DOM 将 textContent 替换拆成删除旧节点和插入新节点。
+    const writes = observer.takeRecords().filter(record => record.addedNodes.length || record.type === 'characterData');
+    assert.equal(writes.length, 1);
+    assert.equal(live.textContent, feedback.textContent);
+    assert.match(feedback.textContent, pattern);
+    assert.equal(feedback.classList.contains('warning'), warning);
+    assert.equal(input.value, page);
+    assert.equal(current().textContent, page);
+    assert.ok(document.activeElement === input);
+    assert.deepEqual([input.selectionStart, input.selectionEnd], [0, page.length]);
+  }
+  submit('99', '12', /超出 1–12.*第 12 页/, true, true);
+  assert.ok(contrastRatio(style('#feedback').color, style('.card').backgroundColor) >= 4.5);
+  submit('2.4', '12', /1–12.*整数.*回退.*第 12 页/, true);
+  submit('99', '12', /超出 1–12.*已在第 12 页/, true);
+  submit('０６', '6', /已翻到第 6 页/, false);
+  submit('-1', '1', /超出 1–12.*第 1 页/, true);
+  get('#size-20').click();
+  assert.ok(!feedback.classList.contains('warning'));
+  assert.doesNotMatch(feedback.textContent, /超出/);
+});
+
 for (const prefersColorScheme of ['light', 'dark']) {
   test('pagination-lab ' + prefersColorScheme + ' 当前页以字重、描边和指示线标记，各按压状态达到 4.5∶1', t => {
     const {current, get, style, prev, next} = openPager(t, {prefersColorScheme});

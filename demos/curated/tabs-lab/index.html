@@ -22,11 +22,16 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
 main{max-width:1000px;margin:auto;padding:40px clamp(16px,5vw,48px)}
-h1{font-size:28px;letter-spacing:-.025em;margin:0;font-weight:650}h2{font-size:15px;margin:0;font-weight:600}
+h1{font-size:28px;letter-spacing:-.025em;margin:0 0 18px;font-weight:650}h2{font-size:14px;margin:0;font-weight:600}
 .eyebrow{font-size:12px;line-height:1.5;letter-spacing:.08em;color:var(--muted);margin:0 0 5px}
-.sub{color:var(--muted);margin:5px 0 24px}
 .card{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
-.stage-heading{padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stage-heading{padding:16px 22px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.mode-hint{margin:0;color:var(--muted);font-size:13px}
+.scroll-hint{display:none}
+@media(max-width:584px){
+  .stage-heading{display:grid;padding-inline:16px}
+  .scroll-hint{display:block}
+}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .segmented{display:inline-flex;gap:2px;padding:3px;background:var(--soft);border-radius:8px}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -99,14 +104,16 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </head>
 <body>
 <main>
-<p class="eyebrow">TABS / 组件实验</p>
-<h1>观测站数据面板</h1>
-<p class="sub">云岭观测站 · 多面板切换与键盘导航</p>
+<p class="eyebrow">云岭观测站 · 模拟数据</p>
+<h1>观测数据面板</h1>
 <section class="card" aria-label="观测数据">
-<div class="stage-heading"><h2>观测数据</h2><div class="row"><span class="muted" id="mode-label">激活方式</span><div class="segmented" role="group" aria-labelledby="mode-label">
+<div class="stage-heading"><div class="row"><h2 id="mode-label">激活方式</h2><div class="segmented" role="group" aria-labelledby="mode-label">
 <button class="act" type="button" id="mode-auto" aria-pressed="true">自动激活</button>
 <button class="act" type="button" id="mode-manual" aria-pressed="false">手动激活</button>
-</div></div></div>
+</div></div>
+<p class="mode-hint" id="mode-hint"></p>
+<span class="muted scroll-hint">共 5 个标签，可左右滑动查看</span>
+</div>
 <div id="stage"></div>
 </section>
 <div class="feedback" id="feedback">正在初始化…</div>
@@ -120,7 +127,7 @@ button.act:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 </div>
 <p class="muted">自动激活：方向键移焦即切换面板，适合预加载内容。手动激活：方向键只移焦，Enter / Space 才切换。Tab 重新进入标签列表时落在激活项，← / → 循环导航并跳过禁用项，Home / End 到首尾可用标签。读数均为虚构数据。</p>
 </details>
-<div class="sr" aria-live="polite" id="live"></div>
+<div class="sr" aria-live="polite" aria-atomic="true" id="live"></div>
 <footer>设计参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">W3C APG · Tabs Pattern</a>（WAI-ARIA Authoring Practices Guide，W3C Software and Document License）的标签页规范（tablist/tab/tabpanel 角色、aria-controls 与 aria-labelledby 成对关联、aria-selected 标记激活、Tab 移入时焦点落在激活标签、方向键首尾循环、自动激活与手动激活两种口径）；本页为独立重实现，未复制或移植 APG 示例源码。面板读数均为虚构占位。</footer>
 </main>
 <script>
@@ -185,7 +192,7 @@ if(id===state.focusId)return{ok:true,changed:false,id};
 state.focusId=id;
 state.counts.focusMoves++;
 if(state.mode==='auto'&&id!==state.activeId)return applyActive(id);
-state.lastNote='焦点已移到「'+t.label+'」标签（手动口径：按空格或回车激活）';
+state.lastNote=id===state.activeId?'焦点回到当前面板「'+t.label+'」':'焦点已移到「'+t.label+'」，按空格或回车打开';
 return{ok:true,changed:true,id,activated:false};
 }
 function stepFocus(dir,fromId=state.focusId){
@@ -211,21 +218,21 @@ state.mode=mode;
 state.counts.modeSwitches++;
 if(mode==='auto'){
 if(state.focusId!==state.activeId){
-const r=applyActive(state.focusId);
-state.lastNote='已切换为自动激活口径：焦点所在的「'+tabById(state.focusId).label+'」随即激活，之后移焦即激活';
+applyActive(state.focusId);
+state.lastNote='已切换为自动激活，已打开「'+tabById(state.focusId).label+'」';
 return{ok:true,changed:true,mode,synced:true};
 }
-state.lastNote='已切换为自动激活口径：移焦即激活';
+state.lastNote='已切换为自动激活，移动焦点即打开面板';
 return{ok:true,changed:true,mode,synced:false};
 }
-state.lastNote='已切换为手动激活口径：方向键只移动焦点，空格或回车才激活';
+state.lastNote='已切换为手动激活，方向键移动焦点，空格或回车打开';
 return{ok:true,changed:true,mode};
 }
 function tabIndexFor(s,id){return id===s.activeId?0:-1}
 function resetAll(){
 state.activeId='overview';state.focusId='overview';state.mode='auto';
 state.counts={activations:0,focusMoves:0,blocked:0,modeSwitches:0};
-state.lastNote='已恢复默认：激活「总览」、自动激活口径';
+state.lastNote='已恢复默认，自动激活「总览」';
 return{ok:true};
 }
 function summary(s){
@@ -238,18 +245,25 @@ panel:active?{id:active.id,title:active.title,note:active.note,rows:active.rows.
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
 const stageEl=$('stage'),liveEl=$('live'),feedbackEl=$('feedback');
-let lastAnnounce=0;
+let lastAnnounce=-Infinity,announceTimer;
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function announce(msg){
-const now=Date.now();
-if(now-lastAnnounce<600)return;
-lastAnnounce=now;liveEl.textContent=msg;
+function announce(msg,immediate=false){
+  clearTimeout(announceTimer);
+  const now=Date.now();
+  const remaining=600-(now-lastAnnounce);
+  if(!immediate&&remaining>0){
+    // 后续操作只替换待播内容，不推迟本窗口的结束时间。
+    announceTimer=setTimeout(()=>announce(msg,true),remaining);
+    return;
+  }
+  lastAnnounce=now;
+  liveEl.textContent=msg;
 }
-function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function setFeedback(msg,immediate){feedbackEl.textContent=msg;announce(msg,immediate);}
 function renderAll(){
 const s=summary(state);
 if(!stageEl.firstElementChild){
-let html='<div class="tab-scroll"><div class="tablist" role="tablist" aria-label="观测站数据面板">';
+let html='<div class="tab-scroll"><div class="tablist" role="tablist" aria-label="观测站数据面板" aria-describedby="mode-hint">';
 for(const t of s.tabs){
 html+='<button type="button" class="tab" role="tab" id="tab-'+t.id+'" data-kind="tab" data-id="'+t.id+'" aria-selected="false" aria-controls="panel-'+t.id+'" tabindex="-1"'+(t.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(t.label)+'</button>';
 }
@@ -273,6 +287,7 @@ $('stat-mode').textContent=s.mode==='auto'?'自动':'手动';
 $('stat-counts').textContent=s.counts.activations+' / '+s.counts.focusMoves+' / '+s.counts.blocked+' / '+s.counts.modeSwitches;
 $('mode-auto').setAttribute('aria-pressed',String(s.mode==='auto'));
 $('mode-manual').setAttribute('aria-pressed',String(s.mode==='manual'));
+$('mode-hint').textContent=s.mode==='auto'?'左右方向键直接切换面板':'左右方向键移动焦点，空格或回车打开';
 }
 function focusedKey(){
 const el=document.activeElement;
@@ -285,11 +300,11 @@ const parts=key.split(':');
 const el=stageEl.querySelector('[data-kind="'+parts[0]+'"][data-id="'+parts[1]+'"]');
 if(el&&document.activeElement!==el)el.focus();
 }
-function afterChange(msg){
+function afterChange(msg,immediate=false){
 const key=focusedKey();
 renderAll();
 restoreFocus(key);
-if(msg)setFeedback(msg);
+if(msg)setFeedback(msg,immediate);
 }
 function focusTab(id){
 const el=stageEl.querySelector('[data-kind="tab"][data-id="'+id+'"]');
@@ -297,7 +312,13 @@ if(el)el.focus();
 }
 stageEl.addEventListener('focusin',e=>{
 const el=e.target.closest('[data-kind="tab"]');
-if(el&&el.getAttribute('aria-disabled')!=='true'&&el.dataset.id!==state.focusId){
+if(!el)return;
+// 浏览器有时只露出部分标签，只滚动标签栏以显示完整焦点框。
+const rail=stageEl.querySelector('.tab-scroll');
+const bounds=rail.getBoundingClientRect(),tab=el.getBoundingClientRect();
+if(tab.left<bounds.left)rail.scrollLeft+=tab.left-bounds.left;
+else if(tab.right>bounds.right)rail.scrollLeft+=tab.right-bounds.right;
+if(el.getAttribute('aria-disabled')!=='true'&&el.dataset.id!==state.focusId){
 moveFocus(el.dataset.id,'native-focus');renderAll();setFeedback(state.lastNote);
 }
 });
@@ -307,7 +328,7 @@ if(!el)return;
 const id=el.getAttribute('data-id');
 const r=setActive(id,'pointer');
 if(r.ok)focusTab(id);
-afterChange(state.lastNote);
+afterChange(r.changed===false?'':state.lastNote);
 });
 stageEl.addEventListener('keydown',e=>{
 const el=e.target.closest('[data-kind="tab"]');
@@ -322,24 +343,22 @@ e.preventDefault();
 r=el.dataset.id===state.focusId&&state.mode==='manual'?activateFocused('keyboard'):setActive(el.dataset.id,'keyboard');
 }
 if(r){
-afterChange(state.lastNote);
+afterChange(r.changed===false?'':state.lastNote);
 focusTab(state.focusId);
 }
 });
-$('mode-auto').addEventListener('click',()=>{
-setMode('auto');
-afterChange(state.lastNote);
-});
-$('mode-manual').addEventListener('click',()=>{
-setMode('manual');
-afterChange(state.lastNote);
-});
+for(const mode of ['auto','manual']){
+  $('mode-'+mode).addEventListener('click',()=>{
+    if(setMode(mode).changed)afterChange(state.lastNote,true);
+  });
+}
 $('reset-button').addEventListener('click',()=>{
 resetAll();
-afterChange(state.lastNote);
+afterChange(state.lastNote,true);
+stageEl.querySelector('.tab-scroll').scrollLeft=0;
 });
 renderAll();
-setFeedback('点击标签或使用方向键浏览观测数据。');
+feedbackEl.textContent='当前面板为「总览」';
 </script>
 </body>
 </html>

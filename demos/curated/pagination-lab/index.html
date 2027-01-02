@@ -21,7 +21,7 @@
   color-scheme:light;
   --ink:#20242b;--muted:#596372;--accent:#1f54bb;--accent-soft:#eaf1ff;
   --selected-hover:#dce8ff;--pressed:#ccdeff;--focus:#184db4;--control-line:#8995a8;
-  --line:#e1e4e9;--card:#ffffff;--bg:#f6f7f9;--soft:#f1f3f6;--hover:#e9edf4;
+  --line:#e1e4e9;--card:#ffffff;--bg:#f6f7f9;--soft:#f1f3f6;--hover:#e9edf4;--warn:#944609;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;--ease-out:cubic-bezier(.2,.8,.2,1);
 }
 @media (prefers-color-scheme:dark){
@@ -29,7 +29,7 @@
     color-scheme:dark;
     --ink:#e5e8ee;--muted:#b1bbca;--accent:#b2cdff;--accent-soft:#263d62;
     --selected-hover:#304873;--pressed:#374f7a;--focus:#aacbff;--control-line:#8290a6;
-    --line:#343b46;--card:#20252d;--bg:#171b22;--soft:#2a303a;--hover:#333e50;
+    --line:#343b46;--card:#20252d;--bg:#171b22;--soft:#2a303a;--hover:#333e50;--warn:#ffc68b;
   }
 }
 *{box-sizing:border-box}
@@ -39,6 +39,7 @@ body{
 }
 main{max-width:1064px;margin:auto;padding:32px 24px;overflow-wrap:anywhere}
 h1{font-size:20px;letter-spacing:-.02em;margin:0;font-weight:650}
+h1 small{margin-left:8px;font-size:13px;font-weight:400;letter-spacing:normal;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .stage-heading,.pagination-bar,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .stage-heading,.pagination-bar{justify-content:space-between;padding:16px 20px;gap:16px}
@@ -63,7 +64,7 @@ button:disabled{
 .segmented button[aria-pressed="true"]{background:var(--card);border-color:var(--control-line);font-weight:700}
 .segmented button[aria-pressed="true"]:hover{background:var(--accent-soft)}
 .segmented button[aria-pressed="true"]:active{background:var(--pressed)}
-.pagination-bar{border-top:1px solid var(--line);padding-block:20px}
+.pagination-bar{border-top:1px solid var(--line);padding-block:16px 12px;row-gap:8px}
 .pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:min(100%,540px)}
 .page-window{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
 button.pg{position:relative;font-size:16px;font-weight:500;padding:8px 4px}
@@ -98,7 +99,8 @@ li.rec:hover{background:var(--soft)}
 li.rec .code,li.rec .val{font-variant-numeric:tabular-nums;white-space:nowrap}
 li.rec .code,li.rec .station{color:var(--muted)}
 li.rec .kind{font-weight:500}
-.feedback{margin:12px 0 0;min-height:1.5em;font-variant-numeric:tabular-nums}
+.feedback{width:100%;min-height:1.5em;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.feedback.warning{color:var(--warn)}
 .diagnostics{margin-top:16px;border-top:1px solid var(--line)}
 .diagnostics summary{cursor:pointer;padding:12px 0;font-weight:500;min-height:44px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;padding:16px 0}
@@ -111,6 +113,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:840px){
   .pagination-bar{flex-direction:column}
+  .feedback{text-align:center}
 }
 @media (max-width:600px){
   main{padding:16px 12px}
@@ -141,7 +144,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <main>
 <section class="card" aria-labelledby="stage-title">
 <div class="stage-heading">
-<div><h1 id="stage-title">云岭观测记录</h1><p class="range-line" id="range-line">—</p></div>
+<div><h1 id="stage-title">云岭观测记录<small>模拟数据</small></h1><p class="range-line" id="range-line">—</p></div>
 <div class="row"><span class="muted" id="page-size-label">每页条数</span>
 <div class="segmented" role="group" aria-labelledby="page-size-label">
 <button class="act" type="button" id="size-10" aria-pressed="true">10</button>
@@ -162,13 +165,13 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
   </button>
 </nav>
 <div class="row"><label class="muted" for="jump-input">跳至</label>
-<input class="jump" id="jump-input" aria-label="跳至页码" type="text" inputmode="numeric" autocomplete="off" value="1">
+<input class="jump" id="jump-input" aria-label="跳至页码" aria-describedby="feedback" type="text" inputmode="numeric" autocomplete="off" value="1">
 <span class="muted">页</span><button class="act jump-action" type="button" id="jump-button">跳转</button></div>
+<div class="feedback" id="feedback"></div>
 </div>
 <div class="record-header" aria-hidden="true"><span>编号</span><span>指标</span><span>观测站 · 时间</span><span>数值</span></div>
 <div id="list-stage"></div>
 </section>
-<div class="feedback" id="feedback">正在初始化…</div>
 <details class="diagnostics">
 <summary>实验参数与实现说明</summary>
 <div class="diagnostic-body">
@@ -190,7 +193,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="muted">键盘：Tab 到达分页按钮与输入框，Enter / Space 激活按钮，← / → 逐页翻页，Home / End 到首页或末页，跳转框内 Enter 提交。数据仅在内存中，不联网、不保存。</p>
 </div>
 </details>
-<div class="sr" aria-live="polite" id="live"></div>
+<div class="sr" aria-live="polite" aria-atomic="true" id="live"></div>
 <footer>设计参考 <a href="https://carbondesignsystem.com/components/pagination/usage/">Carbon Design System · Pagination</a>（IBM，Apache-2.0）。本页独立实现，观测数据均为模拟记录。</footer>
 </main>
 <script>
@@ -255,15 +258,14 @@ const pc=pageCountFor(RECORD_COUNT,state.perPage);
 const target=clampPage(n,pc);
 const wasClamped=target!==n;
 if(wasClamped)state.counts.clamped++;
+const reason=wasClamped?'超出 1–'+pc+' 页，':'';
 if(target===state.page){
-state.lastNote=wasClamped
-?'页码 '+n+' 超出 1–'+pc+' 的范围，已钳制到第 '+target+' 页（就是当前页，未重复翻页）'
-:'已经在第 '+target+' 页，未重复翻页';
+state.lastNote=reason+'已在第 '+target+' 页';
 return{ok:true,changed:false,page:target,clamped:wasClamped};
 }
 state.page=target;
 state.counts.changes++;
-state.lastNote=(wasClamped?'页码 '+n+' 超出 1–'+pc+' 的范围，已钳制：':'')+'已翻到第 '+target+' 页（共 '+pc+' 页）';
+state.lastNote=reason+'已翻到第 '+target+' 页（共 '+pc+' 页）';
 return{ok:true,changed:true,page:target,clamped:wasClamped};
 }
 function stepPage(dir,source){
@@ -283,12 +285,15 @@ return setPage(state.page+dir,source||'step');
 }
 function setPageSize(n,source){
 if(typeof n!=='number'||!PAGE_SIZES.includes(n))return{ok:false,reason:'bad-size'};
-if(n===state.perPage)return{ok:true,changed:false,perPage:n,page:state.page};
+if(n===state.perPage){
+state.lastNote='当前每页 '+n+' 条，已在第 '+state.page+' 页';
+return{ok:true,changed:false,perPage:n,page:state.page};
+}
 const firstIndex=(state.page-1)*state.perPage;
 state.perPage=n;
 state.page=Math.floor(firstIndex/n)+1;
 state.counts.sizeChanges++;
-state.lastNote='每页条数改为 '+n+' 条：按原当前页首条记录（第 '+(firstIndex+1)+' 条）重锚，现为第 '+state.page+' 页（共 '+pageCountFor(RECORD_COUNT,n)+' 页），该条仍在本页';
+state.lastNote='每页 '+n+' 条，第 '+(firstIndex+1)+' 条在第 '+state.page+' 页';
 return{ok:true,changed:true,perPage:n,page:state.page,firstIndex};
 }
 function parseJump(text){
@@ -302,7 +307,7 @@ function commitJump(text,source){
 const parsed=parseJump(text);
 if(!parsed.ok){
 state.counts.jumpErrors++;
-state.lastNote='跳转输入不是有效的安全整数页码，已回退到当前第 '+state.page+' 页（未翻页）';
+state.lastNote='请输入 1–'+pageCountFor(RECORD_COUNT,state.perPage)+' 的整数，已回退到第 '+state.page+' 页';
 return{ok:false,reason:'not-integer'};
 }
 return setPage(parsed.value,source||'jump');
@@ -350,7 +355,15 @@ function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function announce(msg){
 liveEl.textContent=msg;
 }
-function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function setFeedback(msg,warning=false){
+  feedbackEl.classList.toggle('warning',warning);
+  feedbackEl.textContent=msg;
+  announce(msg);
+}
+function showJumpHint(){
+  feedbackEl.classList.remove('warning');
+  feedbackEl.textContent='请输入 1–'+pageCountFor(RECORD_COUNT,state.perPage)+' 的整数页码';
+}
 function renderList(s){
 const records=generateRecords(s.seed);
 const slice=pageSlice(records,s.page,s.perPage);
@@ -441,13 +454,15 @@ pagerEl.addEventListener('keydown',e=>{
   afterChange(state.lastNote,true);
 });
 function doJump(){
-commitJump(jumpEl.value,'jump');
-jumpEl.value=String(state.page);
-afterChange(state.lastNote);
-jumpEl.focus();
-jumpEl.select();
+  const result=commitJump(jumpEl.value,'jump');
+  jumpEl.value=String(state.page);
+  renderAll();
+  jumpEl.focus();
+  jumpEl.select();
+  setFeedback(state.lastNote,!result.ok||result.clamped);
 }
 $('jump-button').addEventListener('click',doJump);
+jumpEl.addEventListener('input',showJumpHint);
 jumpEl.addEventListener('keydown',e=>{
 if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doJump();}
 });
@@ -457,7 +472,7 @@ $('size-'+n).addEventListener('click',()=>{setPageSize(n,'pointer');afterChange(
 $('seed-button').addEventListener('click',()=>{nextSeed('pointer');afterChange(state.lastNote);});
 $('reset-button').addEventListener('click',()=>{resetAll();afterChange(state.lastNote);});
 renderAll();
-feedbackEl.textContent='聚焦分页后，使用 ← / → 逐页翻页，Home / End 到首页或末页。';
+showJumpHint();
 </script>
 </body>
 </html>
