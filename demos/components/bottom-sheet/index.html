@@ -40,10 +40,11 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 .sheet{position:absolute;left:0;right:0;bottom:0;height:86%;background:var(--surface);border-radius:16px 16px 0 0;border-top:1px solid var(--rule);box-shadow:0 -14px 34px rgb(0 0 0/.22);transform:translateY(102%);transition:transform .38s cubic-bezier(.32,.9,.3,1);display:flex;flex-direction:column}
 .sheet.dragging{transition:none}
 .grab{display:flex;justify-content:center;padding:10px 0 4px;background:none;border:0;width:100%;min-height:28px;cursor:grab;touch-action:none}
-.grab::before{content:"";width:44px;height:5px;border-radius:99px;background:var(--rule)}
+.grab{--handle:light-dark(#68786e,#a1b3a6)}
+.grab::before{content:"";width:44px;height:5px;border-radius:99px;background:var(--handle)}
 .sheet-head{display:flex;align-items:center;gap:8px;padding:2px 18px 10px;border-bottom:1px solid var(--rule)}
 .sheet-head b{font-size:15px}
-.sheet-head .x{margin-left:auto;min-height:34px;width:34px;padding:0;border-radius:8px}
+.sheet-head .x{flex:none;margin-left:auto;min-height:34px;width:34px;padding:0;border-radius:8px}
 .sheet-body{padding:14px 18px;overflow:auto}
 .sheet-body li{margin:6px 0}
 .detents{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -58,16 +59,16 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 <body><main>
 <header>
   <h1>底部抽屉</h1>
-  <p class="muted">打开分享菜单，拖动把手切换抽屉高度。</p>
+  <p class="muted">拖动把手或点按档位，比较三种展开高度。</p>
 </header>
 <section class="panel">
   <div class="stage" id="stage">
-    <p class="muted" style="margin:0 0 10px">演示舞台：抽屉只在这块区域内升降。点「打开抽屉」后，拖动顶部把手可在半屏 / 全屏 / 窥视三档之间吸附；拖过窥视档继续下拉即关闭。</p>
+    <p class="muted" style="margin:0 0 10px">抽屉在这里展开。下拉越过窥视档可关闭。</p>
     <button type="button" class="primary" id="openBtn" aria-controls="sheet" aria-expanded="false">打开底部抽屉</button>
     <div class="backdrop" id="backdrop"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-label="演示底部抽屉" aria-hidden="true" inert>
       <button type="button" class="grab" id="grab" aria-label="拖动调整抽屉高度，点击切换档位"></button>
-      <div class="sheet-head"><b>分享到</b><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
+      <div class="sheet-head"><b>分享到</b><span class="muted">仅作滚动示例</span><button type="button" class="x" id="closeBtn" aria-label="关闭抽屉">×</button></div>
       <div class="sheet-body" id="sheetBody" role="region" aria-label="分享选项示例" tabindex="0">
         <ul style="margin:0;padding-left:18px">
           <li>复制链接</li>
@@ -76,7 +77,7 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
           <li>生成海报图片</li>
           <li>举报或反馈</li>
         </ul>
-        <p class="muted">抽屉内容可滚动；把手与下方档位按钮提供等价的键盘操作路径。</p>
+        <p class="muted">选项仅用于比较各档可见范围，不会执行分享。</p>
       </div>
     </div>
   </div>
@@ -91,29 +92,31 @@ button:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;transition:opacity
 </main>
 <script>
 const stage=document.getElementById('stage'),sheet=document.getElementById('sheet'),backdrop=document.getElementById('backdrop'),grab=document.getElementById('grab'),live=document.getElementById('live'),openBtn=document.getElementById('openBtn');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMES={peek:'窥视档',half:'半屏档',full:'全屏档',closed:'已关闭'};
 let detent='closed',drag=null,suppressClick=false;
 function offsets(){const h=sheet.offsetHeight;return{full:0,half:h*0.42,peek:h*0.76,closed:h*1.02};}
 function apply(name,announce=true){
+  const wasOpen=detent!=='closed';
   detent=name;const off=offsets();
   sheet.style.transform=name==='closed'?'translateY(102%)':`translateY(${off[name]}px)`;
   const open=name!=='closed';
   stage.classList.toggle('open',open);
-  if(!open&&sheet.contains(document.activeElement))openBtn.focus({preventScroll:true});
+  openBtn.disabled=open;
+  openBtn.setAttribute('aria-expanded',String(open));
+  if(!open&&wasOpen)openBtn.focus();
   const body=document.getElementById('sheetBody');
+  if(name==='peek'&&body.contains(document.activeElement))grab.focus();
   body.hidden=name==='peek';
   body.style.marginBottom=(name==='half'?off.half:0)+'px';
   sheet.inert=!open;
   sheet.setAttribute('aria-hidden',String(!open));
-  openBtn.setAttribute('aria-expanded',String(open));
   document.querySelectorAll('[data-detent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detent===name)));
   if(announce)live.textContent=`底部抽屉：${NAMES[name]}`;
 }
 function openSheet(){apply('half');document.getElementById('closeBtn').focus({preventScroll:true});}
 function closeSheet(){
   drag=null;sheet.classList.remove('dragging');
-  openBtn.focus({preventScroll:true});apply('closed');
+  apply('closed');
 }
 openBtn.addEventListener('click',openSheet);
 document.getElementById('closeBtn').addEventListener('click',closeSheet);
