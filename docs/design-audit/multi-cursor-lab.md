@@ -22,3 +22,14 @@
 | 性能 | 未验证。未测大文档整表重绘。 |
 
 **实施与验收 · 精选单页。** 三种主站嵌入均完成双处替换。复测要覆盖跨短行、末行、横滚、七处全选和撤销，并核对主次光标及播报。参见 `metrics/11-desktop.json` 的 pair、deleted、restored、column-edit。按[实验边界](../../demos/curated/multi-cursor-lab/DESIGN.md)，此处是键盘自绘编辑器。两光标时 Ctrl+V 和直接插入中文均未改变 459 字符，未实现原生组合输入或多选区粘贴，不能据此推断手机软键盘可写。建议在入口说明适用范围。未见 P0。
+
+<a id="10p-round1"></a>
+
+## 10P · 第一轮实施与自测 · `implemented`
+
+2027-01-02 · 主车道 `codex/input-design-audit`，基线 `27475f6b`，本轮未提交。页面 SHA-256 为 `f4cd50f20bb57dfcd92042242c3d8f3bccc60e409233ae646e2f3bba29a8afe3`。精选阶段保持 `draft`。
+
+- **P1 · 编辑区可见性**　`renderEditor` 之后由 `ensureMainCursorVisible` 只调整 `#editorWrap` 的双轴滚动量，方向键、编辑和撤销都沿同一路径保证主光标留在内部视口。`max-width:100%` 与 `overscroll-behavior:contain` 保持横向滚动在编辑区内。
+- **P1 · 说明对比**　浅色说明 Token 从 `#7a7264` 加深到 `#6e6659`，相对 `#f4f2ec` 为约 5.06∶1，相对纸面面板为约 5.57∶1，保留代码区深色反差。
+
+**自测结果**　使用单脚本 `http.server` + Playwright Chromium，DPR 1，浅色独立页在 1280 × 900、390 × 844、320 × 740 截图。390 宽从首行按 ↓ 19 次、End、输入 `y` 后，内部 `scrollLeft=61`、`scrollTop=80`，主光标在内部视口 `(305.86,351)` 且完整可见，`documentElement.scrollWidth=390` 与视口宽相等。截图和 `metrics.json` 保存在 `/tmp/ui-vault-stage10p/`，包括 `multi-cursor-desktop.png`、`multi-cursor-390.png`、`multi-cursor-390-end-edit.png`、`multi-cursor-320.png`。`node --test tests/stage10p-input-design-audit.test.mjs` 通过 2/2。随后 `npm run check:fast` 通过，1514 项测试全部通过，设计审计与 ESLint 通过。

@@ -11,7 +11,7 @@
    布局阈值：900px 以下工具栏换行、编辑器横向滚动，行高与字宽由脚本测量。
    可调交互：脚本顶部 PARAMS（字号、光标闪烁、整词匹配、撤销上限），
    界面内滑杆与开关与 PARAMS 同源。 */
-:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#7a7264;--line:#ddd5c4;--accent:#b3541e;--second:#2e6f6a;--radius:14px;
+:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#23201a;--muted:#6e6659;--line:#ddd5c4;--accent:#b3541e;--second:#2e6f6a;--radius:14px;
 --code-bg:#26221c;--code-ink:#ece5d8;--code-muted:#9a8f7a;--code-line:rgba(255,255,255,.06);--sel-main:rgba(224,122,58,.45);--sel-second:rgba(72,169,160,.4)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -24,7 +24,7 @@ button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#editorWrap{overflow:auto;border-radius:10px;background:var(--code-bg);max-height:460px}
+#editorWrap{max-width:100%;overflow:auto;overscroll-behavior:contain;border-radius:10px;background:var(--code-bg);max-height:460px}
 #editor{position:relative;min-height:300px;padding:12px 0;cursor:text;outline-offset:-2px}
 #editor:focus-visible{outline:2px solid var(--accent)}
 .line{position:relative;height:22px;line-height:22px;white-space:pre;color:var(--code-ink);
@@ -156,6 +156,7 @@ let selections=[{anchor:0,head:0}]; // 唯一状态：选区数组 + 主选区�
 let mainIndex=0;
 let undoStack=[],redoStack=[];
 let charW=8.4;
+let cursorVisibilityTimer=0;
 
 const $=id=>document.getElementById(id);
 const editor=$('editor'),live=$('live');
@@ -412,8 +413,34 @@ function renderEditor(){
   $('selChars').textContent=selections.reduce((n,s)=>{const r=rangeOf(s);return n+(r.to-r.from);},0);
   $('docInfo').textContent=lines.length+' 行 / '+doc.length+' 字符';
   $('undoBtn').disabled=!undoStack.length;
+  ensureMainCursorVisible();
+  queueMainCursorVisibility();
 }
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* 主光标始终由编辑区自身滚动到可见范围，避免 scrollIntoView 带动整页横移。 */
+function queueMainCursorVisibility(){
+  clearTimeout(cursorVisibilityTimer);
+  cursorVisibilityTimer=setTimeout(ensureMainCursorVisible,0);
+}
+function ensureMainCursorVisible(){
+  cursorVisibilityTimer=0;
+  const main=selections[mainIndex];
+  if(!main) return;
+  const wrap=$('editorWrap');
+  const h=posToLineCol(main.head);
+  const left=GUTTER+h.col*charW-1;
+  const top=12+h.line*LINE_H;
+  const margin=8;
+  const viewLeft=wrap.scrollLeft;
+  const viewTop=wrap.scrollTop;
+  const viewRight=viewLeft+wrap.clientWidth;
+  const viewBottom=viewTop+wrap.clientHeight;
+  if(left<viewLeft+margin) wrap.scrollLeft=Math.max(0,left-margin);
+  else if(left+2>viewRight-margin) wrap.scrollLeft=Math.max(0,left+2-wrap.clientWidth+margin);
+  if(top<viewTop+margin) wrap.scrollTop=Math.max(0,top-margin);
+  else if(top+LINE_H>viewBottom-margin) wrap.scrollTop=Math.max(0,top+LINE_H-wrap.clientHeight+margin);
+}
 
 /* ---------- 指针：点击定位 / Alt+点击加光标 / 拖拽选区 / Alt+拖拽列选择 ---------- */
 let drag=null;
