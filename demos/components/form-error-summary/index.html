@@ -31,12 +31,15 @@ input{width:100%;min-width:0;padding:8px 13px;color:inherit;background:var(--fie
 input:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
 input[aria-invalid=true]{border-color:var(--error)}
 .problem{font-weight:550;color:var(--error)}
-#summary{background:var(--wash);color:var(--error);border:1px solid currentColor;border-radius:10px;padding:14px 16px;overflow-wrap:anywhere;scroll-margin-block:16px}
+#summary,#review{border:1px solid currentColor;border-radius:10px;padding:14px 16px;overflow-wrap:anywhere}
+#summary{background:var(--wash);color:var(--error);scroll-margin-block:16px}
 #summary:focus{outline:2px solid currentColor;outline-offset:3px}
-#summary h2{font-size:15px;line-height:1.5;display:flex;align-items:center;gap:8px}
+#review{background:var(--soft);color:var(--accent);border-color:transparent}
+#summary h2,#review strong{font-size:15px;line-height:1.5;display:flex;align-items:center;gap:8px;margin-bottom:5px}
 #summary h2::before{content:"!";display:grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.5px solid;font:700 12px/1 system-ui}
-#errors{list-style:none;padding:5px 0 0 25px;font-size:14px}
-#errors a{display:inline-block;padding:3px 0;color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+#errors{list-style:none;padding:0;display:grid;gap:8px}
+#errors a,#review span{display:flex;align-items:center;min-height:44px;font-size:14px}
+#errors a{padding-left:25px;color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 @media (hover: hover){#errors a:hover{text-decoration-thickness:2px}}
 #errors a:active{text-decoration:underline double 1px}
 .line{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:20px;border-top:1px solid var(--rule)}
@@ -45,7 +48,7 @@ button:hover{box-shadow:inset 0 0 0 60px #ffffff12}
 button:active{box-shadow:inset 0 0 0 60px #0002}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #notice:not(:empty){background:var(--soft);color:var(--accent);padding:8px 12px;border-radius:8px}
-@media(max-width:440px){.line>*{width:100%}#errors{padding-left:0}.stack{gap:18px}}
+@media(max-width:440px){.line>*{width:100%}#errors a{padding-left:0}.stack{gap:18px}}
 
 input{min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px;color:var(--ink);min-width:0}
 input:hover:where(:enabled:not([readonly])){border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
@@ -63,6 +66,7 @@ input:disabled{border:1px dashed var(--ink);color:var(--ink);-webkit-text-fill-c
 
 <form class="panel stack" id="form" novalidate>
  <section id="summary" aria-labelledby="problem" tabindex="-1" hidden><h2 id="problem">请修正下面的问题</h2><ul id="errors"></ul></section>
+ <p id="review" hidden><strong>问题已修正</strong><span>请再次点击「检查并提交」。</span></p>
  <div class="field"><label for="name">资产名称</label><input id="name" autocomplete="off" required><p id="name-error" class="problem" hidden></p></div>
  <div class="field"><label for="contact">联系邮箱</label><input id="contact" type="email" autocomplete="email" required aria-describedby="hint"><p id="hint" class="muted">例如 design@example.com。仅在本地校验，不会发送或保存。</p><p id="contact-error" class="problem" hidden></p></div>
  <div class="line"><button class="primary" id="action" type="button">检查并提交</button><p id="notice" role="status" class="muted"></p></div>
@@ -70,14 +74,14 @@ input:disabled{border:1px dashed var(--ink);color:var(--ink);-webkit-text-fill-c
 </main><script>
 
 const get=id=>document.getElementById(id);
-const form=get('form'), summary=get('summary'), errors=get('errors'), notice=get('notice');
+const form=get('form'), summary=get('summary'), errors=get('errors'), review=get('review'), notice=get('notice');
 const fields=[get('name'),get('contact')];let attempted=false;
 function issue(field){
  if(field.id==='name')return field.value.trim()?'':'填写资产名称。';
  if(!field.value.trim())return '填写联系邮箱。';
  return field.validity.typeMismatch?'输入有效的邮箱，例如 design@example.com。':'';
 }
-function validate(){
+function validate(editing=false){
  errors.replaceChildren();
  for(const field of fields){
   const text=issue(field), hint=field.id==='contact'?['hint']:[], row=get(field.id+'-error');
@@ -91,15 +95,18 @@ function validate(){
   link.href='#'+field.id;link.textContent=text;item.append(link);errors.append(item);
  }
  const count=errors.childElementCount;
+ // 仅在纠错期间保留一行提示，避免最后一个链接消失时输入框跳动。
+ if(count || !editing)review.hidden=true;
+ else if(!summary.hidden)review.hidden=false;
  summary.hidden=!count;
- get('problem').textContent='请修正 '+count+' 处问题';
- return !errors.childElementCount;
+ if(count)get('problem').textContent='请修正 '+count+' 处问题';
+ return !count;
 }
 summary.addEventListener('click',event=>{
  const link=event.target.closest('a');if(!link)return;
  event.preventDefault();get(link.hash.slice(1)).focus();
 });
-form.addEventListener('input',()=>{notice.textContent='';if(attempted)validate();});
+form.addEventListener('input',()=>{notice.textContent='';if(attempted)validate(true);});
 function check(){
  attempted=true;notice.textContent='';
  if(!validate()){summary.focus();return;}
