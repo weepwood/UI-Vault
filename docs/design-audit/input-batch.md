@@ -1,6 +1,6 @@
 # 输入与表单批次初审
 
-**25/25 已完成初审。** [10D 第二轮](#10d-verified)已验收 04 在线表单字段，当前 1 项 `verified`、24 项 `critiqued`。初审按每页最高优先级计，P0 共 9 页、P1 共 13 页、P2 共 3 页。见[全批实施顺序](#input-plan)。10A、[10B](#10b)、[10C](#10c)保留当时的队列与证据。
+**25/25 已完成初审。** [10D 第二轮](#10d-verified)已验收 04 在线表单字段，[10E 第二轮](#10e-verified)已验收 12 多选标签输入。当前 2 项 `verified`、23 项 `critiqued`。初审按每页最高优先级计，P0 共 9 页、P1 共 13 页、P2 共 3 页。见[全批实施顺序](#input-plan)。10A、[10B](#10b)、[10C](#10c)保留当时的队列与证据。
 
 ## 10A · 第 1 组 9/25 · 第一轮记录
 
@@ -235,3 +235,26 @@
 - **环境与结果。** 独立脚本按第一轮 Chromium、回环服务、网络限制、六种独立页及三种主站嵌入参数运行。九组共 351 个状态通过。嵌入页全程保留原 iframe，仍记录可选健康文件 404 和沙箱下 serviceWorker 读取受限。六种独立页的初态、仅提交拒绝态和最终成功态共 18 份 axe 4.10.3 报告，沿用 10A 标签，无明确违规或未决项。此结论限上述页面与状态。
 - **证据。** Git 外目录 `/tmp/ui-vault-stage10d/acceptance/`。初次记录和组词截图在 `results/` 与 `shots/`。补字前先将光标移到选区末尾后，复测明细、纠错截图和扫描见 `verified/results/`、`verified/shots/`、`verified/axe/`。沿用第一轮对照图。
 - **检查。** `npm run check:fast` 完成类型、资产、1,464 项测试、设计静态检查及 ESLint，零失败、零跳过。日志在 `acceptance/check-fast.log`。更新状态后再次核对队列 561 项、字段与队列定向测试 19 项及 `git diff --check`。
+
+<a id="10e"></a>
+
+## 10E · 12 多选标签输入 · 第一轮实施与自测
+
+2027-01-02 UTC，基于 `708a6a7f` 的未提交工作区。仅[多选标签输入](multi-select-tags.md#10e)进入 `implemented`，待第二轮独立验收。[队列](../design-audit-queue.json)共 561 项，17 项 `verified`、1 项 `implemented`、23 项 `critiqued`、520 项 `pending`。
+
+- **环境。** Git 外的 `/tmp/ui-vault-stage10e/audit.py` 在同一 Python 进程启动随机回环端口静态服务线程和 Playwright，拒绝外网。沿用 10B 的 Chromium 140.0.7339.16、中文、丹佛时区、DPR 1。浅色 1280 × 800、1440 × 900、390 × 844、320 × 700，另有浅色减动效 1280 × 800 和深色 768 × 1024。手机、窄屏和平板启用触摸。独立页使用本地合成文本粘贴，组合输入使用 CDP 和键盘事件。
+- **结果。** 六组独立页各 53 个状态，三组 `?asset=multi-select-tags` 嵌入各 52 个状态，复测共 474 个状态通过。逐项核对已选清单、折叠、组词、关闭、普通回车、退格、反选、焦点、活动引用、列表边界和提示中心命中。嵌入内容区为 768 × 732、390 × 735、320 × 591，原 iframe 保持挂载，仍记录到可选 `/content/preview-health.json` 404 和沙箱限制读取 serviceWorker，未改权限。1280、390、320、768 独立页初态和满额拒绝态共 8 份 axe 4.10.3 报告，按 10B 标签扫描，无明确违规或未决项。
+- **证据。** `/tmp/ui-vault-stage10e/` 下 `before/`、`after/` 为原图。一次生成五张左改前右改后对照图，`compare-mobile-ime-enter.png`、`compare-mobile-hidden-enter.png`、`compare-mobile-limit.png`、`compare-narrow-bottom.png`、`compare-tablet-limit.png`。首跑脚本把三项以内没有折叠节点的返回值预期为空字符串，实为 `null`。修正预期后按原参数无截图复测。保留 `metrics/` 的 before、after、recheck 读数和 `axe/` 报告。`verify.py` 核对两次改后记录的选择、焦点、提示与几何一致，并按列表阴影覆盖后的背景取样。
+- **限制。** 截图核对限原图像素、颜色、几何和交互状态。未做全尺寸人工观感、系统候选窗口、读屏语音、实体设备、跨引擎、持续性能或正式发布验收。
+- **检查。** 新增 6 项定向测试在原版上均失败。实施后 `node --test tests/multi-select-tags.test.mjs tests/design-audit-queue.test.mjs` 通过 11/11。`node scripts/design-audit-queue.mjs --check` 校验 561 项，与 `708a6a7f` 逐字节比较仅 12 的状态变化。`git diff --check` 和 `npm run check:fast` 通过，类型与生成一致性、资产校验、1,470 项测试、设计静态检查及 ESLint 全部完成，零失败、零跳过。完整日志见证据目录的 `check-fast.log`。
+
+<a id="10e-verified"></a>
+
+## 10E · 12 多选标签输入 · 第二轮独立验收
+
+2027-01-02 UTC，仅将[多选标签输入](multi-select-tags.md#10e-verified)更新为 `verified`。全库 561 项，18 项 `verified`、23 项 `critiqued`、520 项 `pending`。
+
+- **交互。** 沿用第一轮回环服务、网络隔离、Chromium 140.0.7339.16、六组独立页和三组主站嵌入参数。修正空结果语义和清空后误激活后，独立脚本从初始页重新操作，共 618 个状态通过。原 iframe 保持挂载。嵌入仍记录健康文件 404 和沙箱下 serviceWorker 读取受限，未放宽权限。
+- **无障碍。** 按仓库标签用 axe 4.10.3 扫描独立页初态、满额拒绝、列表末项、空结果，24 份均无明确违规。6 份末项报告保留颜色未判定项，涉及滚出列表的文字和勾选符号。逐行滚回可见区，按实际前景和背景逐一复核 60 个节点，文字最低 9.15∶1，选中勾最低 6.45∶1。
+- **检查。** 最终版 `npm run check:fast` 通过，1,471 项测试零失败、零跳过。多选标签及队列定向测试通过 12/12，队列校验及差异格式检查通过。
+- **证据。** 临时目录重置后第一轮原图和对照图已丢失。最终版已重新运行，Git 外的 `/tmp/ui-vault-stage10e/acceptance/final/` 留存 `verify.py`、`results/`、`shots/`、`axe/` 及 `check-fast.log`。未重新生成对照图。验收限 Chromium、合成组合输入、DOM 写入及几何检查，未覆盖系统候选窗、实体设备、读屏语音、跨引擎或全尺寸人工观感。
