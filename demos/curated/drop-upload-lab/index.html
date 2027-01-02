@@ -8,7 +8,7 @@
 <style>
 /* TUNING
    主题 Token：--bg / --surface / --ink / --accent / --danger / --ok，拖入高亮与状态色由此派生。
-   布局阈值：900px 以下控制栏移到队列下方；队列行在 560px 以下改为名称上、操作下的两行。
+   布局阈值：调参区折叠在队列下方；队列行在 560px 以下改为名称上、操作下的两行。
    交互参数：JS 顶部 PARAMS（单文件上限 maxSizeMb、并发 concurrency、模拟速度 speedMbps、
    允许扩展名 allowedExts），控制栏只改运行时副本；校验在 enqueueFiles 一次完成，
    进度推进集中在 pumpQueue / tickQueue，暂停/取消/重试只改单项状态。 */
@@ -67,12 +67,12 @@ h1{font-size:20px;margin:0}
 .item .status.s-done{color:var(--ok)}
 .item .status.s-error,.item .status.s-rejected{color:var(--danger)}
 .item .status.s-paused,.item .status.s-queued,.item .status.s-cancelled{color:var(--muted)}
-.item .reason{grid-column:1/-1;color:var(--danger);font-size:12px;line-height:1.6}
+.item .reason{grid-column:1/-1;color:var(--danger);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .item .bar{grid-column:1/-1;height:5px;border-radius:999px;background:var(--line);overflow:hidden}
 .item .bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .18s ease}
 .item.is-done .bar i{background:var(--ok)}
 .item.is-error .bar i{background:var(--danger)}
-.item .ops{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.item .ops{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
 .empty{color:var(--muted);font-size:12px;line-height:1.7;margin:14px 2px 0}
 .keys{color:var(--muted);font-size:12px;line-height:1.9;margin:14px 2px 0}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel);padding:0 5px;font-family:inherit}
@@ -82,7 +82,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;backg
 .group label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
 .group output{color:var(--ink);font-variant-numeric:tabular-nums}
 .group input[type="range"]{width:100%;margin-inline:0;accent-color:var(--accent)}
-.dz-actions .btn,input{min-height:44px}
+.btn,input{min-height:44px;scroll-margin-block:6px}
 input:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 input:disabled{opacity:.6;cursor:not-allowed}
@@ -143,15 +143,15 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
   <div class="layout">
     <section class="stage" aria-labelledby="stage-title">
       <h2 id="stage-title">上传区</h2>
-      <p class="note">支持图片、PDF、文本、CSV、JSON、ZIP、MP4/MOV；单文件上限与并发数在右侧可调。重复文件（同名同大小）会被拒绝并说明原因。</p>
+      <p class="note">支持图片、PDF、文本、CSV、JSON、ZIP、MP4/MOV。同名且大小相同的文件视为重复。</p>
 
       <div class="dropzone" id="dropzone" role="group" aria-labelledby="drop-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <p class="dz-title" id="drop-title">把文件拖到这里，或点击选择</p>
-        <p class="dz-hint">也可以复制文件后在本页粘贴。聚焦「选择文件」后按 <kbd>Enter</kbd> / <kbd>空格</kbd> 打开选择框。</p>
+        <p class="dz-title" id="drop-title">拖放、粘贴或选择文件</p>
+        <p class="dz-hint" id="limit-hint">单文件上限 <strong id="current-limit">10 MB</strong>，可在「调参」修改</p>
         <p class="dz-count" id="drag-count">松手即可加入队列</p>
         <div class="dz-actions">
-          <button type="button" class="btn primary" id="pick-btn">选择文件</button>
+          <button type="button" class="btn primary" id="pick-btn" aria-describedby="limit-hint">选择文件</button>
           <button type="button" class="btn" id="demo-btn">加入演示文件</button>
         </div>
       </div>
@@ -172,11 +172,12 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
           <button type="button" class="btn small" id="resume-all">全部继续</button>
           <button type="button" class="btn small" id="clear-done">清除已完成</button>
         </div>
+        <p class="empty" id="pause-note" hidden>队列已暂停，只能全部继续。新增和重试的文件也会等待。</p>
       </div>
 
       <ul class="queue" id="queue" aria-label="上传队列"></ul>
       <p class="empty" id="queue-empty">队列还是空的。拖入文件，或点「加入演示文件」立刻看到校验、进度、暂停与重试的完整状态。</p>
-      <p class="keys">键盘：<kbd>Tab</kbd> 到拖放区后 <kbd>Enter</kbd> 选择文件；队列中每项的暂停 / 继续 / 取消 / 重试 / 移除都是普通按钮，可逐个聚焦操作。</p>
+      <p class="keys">键盘：用 <kbd>Tab</kbd> 聚焦「选择文件」或队列操作，按 <kbd>Enter</kbd> 或 <kbd>空格</kbd> 确认。</p>
       <p class="sr-only" role="status" aria-live="polite" id="live"></p>
     </section>
 
@@ -195,7 +196,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.8;margin-top:16px}
         <input type="range" id="speed" min="0.5" max="8" step="0.5" value="2.5">
       </div>
       <p class="hint">上限只影响之后加入的文件，已在队列中的不回溯拒绝；并发与速度立即作用于正在模拟的队列。</p>
-      <div class="readout" id="readout" aria-label="队列读数"></div>
+      <div class="readout" id="readout" role="group" aria-label="队列读数"></div>
     </details>
   </div>
 
@@ -225,6 +226,9 @@ const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('file-input');
 const queueEl = document.getElementById('queue');
 const liveEl = document.getElementById('live');
+const pauseAll = document.getElementById('pause-all');
+const resumeAll = document.getElementById('resume-all');
+const pauseNote = document.getElementById('pause-note');
 let items = [];
 let nextId = 1;
 let dragDepth = 0;
@@ -327,6 +331,7 @@ function pauseItem(id) {
   if (item && item.status === 'uploading') { item.status = 'paused'; pumpQueue(); renderQueue(); }
 }
 function resumeItem(id) {
+  if (queuePaused) return;
   const item = items.find((it) => it.id === id);
   if (item && item.status === 'paused') { item.status = 'queued'; pumpQueue(); renderQueue(); }
 }
@@ -349,10 +354,15 @@ function retryItem(id) {
   }
 }
 function removeItem(id) {
-  const item = items.find((it) => it.id === id);
-  items = items.filter((it) => it.id !== id);
-  if (item) announce(item.name + ' 已从队列移除。');
+  const index = items.findIndex((it) => it.id === id);
+  if (index < 0) return;
+  const [item] = items.splice(index, 1);
+  announce(item.name + ' 已从队列移除。');
   pumpQueue(); renderQueue();
+  const neighbor = items[index] || items[index - 1];
+  const target = neighbor ? rowNodes.get(neighbor.id).querySelector('[data-focus-key^="remove-"]')
+                          : document.getElementById('pick-btn');
+  target.focus();
 }
 
 /* 总进度只统计通过校验的文件，被拒绝与已取消的不进分母，文案里写清口径。 */
@@ -364,21 +374,29 @@ function totalProgress() {
 }
 
 function renderQueue() {
-  const focusKey = document.activeElement && document.activeElement.dataset
-    ? document.activeElement.dataset.focusKey : '';
+  const active = document.activeElement;
+  const focusKey = active?.dataset.focusKey;
   for(const [id,node] of rowNodes)if(!items.some(it=>it.id===id)){node.remove();rowNodes.delete(id);}
-  document.getElementById('pause-all').disabled=queuePaused;document.getElementById('resume-all').disabled=!queuePaused&&!items.some(it=>it.status==='paused');
+  pauseNote.hidden = !queuePaused;
+  pauseAll.disabled = queuePaused;
+  resumeAll.disabled = !queuePaused && !items.some(it => it.status === 'paused');
+  if (active === pauseAll && pauseAll.disabled) resumeAll.focus();
+  if (active === resumeAll && resumeAll.disabled) pauseAll.focus();
   document.getElementById('queue-empty').style.display = items.length ? 'none' : '';
 
   for (const item of items) {
     const pct = item.size?Math.round((item.uploaded / item.size) * 100):(item.status==='done'?100:0);
     const old=rowNodes.get(item.id);
-    if(old&&old.dataset.status===item.status&&old.dataset.reason===item.reason){
+    // 单独暂停过的行在全局暂停时状态码不变，但可用操作已改变。
+    const locked = queuePaused && ['paused', 'queued'].includes(item.status);
+    if (old && old.dataset.status === item.status && old.dataset.reason === item.reason &&
+        old.hasAttribute('data-locked') === locked) {
       old.querySelector('.meta').textContent=formatSize(item.size)+(item.status==='rejected'?'':' · 已传 '+formatSize(Math.min(item.uploaded,item.size))+'（'+pct+'%）');
       const bar=old.querySelector('.bar');if(bar){bar.setAttribute('aria-valuenow',String(pct));bar.firstElementChild.style.width=pct+'%';}
       continue;
     }
     const li = document.createElement('li');li.dataset.status=item.status;li.dataset.reason=item.reason;li.dataset.id=String(item.id);
+    li.toggleAttribute('data-locked', locked);
     li.className = 'item is-' + item.status;
 
     const main = document.createElement('div');
@@ -395,20 +413,24 @@ function renderQueue() {
     ops.className = 'ops';
     const status = document.createElement('span');
     status.className = 'status s-' + item.status;
-    status.textContent = STATUS_TEXT[item.status];
+    status.textContent = locked ? (item.status === 'paused' ? '全局暂停' : '等待全部继续') : STATUS_TEXT[item.status];
     ops.append(status);
     const addOp = (label, action, fn) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn small';
       btn.textContent = label;
-      btn.setAttribute('aria-label', label + ' ' + item.name);
+      if (action === 'resumeAll') {
+        btn.setAttribute('aria-label', label + '（包括 ' + item.name + '）');
+        btn.setAttribute('aria-describedby', 'pause-note');
+      } else btn.setAttribute('aria-label', label + ' ' + item.name);
       btn.dataset.focusKey = action + '-' + item.id;
       btn.addEventListener('click', () => fn(item.id));
       ops.append(btn);
     };
     if (item.status === 'uploading') addOp('暂停', 'pause', pauseItem);
-    if (item.status === 'paused') addOp('继续', 'resume', resumeItem);
+    if (item.status === 'paused' && locked) addOp('全部继续', 'resumeAll', resumeQueue);
+    if (item.status === 'paused' && !locked) addOp('继续', 'resume', resumeItem);
     if (['queued', 'uploading', 'paused'].includes(item.status)) addOp('取消', 'cancel', cancelItem);
     if (item.status === 'error') addOp('重试', 'retry', retryItem);
     addOp('移除', 'remove', removeItem);
@@ -455,10 +477,10 @@ function renderQueue() {
     '<span>完成 <b>' + (counts.done || 0) + '</b> · 失败 <b>' + (counts.error || 0) +
     '</b> · 拒绝 <b>' + (counts.rejected || 0) + '</b> · 取消 <b>' + (counts.cancelled || 0) + '</b></span>';
 
-  if (focusKey) {
-    const next = queueEl.querySelector('[data-focus-key="' + focusKey + '"]');
-    if(next&&document.activeElement!==next)next.focus({preventScroll:true});
-    else if(!next){const id=Number(focusKey.split('-').at(-1));const row=rowNodes.get(id);(row?.querySelector('button')||document.getElementById('demo-btn')).focus({preventScroll:true});}
+  if (focusKey && !active.isConnected) {
+    const row = rowNodes.get(Number(focusKey.split('-').at(-1)));
+    const target = row?.querySelector('[data-focus-key="' + focusKey + '"]') || row?.querySelector('button');
+    target?.focus();
   }
 }
 
@@ -513,21 +535,25 @@ document.getElementById('demo-btn').addEventListener('click', () => {
     { name: '安装包' + suffix + '.exe', size: 3 * 1024 * 1024 }
   ], '演示文件');
 });
-document.getElementById('pause-all').addEventListener('click', () => {
+pauseAll.addEventListener('click', () => {
   queuePaused=true;
   for (const item of items) if (item.status === 'uploading') item.status = 'paused';
   renderQueue();
+  announce(pauseNote.textContent);
 });
-document.getElementById('resume-all').addEventListener('click', () => {
+function resumeQueue() {
   queuePaused=false;
   for (const item of items) if (item.status === 'paused') item.status = 'queued';
   pumpQueue(); renderQueue();
-});
+  announce('队列已恢复。');
+}
+resumeAll.addEventListener('click', resumeQueue);
 document.getElementById('clear-done').addEventListener('click', () => {
   const before = items.length;
   items = items.filter((it) => it.status !== 'done');
   announce('已清除 ' + (before - items.length) + ' 个已完成文件。');
   renderQueue();
+  if (before && !items.length) document.getElementById('pick-btn').focus();
 });
 
 function bindRange(id, outId, apply, format) {
@@ -539,7 +565,10 @@ function bindRange(id, outId, apply, format) {
     pumpQueue(); renderQueue();
   });
 }
-bindRange('max-size', 'max-size-out', (v) => { PARAMS.maxSizeMb = v; }, (v) => v + ' MB');
+bindRange('max-size', 'max-size-out', (v) => {
+  PARAMS.maxSizeMb = v;
+  document.getElementById('current-limit').textContent = v + ' MB';
+}, (v) => v + ' MB');
 bindRange('concurrency', 'concurrency-out', (v) => { PARAMS.concurrency = v;const running=items.filter(it=>it.status==='uploading');running.slice(v).forEach(it=>it.status='queued'); }, (v) => String(v));
 bindRange('speed', 'speed-out', (v) => { PARAMS.speedMbps = v; }, (v) => v.toFixed(1) + ' MB/s');
 

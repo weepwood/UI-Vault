@@ -12,6 +12,9 @@ input[type=file]:disabled{color:var(--muted);cursor:not-allowed}
 input[type=file]:disabled::file-selector-button{border:1px dashed var(--muted);color:var(--muted)}
 input::file-selector-button{min-height:44px;cursor:inherit;font:inherit;border:1px solid var(--rule);background:var(--soft);color:var(--ink);border-radius:7px;margin-inline-end:6px;padding:4px 8px}ul{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;border-top:1px solid var(--rule);padding:8px 0}li strong{overflow-wrap:anywhere;font-size:14px}li small{grid-row:2}.error{color:var(--error)}li button{grid-column:2;grid-row:1/span 2}
 
+#queue button,#file{scroll-margin-block:6px}
+#notice{overflow-wrap:anywhere}
+#stock{white-space:nowrap}
 button{
   --hover-fill:var(--soft);--press-fill:light-dark(#e1d7ed,#4d415f);
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
@@ -42,13 +45,13 @@ button[aria-disabled=true]{opacity:.72;cursor:not-allowed;transition:opacity 220
  <h2 id="panel-title">准备入库的图像</h2>
  <div class="stack"><label for="file">添加 PNG 或 JPEG 文件</label><input id="file" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="bounds"><p class="muted" id="bounds">每张 2 MiB 以内，最多 12 条记录。本页只读取名称、大小和给定类型，不上传。</p></div>
  <div><button id="demo" type="button">加载示例文件</button></div>
- <p id="notice" role="status" class="muted">队列为空。</p>
+ <p id="notice" class="muted"><span id="batch"></span><span id="result" role="status" aria-labelledby="batch stock">队列为空。</span><span id="stock"></span></p>
  <ul id="queue" aria-label="文件校验结果" hidden></ul>
 </section>
 </main><script>
 
 const get=id=>document.getElementById(id);
-const file=get('file'),queue=get('queue'),notice=get('notice');
+const file=get('file'),queue=get('queue'),batch=get('batch'),result=get('result'),stock=get('stock');
 const records=[];let next=1;
 const mime={'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg'};
 function classify(entry){
@@ -69,6 +72,7 @@ function render(){
  }
 }
 function append(entries){
+ if(!entries.length)return;
  let passed=0,rejected=0,duplicate=0,overflow=0;
  for(const entry of entries){
   if(records.some(r=>r.name===entry.name&&r.size===entry.size&&r.modified===entry.lastModified&&r.type===entry.type)){duplicate++;continue;}
@@ -78,7 +82,14 @@ function append(entries){
   if(error)rejected++;else passed++;
  }
  render();
- notice.textContent=[passed+' 项通过',rejected+' 项未通过',duplicate?duplicate+' 项重复，已跳过':'',overflow?overflow+' 项超出队列上限':''].filter(Boolean).join('，')+'。';
+ const added=passed+rejected;
+ batch.textContent=added?'本次新增 '+added+' 项，':'本次选择中，';
+ stock.textContent='队列共 '+records.length+' 项。';
+ result.textContent=[
+  added?passed+' 项通过，'+rejected+' 项未通过':'',
+  duplicate?duplicate+' 项重复，已跳过':'',
+  overflow?overflow+' 项超出队列上限':''
+ ].filter(Boolean).join('，')+'。';
 }
 file.addEventListener('change',()=>{append(Array.from(file.files));file.value='';});
 get('demo').addEventListener('click',()=>append([
@@ -90,7 +101,8 @@ queue.addEventListener('click',event=>{
  const button=event.target.closest('button[data-id]');if(!button)return;
  const index=records.findIndex(r=>r.id===Number(button.dataset.id));if(index<0)return;
  const [removed]=records.splice(index,1);render();
- notice.textContent='已移除 '+removed.name+'。剩余 '+records.length+' 项。';
+ batch.textContent=stock.textContent='';
+ result.textContent='已移除 '+removed.name+'。剩余 '+records.length+' 项。';
  (queue.querySelectorAll('button')[Math.min(index,records.length-1)]||file).focus();
 });
 
