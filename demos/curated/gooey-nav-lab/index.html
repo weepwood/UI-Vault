@@ -10,7 +10,7 @@
    场景为虚构「雾港夜航」导航，--focus 是键盘焦点环。
    状态事实：选中下标 selectedIndex、指示器头部矩形 head（中心/宽度
    及速度）、尾部矩形 tail（中心/宽度及速度）与参数（弹簧刚度、
-   桥接增益）。导航项宽不等，目标矩形由项宽表派生；头部以弹簧
+   桥接增益）。目标矩形从不等宽按钮映射回逻辑轨道；头部以弹簧
    靠拢目标中心与目标宽度，尾部以更软的弹簧追随头部——桥接不是
    额外存的状态，而是头尾距离与头部速度的派生量。
    桥接强度 raw = 0.8×clamp(头尾距离/300) + 0.2×clamp(头速/2200)，
@@ -23,9 +23,9 @@
    落定判据：头距目标 <0.05px、头速 <2px/s、头尾距 <0.05px 时
    吸附三者重合，落定只计一次。固定步长 dt=1/120s 累加器推进，
    同一总时长 30/60/120fps 切分终态一致；单帧最多补 24 步，
-   超出丢弃计数。舞台逻辑坐标固定 720x360，按钮以百分比叠加。
+   超出丢弃计数。舞台逻辑坐标固定 720x360，热区至少 44×44 CSS px。
    减少动效：选中即吸附到目标、无桥接，读数照常派生。
-   布局阈值：<=860px 双栏堆叠。
+   布局阈值：<=860px 双栏堆叠，轨道容器 <=430px 允许长标签折行。
 */
 :root{
   --bg:#f0ede6; --panel:#fffdf8; --panel-2:#f4efe3; --ink:#26241d;
@@ -41,38 +41,46 @@ button{font:inherit}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
 .layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
-.card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card,.side{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
 .card-title{margin:0 0 4px;font-size:19px;font-weight:700}
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 
 #gooeyStage{position:relative;border:1.5px solid var(--line);border-radius:16px;background:#10201d;padding:14px;overflow:hidden}
 .stage-scene{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;color:#5eead4}
-.stage-area{position:relative;aspect-ratio:2/1;overflow:hidden;border-radius:10px;container-type:inline-size}
+.stage-scroll{overflow-x:auto;border-radius:10px}
+.stage-area{position:relative;min-width:268px;aspect-ratio:2/1;container-type:inline-size}
 .stage-grid{position:absolute;inset:0;background:
   repeating-linear-gradient(to right,rgba(94,234,212,.05) 0 1px,transparent 1px 36px),
   repeating-linear-gradient(to bottom,rgba(94,234,212,.05) 0 1px,transparent 1px 36px)}
 #gooeyCanvas{position:absolute;inset:0;width:100%;height:100%}
-.nav-item{
-  position:absolute;top:50%;transform:translateY(-50%);height:52px;
-  border:0;background:transparent;cursor:pointer;border-radius:999px;
-  color:#cbd5e1;font-size:clamp(12px,2.2vw,15px);font-weight:650;
-  padding:0 4px;white-space:nowrap;z-index:2;
-  transition:color .18s ease;
+#gooeyNav{
+  position:absolute;inset:0;margin:auto;display:flex;align-items:center;
+  width:min(546px,100% - 16px);height:fit-content;gap:clamp(4px,1.6cqi,10px);
 }
+.nav-item{
+  position:relative;flex-basis:0;min-width:44px;min-height:52px;
+  border:0;background:transparent;cursor:pointer;border-radius:999px;
+  color:#cbd5e1;font-size:clamp(13px,3.1cqi,15px);font-weight:650;
+  padding:0;white-space:nowrap;z-index:2;
+}
+.nav-item span{display:inline-block;padding:2px 4px;border-radius:6px}
 .nav-item[aria-current="true"]{color:#06231f}
+/* 改向时，青色头尾可能扫过任意一项。文字衬底和字色同帧切换。 */
+.nav-item[aria-current="true"]::before{content:"";position:absolute;inset:3px;z-index:-1;background:#5eead4;border-radius:inherit}
+#gooeyNav[data-moving] .nav-item[aria-current="false"] span{background:#162f2b}
 @media (hover: hover){
   .nav-item:not(:disabled):hover{text-decoration:underline;text-underline-offset:3px}
   .nav-item[aria-current="false"]:not(:disabled):hover{color:#fff}
 }
 .nav-item:not(:disabled):active{text-decoration:underline double 1px;text-underline-offset:3px}
-.nav-item:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-/* Canvas 按舞台等比缩放。长标签换行后给文字补同色底，保留原按钮热区和桥接动画。 */
-@container (max-width:540px){
-  .nav-item{padding:0;white-space:normal;text-wrap:balance;font-size:12px;line-height:1.3}
-}
+.nav-item:focus-visible{outline:3px solid #ffce86;outline-offset:1px;box-shadow:0 0 0 1px #10201d}
 @container (max-width:430px){
-  .nav-item[aria-current="true"]::before{content:"";position:absolute;inset:50% 0 auto;height:34px;
-    transform:translateY(-50%);z-index:-1;background:#5eead4;border-radius:10px}
+  .nav-item{white-space:normal;text-wrap:balance;font-size:13px;line-height:1.3}
+  .nav-item.long{min-width:76px}
+  #gooeyNav{gap:4px}
+}
+@container (max-width:319px){
+  .nav-item.long{min-width:52px;border-radius:14px}
 }
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 
@@ -109,10 +117,12 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 
 @media (max-width:860px){
   .layout{grid-template-columns:1fr}
-  .nav-item{height:44px}
 }
-@media (prefers-reduced-motion:reduce){
-  .nav-item{transition:none}
+@media (max-width:560px){
+  .page{width:calc(100% - 16px);padding-top:20px}
+  .card,.side{padding:10px}
+  #gooeyStage{padding:10px 6px}
+  .counters{grid-template-columns:1fr}
 }
 
 /* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
@@ -141,25 +151,27 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <p class="eyebrow">Curated Lab · Gooey Nav</p>
-  <h1>在线粘性导航 · 指示器形变与桥接派生</h1>
-  <p class="intro">一排宽度不等的导航项，选中指示器在项间移动时拉出粘性桥接、落定后收回。头部胶囊以弹簧靠拢目标矩形（位置与宽度同步形变），尾部以更软的弹簧追随头部；桥接强度由头尾距离与头部速度派生，轮廓用双圆融合几何绘制。快速连点改向时只换目标、头尾连续，桥接不断裂。场景虚构原创，不保存。</p>
+  <h1>在线粘性导航</h1>
+  <p class="intro">从「总览」跳到「关于」，再迅速点回「夜航时刻表」，看青色胶囊如何拉长、改向和合拢。</p>
 
   <div class="layout">
     <section class="card" aria-label="粘性导航舞台">
       <h2 class="card-title">虚构雾港夜航 · 导航</h2>
-      <p class="card-sub">点任意导航项：指示器滑过去时身后拖出一条粘性桥，落定后收回成胶囊。旅程中途改点别的项，桥不会断、只改向。也可以用「模拟连点」看改向竞态，或聚焦导航项后用方向键移动选中。</p>
+      <p class="card-sub">点按栏目或用 ← / → 切换，Home / End 跳到首末项。</p>
 
       <div id="gooeyStage">
         <p class="stage-scene" id="sceneLabel">已落定 · 桥接 0%</p>
-        <div class="stage-area" id="stageArea">
-          <div class="stage-grid" aria-hidden="true"></div>
-          <canvas id="gooeyCanvas" width="1440" height="720" aria-hidden="true"></canvas>
-          <nav id="gooeyNav" aria-label="虚构雾港夜航导航"></nav>
+        <div class="stage-scroll">
+          <div class="stage-area" id="stageArea">
+            <div class="stage-grid" aria-hidden="true"></div>
+            <canvas id="gooeyCanvas" width="1440" height="720" aria-hidden="true"></canvas>
+            <nav id="gooeyNav" aria-label="虚构雾港夜航导航"></nav>
+          </div>
         </div>
       </div>
-      <p class="stage-hint">键盘：Tab 进入导航，←/→ 移动选中并跟随焦点，Home/End 跳首末。选中、改向与落定经 aria-live 播报，逐帧形变不播报。</p>
+      <p class="stage-hint">这里只切换选中项。调高弹簧刚度让头部更快跟上，调高桥接增益让连接处更粗。减少动效时直接落定。</p>
     </section>
 
     <aside class="side" aria-label="状态读数与调节">
@@ -215,7 +227,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 
   <p class="footer">灵感来自 React Bits 的 GooeyNav 一类粘性导航效果（<a href="https://reactbits.dev/" rel="noreferrer">reactbits.dev</a>），上游为 MIT + Commons Clause，禁止再分发组件本身；本实验只学「选中指示器移动时拉出粘性桥接、落定后收回」的概念，指示器形变与桥接派生口径、导航文案全部原创独立重实现，未复制其源码、提示词或素材。虚构场景，状态只在页面内存，不联网、不保存。</p>
   <p class="sr-only" id="liveRegion" aria-live="polite"></p>
-</div>
+</main>
 
 <script>
 'use strict';
@@ -259,6 +271,7 @@ function createState(options) {
   const start = itemRect(0);
   return {
     selectedIndex: 0,
+    targets: ITEMS.map((_, i) => itemRect(i)),
     head: { center: start.center, width: start.width, vCenter: 0, vWidth: 0 },
     tail: { center: start.center, width: start.width, vCenter: 0, vWidth: 0 },
     stiffness: o.stiffness == null ? 130 : o.stiffness,
@@ -279,7 +292,7 @@ function createState(options) {
 }
 
 function snapToTarget(state) {
-  const t = itemRect(state.selectedIndex);
+  const t = state.targets[state.selectedIndex];
   state.head = { center: t.center, width: t.width, vCenter: 0, vWidth: 0 };
   state.tail = { center: t.center, width: t.width, vCenter: 0, vWidth: 0 };
   state.journeyActive = false;
@@ -319,7 +332,7 @@ function springStep(body, targetCenter, targetWidth, stiffness, dampingRatio, dt
 }
 
 function deriveGooeyState(state) {
-  const target = itemRect(state.selectedIndex);
+  const target = state.targets[state.selectedIndex];
   const distance = Math.abs(target.center - state.head.center);
   const widthGap = Math.abs(target.width - state.head.width);
   const speed = Math.abs(state.head.vCenter);
@@ -336,7 +349,7 @@ function deriveGooeyState(state) {
 function stepOnce(state) {
   state.stepCount++;
   if (!state.journeyActive) return;
-  const target = itemRect(state.selectedIndex);
+  const target = state.targets[state.selectedIndex];
   springStep(state.head, target.center, target.width, state.stiffness, HEAD_DAMPING_RATIO, DT);
   springStep(state.tail, state.head.center, state.head.width,
     state.stiffness * TAIL_STIFFNESS_RATIO, TAIL_DAMPING_RATIO, DT);
@@ -369,7 +382,8 @@ function resetState(state) {
     bridgeGain: state.bridgeGain,
     reducedMotion: state.reducedMotion
   });
-  Object.assign(state, fresh);
+  Object.assign(state, fresh, { targets: state.targets });
+  snapToTarget(state);
 }
 
 /* ===== DOM 层 ===== */
@@ -383,13 +397,13 @@ const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = createState({ reducedMotion: reducedQuery.matches });
 const buttons = ITEMS.map((item, i) => {
-  const rect = itemRect(i);
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'nav-item';
-  btn.textContent = item.label;
-  btn.style.left = (rect.x / STAGE_W * 100) + '%';
-  btn.style.width = (rect.width / STAGE_W * 100) + '%';
+  btn.className = item.label.length > 2 ? 'nav-item long' : 'nav-item';
+  btn.style.flexGrow = item.width;
+  const label = document.createElement('span');
+  label.textContent = item.label;
+  btn.appendChild(label);
   btn.setAttribute('aria-current', i === 0 ? 'true' : 'false');
   btn.addEventListener('click', () => choose(i, false));
   nav.appendChild(btn);
@@ -401,12 +415,36 @@ let lastTs = null;
 let rapidTimers = [];
 
 function announce(text) { liveRegion.textContent = text; }
+function announceSettled() {
+  announce('指示器已落定在「' + ITEMS[state.selectedIndex].label + '」，桥接为零。');
+}
+
+/* 布局变化时才量取热区。把整排按钮映射到原逻辑轨道，运动中保留头尾和速度。 */
+function fitNav() {
+  const row = nav.getBoundingClientRect();
+  if (!row.width) return;
+  const unit = NAV_W / row.width;
+  state.targets = buttons.map(button => {
+    const box = button.getBoundingClientRect();
+    const x = NAV_X + (box.left - row.left) * unit;
+    const width = box.width * unit;
+    return { x, width, center: x + width / 2 };
+  });
+  if (!state.journeyActive) snapToTarget(state);
+  const area = stageArea.getBoundingClientRect();
+  canvas.width = Math.round(area.width * 2);
+  canvas.height = Math.round(area.height * 2);
+  ctx.setTransform(2 / unit, 0, 0, 2 * row.height / PILL_H,
+    canvas.width / 2 - STAGE_W / unit, canvas.height / 2 - 2 * NAV_Y * row.height / PILL_H);
+  render();
+}
 
 function choose(index, viaKeyboard) {
   const result = selectIndex(state, index);
   if (viaKeyboard) state.keyTotal++;
   buttons.forEach((b, i) => b.setAttribute('aria-current', i === state.selectedIndex ? 'true' : 'false'));
-  if (result === 'select') announce('已选中「' + ITEMS[index].label + '」，指示器移动中。');
+  if (result !== 'same' && !state.journeyActive) announceSettled();
+  else if (result === 'select') announce('已选中「' + ITEMS[index].label + '」，指示器移动中。');
   else if (result === 'retarget') announce('改向「' + ITEMS[index].label + '」，桥接不断裂。');
   else announce('「' + ITEMS[index].label + '」已是当前选中项。');
   if (state.journeyActive) startLoop();
@@ -440,9 +478,6 @@ function roundRectPath(c, x, y, w, h, r) {
 
 function draw() {
   const d = deriveGooeyState(state);
-  const scaleX = canvas.width / STAGE_W;
-  const scaleY = canvas.height / STAGE_H;
-  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   ctx.clearRect(0, 0, STAGE_W, STAGE_H);
 
   /* 轨道 */
@@ -480,11 +515,12 @@ function setText(id, text) { document.getElementById(id).textContent = text; }
 
 function render() {
   const d = deriveGooeyState(state);
+  nav.toggleAttribute('data-moving', state.journeyActive);
   draw();
   const phaseText = d.phase === 'moving' ? '移动中 · 桥接拉出' : '已落定';
   sceneLabel.textContent = phaseText + ' · 桥接 ' + Math.round(d.bridgeStrength * 100) + '%';
   setText('readPhase', phaseText);
-  setText('readSelected', ITEMS[state.selectedIndex].label + '（宽 ' + d.target.width + 'px）');
+  setText('readSelected', ITEMS[state.selectedIndex].label + '（逻辑宽 ' + Math.round(d.target.width) + 'px）');
   setText('readDistance', d.distance.toFixed(1) + ' px');
   setText('readSpeed', Math.round(d.speed) + ' px/s');
   setText('readTail', d.tailDistance.toFixed(1) + ' px');
@@ -516,10 +552,15 @@ function startLoop() {
       rafId = requestAnimationFrame(tick);
     } else {
       rafId = null;
-      if (wasActive) announce('指示器已落定在「' + ITEMS[state.selectedIndex].label + '」，桥接收回。');
+      if (wasActive) announceSettled();
     }
   };
   rafId = requestAnimationFrame(tick);
+}
+
+function stopLoop() {
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  rafId = null;
 }
 
 function bindSegmented(groupId, attr, apply) {
@@ -541,12 +582,13 @@ document.getElementById('rapidBtn').addEventListener('click', () => {
   choose(4, false);
   rapidTimers.push(setTimeout(() => choose(1, false), 190));
   rapidTimers.push(setTimeout(() => choose(3, false), 380));
-  announce('模拟连点：依次改向，观察桥接是否断裂。');
+  if (!state.reducedMotion) announce('模拟连点：依次改向，观察桥接是否断裂。');
 });
 
 document.getElementById('resetBtn').addEventListener('click', () => {
   rapidTimers.forEach(clearTimeout);
   rapidTimers = [];
+  stopLoop();
   resetState(state);
   buttons.forEach((b, i) => b.setAttribute('aria-current', i === 0 ? 'true' : 'false'));
   announce('已重置到「总览」。');
@@ -556,13 +598,16 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 reducedQuery.addEventListener('change', (event) => {
   state.reducedMotion = event.matches;
   if (event.matches && state.journeyActive) {
+    stopLoop();
     snapToTarget(state);
     state.settleTotal++;
+    announceSettled();
   }
   render();
 });
 
-render();
+new ResizeObserver(fitNav).observe(stageArea);
+fitNav();
 </script>
 </body>
 </html>

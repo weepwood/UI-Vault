@@ -2,7 +2,46 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {Window} from 'happy-dom';
 import {contrastRatio} from '../scripts/lib/contrast.mjs';
+
+test('终末地短屏保留行高和唯一选中项，键盘环绕时将目标滚入视野', async t=>{
+ const window=new Window({width:667,height:300});
+ t.after(()=>window.happyDOM.close());
+ const {document}=window;
+ const html=readFileSync(new URL('../demos/components/endfield-nav-tab/index.html',import.meta.url),'utf8');
+ const [tag,script]=html.match(/<script>([\s\S]+?)<\/script>/);
+ document.write(html.replace(tag,'').replace(/<style>[\s\S]*?<\/style>/,''));
+ document.close();
+ const rail=document.getElementById('rail');
+ Object.defineProperties(rail,{offsetWidth:{value:468},offsetHeight:{value:712}});
+ Object.defineProperty(rail.parentElement,'clientWidth',{get:()=>window.innerWidth});
+ const scrolled=[];
+ window.HTMLElement.prototype.scrollIntoView=function(options){
+   scrolled.push([this.dataset.index,options.block]);
+ };
+ window.eval(script);
+ const tabs=rail.querySelectorAll('[role=tab]');
+ const style=document.documentElement.style;
+ const scale=()=>Number(style.getPropertyValue('--stage-scale'));
+ assert.equal(tabs.length,7);
+ assert.ok(82*scale()>=44);
+ assert.ok(712*scale()>window.innerHeight);
+ assert.equal(parseFloat(style.getPropertyValue('--rail-height')),712*scale());
+ tabs[0].focus();
+ for(const [key,i] of [['ArrowUp',6],['ArrowDown',0],['End',6],['Home',0]]){
+   document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{key,bubbles:true}));
+   assert.equal(rail.querySelectorAll('[aria-selected=true]').length,1);
+   assert.equal(rail.querySelectorAll('[tabindex="0"]').length,1);
+   assert.ok(document.activeElement===tabs[i]);
+   assert.ok(tabs[i].matches('.is-active [aria-selected=true][tabindex="0"]'));
+   assert.deepEqual(scrolled.at(-1),[String(i),'nearest']);
+ }
+ await window.happyDOM.setInnerHeight(900);
+ window.dispatchEvent(new window.Event('resize'));
+ assert.equal(scale(),1);
+ assert.equal(style.getPropertyValue('--rail-height'),'712px');
+});
 test('终末地学习演示内嵌原始插画，保留激活态和独立交付边界',()=>{
  const html=readFileSync(new URL('../demos/components/endfield-nav-tab/index.html',import.meta.url),'utf8');
  const asset=JSON.parse(readFileSync(new URL('../catalog/assets/endfield-nav-tab.json',import.meta.url),'utf8'));
