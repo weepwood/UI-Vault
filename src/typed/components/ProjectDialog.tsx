@@ -1,7 +1,7 @@
 import type {Asset,Project,Labels,Choose,Action,CopyText,Notify} from '../workbench-types.js';
 import {memo,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {projectInfoMarkup} from '../core/workbench.js';
+import {externalIndexInfo,projectInfoMarkup} from '../core/workbench.js';
 import type {PageInfo} from '../usePreviewInfo.js';
 import {Icon} from './WorkbenchSelect.jsx';
 import {ShowcaseGuide} from './ShowcaseGuide.jsx';
@@ -98,7 +98,11 @@ function useDialogTabIndicator(tab:string,open:boolean,assetId:string|undefined)
 }
 
 const PageInfoPanel=memo(function PageInfoPanel({info,asset}:{info:PageInfo|null;asset:Asset|null|undefined}){
-  if(!info)return <div className="page-info-empty"><strong>{asset?.title||'当前页面'}</strong><p>此页面暂未提供额外的组件说明。可在预览中查看交互与视觉效果。</p></div>;
+  if(!info){
+    const index=asset&&externalIndexInfo(asset);
+    if(index)return <div className="page-info-empty"><strong>{index.title}</strong><p>{index.description}</p></div>;
+    return <div className="page-info-empty"><strong>{asset?.title||'当前页面'}</strong><p>此页面暂未提供额外的组件说明。可在预览中查看交互与视觉效果。</p></div>;
+  }
   const pattern=info.pattern&&typeof info.pattern==='object'?info.pattern:{};
   const summary=pattern.summary||info.summary;
   const facts=[['类别',pattern.category],['平台',pattern.platform],['密度',pattern.density],['布局',pattern.layout],['设计体系',pattern.status]].filter(([,value])=>typeof value==='string'&&value.trim());
@@ -255,7 +259,7 @@ export function ProjectDialog({root,takePendingOpener,AIContextPanel,asset,pageI
   const overview=open&&tab==='overview';
   const kind=asset?(labels[asset.type]||asset.type)+' · '+
     (asset.privateSnapshot?'本地源码档案':asset.source==='local'?'本地 Demo':asset.siteUrl?'在线预览':'外部项目'):'项目资料';
-  return createPortal(<div className="dialog-shell">
+  return createPortal(<div className="dialog-shell" data-external-index={asset?.source==='external'&&!asset.siteUrl||undefined}>
     <header className="dialog-header">
       <div className="dialog-heading">
         <span className="dialog-kind" id="dialog-kind">{kind}</span>

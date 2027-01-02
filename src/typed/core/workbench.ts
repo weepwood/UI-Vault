@@ -37,10 +37,11 @@ export function projectInfoMarkup(asset:CatalogAsset,labels:CatalogLabels):strin
     '<a href="'+safe(asset.originRepo)+'" target="_blank" rel="noopener noreferrer" title="打开原版项目仓库">'+safe(asset.originName)+'</a>'+
     '<span>改编 · MIT ·</span>'+
     '<a href="'+safe(asset.originDemoUrl)+'" target="_blank" rel="noopener noreferrer" title="打开原版编辑器">原版编辑器'+iconMarkup('external-link')+'</a></div>':'';
+  const sourceLabel=asset.sourceUrl?.toLowerCase().endsWith('.xaml')?'关键 XAML 源码':'关键源码';
   const links:{href:string|undefined;label:string}[]=[
-    {href:repoUrl,label:local?'本仓源码':'原始项目'},
-    ...(asset.originRepo&&!hasOriginCredit?[{href:asset.originRepo,label:'来源仓库'}]:[]),
-    ...(asset.sourceUrl?[{href:asset.sourceUrl,label:'关键源码'}]:[]),
+    {href:repoUrl,label:local?'本仓源码':repoUrl===asset.originRepo?'来源仓库':'原始项目'},
+    ...(asset.originRepo&&!hasOriginCredit&&asset.originRepo!==repoUrl?[{href:asset.originRepo,label:'来源仓库'}]:[]),
+    ...(asset.sourceUrl?[{href:asset.sourceUrl,label:sourceLabel}]:[]),
     ...(asset.siteUrl?[{href:asset.siteUrl,label:'在线站点'}]:[])
   ];
   return '<p>'+safe(asset.description)+'</p>'+credit+
@@ -52,10 +53,21 @@ export function projectInfoMarkup(asset:CatalogAsset,labels:CatalogLabels):strin
     '<div class="tag-list">'+(asset.tags||[]).map(tag=>'<span>'+safe(tag)+'</span>').join('')+'</div>'+
     ((asset.reuseNotes?.length||asset.tuningPoints?.length)?'<ul class="reuse-notes">'+
       [...(asset.reuseNotes||[]),...(asset.tuningPoints||[])].map(note=>'<li>'+safe(note)+'</li>').join('')+'</ul>':'')+
-    '<div class="project-links">'+links.filter(link=>link.href).map(link=>
+    '<div class="project-links">'+links.filter((link,index,all)=>link.href&&all.findIndex(candidate=>candidate.href===link.href)===index).map(link=>
       '<a href="'+safe(link.href)+'" target="_blank" rel="noopener noreferrer">'+safe(link.label)+iconMarkup('external-link')+'</a>').join('')+
     (copyable?'<button type="button" data-copy="'+safe(asset.id)+'">'+iconMarkup('code-xml')+'复制单文件源码</button>':'')+
     '<button type="button" data-copy-link="true">'+iconMarkup('copy')+'复制项目链接</button></div>';
+}
+
+// 预览、页面信息与兼容 HTML 使用同一份外部索引说明。
+export function externalIndexInfo(asset:CatalogAsset){
+  if(asset.id!=='nexadesk-command-ui'||asset.source!=='external'||asset.siteUrl)return;
+  return {
+    title:'Windows 原生应用',
+    description:'本站仅提供资料和源文件链接。重点研究动作检索、历史记录与快捷键设计，不提供独立网页预览。',
+    href:asset.sourceUrl||asset.url||asset.originRepo,
+    label:asset.sourceUrl?'查看关键 XAML 源码':'打开来源仓库'
+  };
 }
 
 // 本地 Demo 优先显示可操作的真实网页。外部项目只有核实 siteUrl 才尝试嵌入。
@@ -75,6 +87,13 @@ export function projectPreviewMarkup(asset:CatalogAsset):string {
       (asset.externalLinkBridge===true?' data-external-link-bridge="true"':'')+
       ' src="'+safe(asset.siteUrl)+'"'+allow+' sandbox="'+policy.sandbox+
       '" referrerpolicy="no-referrer"></iframe>';
+  }
+  const info=externalIndexInfo(asset);
+  if(info){
+    return '<div class="preview-placeholder preview-placeholder--external-index">'+iconMarkup('git-branch')+
+      '<strong>'+safe(info.title)+'</strong><p>'+safe(info.description)+'</p>'+
+      (info.href?'<a href="'+safe(info.href)+'" target="_blank" rel="noopener noreferrer">'+iconMarkup('external-link')+safe(info.label)+'</a>':'')+
+      '</div>';
   }
   const href=asset.url||asset.originRepo;
   return '<div class="preview-placeholder">'+iconMarkup('git-branch')+

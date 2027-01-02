@@ -1,6 +1,6 @@
 # 07 · NexaDesk WinUI 命令启动器
 
-[09A 批次与证据说明](search-batch.md) · [资产登记](../../catalog/assets/nexadesk-command-ui.json) · `?asset=nexadesk-command-ui` · 外部索引，无网页版本 · 2027-01-02 · `dcd4588c` · `critiqued`
+[09A 批次与证据说明](search-batch.md) · [资产登记](../../catalog/assets/nexadesk-command-ui.json) · `?asset=nexadesk-command-ui` · 外部索引，无网页版本 · 2027-01-02 · 09A 基线 `dcd4588c` · 09G `verified`
 
 **任务**　读者在 UI Vault 内辨认 Windows 原生命令启动器，知道哪里能看实现、需要什么平台、授权是否明确。保留标题、无网页时的文字提示、原仓和关键文件入口、无附带源码说明及与 03 的相关实现链接。
 
@@ -29,3 +29,12 @@
 **本地演绎建议 · 暂缓。** 03 已能演示命令搜索和选择。只有能核实原生快捷键唤起、历史排序、执行后焦点返回等独特行为时，才值得另立单个原创实验。先在获准的 Windows 环境取证并核对来源和许可，不照搬 XAML 或素材。
 
 **实施建议 · 外部资料单列。** 仅评估本站说明及入口，涉及共享界面或 Catalog 另行定范围。对照 `07-mobile-index.png`、`07-mobile-project.png`、`07-390-inline.png`、`07-narrow-source.png`、`07-320-tools.png`。独立验收复核两处源码视图、三页签、回焦、链接目标与许可措辞。原仓可达性、作者、许可原文和客户端交互均未核实。
+
+## 09G · 独立验收通过
+
+**范围**　仅确认 UI Vault 的资料呈现及链接与登记一致。未访问上游、下载或运行仓库，也未核实作者、许可原文、Windows 客户端与原生快捷键。保留外部索引和相关命令面板入口。
+
+- **说明与来源**　挂载工作台时复现了主预览仍显示旧标题的问题。React 预览、页面信息和兼容 HTML 现共用同一份说明，明确 Windows 原生、本站仅提供资料和源文件链接、无独立网页预览。主预览无 iframe 或假截图。项目说明只保留一个同址仓库入口，主按钮和关键文件链接均指向登记的 `CommandPaletteWindow.xaml`。
+- **两处源码视图**　主栏保留“仅参考”、来源账户与项目名，明示作者及各项许可待核实。弹窗先列关键 XAML，再区分上游完整仓库 ZIP。320 宽折叠按钮直接写明 XAML 和仓库 ZIP。AI 区为“无附带源码”，复制源码和下载文件均禁用。
+- **触控与键盘**　390 和 320 宽的主入口均为 158 × 44，说明中 XAML 为 105 × 44，页面信息的仓库为 62 × 44，源码面板 XAML 和 ZIP 分别为 120 × 44、125 × 44。窄屏展开按钮 256 × 44。触屏页签与关闭按钮也达到 44px，中心及四边命中。桌面沿用原有紧凑辅助操作。三页签点按或方向键切换时弹窗等高，Esc 和关闭按钮均回到 `#preview-info`。减动效下路径相同。浅色和深色主按钮文字对比度约 14.97∶1 和 13.10∶1。
+- **证据**　[09G 环境与检查](search-batch.md)下 7 组工作台实操通过。见 `after/nex-390-preview.png`、`after/nex-390-inline.png`、`after/nex-320-compact.png`、`after/nex-320-source.png`、`after/nex-320-page-info.png` 及对应 JSON。1280 和 320 的预览、说明、源码和页面信息共 8 份 axe 扫描无明确违规。保留 `aria-prohibited-attr`（页头、计数或源码 pre 的标签）、`aria-valid-attr-value`（按需挂载的控件关联）和 `color-contrast`（目录、弹窗文字背景等）未判定项，未将其计为无障碍全面通过。

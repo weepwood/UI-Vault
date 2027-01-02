@@ -38,11 +38,12 @@ export function SourceReader({asset,active,inline=false,version='original',detai
     return ()=>controller.abort();
   },[active,asset.id,path,language,current]);
 
+  const xaml=asset.source==='external'&&asset.sourceUrl?.toLowerCase().endsWith('.xaml');
   const source=current??(selectedFile
     ?active?{text:'正在加载本地源码…',status:'正在读取 '+selectedFile.name,ready:false}
       :{text:'',status:'选择源码标签后加载',ready:false}
     :asset.source==='external'
-      ?{text:'此项目的源代码保存在原始仓库中，请通过 GitHub 源码链接查看。',status:'外部项目 · 不复制第三方源代码',ready:false}
+      ?{text:xaml?'请通过「关键 XAML 源码」查看。\n本站不附带第三方源码。':'此项目的源代码保存在原始仓库中，请通过 GitHub 源码链接查看。',status:'外部项目 · 不复制第三方源代码',ready:false}
       :{text:asset.privateSnapshot?'真实历史源码在主预览区的「历史与源码」中。':'此多文件项目尚未登记可直接查看的源码文件，请在 GitHub 查看完整实现。',status:'尚未登记可下载文件',ready:false});
   const truncated=inline&&source.text.length>DISPLAY_LIMIT;
   const status=<div className="source-file-controls">
@@ -56,7 +57,7 @@ export function SourceReader({asset,active,inline=false,version='original',detai
   return <>
     {inline?<>{usage}<div className="source-actions">{status}</div></>:<>
       <button type="button" className="source-compact-toggle" aria-expanded={tools} aria-controls="source-delivery-tools"
-        onClick={()=>setTools(value=>!value)}>{tools?'收起交付工具':'交付与阅读工具'}<Icon name="chevron-down"/></button>
+        onClick={()=>setTools(value=>!value)}>{tools?'收起交付工具':xaml?'查看 XAML 与仓库 ZIP':'交付与阅读工具'}<Icon name="chevron-down"/></button>
       <div id="source-delivery-tools" className="source-delivery-tools" data-expanded={tools}>
         <SourceDeliveryActions asset={asset} selectedFile={selectedFile} source={source}
           onCopyText={onCopyText} notify={notify}>{status}</SourceDeliveryActions>

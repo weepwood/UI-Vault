@@ -51,6 +51,10 @@ function originLink(asset:Asset){
   }
 }
 
+function upstreamSourceLabel(asset:Asset){
+  return asset.sourceUrl?.toLowerCase().endsWith('.xaml')?'关键 XAML 源码':'GitHub 源码';
+}
+
 // 当前版本可阅读的文件、独立交付能力和第三方许可分别判断。
 export function SourceUsage({asset,capabilities,selectedFile,source,version,detailReady,onCopyText,notify}:
   DeliveryProps & {capabilities:ReturnType<typeof getAssetCapabilities>;version:string;detailReady:boolean}){
@@ -115,6 +119,9 @@ export function SourceDeliveryActions({asset,selectedFile,source,onCopyText,noti
       <div className="source-actions">
         {children}
         <div className="source-buttons" role="group" aria-label="源码操作">
+          {asset.source==='external'&&<a id="source-repo" hidden={asset.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
+            <Icon name="external-link"/><span>{upstreamSourceLabel(asset)}</span>
+          </a>}
           <CopyFile source={source} onCopyText={onCopyText}/>
           <button type="button" id="source-download" disabled={!source.ready}
             onClick={downloadCurrent}>
@@ -126,14 +133,16 @@ export function SourceDeliveryActions({asset,selectedFile,source,onCopyText,noti
             title="包含 GitHub 仓库全部目录">
             <Icon name="download"/><span>下载完整仓库 ZIP</span>
           </a>}
-          <a id="source-repo" hidden={asset.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
+          {asset.source!=='external'&&<a id="source-repo" hidden={asset.privateSnapshot} className="source-upstream-action" href={sourceLink(asset,selectedFile)} target="_blank" rel="noopener noreferrer">
             <Icon name="external-link"/><span>GitHub 源码</span>
-          </a>
+          </a>}
         </div>
       </div>
       <p className="source-delivery-note" role="note">
         {asset.privateSnapshot?'历史源码与版本证据请看预览，无独立交付包。':asset.source==='external'
-          ?'仓库 ZIP 包含完整项目，请核对许可与依赖。'
+          ?asset.id==='nexadesk-command-ui'
+            ?'关键 XAML 文件用于研究动作检索、历史记录与快捷键；上游完整仓库 ZIP 不是本站可复制资产。作者及各项许可待核实。'
+            :'仓库 ZIP 包含完整项目，请核对许可与依赖。'
           :standaloneBundle
             ?'独立演示 ZIP 含已审核的运行文件，可独立打开。'
             :asset.copyable===true
