@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题 Token：--ink 正文与标题、--muted 次级文字、--accent 当前章节与主操作（蓝）、--ok 已读绿、--line 分隔线、--hl 当前导航项底。
-   布局阈值：>=900px 双栏（左粘性导航/控制，右阅读区），<900px 单栏（导航横排在阅读区上方）；阅读区可视高 VIEWPORT_H=360px（逻辑几何与渲染一致），章节高度由 SECTIONS 数据固定（390–620px），文档总高 3000px、最大滚动 2640px。
+   布局阈值：>=900px 双栏（左粘性导航，右阅读区与控制），<900px 单栏（导航横排在阅读区上方）；阅读区可视高 VIEWPORT_H=360px（逻辑几何与渲染一致），章节高度由 SECTIONS 数据固定（390–620px），文档总高 3000px、最大滚动 2640px。
    可调交互：当前章节判定线 = 滚动位置 + 视口高 × 判定比例（滑杆 0–50%，默认 25%）；滚到最大滚动时强制最后一章（底部规则）；点击锚点定位到章节顶部（钳制到最大滚动）；滚动驱动/手动步进双模式共用同一 setScrollTop 状态机；减少动效时默认手动步进且点击直接跳转。
    与 sticky-scrollytelling-lab 的区别：对方是粘性舞台 + 离散步进叙事（滚动换步、无章节锚点与当前项高亮），本实验是长文档 scrollspy 当前章节判定 + 锚点跳转 + 阅读进度状态机；与 parallax-lab 的区别：对方用滚动进度驱动多层位移（无导航语义），本实验的滚动位置只派生当前章节、已读集合与进度。
    数据边界：文档章节与正文为本地虚构占位，状态只在页面内存，不联网、不保存。 */
@@ -15,14 +15,15 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px 1fr}.side{position:sticky;top:16px}}
+h1{font-size:24px;margin:0 0 14px}h2{font-size:16px;margin:0 0 10px}
+#nav-title span{margin-left:10px;font-size:13px;font-weight:400;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:320px minmax(0,1fr)}.side{grid-row:1/3;position:sticky;top:16px}.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act,.navitem{
+  min-height:44px;min-width:44px;
   --motion-fast:120ms;--motion-base:160ms;--motion-slow:220ms;
   --hover-fill:#eff5ff;--press-fill:#dfeaff;
   transition:transform var(--motion-base) cubic-bezier(.2,.8,.2,1),border-color var(--motion-fast),box-shadow var(--motion-fast),opacity var(--motion-slow);
@@ -55,7 +56,7 @@ input[type="range"]{flex:1;min-width:120px;height:44px;margin:0;cursor:pointer;a
 input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .navlist{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
-@media(max-width:899px){.navlist{flex-direction:row;flex-wrap:wrap}}
+@media(max-width:899px){.navlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 .navitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:14px;color:var(--ink)}
 .navitem .no{font-size:12px;background:var(--soft);border-radius:99px;padding:1px 8px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .navitem .done{margin-left:auto;font-size:12px;color:var(--ok);white-space:nowrap}
@@ -68,12 +69,12 @@ input[type=range]:disabled{opacity:.6;cursor:not-allowed}
 .feedback.ok{background:#e6f4ea;color:var(--ok)}
 .feedback.bad{background:#fce8e6;color:#b3261e}
 .muted{color:var(--muted);font-size:13px}
-.progresshead{position:sticky;top:0;background:var(--card);padding:10px 2px 8px;z-index:2;border-bottom:1px solid var(--line)}
+.progresshead{padding:0 2px 8px;border-bottom:1px solid var(--line)}
 .progressrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .progressrow b{color:var(--ink);font-variant-numeric:tabular-nums}
 .track{flex:1;height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
 .track .fill{display:block;height:100%;background:var(--bar);width:0}
-.scroller{height:360px;overflow-y:auto;padding:0 4px;scroll-behavior:smooth}
+.scroller{height:360px;overflow-y:auto;padding:0 4px;scroll-behavior:auto}
 .doc section{border-bottom:1px dashed var(--line);padding:14px 6px 18px;overflow:hidden}
 .doc section:last-child{border-bottom:0}
 .doc h3{font-size:17px;margin:0 0 6px}
@@ -87,18 +88,49 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 @media (hover: hover){footer a:hover{text-decoration-thickness:2px}}
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.scroller{scroll-behavior:auto}}
+@media(max-width:640px){
+  main{padding:8px 12px 20px}
+  h1{font-size:21px;margin-bottom:6px}
+  h2{margin-bottom:6px}
+  .grid{gap:8px}
+  .card{padding:10px}
+  .navlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .navitem{padding:4px;gap:4px;font-size:13px}
+  .navitem .no{padding:1px 5px}
+  .progresshead{padding-bottom:5px}
+  .progressrow{flex-wrap:wrap;gap:2px 8px}
+  #progress-sec{flex-basis:100%}
+  button.act{padding-inline:9px}
+}
+@media(max-width:380px){
+  .side{padding:8px}
+  .navitem{gap:2px;padding-inline:2px}
+  .navitem .done{writing-mode:vertical-rl}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>在线锚点导航 · 粘性定位、滚动监听与阅读进度</h1>
-<p class="sub">虚构演示（布局实验）：一篇虚构的《云岭观测站访客手册》共六章。左侧导航粘性停靠，滚动阅读区时按「判定线」同源派生当前章节并高亮（aria-current），顶部阅读进度条与百分比同步；点锚点定位到章节顶部。滚动驱动与手动步进（滑杆/上一章/下一章）共用同一状态机，减少动效时默认手动步进、点击直接跳转。文档与状态均为虚构占位，只在页面内存，不联网。</p>
+<h1>在线锚点导航 · 阅读进度</h1>
 <div class="grid">
 <div class="card side">
-<h2 id="nav-title">章节导航</h2>
+<h2 id="nav-title">章节导航<span>「已读」表示曾经到达</span></h2>
 <nav aria-labelledby="nav-title"><ul class="navlist" id="navlist"></ul></nav>
-<h2 style="margin-top:18px">阅读控制</h2>
+</div>
+<section class="card" aria-label="阅读区">
+<h2 id="doc-title">云岭观测站访客手册（虚构）</h2>
+<div class="progresshead">
+<div class="progressrow"><span>阅读进度</span><span class="track" role="progressbar" id="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="fill" id="progress-fill"></span></span><b id="progress-text">0%</b><span id="progress-sec">第 1 章</span></div>
+</div>
+<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="手册正文滚动区">
+<div class="doc" id="doc"></div>
+</div>
+<div class="feedback" id="feedback">正在载入手册…</div>
+</section>
+<div class="card controls">
+<div>
+<h2>阅读控制</h2>
 <div class="row">
 <button class="act" type="button" id="prev-sec">上一章</button>
 <button class="act" type="button" id="next-sec">下一章</button>
@@ -117,21 +149,15 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <button class="act" type="button" id="mode-scroll" aria-pressed="true">滚动驱动</button>
 <button class="act" type="button" id="mode-manual" aria-pressed="false">手动步进</button>
 </div>
-<h2 style="margin-top:18px">阅读统计</h2>
+</div>
+<div>
+<h2>阅读统计</h2>
 <div class="stats" id="stats"></div>
 <p class="muted" id="layout-info"></p>
-<p class="muted">键盘：Tab 到导航项后回车/空格跳转；阅读区可聚焦，方向键原生滚动，Home/End 跳到首章/末章。当前章节判定口径：判定线 = 滚动位置 + 视口高 × 判定比例，取判定线越过的最后一个章节顶部；滚到最大滚动时强制最后一章（底部规则），避免末章较短时永远高亮不到。章节「已读」指它曾成为当前章节。章节进入经 aria-live 节流播报。</p>
+<p class="muted">Tab 到章节后按回车或空格跳转。正文内用方向键滚动，Home / End 直达首章或末章。手动步进或减少动效时直接定位。</p>
+<p class="muted">判定线越过章首即切换章节，滚到底部时选中末章。进度和已读记录只保留在本页。</p>
 </div>
-<section class="card" aria-label="阅读区">
-<h2 id="doc-title">云岭观测站访客手册（虚构）</h2>
-<div class="scroller" id="scroller" tabindex="0" role="region" aria-label="手册正文滚动区">
-<div class="progresshead">
-<div class="progressrow"><span>阅读进度</span><span class="track" role="progressbar" id="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="fill" id="progress-fill"></span></span><b id="progress-text">0%</b><span id="progress-sec">第 1 章</span></div>
 </div>
-<div class="doc" id="doc"></div>
-</div>
-<div class="feedback" id="feedback">正在载入手册…</div>
-</section>
 </div>
 <footer>导航方向参考 <a href="https://carbondesignsystem.com/patterns/overview/">Carbon Design System · Patterns</a> 中的 <a href="https://www.carbondesignsystem.com/building-blocks/core/patterns/global-header">Global header</a> 导航模式（UI Shell 左侧面板持久导航、位置感与地标顺序）与状态反馈方向（Apache-2.0），独立重实现，未复制其源码或图标。手册章节与正文均为自写虚构。</footer>
 <p class="sr" aria-live="polite" id="live"></p>
@@ -178,20 +204,54 @@ function setMode(mode){if(mode!=='scroll'&&mode!=='manual'){setFeedback('驱动�
 function setActivation(ratio){ratio=Number(ratio);if(!isFinite(ratio))return false;ratio=Math.max(0,Math.min(0.5,Math.round(ratio*20)/20));state.activation=ratio;const prev=state.active;state.active=activeSectionAt(state.scrollTop);state.visited[state.active]=true;setFeedback('判定线比例设为 '+Math.round(ratio*100)+'%（判定线在视口顶部下方 '+activationOffset()+'px）'+(state.active!==prev?'，当前章节变为'+sectionLabel(state.active):'，当前章节不变')+'。','',true);hooks.render();return true;}
 function resetReading(){state.visited={0:true};state.lastMilestone=0;setScrollTop(0,'step');setFeedback('已回到手册开头，阅读进度清零，已读标记重置。','ok',true);hooks.render();return true;}
 // === LOGIC END ===
-const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 const scrollerEl=document.getElementById('scroller');
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+let announcement;
+function announce(msg){
+  clearTimeout(announcement);
+  announcement=setTimeout(()=>{document.getElementById('live').textContent=msg;},100);
+}
 hooks.announce=announce;
-function syncScroller(instant){const target=Math.round(state.scrollTop);if(Math.abs(scrollerEl.scrollTop-target)<1)return;if(instant||reducedMotion||state.mode==='manual'){scrollerEl.scrollTop=target;}else{scrollerEl.scrollTo({top:target,behavior:'smooth'});}}
+
+// 只有锚点会平滑定位。先滚到实际位置再派生章节，未到达的目标不提前记为已读。
+let scrollFrame=null;
+function interruptScroll(){
+  if(scrollFrame===null)return;
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame=null;
+}
+function jumpTo(index,instant=false){
+  const start=scrollerEl.scrollTop;
+  const target=scrollTopForSection(index);
+  const interrupted=scrollFrame!==null;
+  interruptScroll();
+  function finish(){
+    scrollFrame=null;
+    scrollerEl.scrollTop=target;
+    goToSection(index);
+  }
+  if(instant||interrupted||reducedMotion.matches||state.mode==='manual'||target===start){
+    finish();
+    return;
+  }
+  const began=performance.now();
+  function advance(now){
+    const progress=Math.min(1,Math.max(0,(now-began)/280));
+    if(progress===1){finish();return;}
+    scrollerEl.scrollTop=start+(target-start)*(1-(1-progress)**3);
+    onScrollerScroll();
+    scrollFrame=requestAnimationFrame(advance);
+  }
+  scrollFrame=requestAnimationFrame(advance);
+}
 let navSignature='';
 function renderNav(){const sig=state.active+'|'+SECTIONS.map(function(s,i){return state.visited[i]?1:0;}).join('');if(sig===navSignature)return;navSignature=sig;
 const list=document.getElementById('navlist');
 if(!list.childElementCount){
   list.innerHTML=SECTIONS.map((s,i)=>'<li><button class="navitem" type="button" data-sec="'+i+'"><span class="no">'+(i+1)+'</span><span>'+escapeHtml(s.title)+'</span><span class="done" hidden>已读</span></button></li>').join('');
   list.querySelectorAll('.navitem').forEach((button,index)=>{
-    button.addEventListener('click',()=>{goToSection(index);syncScroller(false)});
+    button.addEventListener('click',()=>jumpTo(index));
   });
 }
 list.querySelectorAll('.navitem').forEach((button,index)=>{
@@ -209,8 +269,8 @@ const bar=document.getElementById('progressbar');bar.setAttribute('aria-valuenow
 document.getElementById('progress-text').textContent=s.percent+'%';
 document.getElementById('progress-sec').textContent=sectionLabel(s.active);
 document.getElementById('stats').innerHTML='<div><b>'+s.percent+'%</b><span>阅读进度</span></div><div><b>'+(s.active+1)+' / '+s.total+'</b><span>当前章节</span></div><div><b>'+s.visited+'</b><span>已读章节</span></div>';
-document.getElementById('layout-info').textContent='滚动位置 '+s.scrollTop+'px / 最大 '+s.maxScroll+'px；判定线 = 滚动位置 + '+activationOffset()+'px（视口 360px × '+Math.round(state.activation*100)+'%）；驱动模式：'+(state.mode==='scroll'?'滚动驱动':'手动步进')+'；已读完成率 '+s.visitedRate+'%'+(s.complete?'（全部章节已读）':'')+(reducedMotion?'；减少动效：默认手动步进、点击直接跳转。':'。');
-const slider=document.getElementById('pos-slider');slider.max=String(s.maxScroll);if(document.activeElement!==slider)slider.value=String(Math.round(state.scrollTop));
+document.getElementById('layout-info').textContent='滚动位置 '+s.scrollTop+'px / 最大 '+s.maxScroll+'px；判定线 = 滚动位置 + '+activationOffset()+'px（视口 360px × '+Math.round(state.activation*100)+'%）；驱动模式：'+(state.mode==='scroll'?'滚动驱动':'手动步进')+'；已读完成率 '+s.visitedRate+'%'+(s.complete?'（全部章节已读）':'')+(reducedMotion.matches?'；减少动效：默认手动步进、点击直接跳转。':'。');
+const slider=document.getElementById('pos-slider');slider.max=String(s.maxScroll);slider.value=String(s.scrollTop);
 document.getElementById('act-slider').value=String(Math.round(state.activation*100));
 document.getElementById('act-value').textContent=Math.round(state.activation*100)+'%';
 document.getElementById('mode-scroll').setAttribute('aria-pressed',state.mode==='scroll'?'true':'false');
@@ -221,21 +281,55 @@ document.querySelectorAll('#doc section').forEach(function(el){el.classList.togg
 const fb=document.getElementById('feedback');fb.textContent=state.feedback;fb.className='feedback'+(state.feedbackKind?' '+state.feedbackKind:'');}
 function renderAll(){renderNav();renderChrome();}
 hooks.render=renderAll;
-function onScrollerScroll(){setScrollTop(scrollerEl.scrollTop,'scroll');}
+function onScrollerScroll(){
+  if(scrollerEl.scrollTop!==state.scrollTop)setScrollTop(scrollerEl.scrollTop,'scroll');
+}
 scrollerEl.addEventListener('scroll',onScrollerScroll,{passive:true});
-scrollerEl.addEventListener('keydown',function(e){if(e.key==='Home'){e.preventDefault();goToSection(0);syncScroller(false);}else if(e.key==='End'){e.preventDefault();goToSection(SECTIONS.length-1);syncScroller(false);}});
-function onSliderInput(){const v=Number(document.getElementById('pos-slider').value);if(setScrollTop(v,'slider'))syncScroller(true);}
+for(const event of ['wheel','touchstart','pointerdown']){
+  scrollerEl.addEventListener(event,interruptScroll,{passive:true});
+}
+scrollerEl.addEventListener('keydown',e=>{
+  if(e.key==='Home'||e.key==='End'){
+    e.preventDefault();
+    jumpTo(e.key==='Home'?0:SECTIONS.length-1,true);
+  }else if(['ArrowUp','ArrowDown','PageUp','PageDown',' '].includes(e.key))interruptScroll();
+});
+function onSliderInput(){
+  interruptScroll();
+  if(setScrollTop(Number(this.value),'slider'))scrollerEl.scrollTop=state.scrollTop;
+}
 document.getElementById('pos-slider').addEventListener('input',onSliderInput);
-document.getElementById('act-slider').addEventListener('input',function(){setActivation(Number(this.value)/100);});
-document.getElementById('prev-sec').addEventListener('click',function(){if(stepTo('prev'))syncScroller(false);});
-document.getElementById('next-sec').addEventListener('click',function(){if(stepTo('next'))syncScroller(false);});
-document.getElementById('reset-read').addEventListener('click',function(){resetReading();syncScroller(true);});
-document.getElementById('mode-scroll').addEventListener('click',function(){setMode('scroll');});
-document.getElementById('mode-manual').addEventListener('click',function(){setMode('manual');});
+document.getElementById('act-slider').addEventListener('input',function(){
+  interruptScroll();
+  setActivation(Number(this.value)/100);
+});
+for(const dir of ['prev','next']){
+  const button=document.getElementById(dir+'-sec');
+  button.addEventListener('click',()=>{
+    interruptScroll();
+    if(stepTo(dir))scrollerEl.scrollTop=state.scrollTop;
+    if(button.disabled)document.getElementById(dir==='prev'?'next-sec':'prev-sec').focus({preventScroll:true});
+  });
+}
+document.getElementById('reset-read').addEventListener('click',()=>{
+  interruptScroll();
+  resetReading();
+  scrollerEl.scrollTop=0;
+});
+for(const mode of ['scroll','manual']){
+  document.getElementById('mode-'+mode).addEventListener('click',()=>{
+    interruptScroll();
+    setMode(mode);
+  });
+}
+reducedMotion.addEventListener('change',()=>{
+  interruptScroll();
+  renderAll();
+});
 renderDoc();
-if(reducedMotion)setMode('manual');
+if(reducedMotion.matches)setMode('manual');
 setScrollTop(0,'step');
-setFeedback('手册共 '+SECTIONS.length+' 章、总高 '+totalHeight()+'px，阅读区可视高 '+VIEWPORT_H+'px。滚动阅读区或点左侧锚点开始，当前章节与进度同源派生。','',false);
+setFeedback('共 '+SECTIONS.length+' 章。可以随时用滚轮、触摸或键盘接管滚动。','',false);
 renderAll();
 </script>
 </body>

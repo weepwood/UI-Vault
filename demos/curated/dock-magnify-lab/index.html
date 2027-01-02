@@ -8,7 +8,7 @@
 /* TUNING
    主题：暖纸面 + 深青强调，与 scramble-text-lab / timer-lab 同族；
    --accent 标记当前最近图标与放大态，--focus 是键盘焦点环。
-   状态：state 只存事实输入——指针横坐标 pointerX（离开为 null）、
+   状态：state 只存事实输入——指针横坐标 pointerX、纵坐标 pointerY（离开为 null）、
    键盘焦点下标 focusIndex、衰减曲线 curve、最大倍率 maxScale、
    衰减半径 radius。图标中心 centers 是实测输入不进 state。
    每图标的距离、衰减值、缩放倍率、上浮补偿与标签显隐全部由
@@ -21,7 +21,7 @@
    sigma=radius/2.5，不截断，d=radius 时约 0.044 留尾巴。
    键盘：聚焦图标即虚拟指针中心（指针在场时指针优先），
    方向键移动焦点即移动放大中心，漫游 tabindex。
-   布局阈值：<=860px 双栏堆叠，<=560px 图标基准缩小；
+   布局阈值：<=860px 双栏堆叠，<=560px 图标基准缩小，轨道不足 440px 分两行独立衰减；
    减少动效（系统或手动）取消放大过渡、直接呈现目标倍率。
 */
 :root{
@@ -33,7 +33,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-button{font:inherit}
+button{font:inherit;min-width:44px;min-height:44px}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
 .eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
@@ -44,26 +44,39 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
 
 #dockStage{container-type:inline-size;border:1.5px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#fff 0%,var(--panel-2) 100%);padding:18px 14px 14px}
-.stage-scene{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
-.dock-track{--base:clamp(32px,calc((100cqi - 80px) / 9),48px);position:relative;display:flex;justify-content:center;align-items:flex-end;gap:10px;padding-top:86px}
+.stage-scene{margin:0 0 4px;line-height:1.6;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+.dock-track{
+  --base:clamp(32px,calc((100cqi - 80px) / 9),48px);
+  --hit:max(44px,var(--base));
+  /* 给 2.4 倍、14px 上浮及名称留出空间，两行之间也按相同规则预留。 */
+  --headroom:calc(1.4 * var(--base) + 50px - (var(--hit) - var(--base)) / 2);
+  position:relative;display:flex;justify-content:center;align-items:flex-end;
+  gap:var(--headroom) clamp(4px,calc((100cqi - 396px) / 8),10px);
+  padding-top:var(--headroom)
+}
 .dock-baseline{height:2px;background:var(--line);border-radius:2px;margin:10px 6px 0}
-.slot{position:relative;width:var(--base);flex:0 0 auto;display:flex;justify-content:center}
+.slot{position:relative;width:var(--hit);flex:none}
 .dock-icon{
+  display:grid;place-items:center;width:var(--hit);height:var(--hit);
+  border:0;background:transparent;cursor:pointer;padding:0;
+}
+.dock-tile{
   width:var(--base);height:var(--base);border:1.5px solid var(--line);
-  border-radius:14px;background:#fff;cursor:pointer;padding:9px;
+  border-radius:14px;background:#fff;padding:9px;pointer-events:none;
   transform-origin:50% 100%;
   transition:transform .14s ease-out,border-color .14s ease-out;
-  will-change:transform;
 }
 .dock-icon svg{display:block;width:100%;height:100%}
-.dock-icon[data-nearest="true"]{border-color:var(--accent);box-shadow:0 6px 18px rgba(15,118,110,.18)}
-.dock-icon:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.slot:has([data-nearest="true"]){z-index:1}
+.dock-icon[data-nearest="true"] .dock-tile{border-color:var(--accent);box-shadow:0 6px 18px rgba(15,118,110,.18)}
+.dock-icon:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 .dock-label{
   position:absolute;left:50%;transform:translateX(-50%);
   white-space:nowrap;background:var(--ink);color:#fff;
   font-size:12px;font-weight:650;border-radius:8px;padding:3px 9px;
   opacity:0;pointer-events:none;transition:opacity .14s ease-out;
 }
+#liveRegion:empty{display:block;margin:0}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .btn{
@@ -99,7 +112,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 @media (hover: hover){.footer a:hover{text-decoration-thickness:2px}}
 .footer a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .footer a:active{color:var(--ink);text-decoration:underline double 1px}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:860px){
   .layout{grid-template-columns:minmax(0,1fr)}
@@ -108,15 +120,20 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   .dock-track{--base:clamp(24px,calc((100cqi - 24px) / 9),38px)}
   .card{padding:12px}
   #dockStage{padding-inline:8px}
-  .dock-icon{padding:clamp(4px,1.4vw,8px);border-radius:9px}
+  .dock-tile{padding:clamp(4px,1.4vw,8px);border-radius:9px}
+}
+@container (max-width:439px){
+  .dock-track{flex-wrap:wrap;max-width:260px;margin:auto;column-gap:clamp(2px,calc((100cqi - 228px) / 4),10px)}
+  .slot:nth-child(5) .dock-label{left:auto;right:0;transform:none}
+}
+@container (max-width:550px){
   .slot:first-child .dock-label{left:0;transform:none}
   .slot:last-child .dock-label{left:auto;right:0;transform:none}
-  .dock-track{gap:3px;padding-top:70px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dock-icon,.dock-label,.scale-fill{transition:none}
+  .dock-tile,.dock-label,.scale-fill{transition:none}
 }
-.reduce-motion .dock-icon,.reduce-motion .dock-label,.reduce-motion .scale-fill{transition:none}
+.reduce-motion .dock-tile,.reduce-motion .dock-label,.reduce-motion .scale-fill{transition:none}
 
 /* 按压 120ms，松开 160ms。文字与底色同步切换，避免反色过渡降低对比度。 */
 .btn,.segmented button{
@@ -145,22 +162,23 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <p class="eyebrow">Curated Lab · Dock Magnify</p>
   <h1>在线放大坞 · 距离衰减与邻域派生</h1>
-  <p class="intro">一排图标，指针靠近时按距离放大、邻居按衰减曲线连带隆起。槽位固定、缩放只走 transform，图标中心永不漂移，距离派生没有反馈环。应用与图标均为虚构原创，不保存。</p>
+  <p class="intro">指针越近，图标越大。同一行的邻居沿曲线逐渐回落，每个图标的槽位保持固定。</p>
 
   <div class="layout">
     <section class="card" aria-label="放大坞舞台">
       <h2 class="card-title">虚构工具坞</h2>
-      <p class="card-sub">把指针沿坞面移动，观察邻域衰减；键盘 Tab 到图标后用方向键移动焦点，聚焦图标即放大中心。点击图标只记录激活，不跳转。</p>
+      <p class="card-sub">移动指针或用方向键选择图标。点按或回车只记录激活，不跳转。</p>
 
       <div id="dockStage">
         <p class="stage-scene" id="sceneLabel">指针未进入 · 全部基准尺寸</p>
         <div class="dock-track" id="dockTrack" role="toolbar" aria-label="虚构工具坞"></div>
         <div class="dock-baseline" aria-hidden="true"></div>
       </div>
-      <p class="stage-hint">键盘：←/→ 在图标间移动（首尾环绕），Home/End 跳首末，Enter/空格激活；放大倍率经右侧读数常驻可读，激活经 aria-live 播报，指针移动不播报。</p>
+      <p class="stage-hint" aria-live="polite" id="liveRegion"></p>
+      <p class="stage-hint">Tab 进入，← / → 循环移动，分行时 ↑ / ↓ 换行，Home / End 跳首末，回车或空格激活。</p>
     </section>
 
     <aside class="side" aria-label="状态读数与调节">
@@ -199,8 +217,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   </div>
 
   <p class="footer">灵感来自 React Bits 的 Dock 一类放大坞模式（<a href="https://reactbits.dev/">reactbits.dev</a>，DavidHDev/react-bits，上游为 MIT + Commons Clause，禁止再分发组件本身）。本实验为独立重实现：未复制其源码、提示词或素材，衰减口径、状态模型、图标与文案均为原创，应用均为虚构。状态只在页面内存，不联网、不保存。</p>
-</div>
-<div class="sr-only" aria-live="polite" id="liveRegion"></div>
+</main>
 
 <script>
 'use strict';
@@ -223,7 +240,9 @@ const CURVES={
 };
 
 const state={
+  pointerY:null,
   pointerX:null,     /* 指针横坐标（相对坞轨道），离开为 null */
+  touchIndex:null,
   focusIndex:null,   /* 键盘焦点下标，作虚拟指针中心 */
   curve:'cosine',    /* cosine | linear | gaussian */
   maxScale:2.0,
@@ -252,17 +271,20 @@ function falloffAt(curve,distance,radius){
   return 0.5*(1+Math.cos(Math.PI*d/radius));
 }
 
-function deriveDockState(s,centers){
+function deriveDockState(s,centers,rows=[]){
   /* 中心单源：指针优先，其次键盘焦点，都没有则无放大 */
   let centerX=null,source='none';
   if(s.pointerX!==null&&s.pointerX!==undefined){centerX=s.pointerX;source='pointer';}
   else if(s.focusIndex!==null&&s.focusIndex!==undefined&&centers[s.focusIndex]!==undefined){
     centerX=centers[s.focusIndex];source='focus';
   }
+  const activeRow=source==='pointer'
+    ?rows.reduce((best,row)=>Math.abs(row-s.pointerY)<Math.abs(best-s.pointerY)?row:best,rows[0])
+    :rows[s.focusIndex];
   const base=s.baseSize||48;
   let nearestIndex=-1,nearestDistance=Infinity,maxScaleNow=1,magnifiedCount=0;
   const items=centers.map((cx,index)=>{
-    const distance=centerX===null?Infinity:Math.abs(cx-centerX);
+    const distance=centerX===null||rows[index]!==activeRow?Infinity:Math.abs(cx-centerX);
     const falloff=centerX===null?0:falloffAt(s.curve,distance,s.radius);
     const scale=1+(s.maxScale-1)*falloff;
     if(distance<nearestDistance){nearestDistance=distance;nearestIndex=index;}
@@ -285,7 +307,6 @@ const stage=document.getElementById('dockStage');
 const track=document.getElementById('dockTrack');
 const sceneLabel=document.getElementById('sceneLabel');
 const liveRegion=document.getElementById('liveRegion');
-const systemReduce=window.matchMedia('(prefers-reduced-motion: reduce)');
 const slotEls=[],iconEls=[],labelEls=[],scaleFills=[],scaleVals=[];
 let rovingIndex=0;
 
@@ -301,13 +322,20 @@ ICONS.forEach((icon,index)=>{
   btn.className='dock-icon';
   btn.setAttribute('aria-label',icon.name+'（虚构应用）');
   btn.tabIndex=index===0?0:-1;
-  btn.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+icon.svg.split('HUE').join(icon.hue)+'</svg>';
-  btn.addEventListener('click',()=>activate(index));
+  btn.innerHTML='<span class="dock-tile"><svg viewBox="0 0 40 40" aria-hidden="true">'+icon.svg.split('HUE').join(icon.hue)+'</svg></span>';
+  btn.addEventListener('click',event=>{
+    if(event.pointerType==='touch'){
+      state.touchIndex=index;
+      btn.focus({preventScroll:true});
+      render();
+    }
+    activate(index);
+  });
   btn.addEventListener('focus',()=>{
     state.focusIndex=index;rovingIndex=index;syncTabindex();render();
   });
   btn.addEventListener('blur',event=>{
-    if(!track.contains(event.relatedTarget)){state.focusIndex=null;render();}
+    if(!track.contains(event.relatedTarget)){state.focusIndex=null;state.touchIndex=null;render();}
   });
   btn.addEventListener('keydown',event=>onIconKeydown(event,index));
   slot.append(label,btn);
@@ -337,31 +365,34 @@ function syncTabindex(){
 function measureCenters(){
   return slotEls.map(slot=>slot.offsetLeft+slot.offsetWidth/2);
 }
-function baseSize(){
-  return slotEls[0]?slotEls[0].offsetWidth:48;
+function rowCenters(){
+  return slotEls.map(slot=>slot.offsetTop+slot.offsetHeight/2);
 }
+const tiles=iconEls.map(btn=>btn.querySelector('.dock-tile'));
 
 function render(){
   const centers=measureCenters();
-  const view=deriveDockState({...state,baseSize:baseSize()},centers);
+  const baseSize=tiles[0].offsetWidth;
+  const view=deriveDockState({...state,baseSize},centers,rowCenters());
+  const touch=view.source==='focus'&&state.focusIndex===state.touchIndex;
   view.items.forEach(item=>{
     const btn=iconEls[item.index];
-    btn.style.transform='translateY('+(-item.lift).toFixed(2)+'px) scale('+item.scale.toFixed(4)+')';
+    tiles[item.index].style.transform='translateY('+(-item.lift).toFixed(2)+'px) scale('+item.scale.toFixed(4)+')';
     btn.dataset.nearest=String(view.source!=='none'&&item.index===view.nearestIndex);
     const label=labelEls[item.index];
     label.style.bottom='calc(100% + '+item.labelLift.toFixed(1)+'px)';
-    label.style.opacity=item.labelOpacity.toFixed(3);
+    label.style.opacity=item.index===view.nearestIndex?item.labelOpacity.toFixed(3):'0';
     scaleFills[item.index].style.width=Math.round(((item.scale-1)/(state.maxScale-1))*100)+'%';
     scaleVals[item.index].textContent='×'+item.scale.toFixed(2);
   });
   sceneLabel.textContent=
     view.source==='pointer'?'指针在场 · 按距离衰减放大':
-    view.source==='focus'?'键盘焦点作虚拟中心 · 方向键移动放大中心':
+    view.source==='focus'?(touch?'点按':'键盘焦点')+' · '+ICONS[view.nearestIndex].name:
     '指针未进入 · 全部基准尺寸';
   document.getElementById('readCenter').textContent=
     view.centerX===null?'无':Math.round(view.centerX)+' px';
   document.getElementById('readSource').textContent=
-    view.source==='pointer'?'指针':view.source==='focus'?'键盘焦点':'无';
+    view.source==='pointer'?'指针':view.source==='focus'?(touch?'点按':'键盘焦点'):'无';
   document.getElementById('readNearest').textContent=
     view.nearestIndex>=0&&view.source!=='none'
       ?ICONS[view.nearestIndex].name+'（距 '+Math.round(view.nearestDistance)+' px）':'—';
@@ -369,7 +400,6 @@ function render(){
   document.getElementById('readMagnified').textContent=view.magnifiedCount+' / '+ICONS.length;
   document.getElementById('readCurve').textContent=CURVES[state.curve].label+
     ' · 半径 '+state.radius+' px · 上限 ×'+state.maxScale.toFixed(1);
-  renderCounters();
   return view;
 }
 
@@ -384,14 +414,14 @@ function renderCounters(){
   for(const key of Object.keys(labels)){
     const row=document.createElement('div');
     const name=document.createElement('span');name.textContent=labels[key];
-    const value=document.createElement('strong');value.textContent=counters[key];
+    const value=document.createElement('strong');value.textContent=String(counters[key]);
     row.append(name,value);box.appendChild(row);
   }
 }
 
 function activate(index){
   counters.activateTotal++;
-  liveRegion.textContent='已激活「'+ICONS[index].name+'」（虚构应用，不跳转）';
+  liveRegion.textContent='已激活「'+ICONS[index].name+'」（虚构应用，不跳转） · 第 '+counters.activateTotal+' 次';
   renderCounters();
 }
 
@@ -401,31 +431,48 @@ function onIconKeydown(event,index){
   else if(event.key==='ArrowLeft')next=(index-1+ICONS.length)%ICONS.length;
   else if(event.key==='Home')next=0;
   else if(event.key==='End')next=ICONS.length-1;
+  else if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+    const rows=rowCenters();
+    const columns=rows.filter(row=>row===rows[0]).length;
+    if(columns<ICONS.length){
+      next=index<columns?Math.min(index+columns,ICONS.length-1):index-columns;
+    }
+  }
   if(next===null)return;
   event.preventDefault();
+  state.pointerX=state.pointerY=state.touchIndex=null;
   counters.focusMoveTotal++;
-  rovingIndex=next;syncTabindex();
-  iconEls[next].focus();
+  renderCounters();
+  if(index===next)render();
+  else iconEls[next].focus();
 }
 
+function point(event){
+  if(event.pointerType==='touch')return;
+  const rect=track.getBoundingClientRect();
+  state.pointerX=event.clientX-rect.left;
+  state.pointerY=event.clientY-rect.top;
+  render();
+}
 track.addEventListener('pointerenter',event=>{
+  if(event.pointerType==='touch')return;
   counters.enterTotal++;
-  const rect=track.getBoundingClientRect();
-  state.pointerX=event.clientX-rect.left;
-  render();
+  renderCounters();
+  point(event);
 });
-track.addEventListener('pointermove',event=>{
-  const rect=track.getBoundingClientRect();
-  state.pointerX=event.clientX-rect.left;
-  render();
-});
-track.addEventListener('pointerleave',()=>{
+track.addEventListener('pointermove',point);
+function leave(event){
+  if(event.pointerType==='touch')return;
   counters.leaveTotal++;
-  state.pointerX=null;
+  state.pointerX=state.pointerY=null;
+  renderCounters();
   render();
-});
+}
+track.addEventListener('pointerleave',leave);
+track.addEventListener('pointercancel',leave);
 document.getElementById('resetCountersBtn').addEventListener('click',()=>{
   for(const key of Object.keys(counters))counters[key]=0;
+  liveRegion.textContent='计数已重置';
   renderCounters();
 });
 
@@ -449,7 +496,7 @@ buildSegmented('curveGroup',
   Object.entries(CURVES).map(([value,c])=>({value,label:c.label})),
   ()=>state.curve,value=>{
     if(value!==state.curve)counters.curveSwitchTotal++;
-    state.curve=value;render();
+    state.curve=value;renderCounters();render();
   });
 buildSegmented('maxGroup',
   [{value:1.6,label:'×1.6'},{value:2.0,label:'×2.0'},{value:2.4,label:'×2.4'}],
@@ -464,8 +511,11 @@ buildSegmented('reduceGroup',
     document.body.classList.toggle('reduce-motion',value);
     render();
   });
-window.addEventListener('resize',render);
-
+window.addEventListener('resize',()=>{
+  state.pointerX=state.pointerY=null;
+  render();
+});
+renderCounters();
 render();
 </script>
 </body>

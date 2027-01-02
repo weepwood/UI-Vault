@@ -33,7 +33,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .search:enabled:hover,.ctl select:enabled:hover{border-color:var(--accent)}
 .search:focus-visible,.ctl select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .search:disabled,.ctl select:disabled{border:1px dashed var(--muted);background:var(--panel);color:var(--muted);opacity:1;cursor:not-allowed}
-.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
+.btn{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 13px;font-size:13px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .tree{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px;max-height:560px;overflow:auto}
 [role="group"]{margin-left:var(--indent);border-left:1px dashed var(--line);padding-left:4px}
@@ -42,9 +42,10 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .row:hover{background:var(--accent-soft)}
 .row.is-focused{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .row.is-hidden{display:none}
-.chev{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center}
-.chev svg{width:14px;height:14px}
-.row[aria-expanded="true"]>.chev{transform:rotate(90deg)}
+.row:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.chev{flex:none;width:44px;height:44px;margin:-4px -4px -4px -8px;border:0;border-radius:8px;background:transparent;color:var(--muted);display:grid;place-items:center}
+.chev svg{width:14px;height:14px;transition:transform 160ms ease}
+.row[aria-expanded="true"]>.chev svg{transform:rotate(90deg)}
 .chev.is-leaf{visibility:hidden}
 .box{flex:none;width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px;background:var(--surface);display:grid;place-items:center;color:#fff;font-size:12px;line-height:1}
 .row[aria-checked="true"]>.box{background:var(--accent);border-color:var(--accent)}
@@ -55,7 +56,7 @@ h1{font-size:20px;margin:0}.sub{color:var(--muted);margin:4px 0 0;line-height:1.
 .summary p{margin:0 0 8px;color:var(--muted);font-size:12px}.summary strong{color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px}
-.chip button{border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;line-height:1}
+.chip button{border:0;background:transparent;color:var(--muted);width:44px;height:44px;margin:-4px -6px -4px 0;border-radius:50%;line-height:1}
 .empty{color:var(--muted);font-size:12px}
 .status{color:var(--muted);font-size:12px;line-height:1.7;margin:12px 2px 0}.status strong{color:var(--ink)}
 #summaryLine,#statusLine{font-variant-numeric:tabular-nums}
@@ -74,7 +75,11 @@ footer a{display:inline-flex;align-items:center;justify-content:center;vertical-
 footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.toolbar .btn{flex:1}.meta{display:none}}
+@media (max-width:560px){
+  .toolbar .search{flex-basis:100%}
+  .toolbar .btn{flex:1 0 58px;padding-inline:2px}
+  .meta{display:none}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* 展开箭头保留旋转，移除键原位反馈。操作键按下 120ms，松开 160ms。 */
@@ -83,7 +88,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
   transition:transform 160ms cubic-bezier(.2,.8,.2,1),border-color 120ms,box-shadow 120ms,opacity 220ms;
 }
 .btn.primary{--hover-fill:#0c4dbf;--press-fill:#093d9a}
-.chev{transition:transform 160ms ease,box-shadow 120ms,opacity 220ms}
+.chev{transition:box-shadow 120ms,opacity 220ms}
 .chip button{transition:box-shadow 120ms,opacity 220ms}
 @media (hover: hover){
   .btn:not(:disabled):hover{
@@ -99,7 +104,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .chev:not(:disabled):active,.chip button:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .btn{min-width:44px;min-height:44px;--press-scale:1}
+  .btn{--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -117,7 +122,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
   </div>
   <span class="source">手工精选 · draft</span>
 </header>
-<div class="layout">
+<main class="layout">
 <section class="stage" aria-label="级联多选树实验舞台">
   <h2>类目树（焦点与勾选互相独立）</h2>
   <p class="note">点行勾选、点箭头展开；键盘：↑↓ 移动、→ 展开或进子级、← 收起或回父级、空格勾选、Home/End 首尾、* 展开同级、输入字母首字定位。</p>
@@ -151,7 +156,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
   <button type="button" class="btn primary" id="applyDepthBtn" style="width:100%">应用深度</button>
   <div class="readout" id="readout"></div>
 </aside>
-</div>
+</main>
 <footer>
   交互方向参考 W3C WAI-ARIA Authoring Practices Guide 的
   <a href="https://www.w3.org/WAI/ARIA/apg/patterns/treeview/">Tree View Pattern</a>
@@ -164,23 +169,23 @@ button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 "use strict";
 const PARAMS={cascade:true,expandDepth:2,typeAheadMs:700};
 const DATA=[
- {id:"content",label:"内容运营",key:"n",children:[
-  {id:"content-article",label:"文章管理",key:"w",children:[
-   {id:"article-draft",label:"草稿箱",key:"c"},{id:"article-review",label:"审核队列",key:"s"},{id:"article-archive",label:"归档文章",key:"g"}]},
-  {id:"content-media",label:"媒体素材",key:"m",children:[
-   {id:"media-image",label:"图片库",key:"t"},{id:"media-video",label:"视频库",key:"v"}]},
-  {id:"content-comment",label:"评论互动",key:"p",children:[
-   {id:"comment-pending",label:"待审评论",key:"d"},{id:"comment-blocked",label:"屏蔽词表",key:"b"}]}]},
- {id:"product",label:"产品设计",key:"c",children:[
-  {id:"product-ui",label:"界面组件",key:"j",children:[
-   {id:"ui-button",label:"按钮与输入",key:"a"},{id:"ui-overlay",label:"浮层与对话框",key:"f"},{id:"ui-data",label:"数据展示",key:"s"}]},
-  {id:"product-motion",label:"动效实验",key:"d",children:[
-   {id:"motion-drag",label:"拖拽物理",key:"t"},{id:"motion-scroll",label:"滚动叙事",key:"g"}]}]},
- {id:"engineering",label:"工程协作",key:"g",children:[
-  {id:"eng-permission",label:"权限管理",key:"q",children:[
-   {id:"perm-role",label:"角色列表",key:"j"},{id:"perm-audit",label:"审计日志",key:"s"}]},
-  {id:"eng-release",label:"发布流水线",key:"f",children:[
-   {id:"release-build",label:"构建记录",key:"g"},{id:"release-deploy",label:"部署环境",key:"b"},{id:"release-rollback",label:"回滚历史",key:"h"}]}]}
+ {id:"content",label:"内容运营",key:"nryy",children:[
+  {id:"content-article",label:"文章管理",key:"wzgl",children:[
+   {id:"article-draft",label:"草稿箱",key:"cgx"},{id:"article-review",label:"审核队列",key:"shdl"},{id:"article-archive",label:"归档文章",key:"gdwz"}]},
+  {id:"content-media",label:"媒体素材",key:"mtsc",children:[
+   {id:"media-image",label:"图片库",key:"tpk"},{id:"media-video",label:"视频库",key:"v"}]},
+  {id:"content-comment",label:"评论互动",key:"plhd",children:[
+   {id:"comment-pending",label:"待审评论",key:"dspl"},{id:"comment-blocked",label:"屏蔽词表",key:"b"}]}]},
+ {id:"product",label:"产品设计",key:"cpsj",children:[
+  {id:"product-ui",label:"界面组件",key:"jmzj",children:[
+   {id:"ui-button",label:"按钮与输入",key:"anysr"},{id:"ui-overlay",label:"浮层与对话框",key:"fcydhk"},{id:"ui-data",label:"数据展示",key:"sjzs"}]},
+  {id:"product-motion",label:"动效实验",key:"dxsy",children:[
+   {id:"motion-drag",label:"拖拽物理",key:"tzwl"},{id:"motion-scroll",label:"滚动叙事",key:"gdxs"}]}]},
+ {id:"engineering",label:"工程协作",key:"gcxz",children:[
+  {id:"eng-permission",label:"权限管理",key:"qxgl",children:[
+   {id:"perm-role",label:"角色列表",key:"jslb"},{id:"perm-audit",label:"审计日志",key:"sjrz"}]},
+  {id:"eng-release",label:"发布流水线",key:"fblsx",children:[
+   {id:"release-build",label:"构建记录",key:"gjjl"},{id:"release-deploy",label:"部署环境",key:"bshj"},{id:"release-rollback",label:"回滚历史",key:"hgls"}]}]}
 ];
 const nodes=new Map(),parentOf=new Map(),order=[];
 function indexData(list,parent,level){
@@ -193,7 +198,8 @@ function indexData(list,parent,level){
 indexData(DATA,null,1);
 const leaves=order.filter(id=>!nodes.get(id).children);
 const checked=new Set();
-const expanded=new Set();
+const expanded=new Set(),searchExpanded=new Set();
+function openBranches(){return query?searchExpanded:expanded;}
 let focusedId=DATA[0].id,query="",typeBuffer="",typeTimer=0;
 const treeRoot=document.getElementById("treeRoot");
 const liveRegion=document.getElementById("liveRegion");
@@ -240,12 +246,14 @@ function matchesQuery(node){
 function subtreeMatches(node){
   return matchesQuery(node)||(node.children||[]).some(subtreeMatches);
 }
+function isBranch(node){
+  return !!node.children&&(!query||node.children.some(subtreeMatches));
+}
 function isVisible(id){
   if(query&&!subtreeMatches(nodes.get(id)))return false;
   let p=parentOf.get(id);
   while(p){
-    if(!query&&!expanded.has(p))return false;
-    if(query&&!subtreeMatches(nodes.get(p)))return false;
+    if(!openBranches().has(p))return false;
     p=parentOf.get(p);
   }
   return true;
@@ -277,7 +285,7 @@ function buildTree(){
       const label=document.createElement("span");label.className="label";
       const meta=document.createElement("span");meta.className="meta";
       row.append(chev,box,label,meta);
-      row.addEventListener("click",()=>{focusNode(node.id,false);toggleNode(node.id,"click");});
+      row.addEventListener("click",()=>{focusNode(node.id);toggleNode(node.id,"click");});
       container.appendChild(row);
       if(node.children){
         const group=document.createElement("div");
@@ -292,17 +300,22 @@ function render(source){
   const visible=visibleIds();
   treeRoot.hidden=!visible.length;
   document.getElementById("treeEmpty").hidden=!!visible.length;
-  if(visible.length&&!visible.includes(focusedId))focusedId=visible[0];
+  if(visible.length){
+    while(focusedId&&!visible.includes(focusedId))focusedId=parentOf.get(focusedId);
+    focusedId??=visible[0];
+  }
   order.forEach(id=>{
     const node=nodes.get(id),row=document.getElementById("node-"+id);
     const st=nodeState(id),vis=isVisible(id);
     row.classList.toggle("is-hidden",!vis);
-    row.classList.toggle("is-focused",id===focusedId);
-    row.tabIndex=id===focusedId?0:-1;
+    row.classList.toggle("is-focused",vis&&id===focusedId);
+    row.tabIndex=vis&&id===focusedId?0:-1;
     row.setAttribute("aria-checked",st);
     if(node.children){
-      const open=query?subtreeMatches(node)&&node.children.some(subtreeMatches):expanded.has(id);
-      row.setAttribute("aria-expanded",String(Boolean(open)));
+      const branch=isBranch(node),open=branch&&openBranches().has(id);
+      row.querySelector(".chev").classList.toggle("is-leaf",!branch);
+      if(branch)row.setAttribute("aria-expanded",String(open));
+      else row.removeAttribute("aria-expanded");
       document.getElementById("group-"+id).hidden=!open;
     }
     row.querySelector(".box").textContent=st==="true"?"✓":st==="mixed"?"–":"";
@@ -336,73 +349,94 @@ function render(source){
     :"级联关闭：每个节点独立勾选，父节点不再汇总半选。当前已选 <strong>"+selectedLeaves.length+"</strong> 个叶子类目。";
   if(source)treeRoot.dataset.lastSource=source;
 }
-function focusNode(id,moveDom=true){
-  focusedId=id;render();
-  if(moveDom){const el=document.getElementById("node-"+id);if(el)el.focus({preventScroll:false});}
+function focusNode(id){
+  const previous=document.getElementById("node-"+focusedId);
+  previous.tabIndex=-1;previous.classList.remove("is-focused");
+  focusedId=id;
+  const row=document.getElementById("node-"+id);
+  row.tabIndex=0;row.classList.add("is-focused");row.focus();
 }
 function toggleExpand(id){
-  if(!nodes.get(id).children)return;
-  if(expanded.has(id))expanded.delete(id);else expanded.add(id);
+  if(!isBranch(nodes.get(id)))return;
+  const open=openBranches();
+  if(open.has(id))open.delete(id);else open.add(id);
   render("expand");
-  announce(nodes.get(id).label+(expanded.has(id)?" 已展开。":" 已收起。"));
+  announce(nodes.get(id).label+(open.has(id)?" 已展开。":" 已收起。"));
 }
 function applySearch(value){
   query=value.trim();
+  searchExpanded.clear();
+  if(query)order.forEach(id=>{if(isBranch(nodes.get(id)))searchExpanded.add(id);});
   render("search");
   if(query){
     const hits=order.filter(id=>nodes.get(id).label.includes(query));
     announce(hits.length?"搜索到 "+hits.length+" 个匹配类目，已保留祖先链。":"没有匹配的类目。");
   }else{announce("已清除搜索。");}
 }
+function resetTypeAhead(){clearTimeout(typeTimer);typeBuffer="";}
 function onTreeKeydown(event){
+  if(event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
   const row=event.target.closest("[role='treeitem']");if(!row)return;
   const id=row.dataset.id,node=nodes.get(id),vis=visibleIds(),idx=vis.indexOf(id);
   const key=event.key;
+  if(!/^[a-z]$/i.test(key))resetTypeAhead();
   if(key==="ArrowDown"||key==="ArrowUp"){
     event.preventDefault();
     const next=vis[idx+(key==="ArrowDown"?1:-1)];if(next)focusNode(next);
   }else if(key==="ArrowRight"){
     event.preventDefault();
-    if(node.children&&!expanded.has(id)&&!query){expanded.add(id);render("expand");announce(node.label+" 已展开。");}
-    else if(node.children){const first=node.children.find(c=>isVisible(c.id));if(first)focusNode(first.id);}
+    if(isBranch(node)){
+      if(openBranches().has(id))focusNode(vis[idx+1]);
+      else toggleExpand(id);
+    }
   }else if(key==="ArrowLeft"){
     event.preventDefault();
-    if(node.children&&expanded.has(id)&&!query){expanded.delete(id);render("expand");announce(node.label+" 已收起。");}
+    if(isBranch(node)&&openBranches().has(id))toggleExpand(id);
     else{const p=parentOf.get(id);if(p)focusNode(p);}
   }else if(key==="Home"){event.preventDefault();if(vis.length)focusNode(vis[0]);}
   else if(key==="End"){event.preventDefault();if(vis.length)focusNode(vis[vis.length-1]);}
   else if(key===" "){event.preventDefault();toggleNode(id,"space");}
   else if(key==="Enter"){
     event.preventDefault();
-    if(node.children)toggleExpand(id);else toggleNode(id,"enter");
-    focusNode(id);
+    if(isBranch(node))toggleExpand(id);else toggleNode(id,"enter");
   }else if(key==="*"){
     event.preventDefault();
     const p=parentOf.get(id);
     const siblings=p?nodes.get(p).children:DATA;
-    siblings.forEach(s=>{if(s.children)expanded.add(s.id);});
-    render("expand");announce("已展开同级节点。");
+    const branches=siblings.filter(isBranch);
+    if(branches.length){
+      branches.forEach(s=>openBranches().add(s.id));
+      render("expand");announce("已展开同级节点。");
+    }
   }else if(/^[a-z]$/i.test(key)){
-    typeBuffer+=key.toLowerCase();clearTimeout(typeTimer);
-    typeTimer=setTimeout(()=>{typeBuffer="";},PARAMS.typeAheadMs);
-    const start=vis.indexOf(id);
-    const rotated=vis.slice(start+1).concat(vis.slice(0,start+1));
-    const hit=rotated.find(x=>nodes.get(x).key===typeBuffer[0]);
+    event.preventDefault();
+    const letter=key.toLowerCase(),prefix=typeBuffer+letter;
+    const rotated=vis.slice(idx+1).concat(vis.slice(0,idx+1));
+    // 连续首字母细化当前匹配。重复单键或无此前缀时从下一行循环查找。
+    let hit;
+    if(typeBuffer&&letter!==typeBuffer){
+      hit=[id,...rotated].find(x=>nodes.get(x).key.startsWith(prefix));
+    }
+    typeBuffer=hit?prefix:letter;
+    if(!hit)hit=rotated.find(x=>nodes.get(x).key.startsWith(letter));
+    clearTimeout(typeTimer);typeTimer=setTimeout(resetTypeAhead,PARAMS.typeAheadMs);
     if(hit)focusNode(hit);
   }
 }
 function applyDepth(depth){
-  expanded.clear();
-  order.forEach(id=>{if(nodes.get(id).children&&nodes.get(id).level<depth)expanded.add(id);});
+  const open=openBranches();
+  open.clear();
+  order.forEach(id=>{if(isBranch(nodes.get(id))&&nodes.get(id).level<depth)open.add(id);});
   render("depth");
 }
 treeRoot.addEventListener("keydown",onTreeKeydown);
+treeRoot.addEventListener("focusout",e=>{if(!treeRoot.contains(e.relatedTarget))resetTypeAhead();});
 document.getElementById("searchInput").addEventListener("input",e=>applySearch(e.target.value));
 document.getElementById("expandAllBtn").addEventListener("click",()=>{
-  order.forEach(id=>{if(nodes.get(id).children)expanded.add(id);});render("expand");announce("已全部展开。");
+  order.forEach(id=>{if(isBranch(nodes.get(id)))openBranches().add(id);});render("expand");announce("已全部展开。");
 });
 document.getElementById("collapseAllBtn").addEventListener("click",()=>{
-  expanded.clear();focusedId=DATA[0].id;render("expand");announce("已全部收起。");
+  openBranches().clear();render("expand");announce("已全部收起。");
 });
 document.getElementById("selectAllBtn").addEventListener("click",()=>{
   order.forEach(id=>checked.add(id));render("select-all");announce("已全选 "+leaves.length+" 个叶子类目。");

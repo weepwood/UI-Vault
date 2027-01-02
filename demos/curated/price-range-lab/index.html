@@ -7,11 +7,12 @@
 <style>
 /* TUNING
    主题：商城筛选纸面 + 深青区间强调；直方图区间内实色、区间外淡化，
-   跨界柱按重叠比例渐变，不只靠颜色——命中计数与样本清单同步给出数字。
+   跨界柱按重叠比例填色，命中计数与样本清单同步给出数字。
    布局：桌面左筛选卡右控制栏，860px 以下单列；直方图与滑杆同宽对齐同一价格轴。
-   交互：吸附步长 10/25/50、最小间隔 0–200、预设区间；双手柄不可交叉，
+   交互：步长 1/10/25/50、最小间隔 0–200；手柄和区间带各保留 44px 触点，
+   两端不足 88px 时分到轨道上下两侧。双手柄不可交叉，
    aria-valuemin/max 随对方手柄更新（APG Multi-Thumb 方向）。 */
-:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#1e2422;--muted:#555f58;--line:#ddd6c8;--accent:#0f6a5c;--accent-soft:#d8ebe4;--bar:#c9d8d2;--warn:#b3402e;--radius:14px}
+:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#1e2422;--muted:#555f58;--line:#ddd6c8;--accent:#0f6a5c;--accent-soft:#d8ebe4;--bar:#738b83;--warn:#b3402e;--radius:14px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 40px}
@@ -20,26 +21,42 @@ header p{color:var(--muted);margin:0 0 20px;max-width:78ch}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
 .card h2{font-size:17px;margin:0 0 4px}
-.card .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
-.readout{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;margin-bottom:8px;font-variant-numeric:tabular-nums}
-.readout .big{font-size:21px;font-weight:700}
-.readout .muted{color:var(--muted);font-size:13.5px}
-.hist{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:2px solid var(--line);padding:0 14px}
-.hist .col{flex:1;min-width:0;border-radius:3px 3px 0 0;background:var(--bar);position:relative}
+.readout{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:16px;font-variant-numeric:tabular-nums}
+.readout .big{font-size:24px;font-weight:700;color:var(--accent)}
+.readout .muted,.rules{color:var(--muted);font-size:13.5px}
+.rules{margin:0;font-variant-numeric:tabular-nums}
+.hist{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:2px solid var(--line);margin:0 24px}
+.hist .col,.rail{background:#dbe5df;box-shadow:inset 0 0 0 1px var(--bar)}
+.hist .col{flex:1;min-width:0;border-radius:3px 3px 0 0;position:relative}
 .hist .col .fill{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0;background:var(--accent)}
-.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;padding:4px 14px 0;font-variant-numeric:tabular-nums}
-.slider-zone{position:relative;height:110px;margin:2px 14px 0;touch-action:none}
-.rail{position:absolute;left:0;right:0;top:52px;height:6px;border-radius:99px;background:#e4ddcd}
-.band{position:absolute;top:52px;height:6px;border-radius:99px;background:var(--accent);cursor:grab}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-top:4px;font-variant-numeric:tabular-nums}
+.axis span{width:48px;text-align:center}
+.slider-zone{position:relative;height:144px;margin:4px 24px;touch-action:none;user-select:none}
+.rail,.rail::after{position:absolute;height:6px;border-radius:99px}
+.rail{left:0;right:0;top:calc(50% - 3px)}
+.rail::after{content:"";left:var(--start);width:var(--span);background:var(--accent)}
+/* 实际选区画在轨道上，平移热区给两端各留半个手柄。 */
+.band{position:absolute;top:calc(50% - 22px);left:calc(var(--start) + 22px);width:calc(var(--span) - 44px);height:44px;cursor:grab}
 .band:active{cursor:grabbing}
-.thumb{position:absolute;top:55px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--accent);transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
-.thumb:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.thumb .tag{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.thumb{position:absolute;top:50%;width:44px;height:44px;border:0;border-radius:0;background:transparent;transform:translate(-50%,-50%);cursor:ew-resize;padding:0;z-index:2}
+.knob{position:absolute;inset:9px;border-radius:50%;background:#fff;border:3px solid var(--accent);pointer-events:none}
+.thumb:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.thumb .tag{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;border-radius:7px;padding:1px 6px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.stack .band{left:calc(var(--start) + var(--span)/2);transform:translateX(-50%);width:max(44px,var(--span))}
+.stack .band::before{content:"";position:absolute;inset:14px calc(50% - 12px);border-radius:6px;background:linear-gradient(90deg,var(--accent) 8px,#fff 8px 10px,var(--accent) 10px 14px,#fff 14px 16px,var(--accent) 16px)}
+.stack #thumbLow{top:calc(50% - 46px)}
+.stack #thumbHigh{top:calc(50% + 46px)}
+.stack .knob::after{content:"";position:absolute;left:calc(50% - 1px);width:2px;height:34px;background:var(--accent)}
+.stack #thumbLow .knob::after{top:calc(100% + 3px)}
+.stack #thumbHigh .knob::after{bottom:calc(100% + 3px)}
+.stack .tag{left:100%;bottom:50%;transform:translateY(50%)}
+.stack .tag.left{left:auto;right:100%}
 .inputs{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .inputs label{font-size:13.5px;color:var(--muted)}
 .inputs input{width:110px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-variant-numeric:tabular-nums}
 .inputs input[aria-invalid="true"]{border-color:var(--warn)}
-.inputs .err{color:var(--warn);font-size:13px;min-height:1.2em}
+.inputs .err{color:var(--warn);font-size:13px;flex-basis:100%}
+.inputs .err:empty{display:none}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 14px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -63,18 +80,19 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.hist{height:110px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.slider-zone.near #tagHigh{top:26px;bottom:auto}
-.slider-zone.stack #thumbLow{top:40px}
-.slider-zone.stack #thumbHigh{top:70px}
-.thumb:focus-visible{z-index:3}
-.band::before{content:"";position:absolute;inset:-10px 0}
-@media (max-width:520px){
+@media (max-width:580px){
+  .wrap{padding:16px 12px 28px}
+  header h1{font-size:23px;margin:0}
+  header p{font-size:14px;margin:4px 0 12px}
+  .card{padding:14px}
+  .readout{font-size:13px;justify-content:space-between;gap:2px 6px}
+  .readout .big{width:100%}
+  .readout .muted{font-size:inherit}
   .inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
   .inputs label{grid-row:1}
   .inputs input{width:100%;min-width:0;grid-row:2}
   .inputs [aria-hidden]{display:none}
   .inputs .err,.inputs button{grid-column:1/-1}
-  .inputs .err:empty{display:none}
   .inputs button{margin-top:4px}
 }
 
@@ -90,13 +108,15 @@ button[aria-pressed="true"]{--hover-fill:#0c5b4f;--press-fill:#094c42}
     background-color:var(--hover-fill);border-color:var(--accent);
     transform:translateY(-1px);box-shadow:0 2px 3px #0002,0 5px 10px #0001;
   }
-  .thumb:not(:disabled):hover{box-shadow:0 0 0 5px var(--accent-soft)}
+  .thumb:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--accent-soft)}
+  .thumb:not(:disabled):hover .knob{box-shadow:0 0 0 5px var(--accent-soft)}
 }
 button:not(.thumb):not(:disabled):active{
   background-color:var(--press-fill);border-color:var(--accent);
   transform:translateY(1px) scale(var(--press-scale,.97));box-shadow:inset 0 1px 3px #0003;transition-duration:120ms;
 }
-.thumb:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent),0 0 0 5px var(--accent-soft)}
+.thumb:not(:disabled):active{box-shadow:inset 0 0 0 3px var(--accent-soft)}
+.thumb:not(:disabled):active .knob{box-shadow:inset 0 0 0 3px var(--accent),0 0 0 5px var(--accent-soft)}
 button:disabled{opacity:.45;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
   button:not(.thumb){min-width:44px;min-height:44px;--press-scale:1}
@@ -123,29 +143,29 @@ input[type=range]:disabled{opacity:.65;cursor:not-allowed}
 <div class="wrap">
 <header>
 <h1>价格区间双滑杆</h1>
-<p>虚构商城 240 件商品的价格分布。拖动双手柄或中间区间带选价，直方图按重叠比例高亮，命中计数与样本同步；最低/最高价输入框与滑杆双向同步。手柄不可交叉，最小间隔与吸附步长可在右侧调整。商品与价格均为虚构演示数据。</p>
+<p>拖动两端或输入价格，筛选 240 件虚构商品。拖动中间的绿色区间可整体平移。</p>
 </header>
 <div class="layout">
 <section class="card" aria-labelledby="filterTitle">
 <h2 id="filterTitle">价格筛选</h2>
-<p class="sub">键盘：聚焦手柄后 ←/→ 步进、Shift+←/→ 大步、PageUp/PageDown ±100、Home/End 到允许边界。</p>
 <div class="readout">
 <span class="big" id="rangeText">¥0 – ¥1000</span>
 <span id="hitText">命中 240 / 240 件（100%）</span>
 <span class="muted" id="medianText"></span>
 </div>
 <div class="hist" id="hist" aria-hidden="true"></div>
-<div class="axis" aria-hidden="true"><span>¥0</span><span>¥250</span><span>¥500</span><span>¥750</span><span>¥1000+</span></div>
+<div class="axis" aria-hidden="true"><span>¥0</span><span>¥250</span><span>¥500</span><span>¥750</span><span>¥1000</span></div>
 <div class="slider-zone" id="zone">
 <div class="rail"></div>
 <div class="band" id="band" title="拖动整体移动区间"></div>
-<button type="button" class="thumb" id="thumbLow" role="slider" aria-label="最低价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0"><span class="tag" id="tagLow">¥0</span></button>
-<button type="button" class="thumb" id="thumbHigh" role="slider" aria-label="最高价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000"><span class="tag" id="tagHigh">¥1000</span></button>
+<button type="button" class="thumb" id="thumbLow" role="slider" aria-label="最低价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0"><span class="knob"></span><span class="tag" id="tagLow">¥0</span></button>
+<button type="button" class="thumb" id="thumbHigh" role="slider" aria-label="最高价" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="1000"><span class="knob"></span><span class="tag" id="tagHigh">¥1000</span></button>
 </div>
+<p class="rules" id="rules"></p>
 <div class="inputs">
-<label for="inputLow">最低价 ¥</label><input id="inputLow" inputmode="numeric" aria-describedby="inputErr" value="0">
+<label for="inputLow">最低价 ¥</label><input id="inputLow" inputmode="numeric" aria-describedby="rules inputErr" value="0">
 <span aria-hidden="true">–</span>
-<label for="inputHigh">最高价 ¥</label><input id="inputHigh" inputmode="numeric" aria-describedby="inputErr" value="1000">
+<label for="inputHigh">最高价 ¥</label><input id="inputHigh" inputmode="numeric" aria-describedby="rules inputErr" value="1000">
 <button type="button" id="clearBtn">清除区间</button>
 <span class="err" id="inputErr" role="alert"></span>
 </div>
@@ -153,28 +173,28 @@ input[type=range]:disabled{opacity:.65;cursor:not-allowed}
 <ul class="samples" id="samples" aria-label="命中商品样本"></ul>
 </section>
 <aside class="card controls" aria-labelledby="ctlTitle">
-<h2 id="ctlTitle">调节</h2>
+<h2 id="ctlTitle">筛选设置</h2>
 <div class="group">
 <label for="snapSel">吸附步长</label>
 <select id="snapSel"><option value="1">不吸附（¥1）</option><option value="10" selected>¥10</option><option value="25">¥25</option><option value="50">¥50</option></select>
-<p>拖拽与键盘步进都按步长取整；输入框填写的值同样吸附并在失焦时回写。</p>
+<p>拖动或按方向键时按步长调整。输入整数后按回车或移开焦点，价格会对齐到最近的刻度。</p>
 </div>
 <div class="group">
 <label for="gapRange">最小间隔 <span class="val" id="gapVal">¥50</span></label>
 <input type="range" id="gapRange" min="0" max="200" step="10" value="50">
-<p>不足一个步长的部分向上取整。间隔调大时，窄区间会自动向两侧撑开。</p>
+<p>两端不能交叉。最小间隔向上取整到步长的整数倍，调大时会自动拓宽过窄的区间。</p>
 </div>
 <div class="group">
 <label for="binsSel">直方图分箱</label>
 <select id="binsSel"><option value="20">20 箱（每箱 ¥50）</option><option value="40" selected>40 箱（每箱 ¥25）</option><option value="50">50 箱（每箱 ¥20）</option></select>
-<p>跨界箱按与区间的重叠比例填充，不整箱翻转。</p>
+<p>每根柱子表示该价段的商品数，绿色按选中价段的比例填充。命中数按实际价格逐件统计，包含两端。</p>
 </div>
 <div class="group">
-<p>无障碍：每个手柄是独立 slider 且都在 Tab 序列中；最低价手柄的 aria-valuemax 随最高价更新、反之亦然，避免读屏报出不可达的值。</p>
+<p>按 Tab 依次选中两端。Shift + 方向键移动 10 步，PageUp / PageDown 增减 ¥100，Home / End 到达可选边界。</p>
 </div>
 </aside>
 </div>
-<footer>交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/">W3C APG Slider (Multi-Thumb) Pattern</a>（双手柄价格区间、手柄不可交叉、依赖的 aria-valuemin/max 随对方更新）；独立重实现，未复制 APG 示例源码。APG 以 W3C Software and Document License 发布。</footer>
+<footer>交互方向参考 <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/">W3C APG Slider (Multi-Thumb) Pattern</a>。本页独立实现，未复制 APG 示例源码。APG 以 W3C Software and Document License 发布。</footer>
 <p class="sr-only" aria-live="polite" id="live"></p>
 </div>
 <script>
@@ -197,6 +217,8 @@ function generateProducts(){
 }
 const PRODUCTS=generateProducts();
 const state={low:PARAMS.min,high:PARAMS.max,snap:PARAMS.snap,minGap:PARAMS.minGap,bins:PARAMS.bins};
+/* 只有 input 事件才打开草稿。确认后即使焦点还在，输入框也要跟随区间。 */
+let draft=null;
 const $=id=>document.getElementById(id);
 const els={hist:$("hist"),zone:$("zone"),band:$("band"),low:$("thumbLow"),high:$("thumbHigh"),tagLow:$("tagLow"),tagHigh:$("tagHigh"),inLow:$("inputLow"),inHigh:$("inputHigh"),err:$("inputErr"),range:$("rangeText"),hit:$("hitText"),median:$("medianText"),samples:$("samples"),live:$("live"),presets:$("presets")};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -228,47 +250,54 @@ function announceRange(){
   els.live.textContent="价格区间 ¥"+state.low+" 到 ¥"+state.high+"，命中 "+n+" 件商品。";
 }
 function renderHistogram(){
-  const width=(PARAMS.max-PARAMS.min)/state.bins,counts=new Array(state.bins).fill(0);
-  for(const p of PRODUCTS)counts[clamp(Math.floor((p.price-PARAMS.min)/width),0,state.bins-1)]++;
-  const peak=Math.max(...counts,1);
-  els.hist.textContent="";
-  counts.forEach((c,i)=>{
+  const width=(PARAMS.max-PARAMS.min)/state.bins;
+  /* 样本固定，只有分箱数改变才需重建分布，拖动只更新选区。 */
+  if(els.hist.childElementCount!==state.bins){
+    const counts=new Array(state.bins).fill(0);
+    for(const p of PRODUCTS)counts[clamp(Math.floor((p.price-PARAMS.min)/width),0,state.bins-1)]++;
+    const peak=Math.max(...counts,1);
+    els.hist.textContent="";
+    for(const c of counts){
+      const col=document.createElement("div");col.className="col";
+      col.style.height=(c?Math.max(3,c/peak*100):0)+"%";
+      const fill=document.createElement("div");fill.className="fill";
+      col.appendChild(fill);els.hist.appendChild(col);
+    }
+  }
+  for(let i=0;i<state.bins;i++){
     const binLow=PARAMS.min+i*width,binHigh=binLow+width;
     const overlap=clamp((Math.min(binHigh,state.high)-Math.max(binLow,state.low))/width,0,1);
-    const col=document.createElement("div");col.className="col";
-    col.style.height=Math.max(3,c/peak*100)+"%";
-    const fill=document.createElement("div");fill.className="fill";
-    fill.style.height=(overlap*100)+"%";
-    col.appendChild(fill);els.hist.appendChild(col);
-  });
+    els.hist.children[i].firstElementChild.style.height=(overlap*100)+"%";
+  }
 }
 function render(){
+  layoutHandles();
   const list=hits();
   els.range.textContent="¥"+state.low+" – ¥"+state.high;
   els.hit.textContent="命中 "+list.length+" / "+PRODUCTS.length+" 件（"+Math.round(list.length/PRODUCTS.length*100)+"%）";
   const med=medianOf(list);
   els.median.textContent=med==null?"区间内无商品":"命中中位价 ¥"+med;
-  els.band.style.left=pct(state.low)+"%";
-  els.band.style.width=(pct(state.high)-pct(state.low))+"%";
+  els.zone.style.setProperty("--start",pct(state.low)+"%");
+  els.zone.style.setProperty("--span",(pct(state.high)-pct(state.low))+"%");
   els.low.style.left=pct(state.low)+"%";
   els.high.style.left=pct(state.high)+"%";
   els.tagLow.textContent="¥"+state.low;
   els.tagHigh.textContent="¥"+state.high;
   const gap=effectiveGap();
+  $("rules").textContent="步长 ¥"+state.snap+" · 最小间隔 ¥"+gap;
   $("gapVal").textContent="¥"+state.minGap+(gap===state.minGap?"":"（实际 ¥"+gap+"）");
   $("gapRange").setAttribute("aria-valuetext",$("gapVal").textContent);
-  layoutHandles();
   els.err.textContent="";
   for(const input of [els.inLow,els.inHigh]){input.removeAttribute("aria-invalid");input.removeAttribute("data-valid");}
   /* APG：依赖边界随对方手柄更新。 */
   els.low.setAttribute("aria-valuenow",state.low);
-  els.low.setAttribute("aria-valuemax",state.high-effectiveGap());
+  els.low.setAttribute("aria-valuemax",state.high-gap);
   els.low.setAttribute("aria-valuetext","最低价 ¥"+state.low);
   els.high.setAttribute("aria-valuenow",state.high);
-  els.high.setAttribute("aria-valuemin",state.low+effectiveGap());
+  els.high.setAttribute("aria-valuemin",state.low+gap);
   els.high.setAttribute("aria-valuetext","最高价 ¥"+state.high);
-  if(document.activeElement!==els.inLow)els.inLow.value=state.low;
-  if(document.activeElement!==els.inHigh)els.inHigh.value=state.high;
+  if(draft!=="low")els.inLow.value=state.low;
+  if(draft!=="high")els.inHigh.value=state.high;
   [...els.presets.children].forEach(btn=>{
     btn.setAttribute("aria-pressed",String(+btn.dataset.low===state.low&&+btn.dataset.high===state.high));
   });
@@ -294,14 +323,17 @@ function priceFromPointer(e){
   return PARAMS.min+clamp((e.clientX-r.left)/r.width,0,1)*(PARAMS.max-PARAMS.min);
 }
 function layoutHandles(){
-  const distance=els.zone.clientWidth*(state.high-state.low)/(PARAMS.max-PARAMS.min);
-  els.zone.classList.toggle("near",distance<64);
-  els.zone.classList.toggle("stack",distance<32);
+  const distance=els.zone.getBoundingClientRect().width*(state.high-state.low)/(PARAMS.max-PARAMS.min);
+  els.zone.classList.toggle("stack",distance<88);
+  els.tagLow.classList.toggle("left",pct(state.low)>50);
+  els.tagHigh.classList.toggle("left",pct(state.high)>50);
 }
 new ResizeObserver(layoutHandles).observe(els.zone);
 let drag=null;
 function startDrag(mode,e){
   if(drag||!e.isPrimary||e.button!==0)return;
+  /* 区间带不会移焦。先处理未提交的价格，再记录平移跨度和取消时的恢复点。 */
+  if(draft)commitInput(draft);
   const price=priceFromPointer(e);
   const offset=mode==="band"?0:price-state[mode];
   drag={id:e.pointerId,mode,offset,startPrice:price,startLow:state.low,startHigh:state.high};
@@ -318,7 +350,7 @@ function moveDrag(e){
     const span=drag.startHigh-drag.startLow;
     let low=snapValue(drag.startLow+(p-drag.startPrice));
     low=clamp(low,PARAMS.min,PARAMS.max-span);
-    state.low=low;state.high=low+span;render();
+    setRange(low,low+span,null);
   }
 }
 function endDrag(e){
@@ -340,8 +372,9 @@ for(const el of [els.low,els.high,els.band]){
 els.zone.addEventListener("pointerdown",e=>{
   if(drag||!e.isPrimary||e.button!==0)return;
   if(e.target!==els.zone&&!e.target.classList.contains("rail"))return;
+  if(draft)commitInput(draft);
   const p=priceFromPointer(e);
-  if(Math.abs(p-state.low)<=Math.abs(p-state.high)){setRange(p,state.high,"low",true);els.low.focus();}
+  if(p<=(state.low+state.high)/2){setRange(p,state.high,"low",true);els.low.focus();}
   else{setRange(state.low,p,"high",true);els.high.focus();}
 });
 /* 键盘：方向键步进、Shift 大步、PageUp/Down ±100、Home/End 到允许边界。 */
@@ -367,33 +400,35 @@ els.low.addEventListener("keydown",e=>onThumbKeydown("low",e));
 els.high.addEventListener("keydown",e=>onThumbKeydown("high",e));
 /* 输入框双向同步：解析、校验、钳制，错误就地提示且不改区间。 */
 function parsePriceInput(input){
-  const raw=input.value.trim().replace(/[¥,，\s]/g,"");
-  if(!/^\d+$/.test(raw))return null;
-  return clamp(+raw,PARAMS.min,PARAMS.max);
+  const raw=input.value.trim();
+  if(!/^[¥￥]?(?:\d+|[1-9]\d{0,2}[,，]\d{3})$/.test(raw))return null;
+  const value=Number(raw.replace(/^[¥￥]/,"").replace(/[,，]/,""));
+  return value>=PARAMS.min&&value<=PARAMS.max?value:null;
 }
 function commitInput(which){
+  if(draft!==which)return;
+  draft=null;
   const input=which==="low"?els.inLow:els.inHigh;
   const v=parsePriceInput(input);
-  input.removeAttribute("data-valid");
   if(v==null){
     input.setAttribute("aria-invalid","true");
-    els.err.textContent="请输入 0–1000 的整数价格。";
-    input.value=which==="low"?state.low:state.high;
+    input.value=state[which];
+    els.err.textContent=(which==="low"?"最低价":"最高价")+"仍为 ¥"+state[which]+"。请输入 0–1000 的整数，如 150 或 ¥1,000。";
     return;
   }
-  input.removeAttribute("aria-invalid");els.err.textContent="";
   if(which==="low")setRange(v,state.high,"low",true);
   else setRange(state.low,v,"high",true);
-  input.value=which==="low"?state.low:state.high;
   input.setAttribute("data-valid","");
 }
 for(const [which,input] of [["low",els.inLow],["high",els.inHigh]]){
   input.addEventListener("input",()=>{
+    draft=which;
     input.removeAttribute("data-valid");
     input.removeAttribute("aria-invalid");
     if(!els.inLow.hasAttribute("aria-invalid")&&!els.inHigh.hasAttribute("aria-invalid"))els.err.textContent="";
   });
   input.addEventListener("change",()=>commitInput(which));
+  input.addEventListener("blur",()=>commitInput(which));
   input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();commitInput(which);}});
 }
 /* 预设与清除。 */
@@ -412,7 +447,7 @@ $("gapRange").addEventListener("input",e=>{
   setRange(state.low,state.high,null);
 });
 $("gapRange").addEventListener("change",announceRange);
-$("binsSel").addEventListener("change",e=>{state.bins=+e.target.value;render();});
+$("binsSel").addEventListener("change",e=>{state.bins=+e.target.value;renderHistogram();});
 setRange(100,600,null);
 </script>
 </body>
