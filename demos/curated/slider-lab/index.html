@@ -63,6 +63,11 @@ table.items th,table.items td{border-bottom:1px solid var(--line);padding:5px 4p
 .s-ticks{position:relative;height:26px;margin:0 0 2px}
 .tick-label{position:absolute;transform:translateX(-50%);border:none;background:none;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--muted);cursor:pointer;padding:3px 1px;font-variant-numeric:tabular-nums}
 .tick-label:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:430px), (any-pointer:coarse){
+  .s-ticks{height:46px}
+  .tick-label.major{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0}
+  .tick-label.minor{pointer-events:none;cursor:default}
+}
 summary{min-width:44px;min-height:44px;padding:10px 0;cursor:pointer}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 footer a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--accent);text-underline-offset:3px}
@@ -144,6 +149,7 @@ function clampValue(s,v){if(v<s.min)return s.min;if(v>s.max)return s.max;return 
 function onGrid(s,v){const k=(v-s.min)/s.step;return Math.abs(k-Math.round(k))<1e-9;}
 function percentOf(s,v){return Math.round(((v-s.min)/(s.max-s.min))*1000)/10;}
 function ticksFor(s){const out=[];for(let v=s.min;v<=s.max+1e-9;v=Math.round((v+s.tickStep)*1000)/1000)out.push(v);return out;}
+function isMajorTick(s,index){return index%2===0||index===ticksFor(s).length-1;}
 function formatValue(s,v){if(s.id==='exposure')return (v>0?'+':'')+trimNum(v)+' EV';return trimNum(v)+s.unit;}
 function valueTextOf(s,v){if(s.id==='temp')return (v<0?'零下 '+trimNum(-v):trimNum(v))+' 摄氏度';
 if(s.id==='humidity')return '百分之 '+trimNum(v);
@@ -192,15 +198,41 @@ const els={};
 SLIDERS.forEach(function(s){
 const block=document.createElement('div');block.className='slider-block';
 let ticks='';ticksFor(s).forEach(function(tv){ticks+='<span class="tick" style="left:'+percentOf(s,tv)+'%"></span>';});
-let labels='';ticksFor(s).forEach(function(tv){labels+='<button type="button" class="tick-label" data-tick="'+s.id+'" data-value="'+tv+'" style="left:'+percentOf(s,tv)+'%" aria-label="将'+escapeHtml(s.label)+'设为 '+escapeHtml(formatValue(s,tv))+'">'+escapeHtml(trimNum(tv))+'</button>';});
+let labels='';ticksFor(s).forEach(function(tv,index){
+  const major=isMajorTick(s,index);
+  labels+='<button type="button" class="tick-label '+(major?'major':'minor')+'" data-tick="'+s.id+'" data-value="'+tv+'" style="left:'+percentOf(s,tv)+'%" aria-label="将'+escapeHtml(s.label)+'设为 '+escapeHtml(formatValue(s,tv))+'">'+escapeHtml(trimNum(tv))+'</button>';
+});
 block.innerHTML='<div class="s-head"><span class="s-label" id="label-'+s.id+'">'+escapeHtml(s.label)+'</span><span class="s-value" id="value-'+s.id+'"></span></div>'
 +'<div class="track-wrap" id="track-'+s.id+'"><div class="track-rail"></div><div class="track-fill" id="fill-'+s.id+'"></div>'+ticks
 +'<div class="thumb" id="thumb-'+s.id+'" role="slider" tabindex="0" aria-labelledby="label-'+s.id+'" aria-valuemin="'+s.min+'" aria-valuemax="'+s.max+'" aria-valuenow="'+s.initial+'" aria-valuetext="'+escapeHtml(valueTextOf(s,s.initial))+'"></div></div>'
 +'<div class="s-ticks">'+labels+'</div>';
 stage.appendChild(block);
 els[s.id]={thumb:block.querySelector('#thumb-'+s.id),fill:block.querySelector('#fill-'+s.id),value:block.querySelector('#value-'+s.id),track:block.querySelector('#track-'+s.id)};});
-let lastAnnounce=0;
-function announce(msg){const now=Date.now();if(now-lastAnnounce<400)return;lastAnnounce=now;const live=document.getElementById('live');live.textContent='';window.setTimeout(function(){live.textContent=msg;},30);}
+const coarseQuery=matchMedia('(max-width:430px), (any-pointer: coarse)');
+function syncTickTargets(){
+  const narrow=coarseQuery.matches;
+  document.querySelectorAll('.tick-label.minor').forEach(function(button){
+    button.tabIndex=narrow?-1:0;
+    if(narrow)button.setAttribute('aria-disabled','true');else button.removeAttribute('aria-disabled');
+  });
+}
+syncTickTargets();
+coarseQuery.addEventListener('change',syncTickTargets);
+let lastAnnounce=0,announceTimer=0,liveTimer=0,pendingAnnouncement='';
+function flushAnnouncement(){
+  lastAnnounce=Date.now();
+  const live=document.getElementById('live');
+  if(liveTimer)window.clearTimeout(liveTimer);
+  live.textContent='';
+  liveTimer=window.setTimeout(function(){live.textContent=pendingAnnouncement;liveTimer=0;},30);
+}
+function announce(msg){
+  pendingAnnouncement=msg;
+  const wait=lastAnnounce?Math.max(0,400-(Date.now()-lastAnnounce)):0;
+  if(announceTimer)window.clearTimeout(announceTimer);
+  if(wait===0)flushAnnouncement();
+  else announceTimer=window.setTimeout(function(){announceTimer=0;flushAnnouncement();},wait);
+}
 hooks.announce=announce;
 function renderAll(){const sm=summary();
 document.querySelectorAll('[data-snap]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-snap')===sm.snapMode?'true':'false');});
@@ -245,6 +277,7 @@ else if(ev.key==='PageDown'){ev.preventDefault();stepValue(s.id,-LARGE_STEPS);}
 else if(ev.key==='Home'){ev.preventDefault();goBoundary(s.id,'min');}
 else if(ev.key==='End'){ev.preventDefault();goBoundary(s.id,'max');}});});
 document.querySelectorAll('[data-tick]').forEach(function(b){b.addEventListener('click',function(){
+if(b.classList.contains('minor')&&coarseQuery.matches)return;
 setValue(b.getAttribute('data-tick'),parseFloat(b.getAttribute('data-value')),{source:'tick'});});});
 document.querySelectorAll('[data-snap]').forEach(function(b){b.addEventListener('click',function(){setSnapMode(b.getAttribute('data-snap'));});});
 document.getElementById('reset-all').addEventListener('click',function(){resetAll();});

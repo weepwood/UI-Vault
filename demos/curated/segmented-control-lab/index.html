@@ -13,7 +13,7 @@
    激活口径对照：activation='auto'（选中跟随焦点，APG 单选组默认口径，也是 Carbon 用法页所述「焦点即选中」）与 'manual'（手动激活，Carbon 用法页所述另一种选择）可切换对照；由 manual 切回 auto 时立即以当前聚焦段同步提交（setActivation 内处理），避免双值长期不一致。
    指示器几何：段宽固定写在 SEGMENTS 数据里，geometryFor 按在场顺序累加 left = PAD + Σ(前段宽 + GAP)；指示器（选中段下方的滑动块）left/width 完全由 indicatorFor 从选中段几何派生，渲染层不得另算；手动口径下另有焦点轮廓（虚线框）由 focusGeometry 同源派生，双值在视觉上同时可读。几何用数据定宽而非实测 offsetWidth，是为了让逻辑可脱离 DOM 断言——生产迁移口径（实测回填）写在 DESIGN。
    键盘口径：←/→/↑/↓ 移动焦点（跳过禁用段、首尾钳制不循环——APG 单选组原文为循环，本实验偏离并在 DESIGN 写明理由：分段两端是明确的粒度端点，循环会把「想到年视图」误绕回日视图）；Home/End 到首/尾个可用段；Space/Enter 激活聚焦段（自动口径下已然选中、无动作）。点选永远直接提交（两种口径一致，指针没有「只看不选」的中间态），点选禁用段被拦截并播报原因。
-   段数增减：可选段「自定义」经 toggleSegment 加入/移除，移除的若是当前选中段或聚焦段，回退到第一个可用段（经 setSelected 提交、焦点随之），并播报；段集合变化后几何整体重派生，指示器随之重定位。
+   段数增减：移除已选的「自定义」经 setSelected 回退到首个可用段；手动模式仅移除待确认的焦点段时保留已提交值。轨道始终展示移除后的选中段。
    可调交互：激活口径（自动/手动）、可选段增减、减少动效开关（与系统偏好叠加）。
    减少动效：prefers-reduced-motion 或页内开关开启时，指示器滑动过渡关停、直接落位；状态机口径完全一致。
    与近邻区别：rating-lab 是评分档位单选（同为 radiogroup，但值是评分、无指示器几何与激活口径对照），carousel-lab 的指示器是轮播页码（非值选择、无 roving 单选组语义），split-pane-lab 是 separator 的比例 valuenow；普通资产 magnetic-view-switcher 是磁吸装饰层的视图切换成品组件（非 curated、无语义/激活口径对照）。
@@ -25,10 +25,12 @@ main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-@media(min-width:900px){.grid{grid-template-columns:320px minmax(0,1fr)}}
+@media(min-width:900px){
+  .grid{grid-template-columns:320px minmax(0,1fr)}
+  .side{position:sticky;top:16px}
+}
 .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.side{position:sticky;top:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.act{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
 button.act[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -237,13 +239,11 @@ function toggleSegment(i){
   state.counts.toggles++;
   if(state.segments.includes(i)){
     state.segments=state.segments.filter(x=>x!==i);
-    if(state.selected===i||state.focused===i){
-      const fallback=firstEnabled(state);
-      state.focused=fallback;
-      if(state.selected===i)setSelected(fallback,'fallback');
-    }
-    state.lastNote='已移除「'+SEGMENTS[i].label+'」段';
-    return{ok:true,present:false};
+    const wasSelected=state.selected===i;
+    if(wasSelected)setSelected(firstEnabled(state),'fallback');
+    else if(state.focused===i)state.focused=state.selected;
+    state.lastNote='已移除「'+SEGMENTS[i].label+'」段，'+(wasSelected?'回到':'仍选中')+'「'+SEGMENTS[state.selected].label+'」';
+    return{ok:true,present:false,revealIndex:state.selected};
   }
   state.segments=state.segments.concat(i).sort((a,b)=>a-b);
   state.lastNote='已加入「'+SEGMENTS[i].label+'」段';
@@ -265,7 +265,7 @@ function summary(s){
 }
 // === LOGIC END ===
 const $=id=>document.getElementById(id);
-const trackEl=$('seg-track'),liveEl=$('live'),feedbackEl=$('feedback'),contentEl=$('content-view');
+const trackEl=$('seg-track'),segWrap=trackEl.parentElement,liveEl=$('live'),feedbackEl=$('feedback'),contentEl=$('content-view');
 let lastAnnounce=0;
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function announce(msg){
@@ -274,16 +274,41 @@ function announce(msg){
   lastAnnounce=now;liveEl.textContent=msg;
 }
 function setFeedback(msg){feedbackEl.textContent=msg;announce(msg);}
+function segmentButton(index){return trackEl.querySelector('.seg[data-index="'+index+'"]');}
+function revealSegment(index){
+  const button=segmentButton(index);
+  if(!button)return;
+  const wrapRect=segWrap.getBoundingClientRect();
+  const buttonRect=button.getBoundingClientRect();
+  if(buttonRect.left<wrapRect.left)segWrap.scrollLeft-=wrapRect.left-buttonRect.left;
+  else if(buttonRect.right>wrapRect.right)segWrap.scrollLeft+=buttonRect.right-wrapRect.right;
+}
 function renderAll(){
   const s=summary(state);
   const ind=s.indicator;
-  let html='<div class="seg-indicator" style="left:'+ind.left+'px;width:'+ind.width+'px"></div>';
-  if(state.activation==='manual'&&s.diverged&&s.focusGeo)html+='<div class="seg-focusring" style="left:'+s.focusGeo.left+'px;width:'+s.focusGeo.width+'px"></div>';
+  let indicator=trackEl.querySelector('.seg-indicator');
+  if(!indicator){indicator=document.createElement('div');indicator.className='seg-indicator';trackEl.prepend(indicator);}
+  indicator.style.left=ind.left+'px';indicator.style.width=ind.width+'px';
+  let focusRing=trackEl.querySelector('.seg-focusring');
+  if(!focusRing){focusRing=document.createElement('div');focusRing.className='seg-focusring';trackEl.prepend(focusRing);}
+  focusRing.style.left=(s.focusGeo?s.focusGeo.left:ind.left)+'px';
+  focusRing.style.width=(s.focusGeo?s.focusGeo.width:ind.width)+'px';
+  focusRing.hidden=!(state.activation==='manual'&&s.diverged&&s.focusGeo);
+  const present=new Set(state.segments);
+  for(const button of [...trackEl.querySelectorAll('.seg')]){
+    if(!present.has(Number(button.dataset.index)))button.remove();
+  }
   for(const i of state.segments){
     const seg=SEGMENTS[i];
-    html+='<button type="button" class="seg" role="radio" data-index="'+i+'" style="width:'+seg.width+'px" aria-checked="'+(i===state.selected)+'" tabindex="'+(i===state.focused?0:-1)+'"'+(seg.disabled?' aria-disabled="true"':'')+'>'+escapeHtml(seg.label)+'</button>';
+    let button=segmentButton(i);
+    if(!button){button=document.createElement('button');button.type='button';button.className='seg';button.setAttribute('role','radio');button.dataset.index=String(i);}
+    button.style.width=seg.width+'px';
+    button.setAttribute('aria-checked',String(i===state.selected));
+    button.tabIndex=i===state.focused?0:-1;
+    if(seg.disabled)button.setAttribute('aria-disabled','true');else button.removeAttribute('aria-disabled');
+    if(button.textContent!==seg.label)button.textContent=seg.label;
+    if(button.parentNode!==trackEl)trackEl.append(button);
   }
-  trackEl.innerHTML=html;
   trackEl.style.minWidth=s.totalWidth+'px';
   contentEl.innerHTML='<h3>'+escapeHtml(s.content.label)+'</h3><p class="metric">'+escapeHtml(s.content.metricLabel)+' <b>'+escapeHtml(s.content.metricValue)+'</b></p><p class="muted">'+escapeHtml(s.content.note)+'</p>';
   $('stat-selected').textContent=s.selectedLabel;
@@ -298,7 +323,7 @@ function renderAll(){
   $('reduced-toggle').setAttribute('aria-pressed',String(state.reduced));
   document.body.classList.toggle('reduced',state.reduced);
 }
-function afterChange(msg){renderAll();if(msg)setFeedback(msg);}
+function afterChange(msg,revealIndex){renderAll();if(revealIndex!==undefined)revealSegment(revealIndex);if(msg)setFeedback(msg);}
 function focusSegment(i){
   const btn=trackEl.querySelector('[data-index="'+i+'"]');
   if(btn)btn.focus();
@@ -340,7 +365,7 @@ $('activation-toggle').addEventListener('click',()=>{
 });
 $('custom-toggle').addEventListener('click',()=>{
   const r=toggleSegment(OPTIONAL_INDEX);
-  afterChange(r.ok?state.lastNote:'');
+  afterChange(r.ok?state.lastNote:'',r.revealIndex);
 });
 $('reduced-toggle').addEventListener('click',()=>{
   setReduced(!state.reduced);
