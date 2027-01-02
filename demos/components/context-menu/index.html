@@ -8,7 +8,7 @@
 :root{color-scheme:light dark;--canvas:light-dark(#f3f5f6,#141a1f);--surface:light-dark(#fff,#222b32);--ink:light-dark(#26313a,#eaf0f4);--muted:light-dark(#606d77,#abb9c4);--line:light-dark(#dce2e5,#3b4953);--accent:light-dark(#385e7b,#a3cbea);--soft:light-dark(#eaf0f4,#30414e);--danger:light-dark(#b3372f,#ff9d94);--shadow:0 10px 34px light-dark(#20374826,#00000073);font:14px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);display:grid;place-items:center;padding:28px 16px}
 main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.lede{margin:0;font-size:13px;color:var(--muted)}
-.stage{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.stage{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);user-select:none;-webkit-touch-callout:none}
 .files{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .file{display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 @media (hover: hover){.file:hover:where(:not(:disabled)){background:var(--soft)}}
@@ -18,11 +18,11 @@ main{width:min(100%,460px);min-width:0}h1{font-size:22px;letter-spacing:-.03em;m
 .file .mt{font-size:12px;line-height:1.5;color:var(--muted);white-space:nowrap}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hint{margin:14px 2px 0;font-size:12px;color:var(--muted)}
-.ctx{position:fixed;z-index:9;width:232px;max-width:calc(100vw - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.ctx{position:fixed;z-index:9;width:232px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 [hidden]{display:none!important}
 .ctx .hl{position:absolute;z-index:0;border-radius:8px;background:var(--soft);opacity:0;pointer-events:none;transition:top .16s cubic-bezier(.2,.8,.2,1),height .16s cubic-bezier(.2,.8,.2,1),opacity .12s}
 .ctxlabel{padding:7px 9px 4px;font-size:12px;line-height:1.5;font-weight:600;letter-spacing:.04em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mi{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:6px 9px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.mi{position:relative;z-index:1;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:6px 9px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
 .mi .lbl{flex:1;min-width:0}
 .mi .sc{flex:none;font-size:12px;line-height:1.5;color:var(--muted)}
 .mi .tick{width:16px;flex:none;text-align:center;font-size:13px;color:var(--accent);visibility:hidden}
@@ -58,8 +58,7 @@ button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 <p class="hint">在任意文件行上右键试试；在空白处右键，菜单作用于「当前文件夹」。选中行会被标记。</p>
 </section>
 <p class="result" id="result" role="status">菜单未打开。</p>
-</main>
-<div class="ctx" id="ctx" role="menu" aria-label="上下文菜单" hidden>
+<div class="ctx" id="ctx" role="menu" aria-labelledby="ctxlabel" hidden>
 <div class="hl" id="hl" aria-hidden="true"></div>
 <div class="ctxlabel" id="ctxlabel" role="presentation">当前文件夹</div>
 <button class="mi" type="button" role="menuitem" data-act="打开"><span class="lbl">打开</span><span class="sc">Enter</span></button>
@@ -71,29 +70,36 @@ button:disabled{cursor:not-allowed;opacity:.45;transition:opacity 220ms}
 <div class="msep" role="separator"></div>
 <button class="mi danger" type="button" role="menuitem" data-act="移到废纸篓"><span class="lbl">移到废纸篓</span><span class="sc">⌫</span></button>
 </div>
+</main>
 <script>
 const $=id=>document.getElementById(id);
 const stage=$('stage'),ctx=$('ctx'),hl=$('hl'),ctxlabel=$('ctxlabel'),result=$('result');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const files=[...stage.querySelectorAll('.file')];
-let isOpen=false,active=null,returnFocus=null,targetName='当前文件夹',morphAnim=null;
-let typeBuf='',typeTimer=null,pressTimer=null,pressStart=null;
+const pinned=new Set(),pin=ctx.querySelector('[data-check]');
+let isOpen=false,returnFocus=null,targetName='当前文件夹',morphAnim=null;
+let typeBuf='',typeTimer=null,pressTimer=null,pressStart=null,heldTouch=false;
 
 const items=()=>[...ctx.querySelectorAll('.mi')].filter(el=>!el.disabled);
 function moveHL(item){
-  if(!item){hl.style.opacity='0';return;}
-  const hr=ctx.getBoundingClientRect(),r=item.getBoundingClientRect();
-  hl.style.left=(r.left-hr.left)+'px';hl.style.width=r.width+'px';
-  hl.style.top=(r.top-hr.top)+'px';hl.style.height=r.height+'px';hl.style.opacity='1';
+  hl.style.left=item.offsetLeft+'px';hl.style.width=item.offsetWidth+'px';
+  hl.style.top=item.offsetTop+'px';hl.style.height=item.offsetHeight+'px';hl.style.opacity='1';
 }
-function setActive(item,{focus=false}={}){active=item;moveHL(item);if(focus&&item)item.focus({preventScroll:true});}
+function setActive(item,{focus=false}={}){
+  moveHL(item);
+  if(focus){item.focus({preventScroll:true});item.scrollIntoView({block:'nearest'});}
+}
 function announce(t){result.textContent=t;}
 
 function openMenu(x,y,{keyboard=false,fromEl=null,name='当前文件夹'}={}){
   targetName=name;ctxlabel.textContent=name;
+  pin.setAttribute('aria-checked',String(pinned.has(name)));
   returnFocus=fromEl||document.activeElement;
-  files.forEach(f=>f.classList.toggle('sel',!!fromEl&&f===fromEl));
-  isOpen=true;ctx.hidden=false;
+  files.forEach(f=>{
+    f.classList.toggle('sel',f===fromEl);
+    f.setAttribute('aria-expanded',String(f===fromEl));
+  });
+  isOpen=true;ctx.hidden=false;ctx.scrollTop=0;
   // 先以隐藏外尺寸量取，再钳制进视口
   const w=ctx.offsetWidth,h=ctx.offsetHeight,m=8;
   const left=Math.max(m,Math.min(x,innerWidth-w-m));
@@ -113,51 +119,80 @@ function openMenu(x,y,{keyboard=false,fromEl=null,name='当前文件夹'}={}){
 function closeMenu(restore=true){
   if(!isOpen)return;isOpen=false;
   if(morphAnim){morphAnim.cancel();morphAnim=null;}
-  ctx.hidden=true;active=null;hl.style.opacity='0';
+  ctx.hidden=true;hl.style.opacity='0';
+  files.forEach(f=>f.setAttribute('aria-expanded','false'));
+  typeBuf='';clearTimeout(typeTimer);
+  announce('菜单已关闭。');
   if(restore&&returnFocus&&returnFocus.focus)returnFocus.focus({preventScroll:true});
 }
 function activate(item){
   if(!item)return;
   if(item.dataset.check!==undefined){
-    const now=item.getAttribute('aria-checked')!=='true';
+    const now=!pinned.has(targetName);
+    if(now)pinned.add(targetName);else pinned.delete(targetName);
     item.setAttribute('aria-checked',String(now));
     announce('已'+(now?'置顶':'取消置顶')+'「'+targetName+'」，菜单保持打开。');return;
   }
-  announce('已对「'+targetName+'」执行：'+item.dataset.act+'。');
   closeMenu(true);
+  announce('演示「'+targetName+'」的操作：'+item.dataset.act+'。');
 }
 
 /* 右键唤出 */
 stage.addEventListener('contextmenu',e=>{
   e.preventDefault();
+  // 触屏只由下方的计时器唤出，系统菜单事件不能绕过移动取消或重复开菜单。
+  if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||pressStart||heldTouch)return;
   const row=e.target.closest('.file');
   openMenu(e.clientX,e.clientY,{fromEl:row||null,name:row?row.dataset.name:'当前文件夹'});
 });
 /* 长按唤出（触摸） */
+function cancelPress(){clearTimeout(pressTimer);pressStart=null;}
 stage.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch')return;
-  pressStart={x:e.clientX,y:e.clientY};
+  if(!e.isPrimary)return;
+  heldTouch=false;
+  pressStart={id:e.pointerId,x:e.clientX,y:e.clientY};
   const row=e.target.closest('.file');
-  clearTimeout(pressTimer);
-  pressTimer=setTimeout(()=>{openMenu(pressStart.x,pressStart.y,{fromEl:row||null,name:row?row.dataset.name:'当前文件夹'});},600);
+  pressTimer=setTimeout(()=>{
+    const {x,y}=pressStart;
+    cancelPress();
+    heldTouch=true;
+    openMenu(x,y,{fromEl:row,name:row?row.dataset.name:'当前文件夹'});
+  },600);
 });
-stage.addEventListener('pointermove',e=>{
-  if(pressStart&&Math.hypot(e.clientX-pressStart.x,e.clientY-pressStart.y)>10){clearTimeout(pressTimer);pressStart=null;}
+// 菜单贴边时可能正好盖住指尖，只取消这一次长按松手合成的点击。
+stage.addEventListener('touchend',e=>{
+  if(heldTouch&&e.cancelable)e.preventDefault();
+  heldTouch=false;
+},{passive:false});
+stage.addEventListener('touchcancel',()=>{heldTouch=false;});
+document.addEventListener('pointermove',e=>{
+  if(pressStart?.id===e.pointerId&&Math.hypot(e.clientX-pressStart.x,e.clientY-pressStart.y)>10)cancelPress();
 });
-['pointerup','pointercancel'].forEach(t=>stage.addEventListener(t,()=>{clearTimeout(pressTimer);pressStart=null;}));
+for(const type of ['pointerup','pointercancel']){
+  document.addEventListener(type,e=>{if(pressStart?.id===e.pointerId)cancelPress();});
+}
+addEventListener('blur',cancelPress);
 /* 键盘唤出：Shift+F10 / 菜单键 */
-files.forEach(f=>f.addEventListener('keydown',e=>{
-  if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){
-    e.preventDefault();
-    const r=f.getBoundingClientRect();
-    openMenu(r.left+10,r.bottom+2,{keyboard:true,fromEl:f,name:f.dataset.name});
-  }
-}));
-ctx.addEventListener('pointerover',e=>{
+files.forEach(f=>{
+  f.setAttribute('aria-haspopup','menu');
+  f.setAttribute('aria-expanded','false');
+  f.addEventListener('keydown',e=>{
+    if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){
+      e.preventDefault();
+      const r=f.getBoundingClientRect();
+      openMenu(r.left+10,r.bottom+2,{keyboard:true,fromEl:f,name:f.dataset.name});
+    }
+  });
+});
+// 菜单贴边展开时可能移到静止指针下方，不能让它覆盖键盘刚移到的高亮。
+ctx.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
   const row=e.target.closest('.mi');if(row)setActive(row);
 });
 ctx.addEventListener('click',e=>{
-  const row=e.target.closest('.mi');if(row)activate(row);
+  const row=e.target.closest('.mi');
+  if(row){setActive(row,{focus:true});activate(row);}
 });
 ctx.addEventListener('keydown',e=>{
   const cur=document.activeElement.closest?document.activeElement.closest('.mi'):null;
@@ -168,22 +203,26 @@ ctx.addEventListener('keydown',e=>{
     case 'ArrowUp':e.preventDefault();go(idx-1);break;
     case 'Home':e.preventDefault();go(0);break;
     case 'End':e.preventDefault();go(level.length-1);break;
-    case 'Escape':e.preventDefault();announce('菜单已关闭。');closeMenu(true);break;
-    case 'Tab':closeMenu(false);break;
-    case 'Enter':case ' ':if(cur){e.preventDefault();activate(cur);}break;
+    case 'Escape':e.preventDefault();closeMenu(true);break;
+    case 'Tab':closeMenu(true);break;
+    case 'Enter':case ' ':if(cur){e.preventDefault();if(!e.repeat)activate(cur);}break;
     default:
       if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
         typeBuf+=e.key.toLowerCase();clearTimeout(typeTimer);typeTimer=setTimeout(()=>typeBuf='',600);
         for(let k=0;k<level.length;k++){
           const it=level[(idx+1+k)%level.length];
-          if(it.textContent.trim().toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
+          if(it.querySelector('.lbl').textContent.toLowerCase().startsWith(typeBuf)){setActive(it,{focus:true});break;}
         }
       }
   }
 });
-document.addEventListener('pointerdown',e=>{if(isOpen&&!ctx.contains(e.target))closeMenu(false);},true);
-document.addEventListener('scroll',()=>closeMenu(false),{capture:true,passive:true});
-addEventListener('resize',()=>closeMenu(false));
+document.addEventListener('pointerdown',e=>{
+  cancelPress();
+  if(isOpen&&!ctx.contains(e.target))closeMenu(false);
+},true);
+function dismiss(){cancelPress();closeMenu(true);}
+document.addEventListener('scroll',e=>{if(e.target!==ctx)dismiss();},{capture:true,passive:true});
+addEventListener('resize',dismiss);
 </script>
 </body>
 </html>
