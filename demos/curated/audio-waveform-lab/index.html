@@ -119,7 +119,7 @@ input:disabled{opacity:.6;cursor:not-allowed}
 <h1>音频波形选区 · 拖选片段、播放头与循环试听</h1>
 <p class="sub">虚构的 48 秒录音波形（固定种子合成峰值，不加载音频文件）。在波形上拖拽选片段，拖选区边缘微调、拖选区内部整体移动；播放为模拟推进，可开启 WebAudio 合成提示音。参考 wavesurfer.js 的波形与 regions 交互方向独立实现。</p>
 </header>
-<div class="layout">
+<main class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
 <h2 id="stage-title">波形与选区</h2>
 <p class="note">拖拽新建选区，单击定位播放头，双击全选，Esc 清除选区。Ctrl/⌘+滚轮以指针为中心缩放，Shift+滚轮横向平移。</p>
@@ -173,7 +173,7 @@ aria-valuemin="0" aria-valuemax="48" aria-valuenow="0" aria-valuetext="播放头
 </ul>
 <div class="export-box" id="exportBox">模拟导出：未选片段时导出全长 0:00.0–0:48.0。</div>
 </aside>
-</div>
+</main>
 <footer>设计参考 <a href="https://github.com/katspaugh/wavesurfer.js">wavesurfer.js</a>（katspaugh 与贡献者，BSD-3-Clause）的波形渲染与 regions 选区方向；本页为独立重实现，未复制源码、未引入依赖，波形与段落均为虚构演示数据，不保存、不外发。</footer>
 </div>
 <p class="sr-only" id="live" aria-live="polite"></p>
@@ -357,7 +357,9 @@ function zoomAt(anchorTime,factor){
 }
 
 /* ---- 模拟播放 + WebAudio 合成提示音 ---- */
-let audioCtx=null,oscillator=null,gainNode=null,rafId=null,lastStamp=null;
+let audioCtx=null,oscillator=null,gainNode=null,rafId=null;
+let lastStamp=null,lastPaintStamp=null;
+const reducedPaintInterval=250;
 function startSynth(){
  if(!state.synth)return;
  try{
@@ -379,28 +381,46 @@ function updateSynth(){
 }
 function advancePlayhead(dt){
  const sel=state.selection;
- state.playhead+=dt*state.speed;
  const limit=sel?sel.end:PARAMS.duration;
- if(state.playhead>=limit){
+ // 手动定位或缩短选区可能让播放头越过终点，跳过的距离不算播放时间。
+ state.playhead=Math.min(state.playhead,limit)+dt*state.speed;
+ // 仅消除逐帧浮点累加在边界留下的误差。
+ const epsilon=1e-9;
+ if(state.playhead>=limit-epsilon){
   if(state.loop){
-   state.playhead=sel?sel.start:0;state.loops++;
-   if(state.loops%4===0)announce('选区已循环 '+state.loops+' 次');
+   const start=sel?sel.start:0,span=limit-start;
+   const turns=Math.floor((state.playhead-start+epsilon)/span);
+   const previous=state.loops;
+   state.loops+=turns;
+   state.playhead=Math.max(start,state.playhead-turns*span);
+   if(Math.floor(state.loops/4)>Math.floor(previous/4)){
+    announce((sel?'选区':'全长')+'已循环 '+state.loops+' 次');
+   }
   }else{
-   state.playhead=limit;pausePlayback();
+   state.playhead=limit;
+   if(state.follow)ensureVisible(limit);
+   pausePlayback();
    announce(sel?'选区播放结束':'播放结束');
    return;
   }
  }
  if(state.follow)ensureVisible(state.playhead);
- updateSynth();renderWaveform();
+ updateSynth();
 }
 function playbackFrame(stamp){
  if(!state.playing)return;
- if(lastStamp==null)lastStamp=stamp;
- let dt=(stamp-lastStamp)/1000;lastStamp=stamp;
- if(reducedMotion.matches)dt=Math.round(dt*4)/4; /* 减少动效：播放头按 0.25 秒跳步 */
+ if(lastStamp==null)lastStamp=lastPaintStamp=stamp;
+ const dt=(stamp-lastStamp)/1000;
+ lastStamp=stamp;
  if(dt>0)advancePlayhead(dt);
- if(state.playing)rafId=requestAnimationFrame(playbackFrame);
+ if(!state.playing)return;
+ // 播放时钟按真实帧间隔推进。减少动效只限制重绘，未满 250ms 的余量留给下次。
+ const elapsed=stamp-lastPaintStamp;
+ if(dt>0&&(!reducedMotion.matches||elapsed>=reducedPaintInterval)){
+  lastPaintStamp=reducedMotion.matches?stamp-elapsed%reducedPaintInterval:stamp;
+  renderWaveform();
+ }
+ rafId=requestAnimationFrame(playbackFrame);
 }
 function startPlayback(fromSelection){
  const sel=state.selection;
