@@ -22,10 +22,10 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .lb{position:fixed;inset:0;z-index:50;display:none;background:light-dark(rgb(24 28 25/.9),rgb(8 10 9/.94));color:#f2f5f2}
 .lb.open{display:flex;flex-direction:column}
 .lbtop{display:flex;align-items:center;gap:10px;padding:12px 16px}
-.lbcount{font-variant-numeric:tabular-nums;font-weight:600}
+.lbcount{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
 .lbcap{color:#c8d2c9;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbbtns{margin-left:auto;display:flex;gap:8px}
-.lbbtn{width:38px;height:38px;border-radius:10px;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
+.lbbtn{min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center}
 .viewport{flex:1;overflow:hidden;position:relative;touch-action:none}
 .inner{position:absolute;inset:0;display:grid;place-items:center;will-change:transform}
 .holder{width:min(86vw,980px);aspect-ratio:4/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0/.5)}
@@ -36,9 +36,14 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 @keyframes inR{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
 @keyframes inL{from{transform:translateX(-56px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
-.navbtn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgb(255 255 255/.35);background:rgb(0 0 0/.35);color:#fff;font-size:22px;cursor:pointer;z-index:3}
+.navbtn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgb(255 255 255/.35);background:rgb(0 0 0/.56);color:#fff;font-size:22px;cursor:pointer;z-index:3}
 .navprev{left:14px}.navnext{right:14px}
-@media (max-width:560px){.gallery{grid-template-columns:repeat(2,1fr)}.holder{width:92vw}}
+@media (max-width:560px){
+  .gallery{grid-template-columns:repeat(2,1fr)}
+  .holder{width:92vw}
+  .lbtop{flex-wrap:wrap;row-gap:6px}
+  .lbcap{order:1;flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 /* 查看器左右键依赖 translateY(-50%) 居中，反馈只改变底色和内描边。 */
@@ -65,7 +70,7 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .navbtn:not(:disabled):active{background-color:rgb(0 0 0/.8);box-shadow:inset 0 0 0 2px #fff}
 button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 @media (any-pointer: coarse){
-  .lbbtn{min-width:44px;min-height:44px;--press-scale:1}
+  .lbbtn{--press-scale:1}
 }
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -86,7 +91,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="图片查看器">
   <div class="lbtop">
     <span class="lbcount" id="lbcount">1 / 6</span>
-    <span class="lbcap" id="lbcap"></span>
+    <span class="lbcap" id="lbcap" aria-live="polite"></span>
     <div class="lbbtns">
       <button class="lbbtn" id="zoomout" type="button" aria-label="缩小">−</button>
       <button class="lbbtn" id="zoomin" type="button" aria-label="放大">+</button>
@@ -114,6 +119,7 @@ const gallery=document.getElementById('gallery'),lb=document.getElementById('lb'
 holder=document.getElementById('holder'),inner=document.getElementById('inner'),
 viewport=document.getElementById('viewport'),lbcount=document.getElementById('lbcount'),
 lbcap=document.getElementById('lbcap'),closeBtn=document.getElementById('lbclose');
+const album=document.querySelector('main');
 let cur=0,scale=1,tx=0,ty=0,lastThumb=null;
 SLIDES.forEach((s,i)=>{
   const b=document.createElement('button');b.type='button';b.className='thumb';
@@ -138,11 +144,13 @@ function show(i,dir){
   lbcap.textContent=SLIDES[cur].title+' · '+SLIDES[cur].sub;
 }
 function open(i,btn){
-  lastThumb=btn;lb.classList.add('open');document.body.style.overflow='hidden';
+  lastThumb=btn;album.inert=true;
+  lb.classList.add('open');document.body.style.overflow='hidden';
   show(i,null);closeBtn.focus();
 }
 function close(){
   lb.classList.remove('open');document.body.style.overflow='';
+  album.inert=false;
   if(lastThumb)lastThumb.focus();
 }
 function setZoom(s){
@@ -180,7 +188,16 @@ lb.addEventListener('pointerdown',e=>{downBg=e.target===viewport||e.target===inn
 lb.addEventListener('click',e=>{if(downBg&&(e.target===viewport||e.target===inner))close();});
 document.addEventListener('keydown',e=>{
   if(!lb.classList.contains('open'))return;
-  if(e.key==='Escape')close();
+  if(e.key==='Tab'){
+    // 显式接住首尾，避免浏览器把 Tab 交给 iframe 外的宿主。
+    const controls=lb.querySelectorAll('button:not([disabled])');
+    const first=controls[0],last=controls[controls.length-1];
+    if(!lb.contains(document.activeElement)||document.activeElement===(e.shiftKey?first:last)){
+      e.preventDefault();
+      (e.shiftKey?last:first).focus();
+    }
+  }
+  else if(e.key==='Escape'){e.preventDefault();close();}
   else if(e.key==='ArrowRight')show(cur+1,'next');
   else if(e.key==='ArrowLeft')show(cur-1,'prev');
   else if(e.key==='+'||e.key==='=')setZoom(scale*1.3);

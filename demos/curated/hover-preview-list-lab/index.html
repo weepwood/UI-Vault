@@ -7,7 +7,7 @@
 <style>
 /* TUNING
    主题：墨色索引列表 + 原创 SVG 场景；--panel-w/--panel-h 控制共享面板尺寸。
-   布局阈值：>760px 使用浮动面板，<=760px 改为行内展开，避免触摸设备依赖悬停。
+   布局阈值：宽度不超过 760px 或主指针为粗指针时使用行内图，其他情况在列表右侧显示共享浮图。
    交互：damping 决定面板纵向追赶速度，sceneDelay 决定快速划过时场景提交的停留时间；
    activeIndex 与 pointerY 是列表状态源，panelY 只做呈现插值，displayedIndex 只控制面板场景。
 */
@@ -33,7 +33,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,58px)
 .controls input[type=range]:where(:enabled:not(:focus-visible)):hover{outline:1px solid var(--accent);outline-offset:2px}
 .controls input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .controls input:disabled{opacity:.6;cursor:not-allowed}
-.reset{margin-left:auto;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.reset{min-height:44px;margin-left:auto;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
 
 .stage{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:12px 28px}
 .project-list{position:relative;z-index:1;margin:0;padding:0;list-style:none}
@@ -44,7 +44,8 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,58px)
 .project.is-active .project-row::before{opacity:.72;transform:scale(1)}
 .project-row:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;border-radius:14px}
 .index{color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
-.project.is-active .index{color:var(--accent);font-weight:800}
+.project.is-active{--muted:#535a50}
+.project.is-active .index{color:#983c25;font-weight:800}
 .project-main{min-width:0}
 .project-name{display:block;font-family:Georgia,"Songti SC",serif;font-size:clamp(24px,3.4vw,40px);line-height:1.12;font-weight:650;transition:transform .2s ease,color .2s ease}
 .project.is-active .project-name{transform:translateX(8px);color:#7d2d1d}
@@ -53,6 +54,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,5vw,58px)
 .arrow{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;font-size:20px;transition:transform .2s ease,background .2s ease,color .2s ease}
 .project.is-active .arrow{transform:rotate(-38deg);background:var(--ink);color:white}
 .inline-preview{display:none;margin:0 8px 22px;overflow:hidden;border-radius:18px;background:#222}
+.stage.is-inline .preview-panel{display:none}
+.stage.is-inline .project.is-expanded .inline-preview{display:block}
+.stage.is-inline + .controls{margin:18px 0 0}
 .inline-preview svg{display:block;width:100%;height:auto}
 .preview-panel{position:absolute;z-index:3;top:0;right:34px;width:var(--panel-w);height:var(--panel-h);overflow:hidden;border-radius:22px;background:#222;box-shadow:0 24px 55px rgba(45,35,22,.28);opacity:0;pointer-events:none;transform:translateY(0) scale(.96) rotate(-1deg);will-change:transform,opacity}
 .preview-panel.is-visible{opacity:1}
@@ -75,9 +79,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (max-width:760px){
   .page{width:min(100% - 20px,680px);padding-top:24px}
   .stage{padding:6px 16px;border-radius:20px}
-  .preview-panel{display:none}
+  .eyebrow{display:none}
+  .intro{margin:10px 0 16px}
   .project-row{grid-template-columns:38px minmax(0,1fr) 38px;gap:10px;padding:21px 2px}
-  .project.is-expanded .inline-preview{display:block}
   .controls{align-items:start}
   .reset{margin-left:0}
 }
@@ -110,7 +114,9 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 @media (any-pointer: coarse){
   .reset{min-width:44px;min-height:44px;--press-scale:1}
 }
-body:has(#reduceMotion:checked) button{transition:none!important}
+body:has(#reduceMotion:checked) :is(button,.project-name,.arrow),
+body:has(#reduceMotion:checked) .project-row::before{transition:none!important}
+body:has(#reduceMotion:checked) .project-name{transform:none}
 body:has(#reduceMotion:checked) .reset{transform:none!important}
 @media (prefers-reduced-motion: reduce){
   button{transition:none!important}
@@ -121,8 +127,8 @@ body:has(#reduceMotion:checked) .reset{transform:none!important}
 <body>
 <main class="page">
   <p class="eyebrow">Hover preview index</p>
-  <h1>在线悬停预览列表</h1>
-  <p class="intro">一列虚构项目索引共享一块浮动视觉面板。指针移动时，面板以阻尼插值追赶纵向位置；快速划过多行只更新高亮，场景等指针稍停后再提交。键盘聚焦会把面板固定在当前行旁，触摸与窄屏则改为行内展开。</p>
+  <h1>悬停预览列表</h1>
+  <p class="intro">悬停或用 Tab 聚焦项目，查看对应插画。触屏和窄屏点按展开，再点一次收起。以下六个项目均为虚构。</p>
 
   <section class="controls" aria-label="实验调节">
     <div class="control">
@@ -181,6 +187,7 @@ const live=document.querySelector('#live');
 const dampingInput=document.querySelector('#damping');
 const delayInput=document.querySelector('#sceneDelay');
 const reduceInput=document.querySelector('#reduceMotion');
+const inlinePreview=window.matchMedia('(max-width: 760px), (pointer: coarse)');
 const systemReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const state={
@@ -191,7 +198,6 @@ const state={
   targetY:0,
   visible:false,
   mode:'idle',
-  expandedIndex:-1,
   damping:Number(dampingInput.value),
   sceneDelay:Number(delayInput.value),
   manualReduced:false
@@ -214,7 +220,7 @@ function sceneSVG(project,index){
 
 list.innerHTML=projects.map((project,index)=>`
   <li class="project" data-index="${index}">
-    <button class="project-row" type="button" aria-expanded="false" aria-label="${project.name}，${project.desc}">
+    <button class="project-row" type="button" aria-label="${project.name}，${project.desc}">
       <span class="index">0${index+1}</span>
       <span class="project-main"><span class="project-name">${project.name}</span><span class="project-desc">${project.desc}</span></span>
       <span class="meta">${project.meta.replace('\n','<br>')}</span>
@@ -230,11 +236,11 @@ const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 
 function commitScene(index,announce=false){
   window.clearTimeout(sceneTimer);
-  if(index<0||index===state.displayedIndex)return;
+  if(announce)live.textContent=`当前项目：${projects[index].name}`;
+  if(index===state.displayedIndex)return;
   state.displayedIndex=index;
   panelScene.innerHTML=sceneSVG(projects[index],index);
   panelCaption.textContent=`0${index+1} · ${projects[index].name}`;
-  if(announce)live.textContent=`当前项目：${projects[index].name}`;
   render();
 }
 
@@ -271,17 +277,16 @@ function animatePanel(){
 }
 
 function setActive(index,y,mode,announce=false){
+  const changed=index!==state.activeIndex;
   const wasVisible=state.visible;
   state.activeIndex=index;
   state.pointerY=y;
   state.mode=mode;
-  state.visible=index>=0;
-  if(index>=0){
-    state.targetY=panelTargetFor(y);
-    if(!wasVisible||reduced())state.panelY=state.targetY;
-    if(mode==='pointer')scheduleScene(index);
-    else commitScene(index,announce);
-  }
+  state.visible=true;
+  state.targetY=panelTargetFor(y);
+  if(!wasVisible||reduced())state.panelY=state.targetY;
+  if(!wasVisible||mode==='keyboard')commitScene(index,announce);
+  else if(changed)scheduleScene(index);
   render();
   animatePanel();
 }
@@ -289,15 +294,17 @@ function setActive(index,y,mode,announce=false){
 function render(){
   rows.forEach((row,index)=>{
     row.classList.toggle('is-active',index===state.activeIndex);
-    row.classList.toggle('is-expanded',index===state.expandedIndex);
-    buttons[index].setAttribute('aria-expanded',String(index===state.expandedIndex));
+    const expanded=inlinePreview.matches&&index===state.activeIndex;
+    row.classList.toggle('is-expanded',expanded);
+    if(inlinePreview.matches)buttons[index].setAttribute('aria-expanded',String(expanded));
+    else buttons[index].removeAttribute('aria-expanded');
   });
   panel.classList.toggle('is-visible',state.visible);
   const scale=reduced()?1:.96+Math.min(.04,Math.abs(state.targetY-state.panelY)/900);
   const rotate=reduced()?0:clamp((state.targetY-state.panelY)/180,-1.4,1.4);
   panel.style.transform=`translateY(${state.panelY}px) scale(${state.visible?scale:.96}) rotate(${rotate}deg)`;
-  document.querySelector('#activeReadout').textContent=state.activeIndex;
-  document.querySelector('#displayedReadout').textContent=state.displayedIndex;
+  document.querySelector('#activeReadout').textContent=String(state.activeIndex);
+  document.querySelector('#displayedReadout').textContent=String(state.displayedIndex);
   document.querySelector('#pointerReadout').textContent=`${Math.round(state.pointerY)}px`;
   document.querySelector('#panelReadout').textContent=`${Math.round(state.panelY)}px`;
   document.querySelector('#modeReadout').textContent=state.mode;
@@ -305,8 +312,26 @@ function render(){
   document.querySelector('#delayOut').textContent=`${state.sceneDelay}ms`;
 }
 
+function clearPreview(){
+  window.clearTimeout(sceneTimer);
+  window.cancelAnimationFrame(raf);
+  Object.assign(state,{activeIndex:-1,displayedIndex:-1,pointerY:0,panelY:0,targetY:0,visible:false,mode:'idle'});
+  live.textContent='';
+  render();
+}
+
+function syncLayout(){
+  clearPreview();
+  stage.classList.toggle('is-inline',inlinePreview.matches);
+  // 让控件在页面上的位置与 Tab 顺序一致。
+  const controls=document.querySelector('.controls');
+  if(inlinePreview.matches)stage.after(controls);
+  else stage.before(controls);
+}
+inlinePreview.addEventListener('change',syncLayout);
+
 list.addEventListener('pointermove',event=>{
-  if(event.pointerType==='touch')return;
+  if(inlinePreview.matches||event.pointerType==='touch')return;
   const row=event.target.closest('.project');
   if(!row)return;
   const stageRect=stage.getBoundingClientRect();
@@ -314,29 +339,27 @@ list.addEventListener('pointermove',event=>{
 });
 
 list.addEventListener('pointerleave',event=>{
-  if(event.pointerType==='touch')return;
-  window.clearTimeout(sceneTimer);
-  state.activeIndex=-1;
-  state.visible=false;
-  state.mode='idle';
-  render();
+  if(!inlinePreview.matches&&event.pointerType!=='touch'&&state.mode==='pointer')clearPreview();
 });
 
 buttons.forEach((button,index)=>{
+  function previewRow(){
+    const rect=button.getBoundingClientRect();
+    setActive(index,rect.top-stage.getBoundingClientRect().top+rect.height/2,'keyboard',true);
+  }
   button.addEventListener('focus',()=>{
-    const stageRect=stage.getBoundingClientRect();
-    const rowRect=rows[index].getBoundingClientRect();
-    const center=rowRect.top-stageRect.top+rowRect.height/2;
-    setActive(index,center,'keyboard',true);
+    if(!inlinePreview.matches)previewRow();
   });
   button.addEventListener('click',event=>{
-    const coarse=window.matchMedia('(pointer: coarse)').matches;
-    if(coarse||window.innerWidth<=760||event.detail===0){
-      state.expandedIndex=state.expandedIndex===index?-1:index;
-      state.mode='touch';
-      live.textContent=state.expandedIndex===index?`已展开${projects[index].name}预览`:`已收起${projects[index].name}预览`;
-      render();
+    if(!inlinePreview.matches){
+      if(state.activeIndex!==index||state.mode!=='keyboard')previewRow();
+      return;
     }
+    const expanding=state.activeIndex!==index;
+    state.activeIndex=state.displayedIndex=expanding?index:-1;
+    state.mode=expanding?(event.detail===0?'keyboard':'touch'):'idle';
+    live.textContent=`已${expanding?'展开':'收起'}${projects[index].name}预览`;
+    render();
   });
   button.addEventListener('keydown',event=>{
     let next=null;
@@ -352,12 +375,7 @@ buttons.forEach((button,index)=>{
 });
 
 list.addEventListener('focusout',event=>{
-  if(!list.contains(event.relatedTarget)&&state.mode==='keyboard'){
-    state.activeIndex=-1;
-    state.visible=false;
-    state.mode='idle';
-    render();
-  }
+  if(!list.contains(event.relatedTarget))clearPreview();
 });
 
 dampingInput.addEventListener('input',()=>{
@@ -369,25 +387,24 @@ delayInput.addEventListener('input',()=>{
   state.sceneDelay=Number(delayInput.value);
   render();
 });
-reduceInput.addEventListener('change',()=>{
+function updateMotion(){
   state.manualReduced=reduceInput.checked;
-  if(reduced()){
+  if(reduced()&&state.visible){
     state.panelY=state.targetY;
-    if(state.activeIndex>=0)commitScene(state.activeIndex);
+    commitScene(state.activeIndex);
   }
   render();
-});
-systemReduced.addEventListener?.('change',render);
+}
+reduceInput.addEventListener('change',updateMotion);
+systemReduced.addEventListener('change',updateMotion);
 document.querySelector('#reset').addEventListener('click',()=>{
-  window.clearTimeout(sceneTimer);
-  Object.assign(state,{activeIndex:-1,displayedIndex:-1,pointerY:0,panelY:0,targetY:0,visible:false,mode:'idle',expandedIndex:-1});
+  clearPreview();
   panelScene.innerHTML='';
   panelCaption.textContent='';
   live.textContent='状态已重置';
-  render();
 });
 
-render();
+syncLayout();
 </script>
 </body>
 </html>
