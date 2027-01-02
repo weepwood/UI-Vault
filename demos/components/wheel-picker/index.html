@@ -12,67 +12,66 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .stage{display:grid;place-items:center;padding:8px 0}
-.picker-wrap{position:relative;width:min(280px,100%)}
-.wheel{height:222px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid var(--rule);border-radius:14px;background:var(--soft);padding:88px 0;scrollbar-width:none;overscroll-behavior:contain}
+.picker-wrap{--row:44px;position:relative;width:min(280px,100%)}
+.wheel{height:calc(5 * var(--row) + 2px);overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid var(--rule);border-radius:14px;background:var(--soft);padding:calc(2 * var(--row)) 0;scrollbar-width:none;overscroll-behavior:contain;
+  box-shadow:inset 0 32px 32px -24px var(--surface),inset 0 -32px 32px -24px var(--surface)}
 .wheel::-webkit-scrollbar{display:none}
 .wheel:focus-visible{outline-offset:2px}
-.opt{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:16px;color:var(--muted);cursor:pointer;user-select:none;transition:color .15s,font-weight .15s}
+.opt{position:relative;z-index:1;height:var(--row);display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:16px;color:var(--muted);cursor:pointer;user-select:none}
+@media (prefers-reduced-motion: no-preference){.opt{transition:color .15s,font-weight .15s}}
 .opt[aria-selected="true"]{color:var(--ink);font-weight:700;font-size:18px}
-.band{position:absolute;left:10px;right:10px;top:50%;height:44px;transform:translateY(-50%);border-top:1px solid var(--accent);border-bottom:1px solid var(--accent);border-radius:6px;pointer-events:none}
-.fade{position:absolute;inset:0;border-radius:14px;pointer-events:none;background:linear-gradient(var(--soft),transparent 32%,transparent 68%,var(--soft));opacity:.55}
+.band{position:absolute;left:10px;right:10px;top:50%;height:var(--row);transform:translateY(-50%);border-top:1px solid var(--accent);border-bottom:1px solid var(--accent);border-radius:6px;pointer-events:none}
 .readout{margin-top:16px;text-align:center}
 .readout output{font-size:17px;font-weight:700}
 .opt,.readout output{font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media (hover: hover){.opt:hover{outline:2px solid var(--accent);outline-offset:-2px}}
 </style></head>
 <body><main>
 <header>
   <h1>滚轮选择器</h1>
-  <p class="muted">滚动选择会前提醒时间，松开后自动对齐最近的选项。</p>
+  <p class="muted">滚动或点按选择会前提醒时间，聚焦后可用 ↑ ↓ 逐档调整。</p>
 </header>
 <section class="panel">
   <div class="stage">
     <div class="picker-wrap">
       <div class="wheel" id="wheel" role="listbox" tabindex="0" aria-label="会前提醒时间，方向键可调整"></div>
       <div class="band" aria-hidden="true"></div>
-      <div class="fade" aria-hidden="true"></div>
     </div>
   </div>
-  <p class="readout muted">当前选择：<output id="out">提前 15 分钟提醒</output></p>
-  <p class="muted" role="status" id="status" style="text-align:center">滚动、点按选项或聚焦后用 ↑ ↓ 方向键。</p>
+  <p class="readout muted" id="status">当前选择：<output id="out" aria-live="polite" aria-atomic="true"></output></p>
 </section>
 </main>
 <script>
 const values=[5,10,15,20,30,45,60,90,120];
-const wheel=document.getElementById('wheel'),out=document.getElementById('out'),status=document.getElementById('status');
+const wheel=document.getElementById('wheel'),out=document.getElementById('out');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const H=44;let selected=2,timer=0;
+let selected=-1,timer=0;
 const opts=values.map((v,i)=>{
   const o=document.createElement('div');o.className='opt';o.textContent=`${v} 分钟`;
-  o.setAttribute('role','option');o.id=`opt-${i}`;o.setAttribute('aria-selected',String(i===selected));
+  o.setAttribute('role','option');o.id=`opt-${i}`;
   o.addEventListener('click',()=>go(i));wheel.append(o);return o;
 });
-function render(){
+const rowHeight=opts[0].offsetHeight;
+function commit(index){
+  const next=Math.max(0,Math.min(values.length-1,index));
+  if(next===selected)return;
+  selected=next;
   opts.forEach((o,i)=>o.setAttribute('aria-selected',String(i===selected)));
-  wheel.setAttribute('aria-activedescendant',`opt-${selected}`);
+  wheel.setAttribute('aria-activedescendant',opts[selected].id);
   out.textContent=`提前 ${values[selected]} 分钟提醒`;
 }
-function go(i){
-  selected=Math.max(0,Math.min(values.length-1,i));render();
-  wheel.scrollTo({top:selected*H,behavior:reduce.matches?'auto':'smooth'});
+function go(i,behavior=reduce.matches?'auto':'smooth'){
+  clearTimeout(timer);
+  commit(i);
+  wheel.scrollTo({top:selected*rowHeight,behavior});
 }
 wheel.addEventListener('scroll',()=>{
   clearTimeout(timer);
-  timer=setTimeout(()=>{
-    const i=Math.round(wheel.scrollTop/H);
-    if(i!==selected){selected=Math.max(0,Math.min(values.length-1,i));render();status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
-    else wheel.scrollTo({top:selected*H,behavior:reduce.matches?'auto':'smooth'});
-  },90);
+  timer=setTimeout(()=>commit(Math.round(wheel.scrollTop/rowHeight)),90);
 },{passive:true});
 wheel.addEventListener('keydown',e=>{
-  if(e.key==='ArrowDown'){e.preventDefault();go(selected+1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
-  if(e.key==='ArrowUp'){e.preventDefault();go(selected-1);status.textContent=`已选择提前 ${values[selected]} 分钟提醒。`;}
+  if(e.key==='ArrowDown'){e.preventDefault();go(selected+1);}
+  if(e.key==='ArrowUp'){e.preventDefault();go(selected-1);}
 });
-requestAnimationFrame(()=>{wheel.scrollTop=selected*H;render();});
+go(2,'auto');
 </script></body></html>

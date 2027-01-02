@@ -12,13 +12,15 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .panel{padding-block:clamp(16px,4vw,28px);margin-top:8px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.preview{--p-bg:#f7f5ee;--p-surface:#fffefa;--p-ink:#26221a;--p-muted:#6f675a;--p-accent:#b4762a;border:1px solid var(--rule);border-radius:14px;background:var(--p-bg);color:var(--p-ink);padding:20px;transition:background-color 280ms ease,color 280ms ease}
+/* 阅读区的字色、底色和焦点环同帧切换，动效留在开关上。 */
+.preview{--p-bg:#f7f5ee;--p-surface:#fffefa;--p-ink:#26221a;--p-muted:#6f675a;--p-accent:#b4762a;border:1px solid var(--rule);border-radius:14px;background:var(--p-bg);color:var(--p-ink);padding:20px}
 .preview[data-theme="dark"]{--p-bg:#191c22;--p-surface:#23262e;--p-ink:#eef0f4;--p-muted:#a7adb9;--p-accent:#f0b95e}
 .preview .bar{display:flex;align-items:center;gap:12px}
-.preview .card{margin-top:14px;background:var(--p-surface);border-radius:10px;padding:14px 16px;transition:background-color 280ms ease,color 280ms ease}
+.preview .card{margin-top:14px;background:var(--p-surface);border-radius:10px;padding:14px 16px}
 .preview .card b{display:block;margin-bottom:4px}
-.preview .card p{margin:0;color:var(--p-muted);font-size:13px;transition:color 280ms ease}
+.preview .card p{margin:0;color:var(--p-muted);font-size:13px}
 .switch{margin-left:auto;flex:none;width:76px;height:42px;border-radius:999px;border:1px solid var(--rule);background:var(--p-surface);position:relative;padding:0}
+.switch:focus-visible{outline-color:var(--p-accent)}
 .knob{position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;background:var(--p-accent);display:grid;place-items:center;transition:transform 320ms cubic-bezier(.22,1.15,.36,1),background-color 280ms ease}
 .switch[aria-checked="true"] .knob{transform:translateX(34px)}
 .knob svg{grid-area:1/1;width:20px;height:20px;color:#fff;transition:opacity 220ms ease,transform 320ms cubic-bezier(.22,1,.36,1)}
@@ -32,7 +34,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .preference{display:flex;align-items:center;gap:12px;justify-content:space-between}
 #system{border:1px solid var(--rule);background:transparent;border-radius:7px;padding:7px 10px;min-height:36px}
 .row{margin-top:14px}
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 #system{
   --hover-fill:light-dark(#e8f0e8,#33443b);--press-fill:light-dark(#d6e6da,#3b5145);
@@ -57,7 +58,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   .switch::before{content:"";position:absolute;inset:-2px 0}
 }
 @media (prefers-reduced-motion: reduce){
-  button{transition:none!important}
+  button,.knob,.knob svg,.knob .rays{transition:none!important}
   #system{transform:none!important}
 }
 </style></head>

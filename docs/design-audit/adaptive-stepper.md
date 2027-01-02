@@ -1,6 +1,6 @@
 # 01 · 自适应步骤器
 
-[10A 第 1 组与证据说明](input-batch.md) · [独立页](../../demos/components/adaptive-stepper/index.html) · `?asset=adaptive-stepper` · 默认版 · 2027-01-02 UTC · `36ac0e4e` · `critiqued`
+[10A 第 1 组与证据说明](input-batch.md) · [独立页](../../demos/components/adaptive-stepper/index.html) · `?asset=adaptive-stepper` · 默认版 · 2027-01-02 UTC · 初审 `36ac0e4e` · [10M 第一轮自测](#10m) · [第二轮验收通过](#10m-verified)
 
 **任务**　试走四步下单流程，随时知道当前步骤，能退回已完成步骤再推进。保留[步骤器设计](../../demos/components/adaptive-stepper/DESIGN.md)中的暖白面板、绿色连线、完成勾号、当前步提示和未来步禁用。演示只切换步骤，不采集地址或支付信息。
 
@@ -24,3 +24,25 @@
 | 性能 | 未验证。未测长时间停留的脉冲开销。 |
 
 **实施与验收 · 基础控件组。** 比对 `01-mobile-second.png` 与完成态，键盘走完正反两端再连续跳步，逐次核对焦点可见、当前步唯一、标题和状态同步。没有实际输入框，输入法、空值校验和支付失败不适用。
+
+<a id="10m"></a>
+
+## 10M 第一轮 · 实施与自测
+
+2027-01-02 UTC，`codex/lane-c` 基线 `f1dc8218`。第一轮 HTML 的 SHA-256 为 `8deaff40d47230861c3bef290358e03fcfb456b9d366ee30ff078ee73060a0c2`。
+
+- **P1**　基线中按回车完成或退回首步，焦点均落到 BODY。现在 `go()` 在禁用持有焦点的按钮前聚焦更新后的 `h2#stepTitle`。标题不加入 Tab 顺序。键盘焦点环立即显示，继续按 Tab 分别到「上一步」和「下一步」。完成后再按一次回车仍停留在完成态。
+- **P2**　桌面两个方向按钮由 42px 增至 44px。四步保持同排，桌面连线依次为 0、198、396、594px。正反推进、连续跳回第二步和第一步及再次推进时，当前步唯一，标题、状态、勾号与禁用范围同步。中间步骤仍聚焦原方向按钮，跳回时焦点留在所选圆点。
+- **复测**　Chromium 140.0.7339.16 独立页，浅色 1280 × 800 键盘、390 × 844 和 320 × 700 触摸模拟，深色 1280 × 800 键盘减动效。均无整页横溢。桌面截图两端标题左右均采到 2px 焦点环，触摸到达两端时标题接收焦点，不显示键盘环。
+- **证据**　`/tmp/ui-vault-stage10m/` 下的 `01-1280-light-done.png`、`01-1280-dark-reduce-back.png`、`01-390-light-second.png`、`01-320-light-done.png` 等。首测脚本把 BODY 内首个步骤名误记为焦点名称，已限定只读取步骤按钮的名称，焦点以 `lane-c-focus.json` 复测为准。定向测试见 `tests/adaptive-stepper-disclosure.test.mjs`。未做读屏、跨引擎或整站验收。
+
+<a id="10m-verified"></a>
+
+## 10M 第二轮 · 独立验收
+
+减动效下，全局 `transition-duration:.01ms` 让标题描边也参与过渡。390 × 844 深色复测中，焦点事件和随后两帧的描边宽度都曾读到 0px。改为 `transition:none`，保留正常模式的脉冲、连线和滑入。第二轮 HTML 的 SHA-256 为 `8dd12b75fac25ee00e6d85fceef188912b496698b61d39098b0a00fe91581afe`。
+
+- **焦点和动效**　Chromium 140.0.7339.16 独立页覆盖 1280 × 800、320 × 700 浅色和 390 × 844 深色减动效。正反走完四步后又从第二步返回第一步。每次到达端点均聚焦标题，Tab 进入可用按钮，按钮均高 44px。390 下两端从焦点事件到随后两帧共 6 次采样均为 2px，无描边过渡。正常模式仍有当前步脉冲，减动效下没有持续动画。
+- **嵌入**　初测时源目录缺工作台包和字体。按仓库入口从本车道源码构建到 Git 外，校验并只读复用本地字体后，通过主站深链接在 768 × 732 和 320 × 591 内容区完成同一路径。后者为深色减动效。iframe 节点保持挂载，沙箱仅 `allow-scripts`。两次均记录可选快照 `/content/preview-health.json` 返回 404，未发现页面脚本异常。
+- **axe 4.10.3**　初态和完成态共 5 份抽查，含 320 嵌入完成态。无明确违规。5 份均有 `color-contrast` 未判定，原因是连线伪元素或勾号。对 34 个节点逐一核对前景色、截图背景像素和控件透明度，步骤文字、数字与勾号对比度为 6.01∶1 至 12.82∶1。未作整页合规结论。
+- **证据**　`/tmp/ui-vault-stage10m/lane-c-round2/final/` 内的 `paint.json`、`all-results.json` 和 `adaptive-stepper-*-axe.json`。对应回归测试见 `tests/adaptive-stepper-disclosure.test.mjs`。

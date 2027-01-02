@@ -1,6 +1,6 @@
 # 02 · 高级设置渐进展开
 
-[10A 第 1 组与证据说明](input-batch.md) · [独立页](../../demos/components/advanced-setting-disclosure/index.html) · `?asset=advanced-setting-disclosure` · 默认版 · 2027-01-02 UTC · `36ac0e4e` · `critiqued`
+[10A 第 1 组与证据说明](input-batch.md) · [独立页](../../demos/components/advanced-setting-disclosure/index.html) · `?asset=advanced-setting-disclosure` · 默认版 · 2027-01-02 UTC · 初审 `36ac0e4e` · [10M 第一轮自测](#10m) · [第二轮验收通过](#10m-verified)
 
 **任务**　导出前选择格式、倍率及是否附带设计说明，折叠后仍能核对草稿，确认时能直接修正隐藏错误。保留[原生展开方案](../../demos/components/advanced-setting-disclosure/DESIGN.md)、常用选项优先的顺序、紧凑摘要和明确的模拟回执。
 
@@ -18,3 +18,30 @@
 | 性能 | 未验证。未做持续开合和输入延迟测量。 |
 
 **实施与验收 · 基础控件组。** 对照 `02-mobile-closed.png`、`02-narrow-invalid.png`、`02-narrow-fixed.png`。复核深浅色空框、聚焦、报错和通过时的边界，确保隐藏非法值仍可一步定位。仅有原生数字及选项控件，未测系统数字输入法、真实文件导出。
+
+<a id="10m"></a>
+
+## 10M 第一轮 · 实施与自测
+
+2027-01-02 UTC，`codex/lane-c` 基线 `f1dc8218`。工作区 HTML 的 SHA-256 为 `722ab0f84a54fc845751df572d627ee46c9bfb7f0a83a12a234c3024ea25f349`。
+
+**P2**　只调整导出格式和缩放倍数的默认边线。沿用原生开合、摘要与校验反馈，分组线和摘要分隔线仍用 `--rule`。在空倍率状态抽取两个字段左边线及内外相邻像素，颜色与计算样式一致。下表为边线相对面板的对比度，聚焦时另有 3px 绿色外环。
+
+| 主题 | 面板与输入背景 | 改前默认 | 改后默认及空框聚焦 | 倍率报错 | 倍率通过 |
+| --- | --- | --- | --- | --- | --- |
+| 浅色 | `#fdfcf6` | 1.36∶1 | `#7d8e82` · 3.37∶1 | 7.20∶1 | 7.90∶1 |
+| 深色 | `#262c29` | 2.23∶1 | `#809689` · 4.50∶1 | 8.15∶1 | 8.94∶1 |
+
+- **复测**　Chromium 140.0.7339.16 独立页，浅色 1280 × 800、390 × 844、320 × 700，深色 1280 × 800 减动效和 320 × 700。两种窄屏使用触摸模拟。收起后摘要保留「2× · 不含设计说明」。隐藏 1.5 倍后确认自动展开并聚焦倍率，描述为 `base-hint scale-error`。空值与 4 被拒，改 3 后回车确认 JPEG，描述恢复为 `base-hint`，再编辑清空回执。未见整页横溢。
+- **证据**　`/tmp/ui-vault-stage10m/lane-c-results.json` 及同目录的 `02-1280-light-empty.png`、`02-1280-dark-reduce-empty.png`、`02-390-light-closed.png`、`02-320-dark-invalid.png`、`02-320-dark-fixed.png` 等。定向测试见 `tests/adaptive-stepper-disclosure.test.mjs` 和 `tests/demo-fields.test.mjs` 对应条目。未做实体设备、跨引擎或整站验收。
+
+<a id="10m-verified"></a>
+
+## 10M 第二轮 · 独立验收
+
+Chromium 140.0.7339.16 中，独立页与主站嵌入均核对 HTML 响应摘要，与第一轮一致。
+
+- **边线和减动效**　独立页 1280 × 800、320 × 700 浅色和 390 × 844 深色减动效。格式框及空倍率框的 1px 实线与内外相邻像素复核一致，浅色 3.37∶1，深色 4.50∶1。分组线仍弱于字段边线。减动效下开合和纠错无持续动画。
+- **隐藏错误**　独立页和嵌入共 5 次。隐藏 1.5 倍后用 Tab、回车确认，均自动展开并聚焦倍率框。帮助与错误按顺序关联，3px 外环可见。4 和空值仍无回执。改 3 后回车确认 JPEG，折叠再打开仍为 3 倍、不含设计说明。
+- **嵌入**　初测缺工作台包和字体，按[步骤器复测环境](adaptive-stepper.md#10m-verified)补齐。主站深链接下实际内容区为 768 × 732 浅色和 320 × 591 深色减动效，边线对比度与独立页一致。iframe 节点不变，沙箱仅 `allow-scripts`。两次均记录可选快照 `/content/preview-health.json` 返回 404，无页面脚本异常。
+- **axe 4.10.3**　空框和错误态共 5 份抽查，含 320 嵌入错误态。无明确违规或未判定项。证据在 `/tmp/ui-vault-stage10m/lane-c-round2/final/` 内的 `all-results.json` 和 `advanced-setting-disclosure-*-axe.json`。

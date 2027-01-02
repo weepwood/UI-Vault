@@ -14,7 +14,9 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font:600 13px/1.6 ui-monospace,monospace;color:var(--muted);margin:0 0 12px;min-height:1.6em}
 .crumbs b{color:var(--ink);font-weight:600}
-.crumbs .sep{color:var(--rule);padding:0 2px}
+.crumbs .sep{padding:0 2px}
+.crumbs>*{overflow-wrap:anywhere}
+.caption{font:600 13px/1.6 system-ui,sans-serif;color:var(--accent);margin-right:6px}
 .tree{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:6px 4px;overflow:hidden}
 .hl{position:absolute;top:0;left:4px;right:4px;height:34px;border-radius:8px;background:var(--hl);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .15s;pointer-events:none;opacity:0}
 .node{position:relative;z-index:1}
@@ -25,12 +27,13 @@ header .muted{margin:6px 0 0;font-size:14px;text-wrap:pretty}
 .row .folder{color:var(--folder)}
 .row .badge{flex:none;font:600 12px/1.35 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:var(--badge);border-radius:4px;padding:2px 5px}
 .row .name{overflow:hidden;text-overflow:ellipsis}
+.row:focus-visible{outline-offset:-2px}
 .children{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;padding-left:18px}
 .children>.inner{overflow:hidden;min-height:0}
 .node.open>.children{grid-template-rows:1fr}
 .readout{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;min-height:3.2em}
-.readout .path{font:600 13px/1.6 ui-monospace,monospace;word-break:break-all}
-.readout .sum{color:var(--muted);font-size:13px;margin-top:2px}
+.readout .path{font:600 13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.readout .sum{color:var(--muted);font-size:13px;margin:2px 0 0}
 .kbd{font:600 12px/1.6 ui-monospace,monospace;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
@@ -58,7 +61,9 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
   <div class="tree" id="tree" role="tree" aria-label="示例项目文件树">
     <div class="hl" id="hl" aria-hidden="true"></div>
   </div>
-  <div class="readout" role="status" id="readout"><p class="path">ui-vault /</p><p class="sum">项目根目录。点击文件夹展开，点击文件查看摘要；键盘 ↑ ↓ 移动、→ 展开、← 折叠、Enter 打开。</p></div>
+  <div class="readout" role="status" id="readout" aria-atomic="true">
+    <span class="caption">已打开</span><span class="path"></span><p class="sum"></p>
+  </div>
   <p class="kbd">↑ ↓ 移动 · → 展开 / 进入 · ← 折叠 / 返回父级 · Enter 打开</p>
 </section>
 </main>
@@ -100,13 +105,15 @@ function build(items,parent,level,path){
     const node=document.createElement('div');node.className='node';
     const row=document.createElement('button');row.type='button';row.className='row';
     row.setAttribute('role','treeitem');row.setAttribute('aria-level',String(level));
-    row.tabIndex=-1;
+    row.tabIndex=-1;row.setAttribute('aria-selected','false');
     const full=path+'/'+item.name;
     const isFolder=!!item.children;
     if(isFolder){row.setAttribute('aria-expanded','false');}
     const caret=document.createElement('span');caret.className='caret';caret.textContent=isFolder?'▸':'';
     const icon=document.createElement('span');icon.className='icon'+(isFolder?' folder':'');icon.textContent=isFolder?'▤':ICON[item.type]||'·';
     const name=document.createElement('span');name.className='name';name.textContent=item.name;
+    row.setAttribute('aria-label',item.name);
+    caret.setAttribute('aria-hidden','true');icon.setAttribute('aria-hidden','true');
     row.append(caret,icon,name);
     if(!isFolder){const b=document.createElement('span');b.className='badge';b.textContent=BADGE[item.type]||'FILE';row.append(b);}
     node.append(row);
@@ -114,6 +121,9 @@ function build(items,parent,level,path){
     nodes.push(rec);recs.push(rec);
     if(isFolder){
       const wrap=document.createElement('div');wrap.className='children';
+      wrap.id='branch-'+nodes.length;wrap.setAttribute('role','group');
+      wrap.inert=true;wrap.setAttribute('aria-hidden','true');
+      rec.group=wrap;
       const inner=document.createElement('div');inner.className='inner';
       wrap.append(inner);node.append(wrap);
       rec.children=build(item.children,rec,level+1,full);
@@ -138,44 +148,47 @@ function moveHl(){
 }
 function renderCrumbs(){
   const parts=selected?selected.full.split('/'):[ 'ui-vault' ];
-  crumbsEl.innerHTML='';
+  const caption=document.createElement('span');caption.className='caption';caption.textContent='当前定位';
+  crumbsEl.replaceChildren(caption);
   parts.forEach((p,i)=>{
     if(i>0){const s=document.createElement('span');s.className='sep';s.textContent='›';crumbsEl.append(s);}
     const el=document.createElement(i===parts.length-1?'b':'span');el.textContent=p;crumbsEl.append(el);
   });
 }
 function select(rec,focus){
-  if(selected)selected.el.tabIndex=-1;
+  if(selected){selected.el.tabIndex=-1;selected.el.setAttribute('aria-selected','false');}
   selected=rec;rec.el.tabIndex=0;
+  rec.el.setAttribute('aria-selected','true');
   if(focus)rec.el.focus();
   moveHl();renderCrumbs();
 }
 function openFolder(rec,open){
+  if(!open&&rec.group.contains(selected.el))select(rec,true);
+  rec.group.inert=!open;
+  rec.group.setAttribute('aria-hidden',String(!open));
+  if(open)rec.el.setAttribute('aria-owns',rec.group.id);
+  else rec.el.removeAttribute('aria-owns');
   rec.open=open;rec.node.classList.toggle('open',open);
   rec.el.setAttribute('aria-expanded',String(open));
   requestAnimationFrame(moveHl);
 }
-function showFile(rec){
-  readout.innerHTML='';
-  const p=document.createElement('p');p.className='path';p.textContent=rec.full;
-  const s=document.createElement('p');s.className='sum';s.textContent=rec.item.summary||'（无摘要）';
-  readout.append(p,s);
-}
-function showFolder(rec){
-  const n=rec.children.length;
-  readout.innerHTML='';
-  const p=document.createElement('p');p.className='path';p.textContent=rec.full+' /';
-  const s=document.createElement('p');s.className='sum';s.textContent=`文件夹，内含 ${n} 项。${rec.open?'已展开。':'已折叠，按 → 展开。'}`;
-  readout.append(p,s);
+function showDetails(rec){
+  readout.querySelector('.path').textContent=rec.full+(rec.isFolder?' /':'');
+  readout.querySelector('.sum').textContent=rec.isFolder
+    ? `文件夹，内含 ${rec.children.length} 项。${rec.open?'已展开。':'已折叠。'}`
+    : rec.item.summary||'（无摘要）';
 }
 function activate(rec){
   select(rec,true);
-  if(rec.isFolder){openFolder(rec,!rec.open);showFolder(rec);}
-  else showFile(rec);
+  if(rec.isFolder)openFolder(rec,!rec.open);
+  showDetails(rec);
 }
 nodes.forEach(rec=>{
   rec.el.addEventListener('click',()=>activate(rec));
-  rec.el.addEventListener('focus',()=>{if(selected!==rec)select(rec,false);});
+  // 指针按下时先不改面包屑，避免换行把目标移出松开位置。
+  rec.el.addEventListener('focus',()=>{
+    if(selected!==rec&&rec.el.matches(':focus-visible'))select(rec,false);
+  });
 });
 treeEl.addEventListener('keydown',e=>{
   if(!selected)return;
@@ -186,12 +199,12 @@ treeEl.addEventListener('keydown',e=>{
     case 'ArrowUp':e.preventDefault();step(-1);break;
     case 'ArrowRight':
       e.preventDefault();
-      if(selected.isFolder&&!selected.open){openFolder(selected,true);showFolder(selected);}
+      if(selected.isFolder&&!selected.open)activate(selected);
       else if(selected.isFolder&&selected.children.length){select(selected.children[0],true);}
       break;
     case 'ArrowLeft':
       e.preventDefault();
-      if(selected.isFolder&&selected.open){openFolder(selected,false);showFolder(selected);}
+      if(selected.isFolder&&selected.open)activate(selected);
       else if(selected.parent){select(selected.parent,true);}
       break;
     case 'Enter':e.preventDefault();activate(selected);break;
@@ -200,6 +213,7 @@ treeEl.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('resize',moveHl);
+new ResizeObserver(moveHl).observe(treeEl);
 select(nodes[0],false);
-renderCrumbs();
+showDetails(selected);
 </script></body></html>

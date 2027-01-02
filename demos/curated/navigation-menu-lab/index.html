@@ -26,12 +26,12 @@
    板保持可见）；离开整组进入 pendingClose，宽限（0/300/600ms）
    内回到入口或视口取消关闭。点击触发器切换（触摸同理），悬停
    打开后再点同一触发器即关闭。外部点击、焦点离开整组、Esc、
-   点选链接分别关闭并分别计数；Esc 关闭后焦点回触发器。
+   点选链接分别关闭并分别计数；Esc 或模拟点选后焦点回触发器。
    键盘：入口间 ←/→ 移动焦点（环绕），已有面板打开时打开值跟
    随焦点即时切换；↓ 打开并进入面板首个链接；面板内 ↑/↓ 环绕
    移动、Home/End 首末、←/→ 切换入口并聚焦新面板首个链接；
    Tab 关闭且不拦截焦点。
-   布局阈值：<=860px 双栏堆叠、顶栏入口换行；减少动效（系统或
+   布局阈值：<=860px 双栏堆叠，舞台 <=540px 品牌单列一行；减少动效（系统或
    手动）取消视口形变、滑动与淡入过渡，延迟口径保留。
 */
 :root{
@@ -45,17 +45,13 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 button{font:inherit}
 .page{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:34px 0 36px}
-.eyebrow{margin:0 0 8px;color:var(--accent);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
 h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px);line-height:1.08;font-weight:650}
 .intro{max-width:880px;margin:14px 0 22px;color:var(--muted);line-height:1.75}
-.layout{display:grid;grid-template-columns:7fr 5fr;gap:16px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
 .card,.side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
-.card-title{margin:0 0 4px;font-size:19px;font-weight:700}
-.card-sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.7}
-
 /* 舞台：虚构站点顶栏 + 下方占位区，共享视口悬浮其上 */
 #navigationMenuStage{border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:visible}
-.nav-wrap{position:relative;padding-bottom:10px}
+.nav-wrap{container-type:inline-size;position:relative;padding-bottom:10px}
 .topbar{
   display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   padding:10px 14px;border-bottom:1px solid var(--line);
@@ -68,7 +64,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 }
 .nav-trigger{
   border:0;background:transparent;cursor:pointer;color:var(--ink);
-  padding:8px 13px;border-radius:10px;font-size:14.5px;
+  min-height:48px;padding:8px 13px;border-radius:10px;font-size:14.5px;
   display:inline-flex;align-items:center;gap:6px;
   transition:background .14s ease,color .14s ease;
 }
@@ -92,17 +88,20 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   position:absolute;top:calc(100% - 2px);left:0;z-index:5;
   background:#fff;border:1.5px solid var(--line);border-radius:16px;
   box-shadow:0 18px 44px rgba(38,36,29,.16);
-  overflow:hidden;opacity:0;pointer-events:none;
+  overflow:clip;opacity:0;pointer-events:none;
   transform:translateY(-6px);
   transition:width .28s ease,height .28s ease,left .28s ease,opacity .16s ease,transform .16s ease;
 }
 .viewport.is-open{opacity:1;pointer-events:auto;transform:translateY(0)}
-.nav-panel{position:absolute;top:0;left:0;visibility:hidden}
+.nav-panel{
+  position:absolute;top:0;left:0;visibility:hidden;
+  max-width:calc(100cqi - 2px);overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px;
+}
 .nav-panel.is-active{visibility:visible}
-.nav-panel.w-wide{width:560px;max-width:calc(100vw - 96px)}
-.nav-panel.w-mid{width:440px;max-width:calc(100vw - 96px)}
-.nav-panel.w-narrow{width:300px;max-width:calc(100vw - 96px)}
-.nav-panel.w-small{width:330px;max-width:calc(100vw - 96px)}
+.nav-panel.w-wide{width:560px}
+.nav-panel.w-mid{width:440px}
+.nav-panel.w-narrow{width:300px}
+.nav-panel.w-small{width:330px}
 @keyframes slide-from-right{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:translateX(0)}}
 @keyframes slide-from-left{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:translateX(0)}}
 .nav-panel.enter-from-right{animation:slide-from-right .24s ease}
@@ -131,8 +130,9 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 .panel-note{margin:10px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.65}
 
 .stage-hero{padding:26px 22px 30px;min-height:300px}
-.stage-hero h3{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:24px;font-weight:650}
+.stage-hero h2{margin:0 0 8px;font-family:Georgia,"Songti SC",serif;font-size:24px;font-weight:650}
 .stage-hero p{margin:0;max-width:520px;color:var(--muted);line-height:1.8;font-size:14px}
+#destination{margin-bottom:16px;color:var(--accent);font-weight:650}
 .stage-hint{margin:14px 2px 0;color:var(--muted);font-size:12.5px;line-height:1.7}
 
 .side h2{margin:0 0 12px;font-size:16px}
@@ -169,6 +169,21 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   .panel-grid{grid-template-columns:1fr}
   .stage-hero{min-height:260px}
 }
+@container (max-width:540px){
+  .topbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 2px;padding:10px 6px 6px}
+  .brand{grid-column:1/-1;margin:0 6px}
+  .nav-trigger,.nav-plain{justify-content:center;gap:3px;padding:6px 0;font-size:14px;min-width:44px;min-height:44px;margin:0}
+}
+@media (max-width:540px){
+  .page{width:calc(100% - 24px);padding-top:20px}
+  .intro{margin:10px 0 14px;font-size:14px;line-height:1.6}
+  .card{padding:10px}
+  .side{padding:16px}
+  .panel-inner{padding:10px}
+  .panel-feature{padding:10px;margin-bottom:4px;line-height:1.5}
+  .stage-hero{padding:18px 14px}
+  .stage-hint{margin:10px 4px 4px}
+}
 @media (prefers-reduced-motion:reduce){
   .viewport,.nav-trigger,.nav-trigger .caret{transition:none}
   .nav-panel.enter-from-right,.nav-panel.enter-from-left{animation:none}
@@ -203,24 +218,21 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
 </style>
 </head>
 <body>
-<div class="page">
-  <p class="eyebrow">Curated Lab · Navigation Menu</p>
-  <h1>在线导航菜单 · 方向感知滑动与视口形变</h1>
-  <p class="intro">顶栏多入口共用一个下拉视口：<code>openValue</code> 是唯一事实源，面板内容、视口尺寸形变、内容滑入方向全部派生。悬停先走意图延迟，入口间移动即时切换，离开整组延时关闭。下方是虚构的「岚山植物园」站点，链接只计数、不跳转。</p>
+<main class="page">
+  <h1>在线导航菜单</h1>
+  <p class="intro">从「参观」查找开放时间，或切换栏目查看其他信息。植物园为虚构示例，链接只记录去向，不跳转。</p>
 
   <div class="layout">
     <section class="card" aria-label="导航菜单舞台">
-      <h2 class="card-title">虚构站点顶栏</h2>
-      <p class="card-sub">把指针依次划过「参观 → 展览 → 学术 → 关于」，看视口形变与滑入方向；快速划过则不会打开。</p>
-
       <div id="navigationMenuStage">
         <div class="nav-wrap" id="navWrap">
           <nav class="topbar" aria-label="主导航（虚构演示）" id="topbar"></nav>
           <div class="viewport" id="viewport"></div>
         </div>
         <div class="stage-hero">
-          <h3>雾起岚山，花开有期</h3>
-          <p>这是占位正文区，用来观察下拉视口悬浮在内容之上时的形变与方向。面板链接为虚构演示，点击只记录去向并关闭菜单，不会真的跳转。</p>
+          <p id="destination">最近去向 · <span id="readDestination">—</span></p>
+          <h2>雾起岚山，花开有期</h2>
+          <p>春日夜游开放预约。沿花径走进温室，看看云雾中的高山植物。</p>
         </div>
       </div>
       <p class="stage-hint">键盘：Tab 到入口后 ←/→ 移动（打开时跟随切换），↓ 进入面板，面板内 ↑/↓ 移动、←/→ 换入口，Esc 关闭并回入口。</p>
@@ -234,7 +246,6 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
         <dt>滑入方向</dt><dd id="readDirection">—</dd>
         <dt>视口尺寸</dt><dd id="readViewport">—</dd>
         <dt>期限剩余</dt><dd id="readDeadline">—</dd>
-        <dt>最近去向</dt><dd id="readDestination">—</dd>
       </dl>
 
       <div class="control-group">
@@ -265,7 +276,7 @@ h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:clamp(30px,5vw,50px)
   </div>
 
   <p class="footer">灵感来自 Ark UI 的 NavigationMenu 组件（<a href="https://ark-ui.com/docs/components/navigation-menu">ark-ui.com/docs/components/navigation-menu</a>，chakra-ui/ark，MIT 许可证）。本实验为独立重实现：未复制其源码，状态模型、方向与形变口径、导航结构与文案均为原创，站点与链接均为虚构。状态只在页面内存，不联网、不保存。</p>
-</div>
+</main>
 <div class="sr-only" aria-live="polite" id="liveRegion"></div>
 
 <script>
@@ -496,7 +507,10 @@ function render(animatePanel){
     const trigger=triggerEls.get(state.openValue);
     const wrapRect=navWrap.getBoundingClientRect();
     const triggerRect=trigger.getBoundingClientRect();
-    const w=panel.offsetWidth,h=panel.offsetHeight;
+    // 用舞台的内容宽与实际余高约束面板，边框留在共享视口内。
+    panel.style.maxHeight=Math.max(220,Math.floor(innerHeight-wrapRect.bottom-8))+'px';
+    if(lastRenderedOpen!==state.openValue)panel.scrollTop=0;
+    const w=panel.offsetWidth+2,h=panel.offsetHeight+2;
     const center=triggerRect.left-wrapRect.left+triggerRect.width/2;
     const left=Math.max(0,Math.min(center-w/2,wrapRect.width-w));
     viewport.style.width=w+'px';
@@ -593,17 +607,19 @@ viewport.addEventListener('click',e=>{
   const a=e.target.closest('.panel-link');
   if(!a)return;
   e.preventDefault();
+  const trigger=triggerEls.get(state.openValue);
   state.lastDestination=a.dataset.destination;
   state.counters.linkTotal++;
   announce('已选择'+a.dataset.destination+'（虚构演示，不跳转）');
   commitClose('link');
+  trigger.focus();
 });
 plain.addEventListener('click',e=>{
   e.preventDefault();
   state.lastDestination=plain.dataset.destination;
   state.counters.linkTotal++;
   announce('已选择票务（虚构演示，不跳转）');
-  if(state.openValue)commitClose('link');else render();
+  commitClose('link');
 });
 
 /* 键盘：入口移动/进入面板/面板内移动与换入口 */

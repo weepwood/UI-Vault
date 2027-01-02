@@ -54,11 +54,11 @@ input[type=checkbox]:disabled{opacity:.6;cursor:not-allowed}
 .lock{margin-left:auto;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .lock svg{width:15px;height:15px}
 .empty{padding:48px 18px;text-align:center}
-.actions{padding:12px 16px;flex-wrap:nowrap;margin-top:auto;gap:6px}
-.action{justify-content:center;font-size:14px;gap:6px;flex:none;min-width:112px}
+.actions{padding:12px 16px;margin-top:auto;gap:6px}
+.action{justify-content:center;font-size:14px;gap:6px;flex:none;min-width:112px;margin-left:auto}
 #available .action:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--paper)}
 #chosen .action:not(:disabled){color:var(--accent);border-color:currentColor}
-.hint{font-variant-numeric:tabular-nums}
+.hint{font-variant-numeric:tabular-nums;white-space:nowrap}
 .foot{align-items:flex-start;margin-top:15px}
 #message{color:var(--ink);font-weight:550}
 @media(max-width:705px){
@@ -67,7 +67,14 @@ input[type=checkbox]:disabled{opacity:.6;cursor:not-allowed}
  .action svg{transform:rotate(90deg)}
  .foot{gap:5px}
  .item{gap:9px}
- .tools button{font-size:14px}
+ button{min-height:44px;font-size:14px}
+ section .result{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--wash);font-size:14px}
+ section #message span{display:inline-block}
+ section #undo{flex:none;padding-inline:10px;color:var(--accent);border-color:currentColor}
+}
+@media(max-width:380px){
+ .actions{padding-inline:10px}
+ .action{padding-inline:8px}
 }
 @media(prefers-color-scheme:dark){
  :root{color-scheme:dark;--wall:#131520;--paper:#202331;--ink:#f3f5ff;--muted:#b7becf;--line:#42475b;--accent:#b6c3ff;--hover:#2b2f40;--wash:#303853;--focus:#ffa86b}
@@ -127,7 +134,7 @@ button:disabled{opacity:.5;cursor:not-allowed;transition:opacity 220ms}
     </div>
   </section>
 </div>
-<div class="foot"><p id="message" role="status"></p><p>仅移动当前可见的勾选项，主视觉固定参展。</p></div>
+<div class="foot"><div class="result"><p id="message" role="status"><span id="operation"></span><span id="summary"></span></p></div><p>仅移动当前可见的勾选项，主视觉固定参展。</p></div>
 </main>
 <script>
 'use strict';
@@ -214,10 +221,30 @@ function checkAll(p){
   for(const input of p.list.querySelectorAll('input'))input.checked=marked.has(input.value);
   counts(p);
 }
+const stacked=matchMedia('(max-width:705px)');
+function placeUndo(){
+  const undo=$('undo'),result=$('message').parentElement;
+  const focused=document.activeElement===undo;
+  if(stacked.matches&&previous){
+    panes[1-previous.index].list.before(result);
+    result.append(undo);
+  }else if(undo.parentElement===result){
+    $('reset').before(undo);
+    document.querySelector('.foot').prepend(result);
+  }
+  if(focused)undo.focus();
+}
+stacked.addEventListener('change',placeUndo);
+function focusTransfer(target){
+  target.focus({preventScroll:stacked.matches});
+  if(stacked.matches)target.scrollIntoView({block:'center'});
+}
 function refresh(text){
   panes.forEach(paint);
   $('undo').disabled=!previous;
-  $('message').textContent=text+countAssigned();
+  placeUndo();
+  $('operation').textContent=text;
+  $('summary').textContent=countAssigned();
 }
 function move(p){
   const ids=selected(p);if(!ids.length)return;
@@ -230,7 +257,7 @@ function move(p){
   destination.query.value='';
   refresh((p.index?'已移回 ':'已加入 ')+ids.length+' 件。');
   const moved=destination.list.querySelector('input[value="'+ids[0]+'"]');
-  moved.focus();
+  focusTransfer(moved);
 }
 function reset(){
   assigned=new Set(initial);marked=new Set();previous=null;
@@ -248,7 +275,7 @@ $('undo').onclick=()=>{
   ({assigned,marked}=previous);previous=null;
   panes.forEach((p,i)=>{p.query.value=queries[i];});
   refresh('已撤销上次移动。');
-  panes[index].action.focus();
+  focusTransfer(panes[index].action);
 };
 $('reset').onclick=reset;
 reset();
