@@ -12,6 +12,8 @@
    不引外部图片资源，裁切预览用同一场景的 viewBox 平移缩放实现。
    布局阈值：900px 以下控制栏移到舞台下方；舞台固定 3:2，对应虚构原图
    1200×800，几何全部用归一化坐标（0–1）存储，读数再换算自然像素。
+   手柄触区按框内宽高分别限制在 48% 以内，给中心留出移动区域。
+   --hit 控制常规触区上限；小框也可从框外画布起拖移动。
    交互参数：JS 顶部 PARAMS（naturalW/H 原图尺寸、minCropW/H 最小裁剪框、
    keyStep/keyStepFine 键盘步长、defaultRatio 默认比例）。
    几何约束只有一个入口 clampCrop()：框不越界、最小尺寸、比例锁定都在
@@ -29,19 +31,24 @@ header{margin-bottom:14px}h1{font-size:20px;margin:0}
 .stage-card,.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
 .stage-card h2,.rail h2{font-size:13px;margin:0 0 4px}
 .note{color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 12px}
-.stage{position:relative;aspect-ratio:3/2;border-radius:12px;overflow:hidden;background:#9db8c8;
-touch-action:none;user-select:none;-webkit-user-select:none}
-.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* 贴边时角手柄的中心距舞台边缘只有 2px。 */
+.stage{position:relative;aspect-ratio:3/2;border-radius:4px;overflow:hidden;background:#9db8c8;
+cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .crop-box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(10,22,32,.55);
-cursor:move;outline-offset:3px}
+container-type:size;outline-offset:3px;--hit:24px}
+@media (any-pointer:coarse){.crop-box{--hit:44px}}
 .crop-box:focus-visible{outline:2px solid var(--accent)}
 .grid-lines{position:absolute;inset:0;pointer-events:none}
 .grid-lines i{position:absolute;background:rgba(255,255,255,.55)}
 .grid-lines .v1{left:33.333%;top:0;bottom:0;width:1px}.grid-lines .v2{left:66.666%;top:0;bottom:0;width:1px}
 .grid-lines .h1{top:33.333%;left:0;right:0;height:1px}.grid-lines .h2{top:66.666%;left:0;right:0;height:1px}
-.handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
-background:var(--handle);border:2px solid var(--accent);padding:0;touch-action:none;z-index:2}
-.handle::before{content:"";position:absolute;inset:-5px}
+/* 相邻手柄的中心间距为对应边长的一半。圆点只负责绘制，不向外扩展命中区。 */
+.handle{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+width:min(var(--hit),48%);height:min(var(--hit),48%)}
+.handle::before{content:"";pointer-events:none;box-sizing:border-box;border-radius:50%;
+width:min(18px,44cqmin);height:min(18px,44cqmin);background:var(--handle);
+border:clamp(1px,10cqmin,2px) solid var(--accent)}
 .handle[data-dir="nw"]{left:0;top:0;cursor:nwse-resize}.handle[data-dir="n"]{left:50%;top:0;cursor:ns-resize}
 .handle[data-dir="ne"]{left:100%;top:0;cursor:nesw-resize}.handle[data-dir="e"]{left:100%;top:50%;cursor:ew-resize}
 .handle[data-dir="se"]{left:100%;top:100%;cursor:nwse-resize}.handle[data-dir="s"]{left:50%;top:100%;cursor:ns-resize}
@@ -108,13 +115,12 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <div class="wrap">
 <header>
 <h1>图片裁剪 · 裁剪框拖拽、比例锁定与键盘微调</h1>
-<p class="sub">虚构原图 1200×800（内嵌 SVG 场景，不引外部图片）。拖动裁剪框移动、拖八个手柄缩放，
-比例预设锁定后按对角约束；框不越界且有最小尺寸。确认后右侧给出裁切预览与输出尺寸。</p>
+<p class="sub">原图为 1200 × 800 的虚构风景。调整裁剪框后点「确认裁剪」更新裁切预览。继续调整时，预览保留上次确认的结果。</p>
 </header>
 <div class="layout">
 <section class="stage-card" aria-labelledby="stage-title">
 <h2 id="stage-title">裁剪舞台</h2>
-<p class="note">点选裁剪框后可用键盘微调。支持触摸拖动，拖动中按 Esc 可撤销。</p>
+<p class="note">拖动框中心或框外画布可移动裁剪框，拖动圆点可缩放。选中后用方向键微调，按 Esc 取消拖动。</p>
 <div class="stage" id="stage">
 <svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><use href="#sceneArt"/></svg>
 <div class="crop-box" id="cropBox" tabindex="0" role="slider" aria-label="裁剪框"
@@ -148,6 +154,7 @@ footer a:active{color:var(--ink);text-decoration:underline double 1px}
 <p class="preview-empty">尚未确认。调整裁剪框后点「确认裁剪」，这里按输出比例显示裁切结果。</p>
 </div>
 <p class="note" id="previewNote" style="margin-top:8px"></p>
+<p class="note" id="pendingNote" hidden></p>
 </div>
 <p class="kbd-hint"><kbd>←→↑↓</kbd> 移动 · <kbd>Shift</kbd>+方向键 缩放 ·
 <kbd>Alt</kbd> 一像素步长 · <kbd>Home</kbd> 回默认框</p>
@@ -186,9 +193,11 @@ const RATIOS=[{label:'自由',value:0},{label:'1:1',value:1},{label:'4:3',value:
 const stage=document.getElementById('stage'),box=document.getElementById('cropBox'),
 readout=document.getElementById('readout'),live=document.getElementById('live'),
 ratiosEl=document.getElementById('ratios'),gridLines=document.getElementById('gridLines'),
-previewFrame=document.getElementById('previewFrame'),previewNote=document.getElementById('previewNote');
+previewFrame=document.getElementById('previewFrame'),previewNote=document.getElementById('previewNote'),
+pendingNote=document.getElementById('pendingNote');
 let ratio=PARAMS.defaultRatio;
 let crop=defaultCrop();
+let confirmed=null;
 function defaultCrop(){return{x:0.18,y:0.16,w:0.56,h:0.58}}
 function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v))}
 /* 几何约束单入口：最小尺寸 → 比例锁定 → 不越界。
@@ -217,13 +226,17 @@ function cropPixels(){
   return {x,y,w:Math.min(Math.round(crop.w*PARAMS.naturalW),PARAMS.naturalW-x),
     h:Math.min(Math.round(crop.h*PARAMS.naturalH),PARAMS.naturalH-y)};
 }
+function describeCrop(p){return p.w+' × '+p.h+' px，左上角 ('+p.x+', '+p.y+')。'}
 function renderCrop(){
   box.style.left=(crop.x*100)+'%';box.style.top=(crop.y*100)+'%';
   box.style.width=(crop.w*100)+'%';box.style.height=(crop.h*100)+'%';
   const p=cropPixels();
+  const matches=confirmed && p.x===confirmed.x && p.y===confirmed.y && p.w===confirmed.w && p.h===confirmed.h;
+  pendingNote.hidden=!confirmed || matches;
+  pendingNote.textContent=pendingNote.hidden?'':'待确认 '+describeCrop(p);
   box.setAttribute('aria-valuenow',String(Math.round(crop.w*100)));
   box.setAttribute('aria-valuetext','裁剪框宽 '+p.w+' 像素，高 '+p.h+' 像素，左上角 '+p.x+'，'+p.y);
-  readout.innerHTML='<span>输出尺寸 <strong>'+p.w+' × '+p.h+' px</strong></span>'+
+  readout.innerHTML='<span>'+(matches?'已确认':'待确认')+'尺寸 <strong>'+p.w+' × '+p.h+' px</strong></span>'+
    '<span>左上角 <strong>'+p.x+', '+p.y+'</strong></span>'+
    '<span>占原图 <strong>'+Math.round(crop.w*100)+'% × '+Math.round(crop.h*100)+'%</strong></span>'+
    '<span>当前比例 <strong>'+(ratio>0?ratioLabel():'自由')+'</strong></span>';
@@ -243,7 +256,7 @@ for(const r of RATIOS){const b=document.createElement('button');b.type='button';
   b.textContent=r.label;b.dataset.value=String(r.value);
   b.setAttribute('aria-pressed',String(r.value===ratio));
   b.addEventListener('click',()=>setRatio(r.value));ratiosEl.appendChild(b)}
-/* 指针拖拽：框身移动、手柄八向缩放，共用 clampCrop 收口。 */
+/* 框身与框外画布都能移动。按下时确定方向，统一由裁剪框捕获指针。 */
 let drag=null;
 function stagePoint(e){const r=stage.getBoundingClientRect();
   return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}}
@@ -251,7 +264,7 @@ function startCropDrag(e,dir){
   if(drag||!e.isPrimary||e.button!==0)return;
   e.preventDefault();box.focus({preventScroll:true});
   drag={dir,pointer:e.pointerId,start:stagePoint(e),orig:{...crop}};
-  e.currentTarget.setPointerCapture(e.pointerId);
+  box.setPointerCapture(e.pointerId);
 }
 function moveCropDrag(e){
   if(!drag||drag.pointer!==e.pointerId)return;
@@ -281,7 +294,7 @@ function endCropDrag(e){
   if(e.type==='pointercancel')crop=drag.orig;
   drag=null;renderCrop();announceSize();
 }
-box.addEventListener('pointerdown',e=>{
+stage.addEventListener('pointerdown',e=>{
   const handle=e.target.closest('.handle');
   startCropDrag(e,handle?handle.dataset.dir:'move')});
 box.addEventListener('pointermove',moveCropDrag);
@@ -327,11 +340,12 @@ dimRange.addEventListener('input',applyDim);applyDim();
 /* 确认裁剪：预览用同一 SVG 场景按裁剪矩形设 viewBox，输出尺寸与读数一致。 */
 function confirmCrop(){
   const p=cropPixels();
+  confirmed=p;
   previewFrame.innerHTML='<svg viewBox="'+p.x+' '+p.y+' '+p.w+' '+p.h+
    '" width="'+Math.min(p.w,360)+'" role="img" aria-label="裁切预览 '+p.w+' 乘 '+p.h+' 像素">'+
    '<use href="#sceneArt"/></svg>';
-  previewNote.textContent='已确认：输出 '+p.w+' × '+p.h+' px，取自原图 ('+p.x+', '+p.y+')。'+
-   '真实产品在此把矩形交给 canvas drawImage 或服务端裁切。';
+  previewNote.textContent='上次确认 '+describeCrop(p);
+  renderCrop();
   live.textContent='裁剪已确认，输出 '+p.w+' 乘 '+p.h+' 像素';
 }
 document.getElementById('confirmBtn').addEventListener('click',confirmCrop);

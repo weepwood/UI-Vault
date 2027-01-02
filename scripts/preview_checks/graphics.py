@@ -47,6 +47,32 @@ async def verify_image_crop(frame, asset_id):
     await frame.page.mouse.up()
     await expect(crop).to_have_attribute("aria-valuetext", before)
 
+    # 320px 下最小框只有约 21 × 14 CSS px，必须用浏览器命中测试区分框身和手柄。
+    await frame.locator("#resetBtn").press("Enter")
+    await frame.get_by_role("button", name="自由", exact=True).press("Enter")
+    await frame.locator("#stage").scroll_into_view_if_needed()
+    mouse = frame.page.mouse
+    corner = await crop.locator('[data-dir="se"]').bounding_box()
+    rect = await crop.bounding_box()
+    await mouse.move(corner["x"] + corner["width"] / 2, corner["y"] + corner["height"] / 2)
+    await mouse.down()
+    await mouse.move(rect["x"], rect["y"], steps=4)
+    await mouse.up()
+    await expect(crop).to_have_attribute("aria-valuetext", "裁剪框宽 96 像素，高 64 像素，左上角 216，0")
+    assert await crop.evaluate("""box => {
+        const {x, y, width, height} = box.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2) === box;
+    }"""), "最小框中心被缩放手柄覆盖"
+    rect = await crop.bounding_box()
+    x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    await mouse.move(x, y)
+    await mouse.down()
+    await mouse.move(x - 90, y - 90, steps=4)
+    await mouse.up()
+    await expect(crop).to_have_attribute("aria-valuetext", "裁剪框宽 96 像素，高 64 像素，左上角 0，0")
+    await frame.locator("#confirmBtn").press("Enter")
+    await expect(frame.locator("#previewFrame svg")).to_have_attribute("viewBox", "0 0 96 64")
+
 
 async def verify_pivot_table(frame, asset_id):
     chip = frame.locator('[data-field="region"]')
